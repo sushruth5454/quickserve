@@ -8,7 +8,7 @@ import { formatINR } from '../../lib/money';
 import type { Proposal, ProposalViewState, ServiceRequest } from '../../lib/types';
 import { QuoteCompareTable } from '../../components/market/QuoteCompareTable';
 import { proposalCompareRows } from '../proposals/comparePresentation';
-import { getProposalViewState } from '../proposals/api';
+import { getProposalViewState, isActiveProposalBookingStatus } from '../proposals/api';
 import { proposalStatus } from '../../lib/proposalStatus';
 import { useFocusedServiceRefresh } from '../serviceLifecycle/useFocusedServiceRefresh';
 
@@ -70,6 +70,12 @@ export default function RequestDetailScreen() {
     intervalMs: id ? 30_000 : null,
   });
 
+  const hasClosedActiveBooking = request?.status === 'closed'
+    && Object.values(proposalViews).some((state) =>
+      state.viewer_role === 'customer'
+      && Boolean(state.current_booking_id)
+      && isActiveProposalBookingStatus(state.current_booking_status),
+    );
   const cancelRequest = async () => {
     if (!request || !['open', 'closed'].includes(request.status)) return;
     const confirmed = await confirm({
@@ -152,7 +158,10 @@ export default function RequestDetailScreen() {
                         </Text>
                         {currentBookingId && state?.viewer_role === 'customer' ? (
                           <Button
-                            title="View current booking"
+                            title={request.status === 'closed'
+                              && isActiveProposalBookingStatus(state?.current_booking_status ?? null)
+                              ? 'Continue/Manage booking'
+                              : 'View current booking'}
                             variant="outline"
                             onPress={() => router.push({ pathname: '/booking/[id]', params: { id: currentBookingId } })}
                           />
@@ -165,7 +174,7 @@ export default function RequestDetailScreen() {
               </>
             )}
           </Section>
-          {['open', 'closed'].includes(request.status) ? (
+          {['open', 'closed'].includes(request.status) && !hasClosedActiveBooking ? (
             <Button title="Cancel request" variant="destructive" onPress={() => void cancelRequest()} />
           ) : null}
         </>
