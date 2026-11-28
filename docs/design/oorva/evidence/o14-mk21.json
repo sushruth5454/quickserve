@@ -69,9 +69,84 @@
     "snapshotCommit": "9fd3b1dfe1bb70289e789d108e2c02ee65f9e727",
     "result": "PASS"
   },
+  "batch94": {
+    "headSha": "8daaae8e3dc83679471d965c930141a71d929fda",
+    "laneCI": {
+      "runId": 46199379832,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    "privateE2E": {
+      "runId": 46199379787,
+      "status": "completed",
+      "conclusion": "success",
+      "case": "MK-PROFILE-selection-before-after",
+      "artifact": {
+        "id": 15284828967,
+        "name": "e2e-local-screenshots",
+        "zipSha256": "22850e7f9ee57d0217e0236374ed510c95ec9d12ba8cf797eb824ebd1dda2ee5"
+      },
+      "packageTitle": "Demo 2 BHK deep clean",
+      "before": {
+        "effectiveFlags": {
+          "oorva_brand": false,
+          "oorva_catalogue_ux": false
+        },
+        "providerId": "5fe3889b-5eed-de00-ad04-acfacc46a501",
+        "serviceId": "338e7677-5eed-de00-36ac-f25c2d9e3308",
+        "categorySlug": "house-cleaning",
+        "routeProviderId": "5fe3889b-5eed-de00-ad04-acfacc46a501",
+        "routeCategory": "house-cleaning",
+        "bodyTextIndices": {
+          "services": 334,
+          "package": 559,
+          "about": 124,
+          "areaHours": 232
+        },
+        "packageChoiceVisible": true,
+        "capture": "pass-b/38-mk-profile-before.png",
+        "captureSha256": "5E1F63DA36F416D9D45D482C1DEA612B901CF90793AE4535AA74C1EEA1D8FBA4"
+      },
+      "after": {
+        "effectiveFlags": {
+          "oorva_brand": true,
+          "oorva_catalogue_ux": true
+        },
+        "providerId": "5fe3889b-5eed-de00-ad04-acfacc46a501",
+        "serviceId": "338e7677-5eed-de00-36ac-f25c2d9e3308",
+        "categorySlug": "house-cleaning",
+        "routeProviderId": "5fe3889b-5eed-de00-ad04-acfacc46a501",
+        "routeCategory": "house-cleaning",
+        "bodyTextIndices": {
+          "services": 78,
+          "package": 303,
+          "about": 909,
+          "areaHours": 1017
+        },
+        "packageChoiceVisible": true,
+        "capture": "pass-b/39-mk-profile-after.png",
+        "captureSha256": "7BF67A3CDE4EFD31FBD99F262DB2FFD51DFAF577D8E72A301690116AB98C5696"
+      },
+      "flagRestoration": {
+        "RESTORE_FLAGS_OUTCOME": "success",
+        "VERIFY_FLAGS_OUTCOME": "success"
+      },
+      "readback": "The same provider, service, category, and named fixed package choice were present in both states; route provider/category matched in both. The OFF order was About, Area & hours, Services & rates, package; ON moved Services & rates and the package choice before About and Area & hours."
+    }
+  },
+  "unverified": {
+    "largeTextAccessibility": "NOT_VERIFIED",
+    "nativeRuntime": "NOT_VERIFIED",
+    "note": "Batch94 evidence is web E2E at its configured browser viewport; it does not measure OS large-text scaling or native layout."
+  },
   "validation": {
     "sourceScope": "PASS",
     "gitDiffCheck": "PASS",
-    "laneCI": "PENDING exact-head push"
+    "laneCI": {
+      "runId": 46027785322,
+      "headSha": "cf447e8f6f0bdb42a687bcc4c4ea87970cd063f3",
+      "status": "completed",
+      "conclusion": "success"
+    }
   }
 }
