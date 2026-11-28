@@ -4141,11 +4141,8 @@ await step('admin-feature-registry', async () => {
       };
       const readFlag = async (label) => {
         await visible(label);
-        const value = await featureSwitch(label).getAttribute('aria-checked');
-        if (value !== 'true' && value !== 'false') {
-          throw new Error(`O30-CM13 could not read the pinned feature state: ${JSON.stringify({ label, value })}`);
-        }
-        return value === 'true';
+        // React Native Web renders Switch as a checkbox-backed input with a checked property.
+        return featureSwitch(label).isChecked();
       };
       const setLocalFlag = async (key, label, enabled) => {
         const current = await readFlag(label);
