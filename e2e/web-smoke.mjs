@@ -4110,11 +4110,16 @@ await step('admin-feature-registry', async () => {
         .locator('xpath=ancestor::*[.//*[@role="switch"]][1]')
         .getByRole('switch');
       const openAdminFeatures = async () => {
+        await go('/admin/features');
         const path = new URL(page.url()).pathname;
-        if (path === '/admin/features') return;
-        if (path !== '/admin') await go('/admin');
-        await page.getByText('Features', { exact: true }).click();
-        await page.waitForURL((u) => new URL(u).pathname === '/admin/features');
+        if (path !== '/admin/features') {
+          throw new Error(`O30-CM13 did not reach the admin feature registry: ${JSON.stringify({
+            expectedPath: '/admin/features',
+            actualPath: path,
+            url: page.url(),
+          })}`);
+        }
+        await visible('Live switches · changes apply immediately');
       };
       const readFlag = async (label) => {
         await visible(label);
@@ -4175,6 +4180,21 @@ await step('admin-feature-registry', async () => {
         }
         await setLocalFlag('oorva_brand', 'Oorva brand & colours', true);
         await setLocalFlag('oorva_admin_ops_ux', 'Oorva admin operations', true);
+        const capturePath = new URL(page.url()).pathname;
+        if (capturePath !== '/admin/features') {
+          throw new Error(`O30-CM13 left the feature registry before capture: ${JSON.stringify({
+            expectedPath: '/admin/features',
+            actualPath: capturePath,
+            url: page.url(),
+          })}`);
+        }
+        const captureFlags = {
+          oorva_brand: await readFlag('Oorva brand & colours'),
+          oorva_admin_ops_ux: await readFlag('Oorva admin operations'),
+        };
+        if (!captureFlags.oorva_brand || !captureFlags.oorva_admin_ops_ux) {
+          throw new Error(`O30-CM13 feature flags were not ON before capture: ${JSON.stringify(captureFlags)}`);
+        }
 
         const captureAdminIndex = async (name, width) => {
           await page.setViewportSize({ width, height: originalViewport.height });
