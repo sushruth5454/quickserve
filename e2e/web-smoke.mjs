@@ -4110,8 +4110,26 @@ await step('admin-feature-registry', async () => {
         .locator('xpath=ancestor::*[.//*[@role="switch"]][1]')
         .getByRole('switch');
       const openAdminFeatures = async () => {
-        await go('/admin/features');
-        const path = new URL(page.url()).pathname;
+        let path = new URL(page.url()).pathname;
+        if (path === '/admin/features') {
+          await visible('Live switches · changes apply immediately');
+          return;
+        }
+        if (path !== '/admin') await go('/admin');
+        const featuresAction = page.getByRole('button').filter({
+          has: page.getByText('Features', { exact: true }),
+        });
+        await featuresAction.first().waitFor({ state: 'visible' });
+        const actionCount = await featuresAction.count();
+        if (actionCount !== 1) {
+          throw new Error(`O30-CM13 expected one accessible Features action: ${JSON.stringify({
+            actionCount,
+            url: page.url(),
+          })}`);
+        }
+        await featuresAction.click();
+        await page.waitForURL((url) => new URL(url).pathname === '/admin/features');
+        path = new URL(page.url()).pathname;
         if (path !== '/admin/features') {
           throw new Error(`O30-CM13 did not reach the admin feature registry: ${JSON.stringify({
             expectedPath: '/admin/features',
