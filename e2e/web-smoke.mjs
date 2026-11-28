@@ -4195,6 +4195,191 @@ await step('admin-feature-registry', async () => {
       }
       let restorePrivateOorvaFlags = false;
       const layout = E2E_FLAGS_ON ? 'oorva-on' : 'legacy-off';
+      const o30CaptureWidths = [320, 360, 390, 430, 768, 1280];
+      const o30CaptureFontScales = [1, 1.3, 2];
+      const o30CaptureMetadata = [];
+      const o30TextScaleStateKey = '__o30Id18TextScaleStyles';
+      const restoreO30TextScale = async () => page.evaluate((key) => {
+        const originals = window[key];
+        if (Array.isArray(originals)) {
+          for (const original of originals) {
+            if (!original.element?.isConnected) continue;
+            if (original.inlineFontSize) {
+              original.element.style.setProperty('font-size', original.inlineFontSize, original.inlineFontPriority);
+            } else {
+              original.element.style.removeProperty('font-size');
+            }
+            if (original.inlineLineHeight) {
+              original.element.style.setProperty('line-height', original.inlineLineHeight, original.inlineLineHeightPriority);
+            } else {
+              original.element.style.removeProperty('line-height');
+            }
+          }
+        }
+        delete window[key];
+      }, o30TextScaleStateKey);
+      const applyO30TextScale = async (fontScale) => page.evaluate(({ key, scale }) => {
+        const elements = new Set();
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+        while (node) {
+          const element = node.parentElement;
+          if (node.textContent?.trim() && element && !element.closest('script,style,noscript,svg')) {
+            elements.add(element);
+          }
+          node = walker.nextNode();
+        }
+        for (const element of document.querySelectorAll('input,textarea,select,button')) elements.add(element);
+        const originals = [...elements].map((element) => {
+          const computed = window.getComputedStyle(element);
+          const lineHeightPx = Number.parseFloat(computed.lineHeight);
+          return {
+            element,
+            fontSizePx: Number.parseFloat(computed.fontSize),
+            lineHeightPx: Number.isFinite(lineHeightPx) ? lineHeightPx : null,
+            inlineFontSize: element.style.getPropertyValue('font-size'),
+            inlineFontPriority: element.style.getPropertyPriority('font-size'),
+            inlineLineHeight: element.style.getPropertyValue('line-height'),
+            inlineLineHeightPriority: element.style.getPropertyPriority('line-height'),
+          };
+        }).filter((original) => Number.isFinite(original.fontSizePx) && original.fontSizePx > 0);
+        window[key] = originals;
+        for (const original of originals) {
+          original.element.style.setProperty('font-size', `${original.fontSizePx * scale}px`, 'important');
+          if (original.lineHeightPx !== null) {
+            original.element.style.setProperty('line-height', `${original.lineHeightPx * scale}px`, 'important');
+          }
+        }
+        return originals.length;
+      }, { key: o30TextScaleStateKey, scale: fontScale });
+      const captureO30Screenshot = async ({
+        name, screenId, screenName, route, heading, expectedCssWidth, requestedFontScale = 1, baselineFontSizePx,
+      }) => {
+        const actualRoute = new URL(page.url()).pathname;
+        const headingText = page.getByText(heading, { exact: true }).first();
+        await headingText.waitFor({ state: 'visible' });
+        const fontSizePx = await headingText.evaluate((element) =>
+          Number.parseFloat(window.getComputedStyle(element).fontSize));
+        const baseline = baselineFontSizePx ?? fontSizePx;
+        const fontScale = fontSizePx / baseline;
+        const viewport = await page.evaluate(() => ({
+          cssWidth: document.documentElement.clientWidth,
+          cssHeight: document.documentElement.clientHeight,
+          scrollWidth: document.documentElement.scrollWidth,
+          devicePixelRatio: window.devicePixelRatio,
+          userAgent: navigator.userAgent,
+          navigatorPlatform: navigator.platform,
+        }));
+        if (
+          actualRoute !== route
+          || viewport.cssWidth !== expectedCssWidth
+          || !Number.isFinite(fontScale)
+          || Math.abs(fontScale - requestedFontScale) > 0.02
+        ) {
+          throw new Error(`O30-ID18 capture metadata did not match the actual web state: ${JSON.stringify({
+            screenId,
+            route,
+            actualRoute,
+            expectedCssWidth,
+            viewportCssWidth: viewport.cssWidth,
+            requestedFontScale,
+            measuredFontScale: fontScale,
+            baselineFontSizePx: baseline,
+            actualFontSizePx: fontSizePx,
+          })}`);
+        }
+        const imageFilename = `${String(shot + 1).padStart(2, '0')}-${name}.png`;
+        await snap(name);
+        const capture = {
+          stageId: 'O30-ID18',
+          screenId,
+          screenName,
+          layout,
+          route: actualRoute,
+          featureFlags: { oorva_brand: E2E_FLAGS_ON, oorva_admin_ops_ux: E2E_FLAGS_ON },
+          viewport: {
+            cssWidth: viewport.cssWidth,
+            cssHeight: viewport.cssHeight,
+            scrollWidth: viewport.scrollWidth,
+            devicePixelRatio: viewport.devicePixelRatio,
+          },
+          fontScale: Number(fontScale.toFixed(3)),
+          requestedFontScale,
+          fontScaleMethod: requestedFontScale === 1
+            ? 'browser CSS baseline'
+            : 'CSS font-size and line-height multiplier on rendered text; web-only',
+          referenceText: heading,
+          baselineFontSizePx: Number(baseline.toFixed(2)),
+          actualFontSizePx: Number(fontSizePx.toFixed(2)),
+          platform: 'Playwright Chromium web',
+          deviceEmulation: 'iPhone 15',
+          userAgent: viewport.userAgent,
+          navigatorPlatform: viewport.navigatorPlatform,
+          imageFilename,
+          captureTime: new Date().toISOString(),
+        };
+        o30CaptureMetadata.push(capture);
+        writeFileSync(`${SHOTS}/o30-id18-capture-metadata-${layout}.json`, JSON.stringify(o30CaptureMetadata, null, 2));
+        console.log(`O30-ID18-VISUAL-CAPTURE: ${JSON.stringify(capture)}`);
+      };
+      const captureO30ResponsiveMatrix = async ({ screenId, screenName, route, heading }) => {
+        const originalViewport = page.viewportSize();
+        if (!originalViewport) throw new Error(`O30-ID18 ${screenId} matrix requires a measurable CSS viewport`);
+        if (new URL(page.url()).pathname !== route) {
+          throw new Error(`O30-ID18 ${screenId} matrix started on the wrong route: ${JSON.stringify({
+            expectedRoute: route,
+            actualUrl: page.url(),
+          })}`);
+        }
+        try {
+          for (const width of o30CaptureWidths) {
+            await restoreO30TextScale();
+            await page.setViewportSize({ width, height: originalViewport.height });
+            await visible(heading);
+            const headingText = page.getByText(heading, { exact: true }).first();
+            const baselineFontSizePx = await headingText.evaluate((element) =>
+              Number.parseFloat(window.getComputedStyle(element).fontSize));
+            if (!Number.isFinite(baselineFontSizePx) || baselineFontSizePx <= 0) {
+              throw new Error(`O30-ID18 ${screenId} baseline text size was invalid: ${JSON.stringify({
+                heading,
+                baselineFontSizePx,
+                width,
+              })}`);
+            }
+            for (const fontScale of o30CaptureFontScales) {
+              await restoreO30TextScale();
+              if (fontScale > 1) {
+                const scaledElements = await applyO30TextScale(fontScale);
+                if (scaledElements === 0) {
+                  throw new Error(`O30-ID18 ${screenId} could not apply CSS text scale: ${JSON.stringify({
+                    heading,
+                    fontScale,
+                    width,
+                  })}`);
+                }
+                await page.evaluate(() => new Promise((resolve) =>
+                  requestAnimationFrame(() => requestAnimationFrame(resolve))));
+              }
+              const scaleLabel = Math.round(fontScale * 100);
+              await captureO30Screenshot({
+                name: `o30-id18-${screenId}-${layout}-${width}px-${scaleLabel}pct`,
+                screenId,
+                screenName,
+                route,
+                heading,
+                expectedCssWidth: width,
+                requestedFontScale: fontScale,
+                baselineFontSizePx,
+              });
+              await restoreO30TextScale();
+            }
+          }
+        } finally {
+          await restoreO30TextScale();
+          await page.setViewportSize(originalViewport);
+          await visible(heading);
+        }
+      };
 
       await page.addInitScript(() => {
         window.__e2eOpenedUrls = [];
@@ -4247,7 +4432,20 @@ await step('admin-feature-registry', async () => {
             body: await approvedCard.innerText(),
           })}`);
         }
-        await snap(`admin-people-${layout}`);
+        await captureO30Screenshot({
+          name: `admin-people-${layout}`,
+          screenId: 'S25',
+          screenName: 'AdminPeople',
+          route: '/admin/people',
+          heading: 'Providers & creators',
+          expectedCssWidth: page.viewportSize()?.width,
+        });
+        await captureO30ResponsiveMatrix({
+          screenId: 'S25',
+          screenName: 'AdminPeople',
+          route: '/admin/people',
+          heading: 'Providers & creators',
+        });
         const actionCard = page.getByText('E2E Action Provider', { exact: true })
           .locator('xpath=ancestor::*[.//*[@role=\"button\"]][1]');
         const reasonInput = actionCard.getByLabel('Reason (required for Reject or Ask for changes)');
@@ -4272,7 +4470,14 @@ await step('admin-feature-registry', async () => {
           || actualProviderReview[0].reason !== 'E2E request: update the provider profile.') {
           throw new Error(`Provider action/readback did not match one scoped review: ${JSON.stringify({ actualProviderReview })}`);
         }
-        await snap(`admin-people-review-readback-${layout}`);
+        await captureO30Screenshot({
+          name: `admin-people-review-readback-${layout}`,
+          screenId: 'S25',
+          screenName: 'AdminPeople review readback',
+          route: '/admin/people',
+          heading: 'Providers & creators',
+          expectedCssWidth: page.viewportSize()?.width,
+        });
 
         await go('/admin/documents');
         await visible('Provider documents');
@@ -4294,7 +4499,20 @@ await step('admin-feature-registry', async () => {
         if (documentBody.includes('e2e-private/') || documentBody.includes('private.pdf')) {
           throw new Error(`Admin document card exposed a storage path: ${JSON.stringify({ body: documentBody.slice(0, 1800) })}`);
         }
-        await snap(`admin-documents-${layout}`);
+        await captureO30Screenshot({
+          name: `admin-documents-${layout}`,
+          screenId: 'S19',
+          screenName: 'AdminDocuments',
+          route: '/admin/documents',
+          heading: 'Provider documents',
+          expectedCssWidth: page.viewportSize()?.width,
+        });
+        await captureO30ResponsiveMatrix({
+          screenId: 'S19',
+          screenName: 'AdminDocuments',
+          route: '/admin/documents',
+          heading: 'Provider documents',
+        });
         await page.getByRole('button', { name: E2E_FLAGS_ON ? 'View private document' : 'View document' }).first().click();
         await page.waitForFunction(() => window.__e2eOpenedUrls?.length > 0);
         const openedPreviewUrls = await page.evaluate(() => window.__e2eOpenedUrls);
@@ -4330,7 +4548,14 @@ await step('admin-feature-registry', async () => {
         ) {
           throw new Error(`Document action did not match one pending record: ${JSON.stringify({ documentReviewCalls })}`);
         }
-        await snap(`admin-documents-single-review-${layout}`);
+        await captureO30Screenshot({
+          name: `admin-documents-single-review-${layout}`,
+          screenId: 'S19',
+          screenName: 'AdminDocuments single-review readback',
+          route: '/admin/documents',
+          heading: 'Provider documents',
+          expectedCssWidth: page.viewportSize()?.width,
+        });
       } finally {
         await page.unroute('**/rest/v1/rpc/admin_list_providers', providerListRoute);
         await page.unroute('**/rest/v1/rpc/admin_set_provider_review', providerReviewRoute);
