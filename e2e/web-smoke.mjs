@@ -4127,7 +4127,7 @@ await step('admin-feature-registry', async () => {
             url: page.url(),
           })}`);
         }
-        await featuresAction.click();
+        await featuresAction.getByText('Features', { exact: true }).click();
         await page.waitForURL((url) => new URL(url).pathname === '/admin/features');
         path = new URL(page.url()).pathname;
         if (path !== '/admin/features') {
