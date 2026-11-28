@@ -1044,6 +1044,190 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
     }
   });
 }
+if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
+  await step('MK-PROFILE-selection-before-after', async () => {
+    if (
+      process.env.DEMO_PROJECT !== '1'
+      || process.env.PROJECT_REF !== 'local'
+      || process.env.SUPABASE_MGMT_URL !== 'http://127.0.0.1:54399'
+    ) {
+      throw new Error('MK-PROFILE flag comparison is restricted to the disposable local E2E backend');
+    }
+    const token = process.env.SUPABASE_ACCESS_TOKEN;
+    if (!token) throw new Error('Local Management API token is missing for MK-PROFILE');
+
+    const privateQuery = async (query) => {
+      const response = await fetch('http://127.0.0.1:54399/v1/projects/local/database/query', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          'User-Agent': 'quickserve-oorva-private-e2e',
+        },
+        body: JSON.stringify({ query }),
+      });
+      const responseText = await response.text();
+      if (!response.ok) {
+        throw new Error(`Local database query failed (${response.status}): ${responseText.slice(0, 500)}`);
+      }
+      let result = [];
+      if (responseText.trim()) {
+        try {
+          result = JSON.parse(responseText);
+        } catch {
+          throw new Error('Local Management API returned invalid JSON');
+        }
+      }
+      if (result?.error || (Array.isArray(result) && result.some((row) => row?.error))) {
+        throw new Error(`Local database query returned an error: ${JSON.stringify(result?.error ?? result)}`);
+      }
+      return result;
+    };
+    const readFlags = async () => {
+      const rows = await privateQuery(
+        "select key, enabled from public.feature_flags where key in ('oorva_brand', 'oorva_catalogue_ux')",
+      );
+      if (!Array.isArray(rows)) {
+        throw new Error(`MK-PROFILE feature flag query returned an unexpected shape: ${JSON.stringify(rows)}`);
+      }
+      const actual = Object.fromEntries(rows.map((row) => [row.key, row.enabled]));
+      const missing = ['oorva_brand', 'oorva_catalogue_ux'].filter((key) => typeof actual[key] !== 'boolean');
+      if (missing.length) {
+        throw new Error(`MK-PROFILE required feature flags are missing: ${JSON.stringify({ missing, actual })}`);
+      }
+      return actual;
+    };
+    const applyFlags = async (values) => {
+      const payload = JSON.stringify(values);
+      if (payload.includes('$flags$')) throw new Error('Unsafe MK-PROFILE feature flag snapshot payload');
+      await privateQuery(
+        'update public.feature_flags f set enabled = v.value::boolean, updated_at = now() '
+        + `from json_each_text($flags$${payload}$flags$::json) v where f.key = v.key`,
+      );
+      const actual = await readFlags();
+      const mismatches = Object.fromEntries(
+        Object.entries(values)
+          .filter(([key, value]) => actual[key] !== value)
+          .map(([key, value]) => [key, { expected: value, actual: actual[key] }]),
+      );
+      if (Object.keys(mismatches).length) {
+        throw new Error(`MK-PROFILE feature flag update/readback mismatch: ${JSON.stringify({ mismatches, actual })}`);
+      }
+    };
+
+    const serviceRows = await privateQuery(
+      `select ps.id, ps.provider_id, c.slug as category_slug, c.name as category_name, c.archetype `
+      + `from public.provider_services ps join public.categories c on c.id = ps.category_id `
+      + `where ps.id = '${DEMO_IDS.fixedService}'::uuid and ps.active`,
+    );
+    const service = Array.isArray(serviceRows) ? serviceRows[0] : null;
+    if (
+      !service
+      || service.id !== DEMO_IDS.fixedService
+      || !service.provider_id
+      || service.category_slug !== 'house-cleaning'
+      || service.category_name !== 'House Cleaning'
+      || service.archetype !== 'fixed'
+    ) {
+      throw new Error(`MK-PROFILE expected the seeded fixed service: ${JSON.stringify({ serviceRows })}`);
+    }
+    const profilePath = `/provider/${service.provider_id}?category=${encodeURIComponent(service.category_slug)}`;
+    const packageTitle = 'Demo 2 BHK deep clean';
+    const captureState = async (name, familyEnabled) => {
+      const featuresPromise = page.waitForResponse((response) =>
+        response.request().method() === 'POST'
+        && new URL(response.url()).pathname.endsWith('/rest/v1/rpc/get_app_features'),
+      );
+      await go('/');
+      const featuresResponse = await featuresPromise;
+      if (!featuresResponse.ok()) {
+        throw new Error(`MK-PROFILE get_app_features failed (${featuresResponse.status()}): ${await featuresResponse.text()}`);
+      }
+      const features = await featuresResponse.json();
+      const actualFlags = {
+        oorva_brand: features?.oorva_brand,
+        oorva_catalogue_ux: features?.oorva_catalogue_ux,
+      };
+      const expectedFlags = { oorva_brand: familyEnabled, oorva_catalogue_ux: familyEnabled };
+      if (
+        actualFlags.oorva_brand !== expectedFlags.oorva_brand
+        || actualFlags.oorva_catalogue_ux !== expectedFlags.oorva_catalogue_ux
+      ) {
+        throw new Error(`MK-PROFILE app feature state mismatch: ${JSON.stringify({ expectedFlags, actualFlags })}`);
+      }
+
+      await go(profilePath);
+      await visible('Ratings & reviews');
+      await visible('Services & rates');
+      await visible('About');
+      await visible('Area & hours');
+      const packageChoice = page.getByRole('button', { name: `Select package: ${packageTitle}`, exact: true });
+      await packageChoice.waitFor({ state: 'visible' });
+
+      const url = new URL(page.url());
+      const body = await page.locator('body').innerText();
+      const actual = {
+        flags: actualFlags,
+        providerId: service.provider_id,
+        serviceId: service.id,
+        categorySlug: service.category_slug,
+        routeProviderId: url.pathname.split('/').pop(),
+        routeCategory: url.searchParams.get('category'),
+        servicesIndex: body.indexOf('Services & rates'),
+        packageIndex: body.indexOf(packageTitle),
+        aboutIndex: body.indexOf('About'),
+        areaHoursIndex: body.indexOf('Area & hours'),
+        packageChoiceVisible: true,
+      };
+      const routeMatches = actual.routeProviderId === service.provider_id
+        && actual.routeCategory === service.category_slug;
+      const orderMatches = familyEnabled
+        ? actual.servicesIndex < actual.packageIndex
+          && actual.packageIndex < actual.aboutIndex
+          && actual.packageIndex < actual.areaHoursIndex
+        : actual.aboutIndex < actual.areaHoursIndex
+          && actual.areaHoursIndex < actual.servicesIndex
+          && actual.servicesIndex < actual.packageIndex;
+      if (!routeMatches || !orderMatches || Object.values(actual).some((value) => typeof value === 'number' && value < 0)) {
+        throw new Error(`MK-PROFILE composition did not match the effective feature state: ${JSON.stringify({
+          name,
+          expectedFlags,
+          routeMatches,
+          orderMatches,
+          actual,
+          body: body.slice(0, 1800),
+        })}`);
+      }
+      await snap(`mk-profile-${name}`);
+      return actual;
+    };
+
+    const originalFlags = await readFlags();
+    let restoreRequired = false;
+    try {
+      restoreRequired = true;
+      await applyFlags({ oorva_brand: false, oorva_catalogue_ux: false });
+      const before = await captureState('before', false);
+      await applyFlags({ oorva_brand: true, oorva_catalogue_ux: true });
+      const after = await captureState('after', true);
+      if (
+        before.providerId !== after.providerId
+        || before.serviceId !== after.serviceId
+        || before.categorySlug !== after.categorySlug
+        || before.packageIndex < 0
+        || after.packageIndex < 0
+      ) {
+        throw new Error(`MK-PROFILE before/after states did not use the same provider/service choice: ${JSON.stringify({
+          before,
+          after,
+        })}`);
+      }
+      console.log(`MK-PROFILE matching provider/service choice across states: ${JSON.stringify({ before, after })}`);
+    } finally {
+      if (restoreRequired) await applyFlags(originalFlags);
+    }
+  });
+}
 await optional('home-top-rated', async () => {
   await go('/');
   await page.getByText(TOP_RATED_HOME_TITLE, { exact: true }).first().scrollIntoViewIfNeeded();
