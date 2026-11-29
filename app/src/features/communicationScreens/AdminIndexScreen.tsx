@@ -37,9 +37,9 @@ export default function AdminIndexScreen() {
             <View style={{ gap: t.spacing.sm }}>
               <Text variant="title3">Operational queues</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
-                <Action label="People" icon="people-outline" badge={data.totals.providers_pending} onPress={() => router.push('/admin/people')} />
-                <Action label="Bookings" icon="calendar-outline" badge={data.totals.disputes_open} onPress={() => router.push('/admin/bookings')} />
-                <Action label="Support" icon="chatbubbles-outline" badge={data.totals.support_unread} onPress={() => router.push('/admin/support')} />
+                <Action label="People" icon="people-outline" badge={data.totals.providers_pending} minWidth={280} onPress={() => router.push('/admin/people')} />
+                <Action label="Bookings" icon="calendar-outline" badge={data.totals.disputes_open} minWidth={280} onPress={() => router.push('/admin/bookings')} />
+                <Action label="Support" icon="chatbubbles-outline" badge={data.totals.support_unread} minWidth={280} onPress={() => router.push('/admin/support')} />
               </View>
             </View>
           ) : null}
@@ -120,9 +120,9 @@ function Metric({ label, value, note, wide = false }: { label: string; value: st
   );
 }
 
-function Action({ label, icon, badge, onPress }: { label: string; icon: any; badge?: number; onPress: () => void }) {
+function Action({ label, icon, badge, onPress, minWidth = 150 }: { label: string; icon: any; badge?: number; onPress: () => void; minWidth?: number }) {
   return (
-    <Card onPress={onPress} style={{ width: '48%', minWidth: 150 }}>
+    <Card onPress={onPress} style={{ width: '48%', minWidth }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text variant="title3" style={{ flex: 1 }}>{label}</Text>
         {badge ? <Badge label={String(badge)} tone="danger" /> : null}
