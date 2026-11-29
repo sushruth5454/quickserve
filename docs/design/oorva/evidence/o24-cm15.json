@@ -80,11 +80,11 @@
     "safetyNudgeOrSupportActionsGated": false
   },
   "acceptance": {
-    "CM_COMMS_BRAND_CONTEXT": "IMPLEMENTED; awaiting exact-head Lane CI",
-    "CM_SUPPORT_NEW_BRAND_OFF": "IMPLEMENTED; awaiting exact-head Lane CI",
+    "CM_COMMS_BRAND_CONTEXT": "CODE_GREEN; Batch86 artifact does not capture support/admin brand-sensitive copy, so runtime visual proof is NOT_VERIFIED.",
+    "CM_SUPPORT_NEW_BRAND_OFF": "CODE_GREEN; no SupportNew OFF/ON capture is present, so runtime visual proof is NOT_VERIFIED.",
     "CM_HISTORICAL_PAYLOAD_UNCHANGED": "NO PAYLOAD OR BOOKING-REFERENCE CHANGES; covered in targeted test",
-    "CM_CHAT_CONTEXT_REFERENCE": "IMPLEMENTED; awaiting exact-head Lane CI",
-    "safetyNudgeAndSupportActions": "REMAIN_AVAILABLE; covered in targeted test"
+    "CM_CHAT_CONTEXT_REFERENCE": "CODE_GREEN; Batch86 shows a chat reference but not the brand-dependent warning copy, so runtime brand identity is NOT_VERIFIED.",
+    "safetyNudgeAndSupportActions": "CODE_GREEN by unit tests; Batch86 does not capture the safety warning or support-start action, so runtime availability is NOT_VERIFIED."
   },
   "validation": {
     "diffCheck": "PASS",
@@ -110,11 +110,143 @@
         "error": "GitHub Codespaces API returned HTTP 404 and required the codespace OAuth scope; no test ran."
       }
     },
-    "laneCi": "TO_BE_REPORTED_FOR_EXACT_PUSHED_HEAD"
+    "laneCi": "PASS; run 46140496721 on exact stage head 661f903b668d9c7dab74169203d022dad8465cd3",
+    "e2eLocalBatch86": {
+      "branch": "integrate/ui-batch-86",
+      "headSha": "3c4d3fd707a86dae67f23f3f3c42051666efa366",
+      "stageHeadAncestry": "VERIFIED; O24-CM15 head 661f903b668d9c7dab74169203d022dad8465cd3 is an ancestor of this batch head.",
+      "laneCi": {
+        "runId": 46150424668,
+        "headSha": "3c4d3fd707a86dae67f23f3f3c42051666efa366",
+        "result": "PASS"
+      },
+      "e2eLocal": {
+        "runId": 46150424662,
+        "headSha": "3c4d3fd707a86dae67f23f3f3c42051666efa366",
+        "result": "PASS",
+        "artifact": {
+          "id": 15265428435,
+          "name": "e2e-local-screenshots",
+          "sizeBytes": 49567624,
+          "imageCount": 331,
+          "passA": {
+            "report": "pass-a/report.json",
+            "status": "PASS",
+            "guestJourneyStatus": "NOT_APPLICABLE",
+            "imageCount": 141,
+            "consoleErrorCount": 2
+          },
+          "passB": {
+            "report": "pass-b/report.json",
+            "status": "PASS",
+            "guestJourneyStatus": "PASS",
+            "imageCount": 190,
+            "consoleErrorCount": 3
+          },
+          "jsonFiles": [
+            "otp-cooldowns.json",
+            "pass-a/report.json",
+            "pass-b/report.json"
+          ]
+        }
+      },
+      "captureManifest": {
+        "separateManifestPresent": false,
+        "availableReportFields": [
+          "status",
+          "guestJourneyStatus",
+          "failures",
+          "softFailures",
+          "skippedSteps",
+          "blockedSteps",
+          "pageErrors",
+          "consoleErrors",
+          "httpFailures"
+        ],
+        "notRecorded": [
+          "screen or route ID",
+          "screen-state assertion association",
+          "effective oorva_brand value",
+          "CSS viewport width and height",
+          "device scale factor",
+          "font scale"
+        ]
+      },
+      "applicableCaptures": [
+        {
+          "file": "pass-a/73-booking-chat-send.png",
+          "screen": "S41 ChatDetailScreen",
+          "route": "app/app/chat/[bookingId].tsx",
+          "state": "booking chat after send; New messages divider and composer visible",
+          "pixelWidth": 1179,
+          "pixelHeight": 1977,
+          "sha256": "FD01052F4F88BC578204B7648A5E2BB489CDDC4038AA0DFEDEE19B1D9A316997",
+          "observation": "The chat heading includes QS-FC000009. No brand-dependent safety warning or Oorva display copy is visible; this is partial chat/reference evidence only."
+        },
+        {
+          "file": "pass-a/75-unread-chat-divider.png",
+          "screen": "S41 ChatDetailScreen",
+          "route": "app/app/chat/[bookingId].tsx",
+          "state": "chat with New messages divider",
+          "pixelWidth": 1179,
+          "pixelHeight": 1977,
+          "sha256": "7EDCB6BDEE27999AD1C26D3F8078FDD08BAD140FF9D0B13EFBE5015BB80D9154",
+          "observation": "Chat history and divider are visible; no brand-dependent warning or Oorva display copy is visible."
+        },
+        {
+          "file": "pass-b/122-booking-chat-send.png",
+          "screen": "S41 ChatDetailScreen",
+          "route": "app/app/chat/[bookingId].tsx",
+          "state": "booking chat after send",
+          "pixelWidth": 1179,
+          "pixelHeight": 1977,
+          "sha256": "47DF1E60D0C695577E39452CC9CB50AB579E76E93B625EA1A20EE65F9D0627A2",
+          "observation": "The chat heading includes QS-FC000009. No brand-dependent safety warning or Oorva display copy is visible."
+        },
+        {
+          "file": "pass-b/124-unread-chat-divider.png",
+          "screen": "S41 ChatDetailScreen",
+          "route": "app/app/chat/[bookingId].tsx",
+          "state": "chat with New messages divider",
+          "pixelWidth": 1179,
+          "pixelHeight": 1977,
+          "sha256": "210C6B3278AE8D6920160779C06E3FB92B2C5F16E6FC05AFB36CC41F9FC0A11C",
+          "observation": "Chat history and divider are visible; no brand-dependent warning or Oorva display copy is visible."
+        },
+      ],
+      "nonApplicableCaptures": [
+        {
+          "file": "pass-a/141-admin-feature-registry.png",
+          "screen": "Admin feature registry; not S23 AdminIndexScreen",
+          "state": "feature switches screen",
+          "pixelWidth": 1179,
+          "pixelHeight": 1977,
+          "sha256": "3A4DD159CCACC1DE2A7BE49F2D4BE4DF459668D5B94DA557B6339379DFB1FFB2",
+          "observation": "This capture is not the admin operations index and does not prove CM15 admin display identity."
+        },
+        {
+          "file": "pass-b/190-admin-feature-registry.png",
+          "screen": "Admin feature registry; not S23 AdminIndexScreen",
+          "state": "feature switches screen",
+          "pixelWidth": 1179,
+          "pixelHeight": 1977,
+          "sha256": "3A4DD159CCACC1DE2A7BE49F2D4BE4DF459668D5B94DA557B6339379DFB1FFB2",
+          "observation": "This capture is not the admin operations index and does not prove CM15 admin display identity."
+        }
+      ],
+      "notVerified": [
+        "SupportConversation brand-on and exact legacy brand-off display",
+        "SupportIndexScreen brand-on and exact legacy brand-off privacy subtitle",
+        "SupportNewScreen brand-on and exact legacy brand-off footer/action",
+        "S23 AdminIndexScreen brand-on and exact legacy brand-off operations subtitle",
+        "S41 brand-dependent payment safety warning visibility and display identity",
+        "CSS viewport, device scale factor, font scale, and effective oorva_brand state"
+      ]
+    }
   },
   "checkpoint": {
     "startingHead": "924ff902ecaca68a00fad53fb5c825c8b29596dc",
-    "state": "VALIDATED_AWAITING_LANE_CI",
+    "state": "CODE_GREEN",
     "promotion": "NOT_PERFORMED",
     "deployment": "NOT_PERFORMED"
   }
