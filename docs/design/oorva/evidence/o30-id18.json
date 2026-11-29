@@ -193,6 +193,2488 @@
       "runId": "46107983981",
       "head": "e5faf08dfefb80e3876be885ca160db3e6150e96",
       "url": "https://github.com/sushruth5454/quickserve/actions/runs/46107983981"
+    },
+    "responsiveVisualMatrix": {
+      "captureStatus": "VERIFIED_WEB_E2E",
+      "reviewStatus": "CAPTURED_WITH_LAYOUT_LIMITATIONS",
+      "runId": "46206012922",
+      "runUrl": "https://github.com/sushruth5454/quickserve/actions/runs/46206012922",
+      "artifactId": "15287997795",
+      "testedHead": "83229bd92b99c285df6de4f617b69c2c0af37028",
+      "laneCi": {
+        "result": "PASS",
+        "runId": "46206012837",
+        "head": "83229bd92b99c285df6de4f617b69c2c0af37028",
+        "url": "https://github.com/sushruth5454/quickserve/actions/runs/46206012837"
+      },
+      "coverage": {
+        "screens": [
+          "S25 AdminPeople",
+          "S19 AdminDocuments"
+        ],
+        "layouts": [
+          "legacy-off",
+          "oorva-on"
+        ],
+        "cssWidthsPx": [
+          320,
+          360,
+          390,
+          430,
+          768,
+          1280
+        ],
+        "requestedCssTextScales": [
+          1,
+          1.3,
+          2
+        ],
+        "requiredMatrixCaptureCount": 72,
+        "additional393pxBaselineCaptureCount": 8,
+        "totalCaptureCount": 80,
+        "platform": "Playwright Chromium web",
+        "deviceEmulation": "iPhone 15",
+        "scaleInterpretation": "CSS-only browser font-size and line-height multiplier on rendered text; 1.0 uses browser CSS baseline. This is not native Dynamic Type or iOS accessibility text scaling.",
+        "viewportInterpretation": "Per-capture CSS viewport width/height, document scrollWidth and devicePixelRatio are recorded below. Equal document scrollWidth and viewport width do not rule out clipped or overlapping child content."
+      },
+      "visualReview": {
+        "status": "CAPTURED_WITH_LAYOUT_LIMITATIONS",
+        "findings": [
+          {
+            "screenId": "S25",
+            "layout": "legacy-off and oorva-on",
+            "viewportCssPx": 320,
+            "requestedCssTextScale": 2,
+            "observation": "The page title, subtitle and search placeholder are ellipsized; status filter labels wrap into narrow columns; the pending-review badge overlaps/obscures the first provider-card title. Do not treat this capture as a responsive-layout pass."
+          },
+          {
+            "screenId": "S19",
+            "layout": "legacy-off and oorva-on",
+            "viewportCssPx": 320,
+            "requestedCssTextScale": 2,
+            "observation": "The page title and subtitle are ellipsized. Document details and review controls extend below the initial viewport, requiring vertical scrolling; this capture alone does not verify the full form at this scale."
+          },
+          {
+            "screenId": "S19",
+            "layout": "legacy-off and oorva-on",
+            "viewportCssPx": 1280,
+            "requestedCssTextScale": 2,
+            "observation": "Representative captures show the wide document card without obvious horizontal cropping; lower review fields continue below the captured viewport."
+          }
+        ],
+        "representativeFullResolutionScreenshots": [
+          "e2e-local-46206012922-artifacts/pass-a/143-o30-id18-S25-legacy-off-320px-200pct.png",
+          "e2e-local-46206012922-artifacts/pass-b/192-o30-id18-S25-oorva-on-320px-200pct.png",
+          "e2e-local-46206012922-artifacts/pass-a/163-o30-id18-S19-legacy-off-320px-200pct.png",
+          "e2e-local-46206012922-artifacts/pass-b/212-o30-id18-S19-oorva-on-320px-200pct.png",
+          "e2e-local-46206012922-artifacts/pass-a/178-o30-id18-S19-legacy-off-1280px-200pct.png",
+          "e2e-local-46206012922-artifacts/pass-b/227-o30-id18-S19-oorva-on-1280px-200pct.png"
+        ],
+        "nativeDeviceEvidence": "NOT_VERIFIED; browser CSS scaling is not native Dynamic Type evidence.",
+        "disposition": "Provide this matrix and its observed small-width 200% layout limitations for coordinator scope acceptance; do not mark O30-ID18 DONE from these captures alone."
+      },
+      "captureMetadata": [
+        {
+          "pass": "A",
+          "captureCategory": "additional-393px-baseline-reference",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 393,
+            "height": 659,
+            "documentScrollWidth": 393
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:15.764Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/140-admin-people-legacy-off.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:16.670Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/141-o30-id18-S25-legacy-off-320px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:17.584Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/142-o30-id18-S25-legacy-off-320px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:18.503Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/143-o30-id18-S25-legacy-off-320px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:19.426Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/144-o30-id18-S25-legacy-off-360px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:20.356Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/145-o30-id18-S25-legacy-off-360px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:21.277Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/146-o30-id18-S25-legacy-off-360px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:22.237Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/147-o30-id18-S25-legacy-off-390px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:23.160Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/148-o30-id18-S25-legacy-off-390px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:24.077Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/149-o30-id18-S25-legacy-off-390px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:25.000Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/150-o30-id18-S25-legacy-off-430px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:25.933Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/151-o30-id18-S25-legacy-off-430px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:26.865Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/152-o30-id18-S25-legacy-off-430px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:27.854Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/153-o30-id18-S25-legacy-off-768px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:28.818Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/154-o30-id18-S25-legacy-off-768px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:29.790Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/155-o30-id18-S25-legacy-off-768px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:30.802Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/156-o30-id18-S25-legacy-off-1280px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:31.801Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/157-o30-id18-S25-legacy-off-1280px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:32.823Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/158-o30-id18-S25-legacy-off-1280px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "additional-393px-baseline-reference",
+          "screenId": "S25",
+          "screenName": "AdminPeople review readback",
+          "route": "/admin/people",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 393,
+            "height": 659,
+            "documentScrollWidth": 393
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:35.999Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/159-admin-people-review-readback-legacy-off.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "additional-393px-baseline-reference",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 393,
+            "height": 659,
+            "documentScrollWidth": 393
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:38.309Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/160-admin-documents-legacy-off.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:39.216Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/161-o30-id18-S19-legacy-off-320px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:40.136Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/162-o30-id18-S19-legacy-off-320px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:41.052Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/163-o30-id18-S19-legacy-off-320px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:41.954Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/164-o30-id18-S19-legacy-off-360px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:42.874Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/165-o30-id18-S19-legacy-off-360px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:43.792Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/166-o30-id18-S19-legacy-off-360px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:44.708Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/167-o30-id18-S19-legacy-off-390px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:45.626Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/168-o30-id18-S19-legacy-off-390px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:46.548Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/169-o30-id18-S19-legacy-off-390px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:47.462Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/170-o30-id18-S19-legacy-off-430px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:48.397Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/171-o30-id18-S19-legacy-off-430px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:49.336Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/172-o30-id18-S19-legacy-off-430px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:50.278Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/173-o30-id18-S19-legacy-off-768px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:51.232Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/174-o30-id18-S19-legacy-off-768px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:52.199Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/175-o30-id18-S19-legacy-off-768px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:53.201Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/176-o30-id18-S19-legacy-off-1280px-100pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:54.195Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/177-o30-id18-S19-legacy-off-1280px-130pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:55.200Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/178-o30-id18-S19-legacy-off-1280px-200pct.png"
+        },
+        {
+          "pass": "A",
+          "captureCategory": "additional-393px-baseline-reference",
+          "screenId": "S19",
+          "screenName": "AdminDocuments single-review readback",
+          "route": "/admin/documents",
+          "layout": "legacy-off",
+          "featureFlags": {
+            "oorva_brand": false,
+            "oorva_admin_ops_ux": false
+          },
+          "viewportCssPx": {
+            "width": 393,
+            "height": 659,
+            "documentScrollWidth": 393
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:30:58.441Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-a/179-admin-documents-single-review-legacy-off.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "additional-393px-baseline-reference",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 393,
+            "height": 659,
+            "documentScrollWidth": 393
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:22.483Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/189-admin-people-oorva-on.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:23.391Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/190-o30-id18-S25-oorva-on-320px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:24.304Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/191-o30-id18-S25-oorva-on-320px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:25.222Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/192-o30-id18-S25-oorva-on-320px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:26.131Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/193-o30-id18-S25-oorva-on-360px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:27.045Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/194-o30-id18-S25-oorva-on-360px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:27.961Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/195-o30-id18-S25-oorva-on-360px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:28.885Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/196-o30-id18-S25-oorva-on-390px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:29.816Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/197-o30-id18-S25-oorva-on-390px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:30.747Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/198-o30-id18-S25-oorva-on-390px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:31.673Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/199-o30-id18-S25-oorva-on-430px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:32.622Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/200-o30-id18-S25-oorva-on-430px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:33.554Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/201-o30-id18-S25-oorva-on-430px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:34.524Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/202-o30-id18-S25-oorva-on-768px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:35.496Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/203-o30-id18-S25-oorva-on-768px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:36.463Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/204-o30-id18-S25-oorva-on-768px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:37.475Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/205-o30-id18-S25-oorva-on-1280px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:38.480Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/206-o30-id18-S25-oorva-on-1280px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S25",
+          "screenName": "AdminPeople",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:39.501Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/207-o30-id18-S25-oorva-on-1280px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "additional-393px-baseline-reference",
+          "screenId": "S25",
+          "screenName": "AdminPeople review readback",
+          "route": "/admin/people",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 393,
+            "height": 659,
+            "documentScrollWidth": 393
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Providers & creators",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:42.672Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/208-admin-people-review-readback-oorva-on.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "additional-393px-baseline-reference",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 393,
+            "height": 659,
+            "documentScrollWidth": 393
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:44.983Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/209-admin-documents-oorva-on.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:45.889Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/210-o30-id18-S19-oorva-on-320px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:46.809Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/211-o30-id18-S19-oorva-on-320px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 320,
+            "height": 659,
+            "documentScrollWidth": 320
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:47.726Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/212-o30-id18-S19-oorva-on-320px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:48.627Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/213-o30-id18-S19-oorva-on-360px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:49.568Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/214-o30-id18-S19-oorva-on-360px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 360,
+            "height": 659,
+            "documentScrollWidth": 360
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:50.514Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/215-o30-id18-S19-oorva-on-360px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:51.434Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/216-o30-id18-S19-oorva-on-390px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:52.365Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/217-o30-id18-S19-oorva-on-390px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 390,
+            "height": 659,
+            "documentScrollWidth": 390
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:53.286Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/218-o30-id18-S19-oorva-on-390px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:54.200Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/219-o30-id18-S19-oorva-on-430px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:55.137Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/220-o30-id18-S19-oorva-on-430px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 430,
+            "height": 659,
+            "documentScrollWidth": 430
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:56.071Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/221-o30-id18-S19-oorva-on-430px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:57.018Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/222-o30-id18-S19-oorva-on-768px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:57.986Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/223-o30-id18-S19-oorva-on-768px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 768,
+            "height": 659,
+            "documentScrollWidth": 768
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:58.958Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/224-o30-id18-S19-oorva-on-768px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:42:59.967Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/225-o30-id18-S19-oorva-on-1280px-100pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1.3,
+          "measuredCssTextScale": 1.3,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 22.1
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:43:00.990Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/226-o30-id18-S19-oorva-on-1280px-130pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "required-responsive-matrix",
+          "screenId": "S19",
+          "screenName": "AdminDocuments",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 1280,
+            "height": 659,
+            "documentScrollWidth": 1280
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 2,
+          "measuredCssTextScale": 2,
+          "fontScaleMethod": "CSS font-size and line-height multiplier on rendered text; web-only",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 34
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:43:01.990Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/227-o30-id18-S19-oorva-on-1280px-200pct.png"
+        },
+        {
+          "pass": "B",
+          "captureCategory": "additional-393px-baseline-reference",
+          "screenId": "S19",
+          "screenName": "AdminDocuments single-review readback",
+          "route": "/admin/documents",
+          "layout": "oorva-on",
+          "featureFlags": {
+            "oorva_brand": true,
+            "oorva_admin_ops_ux": true
+          },
+          "viewportCssPx": {
+            "width": 393,
+            "height": 659,
+            "documentScrollWidth": 393
+          },
+          "devicePixelRatio": 3,
+          "requestedCssTextScale": 1,
+          "measuredCssTextScale": 1,
+          "fontScaleMethod": "browser CSS baseline",
+          "referenceText": "Provider documents",
+          "referenceFontSizePx": {
+            "baseline": 17,
+            "measured": 17
+          },
+          "platform": "Playwright Chromium web",
+          "deviceEmulation": "iPhone 15",
+          "capturedAt": "2026-11-29T00:43:05.262Z",
+          "screenshot": "e2e-local-46206012922-artifacts/pass-b/228-admin-documents-single-review-oorva-on.png"
+        }
+      ]
     }
   },
   "rollout": {
