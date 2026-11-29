@@ -4040,65 +4040,155 @@ await step('admin-feature-registry', async () => {
     }
   });
   await go('/admin');
+  const o30Cm13TextScaleStateKey = '__o30Cm13TextScaleStyles';
+  const restoreO30Cm13TextScale = async () => page.evaluate((key) => {
+    const originals = window[key];
+    if (Array.isArray(originals)) {
+      for (const original of originals) {
+        if (!original.element?.isConnected) continue;
+        if (original.inlineFontSize) {
+          original.element.style.setProperty('font-size', original.inlineFontSize, original.inlineFontPriority);
+        } else {
+          original.element.style.removeProperty('font-size');
+        }
+        if (original.inlineLineHeight) {
+          original.element.style.setProperty('line-height', original.inlineLineHeight, original.inlineLineHeightPriority);
+        } else {
+          original.element.style.removeProperty('line-height');
+        }
+      }
+    }
+    delete window[key];
+  }, o30Cm13TextScaleStateKey);
+  const applyO30Cm13TextScale = async (fontScale) => page.evaluate(({ key, scale }) => {
+    const elements = new Set();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node) {
+      const element = node.parentElement;
+      if (node.textContent?.trim() && element && !element.closest('script,style,noscript,svg')) {
+        elements.add(element);
+      }
+      node = walker.nextNode();
+    }
+    for (const element of document.querySelectorAll('input,textarea,select,button')) elements.add(element);
+    const originals = [...elements].map((element) => {
+      const computed = window.getComputedStyle(element);
+      const lineHeightPx = Number.parseFloat(computed.lineHeight);
+      return {
+        element,
+        fontSizePx: Number.parseFloat(computed.fontSize),
+        lineHeightPx: Number.isFinite(lineHeightPx) ? lineHeightPx : null,
+        inlineFontSize: element.style.getPropertyValue('font-size'),
+        inlineFontPriority: element.style.getPropertyPriority('font-size'),
+        inlineLineHeight: element.style.getPropertyValue('line-height'),
+        inlineLineHeightPriority: element.style.getPropertyPriority('line-height'),
+      };
+    }).filter((original) => Number.isFinite(original.fontSizePx) && original.fontSizePx > 0);
+    window[key] = originals;
+    for (const original of originals) {
+      original.element.style.setProperty('font-size', `${original.fontSizePx * scale}px`, 'important');
+      if (original.lineHeightPx !== null) {
+        original.element.style.setProperty('line-height', `${original.lineHeightPx * scale}px`, 'important');
+      }
+    }
+    return originals.length;
+  }, { key: o30Cm13TextScaleStateKey, scale: fontScale });
+  const waitForO30Cm13TextScale = () => page.evaluate(() => new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve))));
   if (PRIVATE_LOCAL_E2E && !E2E_FLAGS_ON) {
     const originalViewport = page.viewportSize();
     if (!originalViewport) throw new Error('O30-CM13 admin capture requires a measurable CSS viewport');
-    const captureAdminIndex = async (name, width) => {
+    const captureAdminIndex = async (name, width, fontScale = 1) => {
+      await restoreO30Cm13TextScale();
       await page.setViewportSize({ width, height: originalViewport.height });
       await go('/admin');
       await visible('Bookings trend');
-      const actual = await page.evaluate(() => {
-        const body = document.body.innerText;
-        return {
-          viewportWidth: document.documentElement.clientWidth,
-          viewportHeight: document.documentElement.clientHeight,
-          scrollWidth: document.documentElement.scrollWidth,
-          devicePixelRatio: window.devicePixelRatio,
-          darkMode: window.matchMedia('(prefers-color-scheme: dark)').matches,
-          operationalQueuesVisible: body.includes('Operational queues'),
-          bookingsTrendIndex: body.indexOf('Bookings trend'),
-          peopleIndex: body.indexOf('People'),
-          supportIndex: body.indexOf('Support'),
-        };
-      });
-      if (
-        actual.viewportWidth !== width
-        || actual.scrollWidth > actual.viewportWidth + 1
-        || actual.operationalQueuesVisible
-        || actual.bookingsTrendIndex < 0
-        || actual.peopleIndex <= actual.bookingsTrendIndex
-        || actual.supportIndex <= actual.bookingsTrendIndex
-      ) {
-        throw new Error(`O30-CM13 admin OFF capture failed its viewport/order assertions: ${JSON.stringify({
-          name,
-          expectedFlag: { oorva_admin_ops_ux: false },
-          textScale: 'browser default; enlarged text not measured',
-          actual,
-          body: (await page.locator('body').innerText()).slice(0, 1800),
+      const heading = page.getByText('Bookings trend', { exact: true }).first();
+      const baselineFontSizePx = await heading.evaluate((element) =>
+        Number.parseFloat(window.getComputedStyle(element).fontSize));
+      let scaledElements = 0;
+      try {
+        if (fontScale > 1) {
+          scaledElements = await applyO30Cm13TextScale(fontScale);
+          if (scaledElements === 0) {
+            throw new Error(`O30-CM13 OFF capture could not scale rendered text: ${JSON.stringify({ name, fontScale, width })}`);
+          }
+          await waitForO30Cm13TextScale();
+        }
+        const fontSizePx = await heading.evaluate((element) =>
+          Number.parseFloat(window.getComputedStyle(element).fontSize));
+        const measuredFontScale = fontSizePx / baselineFontSizePx;
+        const actual = await page.evaluate(() => {
+          const body = document.body.innerText;
+          return {
+            viewportWidth: document.documentElement.clientWidth,
+            viewportHeight: document.documentElement.clientHeight,
+            scrollWidth: document.documentElement.scrollWidth,
+            devicePixelRatio: window.devicePixelRatio,
+            darkMode: window.matchMedia('(prefers-color-scheme: dark)').matches,
+            operationalQueuesVisible: body.includes('Operational queues'),
+            bookingsTrendIndex: body.indexOf('Bookings trend'),
+            peopleIndex: body.indexOf('People'),
+            supportIndex: body.indexOf('Support'),
+          };
+        });
+        actual.requestedFontScale = fontScale;
+        actual.measuredFontScale = Number(measuredFontScale.toFixed(3));
+        actual.baselineFontSizePx = Number(baselineFontSizePx.toFixed(2));
+        actual.actualFontSizePx = Number(fontSizePx.toFixed(2));
+        actual.scaledElements = scaledElements;
+        if (
+          actual.viewportWidth !== width
+          || actual.scrollWidth > actual.viewportWidth + 1
+          || actual.operationalQueuesVisible
+          || actual.bookingsTrendIndex < 0
+          || actual.peopleIndex <= actual.bookingsTrendIndex
+          || actual.supportIndex <= actual.bookingsTrendIndex
+          || !Number.isFinite(measuredFontScale)
+          || Math.abs(measuredFontScale - fontScale) > 0.02
+        ) {
+          throw new Error(`O30-CM13 admin OFF capture failed its viewport/order/text-scale assertions: ${JSON.stringify({
+            name,
+            expectedFlag: { oorva_admin_ops_ux: false },
+            fontScaleMethod: 'CSS font-size and line-height multiplier on rendered text; web-only',
+            actual,
+            body: (await page.locator('body').innerText()).slice(0, 1800),
+          })}`);
+        }
+        await snap(`o30-cm13-admin-index-${name}`);
+        console.log(`O30-CM13-ADMIN-CAPTURE: ${JSON.stringify({
+          stageId: 'O30-CM13',
+          route: '/admin',
+          actorPermissionContext: 'authenticated admin',
+          actualBackendState: 'local E2E admin dashboard',
+          fixtureNamespace: 'e2e-local',
+          flagSnapshot: { oorva_admin_ops_ux: false },
+          theme: actual.darkMode ? 'dark' : 'light',
+          viewport: { width: actual.viewportWidth, height: actual.viewportHeight, scrollWidth: actual.scrollWidth },
+          fontScale: actual.measuredFontScale,
+          requestedFontScale: fontScale,
+          fontScaleMethod: fontScale === 1
+            ? 'browser CSS baseline'
+            : 'CSS font-size and line-height multiplier on rendered text; web-only',
+          baselineFontSizePx: actual.baselineFontSizePx,
+          actualFontSizePx: actual.actualFontSizePx,
+          platform: 'Playwright Chromium web with iPhone 15 device emulation',
+          captureTime: new Date().toISOString(),
+          imageFilename: `o30-cm13-admin-index-${name}`,
+          assertionResult: actual,
         })}`);
+      } finally {
+        await restoreO30Cm13TextScale();
       }
-      await snap(`o30-cm13-admin-index-${name}`);
-      console.log(`O30-CM13-ADMIN-CAPTURE: ${JSON.stringify({
-        stageId: 'O30-CM13',
-        route: '/admin',
-        actorPermissionContext: 'authenticated admin',
-        actualBackendState: 'local E2E admin dashboard',
-        fixtureNamespace: 'e2e-local',
-        flagSnapshot: { oorva_admin_ops_ux: false },
-        theme: actual.darkMode ? 'dark' : 'light',
-        viewport: { width: actual.viewportWidth, height: actual.viewportHeight },
-        fontScale: 1,
-        fontScaleNote: 'browser default only; 130% and 200% not measured',
-        platform: 'Playwright Chromium web with iPhone 15 device emulation',
-        captureTime: new Date().toISOString(),
-        imageFilename: `o30-cm13-admin-index-${name}`,
-        assertionResult: actual,
-      })}`);
     };
     try {
       await captureAdminIndex('default', originalViewport.width);
       await captureAdminIndex('320px', 320);
+      await captureAdminIndex('320px-130pct', 320, 1.3);
+      await captureAdminIndex('320px-200pct', 320, 2);
     } finally {
+      await restoreO30Cm13TextScale();
       await page.setViewportSize(originalViewport);
     }
   }
@@ -4211,64 +4301,98 @@ await step('admin-feature-registry', async () => {
           throw new Error(`O30-CM13 feature flags were not ON before capture: ${JSON.stringify(captureFlags)}`);
         }
 
-        const captureAdminIndex = async (name, width) => {
+        const captureAdminIndex = async (name, width, fontScale = 1) => {
+          await restoreO30Cm13TextScale();
           await page.setViewportSize({ width, height: originalViewport.height });
           await go('/admin');
           await visible('Operational queues');
           await visible('Bookings trend');
-          const actual = await page.evaluate(() => {
-            const body = document.body.innerText;
-            return {
-              viewportWidth: document.documentElement.clientWidth,
-              viewportHeight: document.documentElement.clientHeight,
-              scrollWidth: document.documentElement.scrollWidth,
-              devicePixelRatio: window.devicePixelRatio,
-              darkMode: window.matchMedia('(prefers-color-scheme: dark)').matches,
-              operationalQueuesVisible: body.includes('Operational queues'),
-              bookingsTrendIndex: body.indexOf('Bookings trend'),
-              peopleIndex: body.indexOf('People'),
-              supportIndex: body.indexOf('Support'),
-            };
-          });
-          if (
-            actual.viewportWidth !== width
-            || actual.scrollWidth > actual.viewportWidth + 1
-            || !actual.operationalQueuesVisible
-            || actual.bookingsTrendIndex < 0
-            || actual.peopleIndex < 0
-            || actual.supportIndex < 0
-            || actual.peopleIndex >= actual.bookingsTrendIndex
-            || actual.supportIndex >= actual.bookingsTrendIndex
-          ) {
-            throw new Error(`O30-CM13 admin ON capture failed its viewport/order assertions: ${JSON.stringify({
-              name,
+          const heading = page.getByText('Bookings trend', { exact: true }).first();
+          const baselineFontSizePx = await heading.evaluate((element) =>
+            Number.parseFloat(window.getComputedStyle(element).fontSize));
+          let scaledElements = 0;
+          try {
+            if (fontScale > 1) {
+              scaledElements = await applyO30Cm13TextScale(fontScale);
+              if (scaledElements === 0) {
+                throw new Error(`O30-CM13 ON capture could not scale rendered text: ${JSON.stringify({ name, fontScale, width })}`);
+              }
+              await waitForO30Cm13TextScale();
+            }
+            const fontSizePx = await heading.evaluate((element) =>
+              Number.parseFloat(window.getComputedStyle(element).fontSize));
+            const measuredFontScale = fontSizePx / baselineFontSizePx;
+            const actual = await page.evaluate(() => {
+              const body = document.body.innerText;
+              return {
+                viewportWidth: document.documentElement.clientWidth,
+                viewportHeight: document.documentElement.clientHeight,
+                scrollWidth: document.documentElement.scrollWidth,
+                devicePixelRatio: window.devicePixelRatio,
+                darkMode: window.matchMedia('(prefers-color-scheme: dark)').matches,
+                operationalQueuesVisible: body.includes('Operational queues'),
+                bookingsTrendIndex: body.indexOf('Bookings trend'),
+                peopleIndex: body.indexOf('People'),
+                supportIndex: body.indexOf('Support'),
+              };
+            });
+            actual.requestedFontScale = fontScale;
+            actual.measuredFontScale = Number(measuredFontScale.toFixed(3));
+            actual.baselineFontSizePx = Number(baselineFontSizePx.toFixed(2));
+            actual.actualFontSizePx = Number(fontSizePx.toFixed(2));
+            actual.scaledElements = scaledElements;
+            if (
+              actual.viewportWidth !== width
+              || actual.scrollWidth > actual.viewportWidth + 1
+              || !actual.operationalQueuesVisible
+              || actual.bookingsTrendIndex < 0
+              || actual.peopleIndex < 0
+              || actual.supportIndex < 0
+              || actual.peopleIndex >= actual.bookingsTrendIndex
+              || actual.supportIndex >= actual.bookingsTrendIndex
+              || !Number.isFinite(measuredFontScale)
+              || Math.abs(measuredFontScale - fontScale) > 0.02
+            ) {
+              throw new Error(`O30-CM13 admin ON capture failed its viewport/order/text-scale assertions: ${JSON.stringify({
+                name,
+                flagSnapshot: { oorva_brand: true, oorva_admin_ops_ux: true },
+                fontScaleMethod: 'CSS font-size and line-height multiplier on rendered text; web-only',
+                actual,
+                body: (await page.locator('body').innerText()).slice(0, 1800),
+              })}`);
+            }
+            await snap(`o30-cm13-admin-index-on-${name}`);
+            console.log(`O30-CM13-ADMIN-ON-CAPTURE: ${JSON.stringify({
+              stageId: 'O30-CM13',
+              route: '/admin',
+              actorPermissionContext: 'authenticated admin',
+              actualBackendState: 'local E2E admin dashboard',
+              fixtureNamespace: 'e2e-local',
               flagSnapshot: { oorva_brand: true, oorva_admin_ops_ux: true },
-              textScale: 'browser default; enlarged text not measured',
-              actual,
-              body: (await page.locator('body').innerText()).slice(0, 1800),
+              theme: actual.darkMode ? 'dark' : 'light',
+              viewport: { width: actual.viewportWidth, height: actual.viewportHeight, scrollWidth: actual.scrollWidth },
+              fontScale: actual.measuredFontScale,
+              requestedFontScale: fontScale,
+              fontScaleMethod: fontScale === 1
+                ? 'browser CSS baseline'
+                : 'CSS font-size and line-height multiplier on rendered text; web-only',
+              baselineFontSizePx: actual.baselineFontSizePx,
+              actualFontSizePx: actual.actualFontSizePx,
+              platform: 'Playwright Chromium web with iPhone 15 device emulation',
+              captureTime: new Date().toISOString(),
+              imageFilename: `o30-cm13-admin-index-on-${name}`,
+              assertionResult: actual,
             })}`);
+          } finally {
+            await restoreO30Cm13TextScale();
           }
-          await snap(`o30-cm13-admin-index-on-${name}`);
-          console.log(`O30-CM13-ADMIN-ON-CAPTURE: ${JSON.stringify({
-            stageId: 'O30-CM13',
-            route: '/admin',
-            actorPermissionContext: 'authenticated admin',
-            actualBackendState: 'local E2E admin dashboard',
-            fixtureNamespace: 'e2e-local',
-            flagSnapshot: { oorva_brand: true, oorva_admin_ops_ux: true },
-            theme: actual.darkMode ? 'dark' : 'light',
-            viewport: { width: actual.viewportWidth, height: actual.viewportHeight },
-            fontScale: 1,
-            fontScaleNote: 'browser default only; 130% and 200% not measured',
-            platform: 'Playwright Chromium web with iPhone 15 device emulation',
-            captureTime: new Date().toISOString(),
-            imageFilename: `o30-cm13-admin-index-on-${name}`,
-            assertionResult: actual,
-          })}`);
         };
         await captureAdminIndex('on-default', originalViewport.width);
         await captureAdminIndex('on-320px', 320);
+        await captureAdminIndex('on-320px-130pct', 320, 1.3);
+        await captureAdminIndex('on-320px-200pct', 320, 2);
       } finally {
+        await restoreO30Cm13TextScale();
         await openAdminFeatures();
         if (originalAdminOps !== null) await setLocalFlag('oorva_admin_ops_ux', 'Oorva admin operations', originalAdminOps);
         if (originalBrand !== null) await setLocalFlag('oorva_brand', 'Oorva brand & colours', originalBrand);
