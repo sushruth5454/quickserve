@@ -21,7 +21,14 @@ export default function AdminIndexScreen() {
   const backToProfile = () => router.dismissTo(returnTo === 'pro-account' ? '/pro-account' : '/account');
 
   return (
-    <Screen header={<Header title="Admin" subtitle={`${identity.displayName} operations · last 30 days`} onBack={backToProfile} />}>
+    <Screen header={<Header title="Admin" subtitle={identity.displayName} onBack={backToProfile} />}>
+      <Text
+        variant="caption"
+        color="muted"
+        accessibilityLabel="Operations summary for the last 30 days"
+      >
+        Operations · last 30 days
+      </Text>
       {error ? <EmptyState icon="alert-circle-outline" title="Dashboard unavailable" message={error} actionLabel="Retry" onAction={load} /> : !data ? (
         <Skeleton height={360} radius={t.radii.lg} />
       ) : (
