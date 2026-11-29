@@ -266,6 +266,7 @@ async function waitForBookingFirstScheduleLock(observer, pid, blockerPid, operat
   const deadline = Date.now() + timeoutMs;
   let lastActivity = null;
   while (Date.now() < deadline) {
+    await observer.query('select pg_stat_clear_snapshot()');
     lastActivity = (await observer.query(`
       select wait_event_type, wait_event, query, pg_blocking_pids(pid) blocking_pids
         from pg_stat_activity where pid = $1::int
