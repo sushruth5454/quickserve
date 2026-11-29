@@ -269,8 +269,23 @@
         "native device"
       ],
       "pendingDisposition": {
-        "observation": "The secondary 'QuickServe operations …' header is ellipsized at 200% web CSS scaling in both OFF and ON captures.",
+        "observation": "The secondary 'QuickServe operations · last 3…' subtitle is ellipsized in all four 130%/200% captures. At ON/200%, the 'Bookings' queue heading extends/clamps at the card bounds and the Support label wraps awkwardly, while the page scrollWidth remains 320px.",
         "owner": "O24-CM15",
+        "source": "Coordinator visual review of Batch103 screenshots",
+        "reviewedCapturePaths": [
+          "pass-a/143-o30-cm13-admin-index-320px-130pct.png",
+          "pass-b/192-o30-cm13-admin-index-on-on-320px-130pct.png",
+          "pass-a/144-o30-cm13-admin-index-320px-200pct.png",
+          "pass-b/193-o30-cm13-admin-index-on-on-320px-200pct.png"
+        ],
+        "cardFitFindings": {
+          "state": "ON/200%",
+          "bookingsHeading": "extends/clamps at card bounds",
+          "supportLabel": "wraps awkwardly",
+          "viewportCssWidth": 320,
+          "pageScrollWidth": 320,
+          "pageHorizontalOverflow": false
+        },
         "status": "PENDING"
       }
     },
