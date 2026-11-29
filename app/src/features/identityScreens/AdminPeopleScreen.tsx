@@ -148,7 +148,7 @@ export default function AdminPeopleScreen() {
   );
 
   return (
-    <Screen header={<Header title="Providers & creators" subtitle="Admin review, payout, readiness, and availability" />}>
+    <Screen header={<Header title="Providers" subtitle="Admin review" />}>
       {queueFirstCompositionEnabled ? null : auditLogShortcut}
       <Input label="Search" placeholder="Name, phone or city" value={q} onChangeText={setQ} />
       <SegmentedControl
@@ -164,11 +164,15 @@ export default function AdminPeopleScreen() {
         const saving = savingIds.has(provider.id);
         return (
           <Card key={provider.id} gap={t.spacing.md}>
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-              <View style={{ flex: 1, gap: 3 }}>
-                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                  <Text variant="calloutStrong" style={{ flexShrink: 1 }}>{provider.full_name || 'Unnamed provider'}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                <Text variant="calloutStrong" style={{ flexShrink: 1, minWidth: 0 }}>{provider.full_name || 'Unnamed provider'}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 6 }}>
                   {provider.is_creator ? <Badge label="Creator" tone="info" /> : null}
+                  <Badge
+                    label={`Admin review: ${provider.admin_review_status.replaceAll('_', ' ')}`}
+                    tone={STATUS_TONE[provider.admin_review_status] ?? 'neutral'}
+                  />
                 </View>
                 <Text variant="caption" color="muted">{formatPhone(provider.phone)} · {provider.city || 'No city'}</Text>
                 <Text variant="caption" color="muted">{provider.categories.join(', ') || 'No active services'}</Text>
@@ -183,10 +187,6 @@ export default function AdminPeopleScreen() {
                   Availability: admin suspension {provider.suspended ? 'on' : 'off'} · provider pause {provider.paused ? 'on' : 'off'} · online preference {provider.is_online ? 'on' : 'off'}
                 </Text>
               </View>
-              <Badge
-                label={`Admin review: ${provider.admin_review_status.replaceAll('_', ' ')}`}
-                tone={STATUS_TONE[provider.admin_review_status] ?? 'neutral'}
-              />
             </View>
             {provider.review_note?.trim() ? (
               <Text variant="footnote" color="muted">Stored review note: {provider.review_note}</Text>
