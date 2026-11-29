@@ -4,12 +4,12 @@
   "sourceTaskId": "ID-T18",
   "sourceFindingId": "ID-F18",
   "workPackage": "O30",
-  "status": "CODE_GREEN",
+  "status": "DONE",
   "codeStatus": "CODE_GREEN",
   "evidenceAcceptance": {
     "web": "ACCEPTED",
     "nativeDevice": "NOT_VERIFIED",
-    "overall": "PENDING_TESTED_INTEGRATION"
+    "overall": "ACCEPTED_WEB_SCOPE"
   },
   "scope": {
     "class": "C",
