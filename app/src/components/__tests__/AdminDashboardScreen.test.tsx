@@ -209,8 +209,10 @@ describe('AdminIndexScreen', () => {
 
     const operationCards = renderedElementsOfType(renderScreen(), 'Card').slice(0, 3);
     const minimumWidths = operationCards.map((card) => (card.props.style as { minWidth?: number }).minWidth);
-    expectWithEvidence(minimumWidths, { minimumWidths }, 'all three operational queue cards retain the narrow-screen minimum width');
-    expectWithEvidence(minimumWidths.every((width) => width === 280), { minimumWidths }, 'the 320px queue layout uses one readable card per row');
+    expectWithEvidence(
+      minimumWidths.length === 3 && minimumWidths.every((width) => width === 280),
+      { minimumWidths },
+    );
   });
 
   it('CM_ADMIN_QUEUE_ORDER retains legacy trend-before-queues order when the leaf is off', async () => {
