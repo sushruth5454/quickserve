@@ -193,6 +193,52 @@
       "runId": "46107983981",
       "head": "e5faf08dfefb80e3876be885ca160db3e6150e96",
       "url": "https://github.com/sushruth5454/quickserve/actions/runs/46107983981"
+    },
+    "responsiveFixVerification": {
+      "status": "VERIFIED_WEB_E2E",
+      "runId": "46211688560",
+      "runUrl": "https://github.com/sushruth5454/quickserve/actions/runs/46211688560",
+      "artifactId": "15290930852",
+      "testedBatchHead": "8b9051021574aab9a7c42c53cf8b3808d1e1430e",
+      "batchLaneCi": {
+        "result": "PASS",
+        "runId": "46211688613",
+        "head": "8b9051021574aab9a7c42c53cf8b3808d1e1430e",
+        "url": "https://github.com/sushruth5454/quickserve/actions/runs/46211688613"
+      },
+      "screenId": "S25",
+      "screen": "AdminPeople",
+      "route": "/admin/people",
+      "viewportCssPx": {
+        "width": 320,
+        "height": 659
+      },
+      "textScale": {
+        "ratio": 2,
+        "method": "200% browser CSS text scaling; web-only, not native Dynamic Type"
+      },
+      "visualReviewSource": "Coordinator visual review of Batch98 artifact 15290930852",
+      "verifiedStates": [
+        {
+          "pass": "A",
+          "layout": "legacy-off",
+          "headerTitle": "Providers",
+          "headerTitleTruncated": false,
+          "pendingReviewBadge": "Admin review: pending",
+          "badgeOverlapsFirstCardTitle": false,
+          "regressionAssertion": "PASS"
+        },
+        {
+          "pass": "B",
+          "layout": "oorva-on",
+          "headerTitle": "Providers",
+          "headerTitleTruncated": false,
+          "pendingReviewBadge": "Admin review: pending",
+          "badgeOverlapsFirstCardTitle": false,
+          "regressionAssertion": "PASS"
+        }
+      ],
+      "scopeNote": "This verifies only the S25 320px/200% web states captured in Batch98; it does not establish native-device behavior or overall stage completion."
     }
   },
   "rollout": {
