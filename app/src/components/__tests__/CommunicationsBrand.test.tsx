@@ -83,7 +83,8 @@ const uiMocks = () => {
     }: { header?: React.ReactNode; footer?: React.ReactNode; children?: React.ReactNode }) =>
       element('main', null, header, element('section', null, children, footer)),
     Skeleton: () => element('div', null, 'Loading'),
-    Text: ({ children }: { children?: React.ReactNode }) => element('span', null, children),
+    Text: ({ children, accessibilityLabel }: { children?: React.ReactNode; accessibilityLabel?: string }) =>
+      element('span', accessibilityLabel ? { 'aria-label': accessibilityLabel } : null, children),
     TextArea: ({
       label,
       value,
@@ -307,7 +308,9 @@ describe('communications display identity', () => {
     expect(rendered).toContain('Oorva Studio support');
     expect(rendered).toContain('Messages stay private between you and Oorva Studio');
     expect(rendered).toContain('Send to Oorva Studio support');
-    expect(rendered).toContain('Oorva Studio operations · last 30 days');
+    expect(rendered).toContain('Oorva Studio');
+    expect(rendered).toContain('Operations · last 30 days');
+    expect(container.querySelector('[aria-label="Operations summary for the last 30 days"]')).not.toBeNull();
     expect(rendered).toContain("Payments outside Oorva Studio aren't covered by the guarantee. Use the in-app payment button.");
     expect(rendered).toContain('Existing support message stays verbatim.');
     expect(mockIdentityContexts).toEqual(expect.arrayContaining(['support', 'account']));

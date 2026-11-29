@@ -145,6 +145,21 @@ function renderedText(node: unknown): string[] {
   return renderedText(element.props.children);
 }
 
+function renderedElementsOfType(node: unknown, typeName: string): React.ReactElement<Record<string, unknown>>[] {
+  if (Array.isArray(node)) return node.flatMap((child) => renderedElementsOfType(child, typeName));
+  if (!ReactRuntime.isValidElement(node)) return [];
+  const element = node as React.ReactElement<Record<string, unknown>>;
+  const rendered = typeof element.type === 'function'
+    ? (element.type as (props: Record<string, unknown>) => unknown)(element.props)
+    : element;
+  if (!ReactRuntime.isValidElement(rendered)) return [];
+  const renderedElement = rendered as React.ReactElement<Record<string, unknown>>;
+  return [
+    ...(renderedElement.type === typeName ? [renderedElement] : []),
+    ...renderedElementsOfType(renderedElement.props.children, typeName),
+  ];
+}
+
 beforeEach(() => {
   mockRuntime.cursor = 0;
   mockRuntime.states = [];
@@ -184,6 +199,20 @@ describe('AdminIndexScreen', () => {
     };
     expectWithEvidence(['People', 'Support', 'Bookings trend'].every((item) => visible.includes(item)), { order, visible });
     expectWithEvidence(Math.max(order.people, order.support) < order.trend, { order, visible });
+  });
+
+  it('CM_ADMIN_QUEUE_WIDTH gives narrow operation cards enough width to wrap instead of clipping labels', async () => {
+    mockRuntime.featureStates = { oorva_brand: true, oorva_admin_ops_ux: true };
+    renderScreen();
+    runFocusedLoad();
+    await drainMicrotasks();
+
+    const operationCards = renderedElementsOfType(renderScreen(), 'Card').slice(0, 3);
+    const minimumWidths = operationCards.map((card) => (card.props.style as { minWidth?: number }).minWidth);
+    expectWithEvidence(
+      minimumWidths.length === 3 && minimumWidths.every((width) => width === 280),
+      { minimumWidths },
+    );
   });
 
   it('CM_ADMIN_QUEUE_ORDER retains legacy trend-before-queues order when the leaf is off', async () => {
