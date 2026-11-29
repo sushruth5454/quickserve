@@ -3,7 +3,7 @@
   "stageId": "O17-SV23",
   "workPackage": "O17",
   "currentMainRebuildId": "O17-SV23-CURRENT-MAIN-REBUILD-0400",
-  "status": "VALIDATED_AWAITING_LANE_CI",
+  "status": "VALIDATED",
   "base": {
     "planningSha": "b40e3ac3da80dc7dba677457413180bca6070222",
     "implementationSha": "0400eff8a8a97dfafdb7a51a279b92c17b5305a1",
@@ -152,8 +152,8 @@
     },
     "helperSource": "origin/main:scripts/cs-test.ps1",
     "localAppBuildOrTests": "NOT_RUN",
-    "lanePush": "READY_AFTER_CODESPACE_PASS",
-    "laneCi": "PENDING_EXACT_HEAD_AUTHOR_RUN",
+    "lanePush": "PUSHED_EXACT_HEAD",
+    "laneCi": "SUCCESS",
     "mainPromotion": "NOT_IN_SCOPE",
     "runtimeDeviceEvidence": "NOT_VERIFIED",
     "privateE2E": "NOT_RUN"
