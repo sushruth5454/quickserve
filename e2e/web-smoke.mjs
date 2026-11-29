@@ -3534,6 +3534,73 @@ if (PRIVATE_LOCAL_E2E) {
       imageFilename: 'O24-CM15-support-new-brand',
     })}`);
   });
+
+  await step('O24-CM15-support-index-empty-state', async () => {
+    await go('/support');
+    const emptyState = page.getByText('How can we help?', { exact: true }).first();
+    const unavailable = page.getByText('Support unavailable', { exact: true }).first();
+    try {
+      await emptyState.waitFor({ state: 'visible', timeout: 10000 });
+    } catch {
+      throw new Error(`O24-CM15 SupportIndex did not reach its empty state: ${JSON.stringify({
+        url: page.url(),
+        emptyStateVisible: await emptyState.isVisible().catch(() => false),
+        supportUnavailableVisible: await unavailable.isVisible().catch(() => false),
+        bodyText: (await page.locator('body').innerText().catch(() => '')).slice(-1000),
+        flagPass: E2E_FLAGS_ON ? 'redesign-on' : 'legacy-off',
+      })}`);
+    }
+
+    const header = page.getByText('Help & support', { exact: true }).first();
+    const privacySubtitle = page.getByText(/^Messages stay private between you and /).first();
+    const startButton = page.getByRole('button', { name: 'Start a conversation', exact: true }).first();
+    const visible = {
+      header: await header.isVisible().catch(() => false),
+      emptyState: await emptyState.isVisible().catch(() => false),
+      privacySubtitle: await privacySubtitle.isVisible().catch(() => false),
+      startButton: await startButton.isVisible().catch(() => false),
+      supportUnavailable: await unavailable.isVisible().catch(() => false),
+    };
+    if (!visible.header || !visible.emptyState || !visible.privacySubtitle || !visible.startButton || visible.supportUnavailable) {
+      throw new Error(`O24-CM15 SupportIndex did not match the expected read-only empty state: ${JSON.stringify({
+        url: page.url(),
+        visible,
+        bodyText: (await page.locator('body').innerText().catch(() => '')).slice(-1000),
+        flagPass: E2E_FLAGS_ON ? 'redesign-on' : 'legacy-off',
+      })}`);
+    }
+
+    const viewport = page.viewportSize();
+    if (!viewport) {
+      throw new Error(`O24-CM15 SupportIndex capture requires a measurable viewport: ${JSON.stringify({
+        url: page.url(),
+        flagPass: E2E_FLAGS_ON ? 'redesign-on' : 'legacy-off',
+      })}`);
+    }
+    const subtitle = (await privacySubtitle.innerText()).replace(/\s+/g, ' ').trim();
+    const resolvedBrand = subtitle.match(/^Messages stay private between you and (.+)$/)?.[1] ?? null;
+    console.log(`O24-CM15-SUPPORT-INDEX-CAPTURE: ${JSON.stringify({
+      stageId: 'O24-CM15',
+      route: '/support',
+      actorPermissionContext: 'authenticated customer',
+      actualBackendState: 'local seeded customer; read-only support-thread listing; no support request created',
+      fixtureNamespace: 'e2e-local',
+      flagPass: E2E_FLAGS_ON ? 'redesign-on' : 'legacy-off',
+      workflowFlagPass: E2E_FLAGS_ON ? 'redesign-on' : 'legacy-off',
+      resolvedBrand,
+      privacySubtitle: subtitle,
+      emptyStateTitle: 'How can we help?',
+      startConversationAction: 'Start a conversation',
+      visible,
+      theme: await page.evaluate(() => window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+      viewport: { ...viewport, scrollWidth: await page.evaluate(() => document.documentElement.scrollWidth) },
+      devicePixelRatio: await page.evaluate(() => window.devicePixelRatio),
+      fontScale: 1,
+      fontScaleMethod: 'browser CSS baseline; OS/native text scale not tested',
+      captureTime: new Date().toISOString(),
+      imageFilename: 'O24-CM15-support-index-empty-state',
+    })}`);
+  });
 }
 // ---------- Unread: the pro (Ravi, booking fc6) messages the signed-in customer through the API ----------
 const FC6 = seeded('fc', 6);
