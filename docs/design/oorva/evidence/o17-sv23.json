@@ -137,7 +137,7 @@
     "appTests": {
       "command": "-Suite app -Filter 'src.features.recurring.__tests__.layout[.]test[.]tsx$'",
       "state": "PASS",
-      "wipSnapshotPrefix": "dd1ced62",
+      "wipSnapshotPrefix": "6aa45ae2",
       "selectedFiles": 1,
       "passedTests": 6,
       "failedTests": 0
@@ -145,7 +145,7 @@
     "activityTests": {
       "command": "-Suite jest -Filter 'src.features.activity.__tests__.recurringScreens[.]test[.]ts$'",
       "state": "PASS",
-      "wipSnapshotPrefix": "b17007cd",
+      "wipSnapshotPrefix": "ed5f1e8c",
       "selectedFiles": 1,
       "passedTests": 9,
       "failedTests": 0
