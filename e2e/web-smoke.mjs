@@ -4007,6 +4007,7 @@ await step('admin-feature-registry', async () => {
           full_name: 'E2E Owner State Provider',
           phone: '+919000000123',
           city: 'E2E Demo City',
+          admin_review_status: 'pending',
         },
         {
           id: actionProviderId,
@@ -4322,6 +4323,87 @@ await step('admin-feature-registry', async () => {
         writeFileSync(`${SHOTS}/o30-id18-capture-metadata-${layout}.json`, JSON.stringify(o30CaptureMetadata, null, 2));
         console.log(`O30-ID18-VISUAL-CAPTURE: ${JSON.stringify(capture)}`);
       };
+      const assertO30PeopleSmallViewportLayout = async ({ heading, fontScale }) => {
+        const headingLocator = page.getByText(heading, { exact: true });
+        const providerTitleLocator = page.getByText('E2E Owner State Provider', { exact: true });
+        const [headingCount, providerTitleCount] = await Promise.all([
+          headingLocator.count(),
+          providerTitleLocator.count(),
+        ]);
+        const firstCard = providerTitleCount
+          ? providerTitleLocator.first().locator('xpath=ancestor::*[.//*[@role="button"]][1]')
+          : null;
+        const reviewBadgeLocator = firstCard?.locator('[aria-label="Admin review: pending"]');
+        const reviewBadgeCount = reviewBadgeLocator ? await reviewBadgeLocator.count() : 0;
+        const inspectElement = (element) => {
+          const rect = element.getBoundingClientRect();
+          const style = window.getComputedStyle(element);
+          return {
+            text: element.textContent?.trim() ?? '',
+            clientWidth: element.clientWidth,
+            scrollWidth: element.scrollWidth,
+            clientHeight: element.clientHeight,
+            scrollHeight: element.scrollHeight,
+            rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height },
+            css: {
+              overflow: style.overflow,
+              overflowX: style.overflowX,
+              overflowY: style.overflowY,
+              textOverflow: style.textOverflow,
+              webkitLineClamp: style.webkitLineClamp,
+              fontSize: style.fontSize,
+              lineHeight: style.lineHeight,
+            },
+          };
+        };
+        const [headingState, providerTitleState, reviewBadgeState, viewport] = await Promise.all([
+          headingCount ? headingLocator.first().evaluate(inspectElement) : null,
+          providerTitleCount ? providerTitleLocator.first().evaluate(inspectElement) : null,
+          reviewBadgeCount ? reviewBadgeLocator.first().evaluate(inspectElement) : null,
+          page.evaluate(() => ({
+            cssWidth: document.documentElement.clientWidth,
+            cssHeight: document.documentElement.clientHeight,
+            devicePixelRatio: window.devicePixelRatio,
+          })),
+        ]);
+        const titleTruncated = !headingState
+          || headingState.text !== heading
+          || headingState.clientWidth === 0
+          || headingState.clientHeight === 0
+          || headingState.scrollWidth > headingState.clientWidth + 1
+          || headingState.scrollHeight > headingState.clientHeight + 1;
+        const badgeOverlapsTitle = !!providerTitleState && !!reviewBadgeState
+          && providerTitleState.rect.left < reviewBadgeState.rect.right
+          && providerTitleState.rect.right > reviewBadgeState.rect.left
+          && providerTitleState.rect.top < reviewBadgeState.rect.bottom
+          && providerTitleState.rect.bottom > reviewBadgeState.rect.top;
+        const actual = {
+          screenId: 'S25',
+          layout,
+          featureFlags: { oorva_brand: E2E_FLAGS_ON, oorva_admin_ops_ux: E2E_FLAGS_ON },
+          viewport,
+          requestedFontScale: fontScale,
+          required: { cssWidth: 320, fontScale: 2, heading, providerTitle: 'E2E Owner State Provider', reviewBadge: 'Admin review: pending' },
+          found: { headingCount, providerTitleCount, reviewBadgeCount },
+          heading: headingState,
+          firstCardTitle: providerTitleState,
+          pendingReviewBadge: reviewBadgeState,
+          titleTruncated,
+          badgeOverlapsTitle,
+        };
+        if (
+          viewport.cssWidth !== 320
+          || fontScale !== 2
+          || !headingCount
+          || !providerTitleCount
+          || !reviewBadgeCount
+          || titleTruncated
+          || badgeOverlapsTitle
+        ) {
+          throw new Error(`O30-ID18 320px/200% People layout regression: ${JSON.stringify(actual)}`);
+        }
+      };
+
       const captureO30ResponsiveMatrix = async ({ screenId, screenName, route, heading }) => {
         const originalViewport = page.viewportSize();
         if (!originalViewport) throw new Error(`O30-ID18 ${screenId} matrix requires a measurable CSS viewport`);
@@ -4359,6 +4441,9 @@ await step('admin-feature-registry', async () => {
                 }
                 await page.evaluate(() => new Promise((resolve) =>
                   requestAnimationFrame(() => requestAnimationFrame(resolve))));
+              }
+              if (screenId === 'S25' && width === 320 && fontScale === 2) {
+                await assertO30PeopleSmallViewportLayout({ heading, fontScale });
               }
               const scaleLabel = Math.round(fontScale * 100);
               await captureO30Screenshot({
@@ -4401,7 +4486,7 @@ await step('admin-feature-registry', async () => {
           await page.reload();
         }
         await go('/admin/people');
-        await visible('Providers & creators');
+        await visible('Providers');
         const appFeatures = await currentUserRpcData('get_app_features');
         if (appFeatures.oorva_brand !== E2E_FLAGS_ON || appFeatures.oorva_admin_ops_ux !== E2E_FLAGS_ON) {
           throw new Error(`Oorva admin flags did not match this private pass: ${JSON.stringify({
@@ -4437,14 +4522,14 @@ await step('admin-feature-registry', async () => {
           screenId: 'S25',
           screenName: 'AdminPeople',
           route: '/admin/people',
-          heading: 'Providers & creators',
+          heading: 'Providers',
           expectedCssWidth: page.viewportSize()?.width,
         });
         await captureO30ResponsiveMatrix({
           screenId: 'S25',
           screenName: 'AdminPeople',
           route: '/admin/people',
-          heading: 'Providers & creators',
+          heading: 'Providers',
         });
         const actionCard = page.getByText('E2E Action Provider', { exact: true })
           .locator('xpath=ancestor::*[.//*[@role=\"button\"]][1]');
@@ -4475,7 +4560,7 @@ await step('admin-feature-registry', async () => {
           screenId: 'S25',
           screenName: 'AdminPeople review readback',
           route: '/admin/people',
-          heading: 'Providers & creators',
+          heading: 'Providers',
           expectedCssWidth: page.viewportSize()?.width,
         });
 
