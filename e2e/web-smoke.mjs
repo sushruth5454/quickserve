@@ -3404,6 +3404,137 @@ await step('booking-chat-send', async () => {
   await page.getByLabel('Send message').first().click();
   await page.getByText(`${QA_MARKER} web chat`, { exact: true }).first().waitFor();
 });
+if (PRIVATE_LOCAL_E2E) {
+  await step('O24-CM15-chat-safety-warning', async () => {
+    await go(`/chat/${seeded('fc', 9)}`);
+    const body = `${QA_MARKER} Please pay me directly`;
+    const box = page.getByLabel('Message', { exact: true }).first();
+    await box.fill(body);
+    await page.getByLabel('Send message').first().click();
+
+    const sentMessage = page.getByText(body, { exact: true }).first();
+    const warningTitle = page.getByText('Keep this booking protected', { exact: true }).first();
+    const warning = page.getByText(/^Payments outside /).first();
+    try {
+      await Promise.all([
+        sentMessage.waitFor({ state: 'visible' }),
+        warningTitle.waitFor({ state: 'visible' }),
+        warning.waitFor({ state: 'visible' }),
+      ]);
+    } catch {
+      throw new Error(`O24-CM15 safety warning was not visible: ${JSON.stringify({
+        url: page.url(),
+        sentMessageVisible: await sentMessage.isVisible().catch(() => false),
+        warningTitleVisible: await warningTitle.isVisible().catch(() => false),
+        warningCopy: await warning.innerText().catch(() => null),
+        bodyText: (await page.locator('body').innerText().catch(() => '')).slice(-1000),
+      })}`);
+    }
+
+    await warning.scrollIntoViewIfNeeded();
+    const viewport = page.viewportSize();
+    if (!viewport) {
+      throw new Error(`O24-CM15 safety capture requires a measurable viewport: ${JSON.stringify({
+        url: page.url(),
+        flagPass: E2E_FLAGS_ON ? 'redesign-on' : 'legacy-off',
+      })}`);
+    }
+    const warningCopy = (await warning.innerText()).replace(/\s+/g, ' ').trim();
+    const expectedWarningSuffix = "aren't covered by the guarantee. Use the in-app payment button.";
+    if (!warningCopy.startsWith('Payments outside ') || !warningCopy.endsWith(expectedWarningSuffix)) {
+      throw new Error(`O24-CM15 safety warning copy was unexpected: ${JSON.stringify({
+        url: page.url(),
+        warningCopy,
+        expectedPrefix: 'Payments outside ',
+        expectedSuffix: expectedWarningSuffix,
+      })}`);
+    }
+    const resolvedBrand = warningCopy.match(/^Payments outside (.+) aren't covered/)?.[1] ?? null;
+    console.log(`O24-CM15-CHAT-SAFETY-CAPTURE: ${JSON.stringify({
+      stageId: 'O24-CM15',
+      route: `/chat/${seeded('fc', 9)}`,
+      actorPermissionContext: 'authenticated customer',
+      actualBackendState: 'local seeded e2e booking',
+      fixtureNamespace: 'e2e-local',
+      flagPass: E2E_FLAGS_ON ? 'redesign-on' : 'legacy-off',
+      workflowFlagPass: E2E_FLAGS_ON ? 'redesign-on' : 'legacy-off',
+      resolvedBrand,
+      warningCopy,
+      theme: await page.evaluate(() => window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+      viewport: { ...viewport, scrollWidth: await page.evaluate(() => document.documentElement.scrollWidth) },
+      devicePixelRatio: await page.evaluate(() => window.devicePixelRatio),
+      fontScale: 1,
+      fontScaleMethod: 'browser CSS baseline; OS/native text scale not tested',
+      captureTime: new Date().toISOString(),
+      imageFilename: 'O24-CM15-chat-safety-warning',
+      assertionResult: { sentMessageVisible: true, warningTitleVisible: true, warningVisible: true },
+    })}`);
+  });
+
+  await step('O24-CM15-support-new-brand', async () => {
+    await go('/support/new');
+    await page.getByText('Contact support', { exact: true }).waitFor({ state: 'visible' });
+    const subject = page.getByPlaceholder('Payment, booking, account…', { exact: true }).first();
+    const message = page.getByPlaceholder('Tell us what happened.', { exact: true }).first();
+    const inputCounts = { subject: await subject.count(), message: await message.count() };
+    if (inputCounts.subject !== 1 || inputCounts.message !== 1) {
+      throw new Error(`O24-CM15 support form controls did not resolve: ${JSON.stringify({
+        url: page.url(),
+        inputCounts,
+      })}`);
+    }
+    await subject.fill(`${QA_MARKER} support evidence`);
+    await message.fill(`${QA_MARKER} local-only support copy check`);
+    const sendButton = page.getByRole('button', { name: /^Send to .+ support$/ }).first();
+    const sendButtonCount = await sendButton.count();
+    const sendButtonLabel = sendButtonCount === 1 ? (await sendButton.innerText()).trim() : null;
+    const sendButtonEnabled = sendButtonCount === 1 && await sendButton.isEnabled();
+    const privacyNotice = page.getByText(
+      'Messages are limited to 2,000 characters. Don’t include card or UPI details.',
+      { exact: true },
+    ).first();
+    const privacyNoticeVisible = await privacyNotice.isVisible().catch(() => false);
+    if (sendButtonCount !== 1 || !sendButtonEnabled || !privacyNoticeVisible) {
+      throw new Error(`O24-CM15 support action/copy did not match: ${JSON.stringify({
+        url: page.url(),
+        inputCounts,
+        sendButtonCount,
+        sendButtonLabel,
+        sendButtonEnabled,
+        privacyNoticeVisible,
+        flagPass: E2E_FLAGS_ON ? 'redesign-on' : 'legacy-off',
+      })}`);
+    }
+
+    const viewport = page.viewportSize();
+    if (!viewport) {
+      throw new Error(`O24-CM15 support capture requires a measurable viewport: ${JSON.stringify({
+        url: page.url(),
+        sendButtonLabel,
+      })}`);
+    }
+    console.log(`O24-CM15-SUPPORT-CAPTURE: ${JSON.stringify({
+      stageId: 'O24-CM15',
+      route: '/support/new',
+      actorPermissionContext: 'authenticated customer',
+      actualBackendState: 'local e2e support form; no request submitted',
+      fixtureNamespace: 'e2e-local',
+      flagPass: E2E_FLAGS_ON ? 'redesign-on' : 'legacy-off',
+      workflowFlagPass: E2E_FLAGS_ON ? 'redesign-on' : 'legacy-off',
+      resolvedBrand: sendButtonLabel?.replace(/^Send to /, '').replace(/ support$/, '') ?? null,
+      sendButtonLabel,
+      privacyNoticeVisible,
+      sendButtonEnabled,
+      theme: await page.evaluate(() => window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+      viewport: { ...viewport, scrollWidth: await page.evaluate(() => document.documentElement.scrollWidth) },
+      devicePixelRatio: await page.evaluate(() => window.devicePixelRatio),
+      fontScale: 1,
+      fontScaleMethod: 'browser CSS baseline; OS/native text scale not tested',
+      captureTime: new Date().toISOString(),
+      imageFilename: 'O24-CM15-support-new-brand',
+    })}`);
+  });
+}
 // ---------- Unread: the pro (Ravi, booking fc6) messages the signed-in customer through the API ----------
 const FC6 = seeded('fc', 6);
 const unreadBody = `${QA_MARKER} unread ${Date.now()}`;
