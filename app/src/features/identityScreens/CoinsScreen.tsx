@@ -8,7 +8,9 @@ import { getMyCoinBalance, listCoinHistory } from '../../lib/api';
 import { DEFAULT_COINS_CONFIG, coinPaiseToCoins, type CoinLedgerEntry, type CoinsConfig } from '../../lib/coins';
 import { getCoinsConfig } from '../../lib/coinsConfigApi';
 import { formatINR } from '../../lib/money';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useTheme } from '../../theme';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 
 const CONVERSION_NOTICE_KEY = 'quickserve.coins.denomination-notice.v2';
 
@@ -125,6 +127,9 @@ function useCoinsController() {
 
 export default function CoinsScreen() {
   const t = useTheme();
+  const flags = useAppFeatureFlags();
+  const identity = useBrandIdentity('receiptChrome');
+  const compositionEnabled = flags.isOn('oorva_brand') && flags.isOn('oorva_account_ux');
   const { wallet, notice, load, dismissConversionNotice } = useCoinsController();
   const hasWallet = wallet.balance !== null && wallet.history !== null && wallet.config !== null;
   const config = wallet.config ?? DEFAULT_COINS_CONFIG;
@@ -143,16 +148,8 @@ export default function CoinsScreen() {
     : config.coins_earning_enabled === false
       ? 'Earning is paused. Existing coin activity will appear here.'
       : 'Earning availability is unavailable.';
-
-  return (
-    <Screen header={<Header title="Seva Coins" />} gap={t.spacing.section}>
-      {wallet.status === 'error' ? (
-        <ErrorState
-          title={hasWallet ? 'Coin information may be out of date' : 'Coin information unavailable'}
-          message={wallet.error}
-          onRetry={() => void load()}
-        />
-      ) : null}
+  const conversionNotice = (
+    <>
       {notice.status === 'error' && !notice.visible ? (
         <InlineAlert
           tone="neutral"
@@ -169,6 +166,26 @@ export default function CoinsScreen() {
           onAction={() => void dismissConversionNotice()}
         />
       ) : null}
+    </>
+  );
+  const policyDescription = (
+    <Text variant="footnote" color="muted" align="center">
+      {earningDescription}
+      {redemptionDescription}
+      {` Valid for ${config.expiry_months} months.`}
+    </Text>
+  );
+
+  return (
+    <Screen header={<Header title="Seva Coins" />} gap={t.spacing.section}>
+      {wallet.status === 'error' ? (
+        <ErrorState
+          title={hasWallet ? 'Coin information may be out of date' : 'Coin information unavailable'}
+          message={wallet.error}
+          onRetry={() => void load()}
+        />
+      ) : null}
+      {!compositionEnabled ? conversionNotice : null}
       {wallet.status === 'loading' && !hasWallet ? <Skeleton height={150} radius={t.radii.lg} /> : null}
       {wallet.status === 'refreshing' && hasWallet ? (
         <Text variant="footnote" color="muted">Refreshing coin information…</Text>
@@ -184,11 +201,18 @@ export default function CoinsScreen() {
               {coinPaiseToCoins(wallet.balance, config)} coins · {formatINR(wallet.balance)}
             </Text>
             <Text variant="footnote" color="muted" align="center">
-              {earningDescription}
-              {redemptionDescription}
-              {` Valid for ${config.expiry_months} months.`}
+              Not cash · non-transferable
             </Text>
+            {!compositionEnabled ? policyDescription : null}
           </Card>
+
+          {compositionEnabled ? (
+            <Card gap={t.spacing.sm}>
+              <Text variant="calloutStrong">Rewards and eligibility</Text>
+              {policyDescription}
+            </Card>
+          ) : null}
+          {compositionEnabled ? conversionNotice : null}
 
           <View style={{ gap: t.spacing.sm }}>
             <Text variant="overline" color="muted" style={{ paddingHorizontal: t.spacing.lg }}>History</Text>
@@ -228,7 +252,7 @@ export default function CoinsScreen() {
             </Card>
           </View>
           <Text variant="caption" color="muted" align="center">
-            Seva Coins are not cash, are non-transferable, and can only be used inside QuickServe.
+            Seva Coins are not cash, are non-transferable, and can only be used inside {identity.displayName}.
           </Text>
         </>
       ) : null}
