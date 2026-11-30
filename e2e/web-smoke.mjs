@@ -625,7 +625,7 @@ await step('login', async () => {
 await step('verify', async () => {
   await page.getByLabel('6-digit verification code').fill(OTP);
   await page.waitForURL((u) => new URL(u).pathname === '/dashboard');
-  await page.getByText(/^You're (online|offline)$/).first().waitFor();
+  await page.getByText(/^You're (?:marked )?(online|offline)$/).first().waitFor();
 });
 await step('returning-provider-switch-to-customer', async () => {
   await go('/pro-account');
@@ -1441,7 +1441,7 @@ await step('proposal-flow-customer-compares', async () => {
   }
   await go(`/request/${briefRequestId}`);
   await page.getByText('₹12,000', { exact: true }).first().waitFor();
-  await page.getByText('Compare proposal', { exact: true }).first().click();
+  await page.getByText('View / ask provider', { exact: true }).first().click();
   await page.waitForURL(/\/proposal\//);
   // The request comparison remains mounted behind the pushed proposal detail screen.
   await page.getByText('Payment milestones', { exact: true }).last().waitFor({ state: 'visible' });
@@ -3508,7 +3508,7 @@ await step('switch-to-provider', async () => {
 });
 await step('dashboard-next-job', async () => {
   await visible('Next job');
-  await page.getByText(/^You're (online|offline)$/).first().waitFor();
+  await page.getByText(/^You're (?:marked )?(online|offline)$/).first().waitFor();
 });
 await optional('dashboard-scrolled', () => snapScrolled('dashboard-scrolled', 700));
 await step('earnings', async () => {
