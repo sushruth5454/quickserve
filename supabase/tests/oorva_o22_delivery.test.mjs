@@ -8,11 +8,18 @@ import { as, db } from './r1-test-harness.mjs';
 const originalProposalConfig = (await db.query(
   "select value from public.app_config where key = 'proposal'",
 )).rows[0].value;
+const originalArchetypeFlags = (await db.query(
+  "select value from public.app_config where key = 'archetype_flags'",
+)).rows[0].value;
 const h = createHarness({
   cleanup: async () => {
     await db.query(
       'update public.app_config set value = $1::jsonb where key = $2::text',
       [JSON.stringify(originalProposalConfig), 'proposal'],
+    );
+    await db.query(
+      'update public.app_config set value = $1::jsonb where key = $2::text',
+      [JSON.stringify(originalArchetypeFlags), 'archetype_flags'],
     );
   },
 });
@@ -195,6 +202,25 @@ async function addDemoPayment(bookingId, quoteId, amount = 100000) {
       $4::text, now()
     )
   `, [bookingId, quoteId, amount, `pay_demo_${randomUUID().replace(/-/g, '')}`]);
+}
+
+async function addSessionPayment(bookingId) {
+  const scheduleId = (await one(`
+    insert into public.payment_schedule (
+      booking_id, seq, obligation_type, label, amount, due_rule, status, purpose, obligation_kind
+    ) values (
+      $1::uuid, 1::int, 'service'::text, 'Session service'::text, 100000::int,
+      'at_booking'::text, 'paid'::text, 'session'::text, 'service'::text
+    ) returning id
+  `, [bookingId])).id;
+  await db.query(`
+    insert into public.payments (
+      booking_id, schedule_id, purpose, amount, status, razorpay_payment_id, paid_at
+    ) values (
+      $1::uuid, $2::uuid, 'session'::public.payment_purpose, 100000::int,
+      'paid'::public.payment_status, $3::text, '2026-10-01T00:00:00Z'::timestamptz
+    )
+  `, [bookingId, scheduleId, `pay_demo_o22_session_${randomUUID().replace(/-/g, '')}`]);
 }
 
 async function addEndOtp(bookingId, endOtp = '654321') {
@@ -381,10 +407,10 @@ await h.scenario('SV-PROPOSAL-LEGACY-03 legacy-correction-is-narrow-preserves-sn
   });
   await db.query(`
     insert into public.payment_schedule (
-      booking_id, seq, label, amount, due_rule, due_at, status, purpose, obligation_kind, reminded_at
+      booking_id, seq, obligation_type, label, amount, due_rule, due_at, status, purpose, obligation_kind, reminded_at
     ) values (
-      $1::uuid, 1::int, 'Completion balance', 75000::int, 'on_completion', null,
-      'upcoming', 'final', 'service', null
+      $1::uuid, 1::int, 'service'::text, 'Completion balance', 75000::int, 'on_completion', null,
+      'upcoming', 'final'::text, 'service'::text, null
     )
   `, [submitted.bookingId]);
   const realWork = await seedLegacyBooking('legacy-real-work', {
@@ -397,10 +423,10 @@ await h.scenario('SV-PROPOSAL-LEGACY-03 legacy-correction-is-narrow-preserves-sn
   });
   await db.query(`
     insert into public.payment_schedule (
-      booking_id, seq, label, amount, due_rule, due_at, status, purpose, obligation_kind, reminded_at
+      booking_id, seq, obligation_type, label, amount, due_rule, due_at, status, purpose, obligation_kind, reminded_at
     ) values (
-      $1::uuid, 1::int, 'Completion balance', 75000::int, 'on_completion', null,
-      'upcoming', 'final', 'service', null
+      $1::uuid, 1::int, 'service'::text, 'Completion balance', 75000::int, 'on_completion', null,
+      'upcoming', 'final'::text, 'service'::text, null
     )
   `, [submittedRealWork.bookingId]);
   const ended = await seedLegacyBooking('legacy-ended', {
@@ -426,10 +452,10 @@ await h.scenario('SV-PROPOSAL-LEGACY-03 legacy-correction-is-narrow-preserves-sn
   });
   await db.query(`
     insert into public.payment_schedule (
-      booking_id, seq, label, amount, due_rule, due_at, status, purpose, obligation_kind, reminded_at
+      booking_id, seq, obligation_type, label, amount, due_rule, due_at, status, purpose, obligation_kind, reminded_at
     ) values (
-      $1::uuid, 1::int, 'Completion balance', 75000::int, 'on_completion', null,
-      'upcoming', 'final', 'service', null
+      $1::uuid, 1::int, 'service'::text, 'Completion balance', 75000::int, 'on_completion', null,
+      'upcoming', 'final'::text, 'service'::text, null
     )
   `, [paddedSubmitted.bookingId]);
   const tabPaddedActive = await seedLegacyBooking('legacy-tab-padded-active', {
@@ -445,10 +471,10 @@ await h.scenario('SV-PROPOSAL-LEGACY-03 legacy-correction-is-narrow-preserves-sn
   });
   await db.query(`
     insert into public.payment_schedule (
-      booking_id, seq, label, amount, due_rule, due_at, status, purpose, obligation_kind, reminded_at
+      booking_id, seq, obligation_type, label, amount, due_rule, due_at, status, purpose, obligation_kind, reminded_at
     ) values (
-      $1::uuid, 1::int, 'Completion balance', 75000::int, 'on_completion', null,
-      'upcoming', 'final', 'service', null
+      $1::uuid, 1::int, 'service'::text, 'Completion balance', 75000::int, 'on_completion', null,
+      'upcoming', 'final'::text, 'service'::text, null
     )
   `, [tabPaddedSubmitted.bookingId]);
   const before = {};
@@ -662,9 +688,9 @@ await h.scenario('SV-DELIVERY-BYPASS-01 generic-completion-cannot-bypass-submitt
   });
   await db.query(`
     insert into public.payment_schedule (
-      booking_id, seq, label, amount, due_rule, status, purpose, obligation_kind
+      booking_id, seq, obligation_type, label, amount, due_rule, status, purpose, obligation_kind
     ) values (
-      $1::uuid, 1::int, 'Delivery balance', 100000::int, 'on_delivery', 'paid', 'final', 'service'
+      $1::uuid, 1::int, 'service'::text, 'Delivery balance', 100000::int, 'on_delivery', 'paid', 'final'::text, 'service'::text
     )
   `, [bookingId]);
   await addEndOtp(bookingId);
@@ -692,8 +718,8 @@ await h.scenario('no-delivery-proposals-still-require-all-paid-and-complete-norm
   const unpaidFixture = await makeFixture('generic-unpaid');
   const unpaidBooking = await makeBooking(unpaidFixture);
   await db.query(`
-    insert into public.payment_schedule (booking_id, seq, label, amount, due_rule, status, purpose, obligation_kind)
-    values ($1::uuid, 1::int, 'Completion balance', 75000::int, 'on_completion', 'due', 'final', 'service')
+    insert into public.payment_schedule (booking_id, seq, obligation_type, label, amount, due_rule, status, purpose, obligation_kind)
+    values ($1::uuid, 1::int, 'service'::text, 'Completion balance', 75000::int, 'on_completion', 'due', 'final'::text, 'service'::text)
   `, [unpaidBooking]);
   await addEndOtp(unpaidBooking);
   const unpaidError = await fails(() => as(unpaidFixture.customer, 'authenticated',
@@ -752,24 +778,44 @@ await h.scenario('complete-booking-retains-the-five-attempt-otp-lockout', async 
 
 await h.scenario('SV-DELIVERY-BYPASS-03 time-based-generic-completion-is-rejected-and-session-route-remains-separate', async () => {
   const fixture = await makeFixture('time-based-guard', 'time_based');
+  await db.query(`
+    update public.app_config
+       set value = value || jsonb_build_object('time_based', true)
+     where key = 'archetype_flags'
+  `);
   const bookingId = await makeBooking(fixture, { deliveryStatus: 'not_applicable' });
+  await db.query(
+    'update public.app_config set value = $1::jsonb where key = $2::text',
+    [JSON.stringify(originalArchetypeFlags), 'archetype_flags'],
+  );
   await addEndOtp(bookingId);
+  await addSessionPayment(bookingId);
   const confirmError = await fails(() => as(fixture.customer, 'authenticated',
     'select public.confirm_completion($1::uuid)', [bookingId]));
   const completeError = await fails(() => as(fixture.provider, 'authenticated',
     'select public.complete_booking($1::uuid, $2::text)', [bookingId, '654321']));
-  const sessionError = await fails(() => as(fixture.customer, 'authenticated',
-    'select public.confirm_session_completion($1::uuid)', [bookingId]));
-  const attempts = await one(
-    'select end_attempts from public.booking_secrets where booking_id = $1::uuid',
-    [bookingId],
-  );
+  const featureOff = await one(`
+    select coalesce((value ->> 'time_based')::boolean, false) as enabled
+      from public.app_config where key = 'archetype_flags'
+  `);
+  await as(fixture.customer, 'authenticated',
+    'select public.confirm_session_completion($1::uuid)', [bookingId]);
+  const actual = await one(`
+    select b.status::text as status, b.completed_at, s.end_attempts,
+           count(p.id)::int as payout_count
+      from public.bookings b
+      join public.booking_secrets s on s.booking_id = b.id
+      left join public.payouts p on p.booking_id = b.id
+     where b.id = $1::uuid
+     group by b.id, s.end_attempts
+  `, [bookingId]);
   check(/time-based bookings must use session completion/i.test(confirmError ?? '')
     && /time-based bookings must use session completion/i.test(completeError ?? '')
-    && /session payment is missing/i.test(sessionError ?? '')
-    && attempts.end_attempts === 0,
-  'generic paths reject time-based work while the session-specific finalizer remains the route',
-  { confirmError, completeError, sessionError, attempts });
+    && featureOff.enabled === false
+    && actual.status === 'completed' && actual.completed_at !== null
+    && actual.end_attempts === 0 && actual.payout_count === 1,
+  'generic paths reject time-based work while its session-specific completion succeeds with the feature off',
+  { confirmError, completeError, featureOff, actual });
 });
 
 await h.scenario('SV-DELIVERY-BYPASS-02 accept-delivery-keeps-accepted-state-before-configured-finalization', async () => {
