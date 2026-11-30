@@ -214,8 +214,8 @@ export async function run(context) {
           `late capture must not reopen an ended booking: ${details}`);
         assert.equal(finalState.quote_status, 'superseded',
           `expiry must supersede the exact stale quote: ${details}`);
-        assert.equal(finalState.payment_status, 'paid',
-          `captured payment must remain recorded: ${details}`);
+        assert.equal(finalState.payment_status, 'refund_pending',
+          `captured payment must remain recorded and queued for refund: ${details}`);
         assert.equal(finalState.razorpay_payment_id, fixture.capture,
           `captured payment identity must be preserved: ${details}`);
         assert.equal(finalState.refund_queued, true,
