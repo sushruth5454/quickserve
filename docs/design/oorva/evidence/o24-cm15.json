@@ -80,7 +80,7 @@
     "safetyNudgeOrSupportActionsGated": false
   },
   "acceptance": {
-    "CM_COMMS_BRAND_CONTEXT": "CODE_GREEN; runtime brand identity is PARTIALLY_VERIFIED: Batch106 legacy-off and redesign-on captures resolve to QuickServe in both passes; Oorva Studio display remains NOT_VERIFIED.",
+    "CM_COMMS_BRAND_CONTEXT": "CODE_GREEN; runtime brand identity remains PARTIALLY_VERIFIED: Batch108 SupportIndex captures show QuickServe in legacy-off and redesign-on passes; Oorva Studio display remains NOT_VERIFIED.",
     "CM_SUPPORT_NEW_BRAND_OFF": "CODE_GREEN; Batch106 legacy-off capture shows QuickServe support copy, privacy notice, and enabled Send action. The support request was not submitted; Oorva Studio on-state remains NOT_VERIFIED.",
     "CM_HISTORICAL_PAYLOAD_UNCHANGED": "NO PAYLOAD OR BOOKING-REFERENCE CHANGES; covered in targeted test. Batch106's chat message was local E2E input only; no stored notification payload snapshot was captured.",
     "CM_CHAT_CONTEXT_REFERENCE": "PARTIALLY_VERIFIED in Batch106 local E2E: QS-FC000009 is visible and the safety warning is shown; resolvedBrand remains QuickServe in both passes.",
@@ -236,10 +236,10 @@
       ],
       "notVerified": [
         "SupportConversation brand-on and exact legacy brand-off display",
-        "SupportIndexScreen brand-on and exact legacy brand-off privacy subtitle",
-        "SupportNewScreen brand-on and exact legacy brand-off footer/action",
-        "S23 AdminIndexScreen brand-on and exact legacy brand-off operations subtitle",
-        "S41 brand-dependent payment safety warning visibility and display identity",
+        "SupportIndexScreen Oorva brand-on display identity; Batch108 legacy-off and redesign-on captures both resolve to QuickServe",
+        "SupportNewScreen Oorva brand-on identity; Batch106 shows QuickServe copy and an enabled action in both workflow passes",
+        "S23 AdminIndexScreen Oorva brand-on identity; available Batch106 captures show QuickServe copy",
+        "S41 Oorva brand-on warning identity; Batch106 confirms the safety warning is visible with QuickServe copy in both passes",
         "CSS viewport, device scale factor, font scale, and effective oorva_brand state"
       ]
     },
@@ -273,12 +273,6 @@
             "pass-b/123-O24-CM15-chat-safety-warning.png",
             "pass-b/124-O24-CM15-support-new-brand.png"
           ],
-          "jsonFiles": [
-            "otp-cooldowns.json",
-            "pass-a/report.json",
-            "pass-b/report.json"
-          ],
-          "separateCaptureManifestPresent": false,
           "jsonFiles": [
             "otp-cooldowns.json",
             "pass-a/report.json",
@@ -385,10 +379,126 @@
         "remainingNotVerified": [
           "Oorva Studio runtime brand-on identity",
           "SupportConversation sender/header identity",
-          "SupportIndexScreen privacy subtitle identity",
           "other support/chat contexts not captured by these four files",
           "native/OS text scaling",
           "contrast"
+        ]
+      }
+    },
+    "e2eLocalBatch108": {
+      "branch": "integrate/ui-batch-108",
+      "headSha": "8bcb7a31310cbbbc134a5543bf2aee14b541b738",
+      "declaredBatchBase": "6df99c (short ref supplied by coordinator; not current main)",
+      "relationToO24CM15Lane": {
+        "laneHead": "b00f11e2753e5f7411032f7997cb3e7bc0e1ed35",
+        "ancestorOfBatchHead": true,
+        "verification": "GitHub compare confirmed the lane head is an ancestor of Batch108 head."
+      },
+      "laneCi": {
+        "runId": 46268881125,
+        "headSha": "8bcb7a31310cbbbc134a5543bf2aee14b541b738",
+        "result": "PASS"
+      },
+      "e2eLocal": {
+        "runId": 46268881119,
+        "headSha": "8bcb7a31310cbbbc134a5543bf2aee14b541b738",
+        "result": "PASS",
+        "artifact": {
+          "id": 15313788847,
+          "name": "e2e-local-screenshots",
+          "sizeBytes": 51102969,
+          "captures": [
+            "pass-a/76-O24-CM15-support-index-empty-state.png",
+            "pass-b/125-O24-CM15-support-index-empty-state.png"
+          ],
+          "reports": [
+            {
+              "pass": "A",
+              "status": "PASS",
+              "failures": 0,
+              "pageErrors": 0,
+              "httpFailures": 0
+            },
+            {
+              "pass": "B",
+              "status": "PASS",
+              "failures": 0,
+              "pageErrors": 0,
+              "httpFailures": 0
+            }
+          ],
+          "separateCaptureManifestPresent": false
+        }
+      },
+      "captureMetadata": {
+        "source": "Structured O24-CM15 support-index capture events in the E2E run log; screenshots are in the artifact.",
+        "passA": {
+          "workflowFlagPass": "legacy-off",
+          "resolvedBrand": "QuickServe",
+          "actorPermissionContext": "authenticated customer",
+          "actualBackendState": "local seeded customer; read-only support-thread listing; no support request created",
+          "fixtureNamespace": "e2e-local",
+          "effectiveOorvaBrand": "NOT_RECORDED",
+          "theme": "light",
+          "route": "/support",
+          "screenshotFile": "pass-a/76-O24-CM15-support-index-empty-state.png",
+          "viewportCss": {
+            "width": 393,
+            "height": 659,
+            "scrollWidth": 393
+          },
+          "devicePixelRatio": 3,
+          "fontScale": 1,
+          "fontScaleMethod": "browser CSS baseline; OS/native text scale not tested",
+          "privacySubtitle": "Messages stay private between you and QuickServe",
+          "emptyStateTitle": "How can we help?",
+          "startConversationAction": "Start a conversation",
+          "visible": {
+            "header": true,
+            "emptyState": true,
+            "privacySubtitle": true,
+            "startButton": true,
+            "supportUnavailable": false
+          },
+          "requestCreated": false
+        },
+        "passB": {
+          "workflowFlagPass": "redesign-on",
+          "resolvedBrand": "QuickServe",
+          "actorPermissionContext": "authenticated customer",
+          "actualBackendState": "local seeded customer; read-only support-thread listing; no support request created",
+          "fixtureNamespace": "e2e-local",
+          "effectiveOorvaBrand": "NOT_RECORDED",
+          "theme": "light",
+          "route": "/support",
+          "screenshotFile": "pass-b/125-O24-CM15-support-index-empty-state.png",
+          "viewportCss": {
+            "width": 393,
+            "height": 659,
+            "scrollWidth": 393
+          },
+          "devicePixelRatio": 3,
+          "fontScale": 1,
+          "fontScaleMethod": "browser CSS baseline; OS/native text scale not tested",
+          "privacySubtitle": "Messages stay private between you and QuickServe",
+          "emptyStateTitle": "How can we help?",
+          "startConversationAction": "Start a conversation",
+          "visible": {
+            "header": true,
+            "emptyState": true,
+            "privacySubtitle": true,
+            "startButton": true,
+            "supportUnavailable": false
+          },
+          "requestCreated": false
+        },
+        "resolvedIdentityDisposition": "SupportIndexScreen legacy privacy copy is visibly QuickServe in both passes. Redesign-on is not evidence of Oorva identity because the resolved display remains QuickServe; do not claim Oorva Studio runtime branding.",
+        "remainingNotVerified": [
+          "Oorva Studio runtime brand-on identity",
+          "SupportConversation sender/header identity",
+          "other support/chat contexts not captured by these two files",
+          "contrast",
+          "native/OS text scaling"
         ]
       }
     }
