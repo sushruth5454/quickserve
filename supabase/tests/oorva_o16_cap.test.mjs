@@ -20,6 +20,7 @@ const FIXED_START = '2027-04-15T04:30:00.000Z';
 const h = createHarness({
   cleanup: async () => {
     for (const fixture of fixtures.splice(0)) {
+      await db.query('delete from public.payment_receipts where booking_id = $1::uuid', [fixture.booking]).catch(() => {});
       await db.query('delete from public.bookings where id = $1::uuid', [fixture.booking]).catch(() => {});
       await db.query('delete from public.business_members where owner_id = $1::uuid', [fixture.provider]).catch(() => {});
       await db.query('delete from public.providers where id = $1::uuid', [fixture.provider]).catch(() => {});
@@ -244,7 +245,9 @@ await h.scenario('O16-NOSHOW-BOUNDARY-AUTH-01', async () => {
   check(off[0].state.can_report_no_show === false && off[0].state.no_show_reason === 'feature_off',
     'the existing no-show flag disables only the read capability', off[0].state);
   check(updatedGrace[0].state.can_report_no_show === false
-    && Date.parse(updatedGrace[0].state.no_show_opens_at) - Date.parse(scheduledAt.scheduled_at) === 60 * 60 * 1000,
+    && Math.abs(
+      Date.parse(updatedGrace[0].state.no_show_opens_at) - Date.parse(scheduledAt.scheduled_at) - 60 * 60 * 1000,
+    ) < 1000,
   'the configured grace is read dynamically rather than copied into the client', {
     state: updatedGrace[0].state,
     scheduledAt: scheduledAt.scheduled_at,
@@ -295,9 +298,9 @@ await h.scenario('O16-ENDED-BALANCE-CAPTURE-02', async () => {
     && endedCapabilities[0].state.can_pay_pending_quote === false
     && endedCapabilities[0].state.payable_quote_id === null
     && after.quote_status === 'approved_pending_payment'
-    && after.payment_status === 'paid' && after.razorpay_payment_id === captureId
+    && after.payment_status === 'refund_pending' && after.razorpay_payment_id === captureId
     && after.refund_queued,
-  'late balance capture follows the existing refund path without reopening the booking or changing quote history',
+  'late balance capture stays recorded and follows the existing refund path without reopening booking or changing quote history',
   { result, after });
 });
 

@@ -86,6 +86,7 @@ async function createFixture(client) {
 }
 
 async function cleanupFixture(client, fixture, safetyConfig, archetypeFlags) {
+  await client.query('delete from payment_receipts where booking_id = $1::uuid', [fixture.booking]);
   await client.query('delete from bookings where id = $1::uuid', [fixture.booking]);
   await client.query('delete from providers where id = $1::uuid', [fixture.provider]);
   await client.query('delete from category_cities where category_id = $1::uuid', [fixture.category]);
