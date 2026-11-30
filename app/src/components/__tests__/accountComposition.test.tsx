@@ -67,7 +67,7 @@ jest.mock('react', () => {
         mockRuntime.states[index],
         (next: unknown) => {
           mockRuntime.states[index] = typeof next === 'function'
-            ? (next as (previous: unknown) => unknown)(mockRuntime.states[index])
+            ? (next as (mockPrevious: unknown) => unknown)(mockRuntime.states[index])
             : next;
         },
       ];
