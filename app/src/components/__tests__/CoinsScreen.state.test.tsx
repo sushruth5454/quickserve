@@ -71,12 +71,18 @@ jest.mock('../../lib/api', () => ({
 jest.mock('../../lib/coinsConfigApi', () => ({
   getCoinsConfig: (...args: unknown[]) => mockGetCoinsConfig(...args),
 }));
+jest.mock('../../lib/featureFlags', () => ({
+  useAppFeatureFlags: () => ({ isOn: () => false }),
+}));
 jest.mock('../../theme', () => ({
   useTheme: () => ({
     spacing: { section: 1, lg: 2, md: 3, xl: 4, sm: 5, xs: 6 },
     radii: { lg: 8 },
     colors: { primarySoft: 'soft', primaryText: 'primary', border: 'border' },
   }),
+}));
+jest.mock('../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: () => ({ displayName: 'QuickServe' }),
 }));
 
 const ReactRuntime = require('react') as typeof import('react');
