@@ -76,11 +76,11 @@ async function createFixture(client) {
   await client.query('update bookings set approved_quote_id = $1::uuid where id = $2::uuid',
     [quote, booking]);
   const payment = (await one(client, `
-    insert into payments (booking_id, quote_id, purpose, amount, status, razorpay_link_id)
+    insert into payments (booking_id, quote_id, purpose, amount, status)
     values ($1::uuid, $2::uuid, 'balance'::public.payment_purpose, 1000::int,
-            'created'::public.payment_status, $3::text)
+            'created'::public.payment_status)
     returning id
-  `, [booking, quote, link])).id;
+  `, [booking, quote])).id;
   return { customer, provider, category, service, address, booking, quote, payment, link, capture,
     users: [customer, provider] };
 }
@@ -107,34 +107,6 @@ async function cleanupFixture(client, fixture, safetyConfig, archetypeFlags) {
   }
 }
 
-async function waitForRecorderBarrier(observer, pid, blockerPid, operation, fixture, timeoutMs = 10000) {
-  const deadline = Date.now() + timeoutMs;
-  let activity = null;
-  while (Date.now() < deadline) {
-    await observer.query('select pg_stat_clear_snapshot()');
-    activity = (await observer.query(`
-      select wait_event_type, wait_event, query, pg_blocking_pids(pid) blocking_pids
-        from pg_stat_activity where pid = $1::int
-    `, [pid])).rows[0] ?? null;
-    if (
-      activity?.wait_event_type === 'Lock'
-      && activity.blocking_pids.map(Number).includes(Number(blockerPid))
-      && String(activity.query).includes('record_payment_paid')
-    ) {
-      return activity;
-    }
-    if (operation.settled) {
-      throw new Error(`payment recorder completed before the booking lock barrier: ${JSON.stringify({
-        activity, operation: operation.value, fixture,
-      })}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error(`payment recorder did not reach the booking lock barrier: ${JSON.stringify({
-    activity, operation: operation.value, fixture,
-  })}`);
-}
-
 export async function run(context) {
   const safetyConfig = await context.withClient(async (client) => (
     (await client.query("select value from app_config where key = 'home_booking_safety'")).rows[0]?.value ?? null
@@ -151,80 +123,123 @@ export async function run(context) {
     `));
     await context.withTwoClients(async (expiry, webhook) => {
       const expiryPid = Number((await expiry.query('select pg_backend_pid() pid')).rows[0].pid);
-      const webhookPid = Number((await webhook.query('select pg_backend_pid() pid')).rows[0].pid);
-      assert.notEqual(expiryPid, webhookPid,
-        `lock barrier requires independent PostgreSQL backends: ${JSON.stringify({ expiryPid, webhookPid, fixture })}`);
+      const attachPid = Number((await webhook.query('select pg_backend_pid() pid')).rows[0].pid);
+      assert.notEqual(expiryPid, attachPid,
+        `lock barrier requires independent PostgreSQL backends: ${JSON.stringify({ expiryPid, attachPid, fixture })}`);
       await expiry.query(`set statement_timeout = '15000ms'`);
       await webhook.query(`set statement_timeout = '15000ms'`);
       await expiry.query('begin');
       await webhook.query('begin');
       let expiryTransactionOpen = true;
-      let webhookTransactionOpen = true;
-      let operation = { settled: false, value: null };
-      let operationPromise;
+      let attachTransactionOpen = true;
       try {
         await expiry.query('select id from bookings where id = $1::uuid for update', [fixture.booking]);
         await webhook.query('select id from payments where id = $1::uuid for update', [fixture.payment]);
-        operationPromise = webhook.query(
-          'select public.record_payment_paid($1::text, $2::text, $3::int) as result',
-          [fixture.link, fixture.capture, 1000],
-        ).then(
-          (result) => {
-            Object.assign(operation, { settled: true, value: { rows: result.rows } });
-            return operation;
-          },
-          (error) => {
-            Object.assign(operation, {
-              settled: true,
-              value: { code: error?.code ?? null, message: error?.message ?? String(error) },
-            });
-            return operation;
-          },
-        );
-        const barrier = await waitForRecorderBarrier(expiry, webhookPid, expiryPid, operation, fixture);
+        const attached = (await webhook.query(`
+          update payments
+             set razorpay_link_id = $1::text, short_url = $2::text
+           where id = $3::uuid and status = 'created'
+           returning id
+        `, [fixture.link, 'https://checkout.example.test/o16', fixture.payment])).rows;
+        assert.equal(attached.length, 1,
+          `the edge attach succeeds while holding the payment-row lock: ${JSON.stringify({ attached, fixture })}`);
+        const startedAt = Date.now();
         const expiredCount = (await expiry.query('select public.expire_stalled_bookings() as count')).rows[0].count;
-        const closed = (await expiry.query(`
-          select status::text as status from bookings where id = $1::uuid
-        `, [fixture.booking])).rows[0];
-        assert.equal(expiredCount, 1,
-          `expiry should close only its locked stale booking: ${JSON.stringify({ expiredCount, barrier, fixture })}`);
-        assert.equal(closed.status, 'closed_no_work',
-          `expiry should close the stale booking while payment row is held: ${JSON.stringify({ closed, barrier, fixture })}`);
-        await expiry.query('commit');
-        expiryTransactionOpen = false;
-        const recorder = await operationPromise;
-        await webhook.query('commit');
-        webhookTransactionOpen = false;
-        const outcome = recorder.value.rows?.[0]?.result ?? null;
-        const finalState = await one(expiry, `
+        const deferredState = await one(expiry, `
           select b.status::text as booking_status, q.status::text as quote_status,
-                 p.status::text as payment_status, p.razorpay_payment_id,
-                 exists (select 1 from refunds r where r.payment_id = p.id) as refund_queued
+                 p.status::text as payment_status, p.cancel_link_pending,
+                 p.razorpay_link_id, p.short_url, b.updated_at,
+                 b.updated_at < now() - interval '24 hours' as expiry_retryable
             from bookings b
             join quotes q on q.id = $2::uuid
             join payments p on p.id = $3::uuid
            where b.id = $1::uuid
         `, [fixture.booking, fixture.quote, fixture.payment]);
-        const details = JSON.stringify({ expiryPid, webhookPid, barrier, expiredCount, recorder: recorder.value, outcome, finalState });
-        assert.deepEqual(recorder.value.code, undefined,
-          `late payment recorder should finish without deadlock/error: ${details}`);
-        assert.equal(outcome?.refund, true,
-          `late balance capture should enter the refund path: ${details}`);
-        assert.equal(finalState.booking_status, 'closed_no_work',
-          `late capture must not reopen an ended booking: ${details}`);
-        assert.equal(finalState.quote_status, 'superseded',
-          `expiry must supersede the exact stale quote: ${details}`);
-        assert.equal(finalState.payment_status, 'refund_pending',
-          `captured payment must remain recorded and queued for refund: ${details}`);
-        assert.equal(finalState.razorpay_payment_id, fixture.capture,
-          `captured payment identity must be preserved: ${details}`);
-        assert.equal(finalState.refund_queued, true,
-          `captured value must be queued for refund: ${details}`);
+        const elapsedMs = Date.now() - startedAt;
+        const deferredDetails = JSON.stringify({ expiryPid, attachPid, attached, expiredCount, elapsedMs, deferredState });
+        assert.equal(expiredCount, 0,
+          `contended expiry must defer this booking instead of closing it with a live link: ${deferredDetails}`);
+        assert.ok(elapsedMs < 5000,
+          `payment-row NOWAIT contention must not block expiry: ${deferredDetails}`);
+        assert.equal(deferredState.booking_status, 'awaiting_payment',
+          `contended expiry leaves the booking active for safe payment resolution: ${deferredDetails}`);
+        assert.equal(deferredState.quote_status, 'approved_pending_payment',
+          `contended expiry leaves the active quote untouched: ${deferredDetails}`);
+        assert.equal(deferredState.payment_status, 'created',
+          `the attachment remains active only while its booking remains open: ${deferredDetails}`);
+        assert.equal(deferredState.cancel_link_pending, false,
+          `no cancellation is claimed until the payment row can be locked: ${deferredDetails}`);
+        assert.equal(deferredState.razorpay_link_id, fixture.link,
+          `the committed attachment belongs to the still-active booking: ${deferredDetails}`);
+        assert.equal(deferredState.short_url, 'https://checkout.example.test/o16',
+          `the attachment is returned only while the booking remains active: ${deferredDetails}`);
+        assert.equal(deferredState.expiry_retryable, true,
+          `the stale booking remains durably eligible for the next expiry pass: ${deferredDetails}`);
+        await expiry.query('commit');
+        expiryTransactionOpen = false;
+        await webhook.query('commit');
+        attachTransactionOpen = false;
       } finally {
         if (expiryTransactionOpen) await expiry.query('rollback').catch(() => undefined);
-        if (webhookTransactionOpen) await webhook.query('rollback').catch(() => undefined);
+        if (attachTransactionOpen) await webhook.query('rollback').catch(() => undefined);
       }
     });
+    const final = await context.withClient(async (client) => {
+      const expiredCount = (await client.query('select public.expire_stalled_bookings() as count')).rows[0].count;
+      const cancellationClaims = (await client.query(
+        'select * from public.claim_link_cancellations($1::uuid, $2::int)',
+        [fixture.booking, 10],
+      )).rows;
+      let prepareError = null;
+      try {
+        await client.query(
+          'select * from public.prepare_payment($1::uuid, $2::uuid)',
+          [fixture.booking, fixture.customer],
+        );
+      } catch (error) {
+        prepareError = error?.message ?? String(error);
+      }
+      const lateCapture = (await client.query(
+        'select public.record_payment_paid($1::text, $2::text, $3::int) as result',
+        [fixture.link, fixture.capture, 1000],
+      )).rows[0].result;
+      const finalState = await one(client, `
+        select b.status::text as booking_status, q.status::text as quote_status,
+               p.status::text as payment_status, p.cancel_link_pending,
+               p.razorpay_link_id, p.razorpay_payment_id,
+               exists (select 1 from refunds r where r.payment_id = $4::uuid) as capture_refund_queued
+          from bookings b
+          join quotes q on q.id = $2::uuid
+          join payments p on p.id = $3::uuid
+         where b.id = $1::uuid
+      `, [fixture.booking, fixture.quote, fixture.payment, lateCapture.capture_payment_id]);
+      return { expiredCount, cancellationClaims, prepareError, lateCapture, finalState };
+    });
+    const details = JSON.stringify(final);
+    assert.equal(final.expiredCount, 1,
+      `the unchanged stale-booking predicate retries and expires after lock release: ${details}`);
+    assert.equal(final.finalState.booking_status, 'closed_no_work',
+      `the retry closes the exact expired booking after successful retirement: ${details}`);
+    assert.equal(final.finalState.quote_status, 'superseded',
+      `the retry supersedes the exact stale quote: ${details}`);
+    assert.equal(final.finalState.payment_status, 'failed',
+      `the stale payment link is retired before closure: ${details}`);
+    assert.equal(final.finalState.cancel_link_pending, true,
+      `the retired link leaves a durable cancellation claim: ${details}`);
+    assert.equal(final.cancellationClaims.length, 1
+      && final.cancellationClaims[0].payment_id === fixture.payment
+      && final.cancellationClaims[0].razorpay_link_id === fixture.link,
+    `the existing cancellation worker can claim the stale external link: ${details}`);
+    assert.match(final.prepareError ?? '', /nothing to pay in this state/i,
+      `the prepare/read path rejects closed booking payment attempts: ${details}`);
+    assert.equal(final.lateCapture.refund, true,
+      `late capture is still recorded and refunded after closure: ${details}`);
+    assert.equal(final.lateCapture.duplicate_capture, true,
+      `late capture uses the established duplicate/refund branch: ${details}`);
+    assert.equal(final.finalState.booking_status, 'closed_no_work',
+      `late capture cannot reopen the booking: ${details}`);
+    assert.equal(final.finalState.capture_refund_queued, true,
+      `late capture value remains queued for refund: ${details}`);
   } finally {
     await context.withClient((client) => cleanupFixture(client, fixture, safetyConfig, archetypeFlags));
   }

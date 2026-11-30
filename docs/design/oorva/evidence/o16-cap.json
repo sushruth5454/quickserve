@@ -35,7 +35,7 @@
   "implementation": {
     "capabilityRead": "Adds one SECURITY DEFINER, read-only get_service_booking_ui_state(uuid) projection. It authorizes the customer, actual provider, current business staff/manager, or admin; action booleans/reasons are family/state/role aware. No OTP, payout, document, gateway, or admin configuration payload is returned.",
     "noShow": "Uses home_no_show_reporting, home_booking_safety.no_show_grace_minutes, actual customer/provider identity, supported home archetypes, accepted/en_route state, and strict server now() > scheduled_at + configured grace. Managers and staff receive false capability.",
-    "endedPaymentSafety": "The generic balance-recorder accepts only awaiting_payment/in_progress bookings; the existing capture/refund and idempotency paths remain. Stalled expiry cleans quote/payment rows only for the exact booking it is currently expiring, using payment-row NOWAIT and preserving the existing late-capture refund path.",
+    "endedPaymentSafety": "The generic balance-recorder accepts only awaiting_payment/in_progress bookings; the existing capture/refund and idempotency paths remain. Stalled expiry NOWAIT-locks all exact-booking balance attempts before cleanup. On any lock conflict it leaves the booking and quote active and the stale updated_at predicate intact for a later retry; after locks clear, it retires links and queues cancellation before closure. Late captures on ended state still follow the existing refund path.",
     "historicalData": "No migration-time DML, backfill, sweep, normalization, bulk repair, or live-money operation. Already-ended records are not scanned or repaired.",
     "flags": "No new capability flag. Existing cancellation, payment, refund, settlement, expiry, and in-flight resolution remain ungated."
   },
@@ -59,14 +59,5 @@
     "app/src/features/serviceScreens/ProposalDeliveryDetailScreen.tsx",
     "docs/design/oorva/evidence/o16-cap.json"
   ],
-  "checkpoint": {
-    "state": "worker-files-only",
-    "sharedRegistration": "coordinator-owned; not edited",
-    "migrationParserAndPGliteSelector": "coordinator-owned; not edited",
-    "privatePostgreSQLTest": "real-PG two-connection lock-barrier test; not PGlite",
-    "authReview": "pending coordinator registration",
-    "moneyReview": "pending coordinator registration",
-    "validation": "not run; pause at the required worker-files-only checkpoint",
-    "lanePushAndCI": "not started"
-  }
+  "verificationNote": "Exact validation and review outcomes are recorded in the canonical session SQL ledger. This evidence artifact makes no test-pass assertion."
 }

@@ -528,6 +528,7 @@ declare
   v_expired int := 0;
   v_timeout_hours int := (public._home_booking_safety_config() ->> 'stalled_timeout_hours')::int;
   v_paid_visit_fee int;
+  v_payment_lock_conflict boolean;
   p record;
   b public.bookings;
 begin
@@ -540,6 +541,37 @@ begin
      order by updated_at, id
      for update skip locked
   loop
+    v_payment_lock_conflict := false;
+    for p in
+      select pay.id
+        from public.payments pay
+        join public.quotes q on q.id = pay.quote_id
+       where pay.booking_id = b.id
+         and pay.status = 'created'
+         and pay.purpose::text = 'balance'
+         and q.status in ('sent', 'approved_pending_payment')
+       order by pay.id
+    loop
+      begin
+        perform 1 from public.payments pay where pay.id = p.id for update nowait;
+      exception when lock_not_available then
+        v_payment_lock_conflict := true;
+        exit;
+      end;
+    end loop;
+    -- Leave this stale booking active; the unchanged timeout predicate retries it after the attachment releases its lock.
+    if v_payment_lock_conflict then
+      continue;
+    end if;
+    update public.payments pay
+       set status = 'failed', cancel_link_pending = true
+      from public.quotes q
+     where pay.booking_id = b.id
+       and pay.quote_id = q.id
+       and pay.status = 'created'
+       and pay.purpose::text = 'balance'
+       and q.status in ('sent', 'approved_pending_payment');
+
     select coalesce(sum(greatest(pay.amount - coalesce(r.amount, 0), 0)), 0)::int
       into v_paid_visit_fee
       from public.payments pay
@@ -558,25 +590,6 @@ begin
         b.id, b.visit_fee, b.visit_fee, now() + interval '24 hours'
       );
     end if;
-    for p in
-      select pay.id
-        from public.payments pay
-        join public.quotes q on q.id = pay.quote_id
-       where pay.booking_id = b.id
-         and pay.status = 'created'
-         and pay.purpose::text = 'balance'
-         and q.status in ('sent', 'approved_pending_payment')
-       order by pay.id
-    loop
-      begin
-        perform 1 from public.payments pay where pay.id = p.id for update nowait;
-        update public.payments
-           set status = 'failed', cancel_link_pending = true
-         where id = p.id and status = 'created';
-      exception when lock_not_available then
-        null;
-      end;
-    end loop;
     update public.quotes
        set status = 'superseded'
      where booking_id = b.id
