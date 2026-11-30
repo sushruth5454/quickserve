@@ -28,6 +28,9 @@ jest.mock('../../lib/config', () => ({
   supportContact: { email: 'help@example.test', phone: '+15550123456', whatsapp: '15550123456' },
 }));
 jest.mock('../../lib/auth', () => ({ useAuth: jest.fn() }));
+jest.mock('../../lib/featureFlags', () => ({
+  useAppFeatureFlags: () => ({ isOn: () => false }),
+}));
 jest.mock('../../branding/useBrandIdentity', () => ({
   useBrandIdentity: () => ({ displayName: 'QuickServe' }),
 }));

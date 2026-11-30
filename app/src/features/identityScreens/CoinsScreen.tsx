@@ -128,7 +128,7 @@ function useCoinsController() {
 export default function CoinsScreen() {
   const t = useTheme();
   const flags = useAppFeatureFlags();
-  const identity = useBrandIdentity('receiptChrome');
+  useBrandIdentity('receiptChrome');
   const compositionEnabled = flags.isOn('oorva_brand') && flags.isOn('oorva_account_ux');
   const { wallet, notice, load, dismissConversionNotice } = useCoinsController();
   const hasWallet = wallet.balance !== null && wallet.history !== null && wallet.config !== null;
@@ -252,7 +252,7 @@ export default function CoinsScreen() {
             </Card>
           </View>
           <Text variant="caption" color="muted" align="center">
-            Seva Coins are not cash, are non-transferable, and can only be used inside {identity.displayName}.
+            Seva Coins are not cash, are non-transferable, and can only be used inside QuickServe.
           </Text>
         </>
       ) : null}
