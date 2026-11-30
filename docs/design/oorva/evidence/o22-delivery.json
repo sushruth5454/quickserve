@@ -1,0 +1,147 @@
+{
+  "stageId": "O22-DELIVERY",
+  "sourceTaskIds": [
+    "SV-T01",
+    "SV-T24"
+  ],
+  "sourceFindingIds": [
+    "SV-F01",
+    "SV-F21"
+  ],
+  "frozenPlan": {
+    "requestedSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+    "resolvedSha": "b40e3ac3da80dc7dba677457413180bca6070222"
+  },
+  "sourceEvidence": [
+    {
+      "path": "docs/audit/18-WS3-Services-Creators-Recurring.md",
+      "anchors": [
+        "sv-t01",
+        "sv-t24"
+      ],
+      "assertions": [
+        "SV-F01: revisions metadata alone was counted as delivery and could strand an on_completion obligation.",
+        "SV-F21: generic confirm/OTP completion could bypass submitted-delivery acceptance."
+      ]
+    },
+    {
+      "path": "docs/design/oorva/audit/services.json",
+      "rows": [
+        "SV-F01",
+        "SV-F21",
+        "SV-T01",
+        "SV-T24"
+      ]
+    },
+    {
+      "path": "supabase/migrations/0081_c2_creator_delivery.sql",
+      "source": "latest accept_proposal definition at migration 0081; acceptance now delegates delivery presence to _proposal_has_delivery"
+    },
+    {
+      "path": "supabase/migrations/0023_proposal_milestone_booking.sql",
+      "source": "existing accept_delivery, confirm_completion, complete_booking, and process_proposal_milestones behavior"
+    },
+    {
+      "path": "supabase/migrations/0082_c1_creator_delivery_safety.sql",
+      "source": "existing request_completion, _finalize_completion, auto_confirm_completions, and submit_delivery behavior"
+    }
+  ],
+  "ownedFiles": [
+    "app/src/features/proposals/model.ts",
+    "app/src/features/proposals/model.test.ts",
+    "app/src/features/serviceScreens/ProposalComposeDetailScreen.tsx",
+    "supabase/migrations/0144_o22_delivery_oorva.sql",
+    "supabase/tests/oorva_o22_delivery.test.mjs",
+    "docs/design/oorva/evidence/o22-delivery.json"
+  ],
+  "implementation": {
+    "deliveryPresence": {
+      "applicationModel": "hasProposalDelivery returns true only when at least one non-empty trimmed deliverable type is not revisions.",
+      "sqlPredicate": "public._proposal_has_delivery(jsonb) is immutable and private to function owners; non-array JSON yields false, and only object entries with a non-empty type after the exact ECMAScript String.trim whitespace/line-terminator set are considered; a normalized type equal to revisions is metadata, not delivery.",
+      "acceptance": "accept_proposal uses the predicate for delivery_status and retains the original deliverables and financial snapshots, fee preview guard, schedule, and fee calculation."
+    },
+    "legacyCorrection": {
+      "revisionOnlySelector": "archetype='proposal' AND a revisions object whose type is normalized with the same ECMAScript trim set to 'revisions' exists in delivery_snapshot AND NOT public._proposal_has_delivery(delivery_snapshot). All three correction branches use that same normalized comparison.",
+      "activePending": "status IN ('pending_payment','confirmed','accepted','en_route','in_progress'), delivery_status='pending', no submission/acceptance timestamp, no links, and completed_at IS NULL; only delivery_status changes to not_applicable.",
+      "deliveryPending": "status='delivery_pending', delivery_status='pending', no submission/acceptance timestamp, no links, and completed_at IS NULL; status becomes in_progress and delivery_status becomes not_applicable with an explicit booking event.",
+      "submittedCompletion": "status='completion_requested', delivery_status='submitted', submitted timestamp and links present, not accepted/completed, revisions-only snapshot, and existing upcoming on_completion rows; only those rows change to due, preserving existing due_at/reminded_at or filling NULL values with the migration timestamp, with one milestone_due notification per changed row.",
+      "neverWrites": [
+        "delivery_snapshot",
+        "delivery_links",
+        "pricing_snapshot",
+        "payment_template_snapshot",
+        "total_amount",
+        "platform_fee",
+        "payment_schedule.amount",
+        "proposal_schedule"
+      ],
+      "idempotency": "The first two selectors no longer match after delivery_status/status correction; submitted obligations no longer match after their status changes from upcoming to due. Unique correction notification keys prevent duplicate queued notices.",
+      "rowCountNotice": "O22-DELIVERY correction run_at=% active_pending=% delivery_pending=% submitted_completion=% obligations_due=% notification_calls=% correction_events=%"
+    },
+    "genericCompletion": {
+      "proposal": "confirm_completion and complete_booking require delivery_status='not_applicable'; confirm_completion retains the all-paid check and complete_booking retains the all-paid check after OTP validation.",
+      "timeBased": "Both generic completion entry points reject time_based; confirm_session_completion remains untouched.",
+      "unchanged": [
+        "accept_delivery still sets delivery_status='accepted' and delivery_accepted_at before _finalize_completion.",
+        "_finalize_completion remains unchanged, including configured proposal dispute/release windows.",
+        "auto_confirm_completions and admin/system finalization paths remain unchanged."
+      ]
+    }
+  },
+  "rollback": {
+    "markerPrefix": "O22-DELIVERY legacy correction",
+    "timestampSource": "Use run_at from the O22-DELIVERY correction RAISE NOTICE. Marker event at uses that transaction timestamp; changed schedule due_at/reminded_at preserve their previous non-NULL values and use run_at only where the previous value was NULL.",
+    "safeOnlyIf": [
+      "Preview and count all marker rows first; require those counts to match the migration notice before updating.",
+      "No later non-O22 booking_events row has an id greater than the highest correction-marker id for that booking; group multiple submitted-completion markers for one booking together.",
+      "The booking remains in the exact corrected state, delivery_snapshot/delivery_links are unchanged, and completed_at remains NULL for active rows.",
+      "Submitted-completion obligations remain due with due_at/reminded_at equal to their recorded prior values or marker event at when the prior value was NULL; payment_id and paid_at are NULL, and no payment references their schedule id.",
+      "Each matching o22-delivery:<booking-id>:<schedule-id> notification is still pending; abort rather than delete if any is sending, sent, missing, or otherwise changed."
+    ],
+    "activePending": "Select only notes exactly equal to 'O22-DELIVERY legacy correction [active-pending]'; require the booking status still equals the marker's to_status, delivery_status='not_applicable', no later booking event, and a revisions-only snapshot. Restore only delivery_status='pending', then delete only that marker event.",
+    "deliveryPending": "Select only notes exactly equal to 'O22-DELIVERY legacy correction [delivery-pending]'; require current status='in_progress', delivery_status='not_applicable', no submission/acceptance/link, no later booking event, and a revisions-only snapshot. Restore status='delivery_pending' and delivery_status='pending', then delete only that marker event.",
+    "submittedCompletion": "Select only marker notes beginning 'O22-DELIVERY legacy correction [submitted-completion]' at the migration run_at; each note records one schedule id and its prior due_at/reminded_at. Restore only that on_completion row when its status is due and its current due_at/reminded_at equal the prior values or run_at for previously NULL values, with payment_id/paid_at NULL and no linked payment. Set status='upcoming' and restore the recorded timestamps. Delete only the matching still-pending unique correction notification, then delete only that marker event; group all markers for a booking in one transaction. Do not modify the booking's submitted links or review state.",
+    "ordering": "Perform preview, row-count guards, and rollback in one transaction after verifying every precondition. Abort the transaction on any count or state mismatch. Do not run against live or production records."
+  },
+  "validation": {
+    "codespace": "NOT RUN; owner reported HTTP 402 quota. No Codespace PASS is claimed.",
+    "windowsAppOrSqlTests": "NOT RUN per task instructions.",
+    "targetedCommandsAfterCoordinatorRegistration": [
+      "node parse.cjs ../migrations/0144_o22_delivery_oorva.sql",
+      "node run-all.mjs oorva_o22_delivery"
+    ],
+    "sharedRegistrationOwner": "Coordinator; add the migration parser command and SQL test command to coordinator-owned supabase/tests/package.json entries only after the files exist.",
+    "moneyReview": "REQUIRED before integration; verify exact selectors, logged row counts, idempotency, rollback preconditions, and absence of snapshot/amount writes."
+  },
+  "moneyReviewCorrection": {
+    "reviewedBaseHead": "358551f013171df5babf93ddea8cf6b53964f1e1",
+    "finding": "The application uses JavaScript String.trim(), which strips tabs and Unicode whitespace, while PostgreSQL btrim(text) defaults to ordinary spaces only.",
+    "change": "The immutable SQL predicate and all three legacy selectors now use the ECMAScript String.trim whitespace and line-terminator code points; comparisons remain exact after trimming and do not case-fold or broaden to other types.",
+    "regression": "SV-PROPOSAL-LEGACY-03 retains ordinary-space-padded revisions and adds tab-padded revisions for active-pending, delivery-pending, and submitted-completion branches.",
+    "status": "FIXED_PENDING_RE_REVIEW"
+  },
+  "tests": {
+    "model": {
+      "path": "app/src/features/proposals/model.test.ts",
+      "case": "deliveryPresenceExcludesRevisionMetadata",
+      "additionalCases": [
+        "empty type",
+        "ordinary-space-padded revisions",
+        "tab-padded revisions"
+      ]
+    },
+    "sql": {
+      "path": "supabase/tests/oorva_o22_delivery.test.mjs",
+      "selector": "oorva_o22_delivery",
+      "cases": [
+        "SV-PROPOSAL-NODELIVERY-01",
+        "SV-PROPOSAL-DELIVERY-02",
+        "SV-PROPOSAL-LEGACY-03",
+        "SV-DELIVERY-BYPASS-01",
+        "SV-DELIVERY-BYPASS-02",
+        "SV-DELIVERY-BYPASS-03"
+      ],
+      "newCoverage": "Ordinary-space and tab-padded revisions are selected by each of the three bounded legacy-correction branches; the submitted cases assert the existing obligation and notification while preserving snapshot and money fields."
+    }
+  }
+}
