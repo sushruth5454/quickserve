@@ -1,0 +1,266 @@
+{
+  "stageId": "O23-ID12",
+  "workPackage": "O23",
+  "sourceTaskId": "ID-T12",
+  "findingIds": [
+    "ID-F11",
+    "ID-F12"
+  ],
+  "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "approvedBaseHead": "204adfaf43d687313f312d055a5a1d8963ecc71f",
+  "baseSelection": {
+    "selectedBaseHead": "204adfaf43d687313f312d055a5a1d8963ecc71f",
+    "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+    "planningCommitContained": true,
+    "o00Head": "ec6cc74983c3441d115e2f0d548e2dc7e13f0259",
+    "o00Contained": true,
+    "o23Id07Head": "30d1b9b9e97e6e5464067380c93e88a024b11ebc",
+    "o23Id07Contained": true,
+    "o23Id07LaneCiRunId": 46031256703,
+    "o23Id07LaneCiResult": "success",
+    "o26Id05Head": "9a598cdd27cb9f4a6e53a6c4713e204711fb7853",
+    "o26Id05Contained": true,
+    "selectionAuthority": "Final owner decision supplied with this rebase follow-up."
+  },
+  "implementation": {
+    "routeHost": "app/src/features/identityScreens/CoinsScreen.tsx",
+    "route": "app/app/coins.tsx",
+    "controller": "useCoinsController",
+    "accountEntry": "History remains reachable with both rewards capabilities OFF; failed refreshes retain prior coin values and config with an error.",
+    "walletReads": "Balance, history, and config use explicit required-read states. Initial failure does not display a zero balance or empty history; failed refresh keeps prior data and offers retry.",
+    "noticeStorage": "Denomination notice storage is an independent optional state; its read/write errors do not replace successful wallet data.",
+    "emptyHistory": "The empty state only mentions eligible completed bookings when earning is explicitly enabled; paused earning does not promise new rewards.",
+    "ledgerPresentation": "Retains all six existing ledger kinds, signed paise values, dates, expiry, reasons, denomination conversion, and Seva Coins non-cash/non-transferable wording.",
+    "moneyBehavior": "No calculation, API, authorization, RLS, refund/clawback, feature-flag, SQL function/object, or migration changes."
+  },
+  "tests": {
+    "newCases": [
+      "ID-COIN-LOAD-ERROR",
+      "ID-COIN-NOTICE-OPTIONAL",
+      "ID-COIN-BOTH-OFF",
+      "ID-COIN-PAUSED-EMPTY",
+      "ID-COIN-DELTA-PRESERVE"
+    ],
+    "existingCalculationTests": "app/src/lib/__tests__/coins.test.ts retained unchanged.",
+    "codespace": {
+      "status": "PASS",
+      "helperSource": "origin/main:scripts/cs-test.ps1",
+      "currentMainHelperBlob": "f5863fca54febcbf896fadc0b8870b9e24429ec2",
+      "codespace": "qs-tests-g67pgv4xqj639gx5",
+      "runs": [
+        {
+          "suite": "app",
+          "selector": "src.components.__tests__.CoinsScreen[.]state[.]test[.]tsx$",
+          "snapshotCommitPrefix": "d976c77b",
+          "selectedFile": "app/src/components/__tests__/CoinsScreen.state.test.tsx",
+          "selectedCases": [
+            "ID-COIN-LOAD-ERROR does not render a failed first read as zero or empty history",
+            "ID-COIN-LOAD-ERROR keeps prior balance and rows visible with a refresh error",
+            "ID-COIN-NOTICE-OPTIONAL keeps wallet and history when notice reads and writes fail",
+            "ID-COIN-BOTH-OFF keeps positive and negative history readable",
+            "ID-COIN-PAUSED-EMPTY treats zero and empty as loaded without encouraging earning",
+            "ID-COIN-DELTA-PRESERVE retains all ledger kinds, signs, dates, reasons and non-cash copy",
+            "shows eligible completed-booking copy for an enabled earning policy and a loaded-empty wallet"
+          ],
+          "typescript": "PASS",
+          "csTestResult": "PASS"
+        },
+        {
+          "suite": "jest",
+          "selector": "src.lib.__tests__.coins[.]test[.]ts$",
+          "snapshotCommitPrefix": "ff112643",
+          "selectedFile": "app/src/lib/__tests__/coins.test.ts",
+          "selectedCases": [
+            "uses the owner-approved 1% policy and rounds to 10-paise coins",
+            "caps and rounds redemption by configured denomination, service value, platform revenue and balance",
+            "uses server eligibility and preserves legacy applied coins in previews",
+            "applies the configured per-booking cap, first-booking bonus, monthly cap and budget"
+          ],
+          "csTestResult": "PASS"
+        }
+      ],
+      "zeroSelectedTests": false
+    },
+    "localWindowsTests": "Not run, per stage instructions.",
+    "diffCheck": "PASS",
+    "moneyReview": {
+      "status": "PASS",
+      "reviewer": "Direct focused review by the continuation agent.",
+      "checks": [
+        "Balance, history and config errors propagate to the wallet state; failed initial reads do not render a zero balance or empty history.",
+        "Failed refresh retains the last wallet values and reports an error; notice-storage read/write failures are isolated from wallet data.",
+        "Both capability flags OFF preserve the history entry and existing ledger rows without promising new rewards.",
+        "All six ledger kinds, signed paise values, dates, expiry, reasons and non-cash/non-transferable wording remain present."
+      ],
+      "scope": "Presentation and stale-read handling only; coin calculation helpers/tests, API/RPC, authorization, RLS, ledger rules, refund/clawback, flags, and migrations unchanged."
+    }
+  },
+  "backendScope": {
+    "sqlFunctions": [],
+    "sqlObjects": [],
+    "migrationClaims": []
+  },
+  "visualEvidence": {
+    "status": "NOT VERIFIED",
+    "manifestSpec": "docs/18-Oorva-Transformation-Implementation-Plan.md §5.2",
+    "stageId": "O23-ID12",
+    "sourceTaskIds": [
+      "ID-T12"
+    ],
+    "stageFindingIds": [
+      "ID-F11",
+      "ID-F12"
+    ],
+    "captureWorkflow": {
+      "workflow": ".github/workflows/e2e-local.yml",
+      "runId": 46147978173,
+      "headSha": "69cf867eb611e6f17d7c42939ba7743423307cc0",
+      "conclusion": "success",
+      "artifactId": 15264294624,
+      "artifactName": "e2e-local-screenshots",
+      "backend": "Throwaway local Supabase with this branch's migration chain and synthetic demo seeds; no hosted project."
+    },
+    "captures": [
+      {
+        "captureId": "46147978173-pass-a-s42-wallet",
+        "screenId": "S42",
+        "routeTemplate": "/coins",
+        "sourcePath": "app\\app\\coins.tsx",
+        "subview": "Loaded wallet, empty ledger, denomination notice visible",
+        "scenarioId": "E2E-CUSTOMER-COINS-EMPTY",
+        "actualBackendState": "The private E2E coins-wallet step reached /coins and waited for History. The screenshot shows ₹0, 0 coins, No coin activity yet, earning at 1%, redemption up to 10%, six-month validity, and the denomination notice. The raw RPC response and ledger rows were not archived.",
+        "entityKind": "Customer profile, coin wallet and own coin ledger",
+        "entityPrimaryKey": "f0000000-5eed-5eed-8000-000000000000",
+        "actorPermissionContext": "Authenticated synthetic QuickServe Founder customer; own-wallet route, not an admin or delegated-member read.",
+        "commitSha": "69cf867eb611e6f17d7c42939ba7743423307cc0",
+        "backendMigrationBaseline": "Full branch migration chain plus seed.sql, seed-full.sql, seed-all-services.sql and seed-e2e-settings.sql in the private e2e-local stack; exact migration tip was not recorded in the screenshot artifact.",
+        "fixtureNamespace": "e2e-local run 46147978173, attempt 1; synthetic Founder fixture",
+        "flagSnapshot": "Pass A had Oorva redesign switches OFF. The screen displayed earning/redemption as active; the raw coin-config booleans were not retained.",
+        "brandingGeneration": "NOT CAPTURED",
+        "theme": "Light, observed in the screenshot",
+        "viewport": {
+          "pngPixels": {
+            "width": 1179,
+            "height": 1977
+          },
+          "cssLogicalPixels": "NOT CAPTURED; the smoke workflow did not record page.viewportSize() for this screen."
+        },
+        "fontScale": "NOT CAPTURED; no explicit text-scale or zoom setting was applied.",
+        "platform": "Web Chromium; e2e/web-smoke.mjs uses Playwright iPhone 15 device emulation.",
+        "captureTime": "Bounded by workflow logs: coins-wallet step began 2026-11-28T13:13:00.502Z and the next step began 2026-11-28T13:13:04.413Z; exact screenshot time was not logged.",
+        "beforeOrAfter": "after",
+        "imageFilename": "pass-a\\78-coins-wallet.png",
+        "imageSha256": "a61fc6b46ffed692c7fa1ad7f9014d90d57d15edeca6188860e757fe239329ea",
+        "placementIds": [
+          "PA-S42-01-balance-value-disclaimer",
+          "PA-S42-02-policy-eligibility",
+          "PA-S42-03-loading-error-empty-states",
+          "PA-S42-04-ledger-row-hierarchy",
+          "PA-S42-05-denomination-notice-and-refresh"
+        ],
+        "sourceFindingIds": [
+          "ID-F11",
+          "ID-F12",
+          "ID-F14"
+        ],
+        "assertionResult": "PASS for the existing smoke assertions: route /coins, Seva Coins heading and History were visible; the E2E pass-A report had zero failures and coins-wallet was not skipped.",
+        "visualReviewerResult": "Partial visual inspection: the captured default state visibly renders the zero balance, loaded-empty history and policy text. This does not verify narrow viewport or enlarged-text behavior.",
+        "blocker": ""
+      }
+    ],
+    "duplicatePassB": {
+      "captureId": "46147978173-pass-b-s42-wallet",
+      "imageFilename": "pass-b\\127-coins-wallet.png",
+      "imageSha256": "a61fc6b46ffed692c7fa1ad7f9014d90d57d15edeca6188860e757fe239329ea",
+      "pngPixels": {
+        "width": 1179,
+        "height": 1977
+      },
+      "flagSnapshot": "Pass B had Oorva redesign switches ON.",
+      "result": "E2E pass-B report succeeded; image bytes match the pass-A wallet screenshot exactly. It is not a distinct visual state."
+    },
+    "scrolledCapture": {
+      "captureId": "46147978173-pass-a-s42-wallet-scrolled",
+      "screenId": "S42",
+      "routeTemplate": "/coins",
+      "sourcePath": "app\\app\\coins.tsx",
+      "subview": "Scrolled wallet showing empty history and the non-cash qualifier",
+      "scenarioId": "E2E-CUSTOMER-COINS-EMPTY-SCROLLED",
+      "actualBackendState": "Same loaded-empty synthetic customer wallet as the preceding coins-wallet capture; the screenshot visibly includes History and the Seva Coins non-cash/non-transferable qualifier.",
+      "entityKind": "Customer profile, coin wallet and own coin ledger",
+      "entityPrimaryKey": "f0000000-5eed-5eed-8000-000000000000",
+      "actorPermissionContext": "Authenticated synthetic QuickServe Founder customer; own-wallet route, not an admin or delegated-member read.",
+      "commitSha": "69cf867eb611e6f17d7c42939ba7743423307cc0",
+      "backendMigrationBaseline": "Same private e2e-local migration chain and synthetic demo seeds as the preceding capture.",
+      "fixtureNamespace": "e2e-local run 46147978173, attempt 1; synthetic Founder fixture",
+      "flagSnapshot": "Pass A had Oorva redesign switches OFF; raw coin-config booleans were not retained.",
+      "brandingGeneration": "NOT CAPTURED",
+      "theme": "Light, observed in the screenshot",
+      "viewport": {
+        "pngPixels": {
+          "width": 1179,
+          "height": 1977
+        },
+        "cssLogicalPixels": "NOT CAPTURED; the smoke workflow did not record page.viewportSize() for this screen."
+      },
+      "fontScale": "NOT CAPTURED; no explicit text-scale or zoom setting was applied.",
+      "platform": "Web Chromium; e2e/web-smoke.mjs uses Playwright iPhone 15 device emulation.",
+      "captureTime": "Bounded by the coins-wallet step and the following info-safety step; exact screenshot time was not logged.",
+      "beforeOrAfter": "after",
+      "imageFilename": "pass-a\\79-me-customer-scrolled.png",
+      "imageSha256": "2cad0c422afe1075cb335788b181085cb0f6000eb6b82c731c1c6081356386c5",
+      "placementIds": [
+        "PA-S42-01-balance-value-disclaimer",
+        "PA-S42-02-policy-eligibility",
+        "PA-S42-03-loading-error-empty-states",
+        "PA-S42-04-ledger-row-hierarchy",
+        "PA-S42-05-denomination-notice-and-refresh"
+      ],
+      "sourceFindingIds": [
+        "ID-F11",
+        "ID-F12",
+        "ID-F14"
+      ],
+      "assertionResult": "The workflow invokes snapScrolled after the successful coins-wallet step and before navigating to info-safety; this screenshot is therefore the /coins route, despite its inherited me-customer-scrolled filename.",
+      "visualReviewerResult": "Partial visual inspection: history and qualifier are visible and readable at this default capture. No narrow viewport or enlarged-text check.",
+      "blocker": ""
+    },
+    "accountScreenCoverage": {
+      "screenId": "S04",
+      "routeTemplate": "/account",
+      "placementIds": [
+        "PA-S04-04-coin-balance-and-history-entry"
+      ],
+      "sourceFindingIds": [
+        "ID-F11",
+        "ID-F12"
+      ],
+      "assertionResult": "The smoke step clicked Seva Coins and navigated to /coins.",
+      "visualReviewerResult": "NOT VERIFIED: the me-customer screenshot is at the account's upper content; it does not show the coin row. The subsequent me-customer-scrolled screenshot was taken after navigation to /coins."
+    },
+    "notVerified": [
+      "AccountScreen coin-row visual state and feature-off row presentation; only navigation to the wallet was asserted.",
+      "320px narrow viewport on S04 or S42. The existing 320px E2E check is limited to home pillar labels.",
+      "130% and 200% enlarged-text checks; the workflow has no font-scale/zoom emulation or corresponding assertions.",
+      "CSS logical viewport dimensions and exact font scale for the captured iPhone 15-emulated screenshots.",
+      "Real-backend read-error, stale-refresh, notice-storage-failure and both-coins-capabilities-OFF screenshots; the existing Codespace state tests use mocked reads.",
+      "Branding-generation metadata. Cross-role same-primary-key comparison is not applicable to the own-customer wallet path; the existing source contract is own-user RPC/RLS.",
+      "Native screenshot/build evidence was not produced; native visual behavior remains NOT VERIFIED."
+    ],
+    "captureConclusion": "The artifact contains real default-state S42 screenshots and a passing route/History smoke assertion, but it does not satisfy the requested viewport, enlarged-text, S04-row or error/OFF-state visual evidence. Keep overall visual acceptance NOT VERIFIED."
+  },
+  "rebase": {
+    "sourceHead": "69cf867eb611e6f17d7c42939ba7743423307cc0",
+    "targetBase": "204adfaf43d687313f312d055a5a1d8963ecc71f",
+    "transplant": "Cherry-picked the exact source implementation commit onto the approved Batch109 base; no conflicts.",
+    "changedFiles": [
+      "app/app/coins.tsx",
+      "app/src/components/AccountScreen.tsx",
+      "app/src/components/__tests__/CoinsScreen.state.test.tsx",
+      "app/src/features/identityScreens/CoinsScreen.tsx",
+      "docs/design/oorva/evidence/o23-id12.json"
+    ],
+    "testsOnRebasedHead": "NOT RUN per request; reserved for combined Batch109 Lane CI/e2e-local.",
+    "visualGaps": "NOT VERIFIED; not stage blockers."
+  }
+}
