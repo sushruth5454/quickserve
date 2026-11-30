@@ -5,7 +5,9 @@ import { Button, Card, Header, Screen, Text, useConfirm, useToast } from '../../
 import { supportContact } from '../../lib/config';
 import { requestAccountDeletion } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useTheme } from '../../theme';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 
 type Topic = 'safety' | 'terms' | 'privacy' | 'help';
 
@@ -54,9 +56,15 @@ export default function InfoDetailScreen() {
   const toast = useToast();
   const confirm = useConfirm();
   const { session } = useAuth();
+  const flags = useAppFeatureFlags();
+  const accountIdentity = useBrandIdentity('account');
+  const compositionEnabled = flags.isOn('oorva_brand') && flags.isOn('oorva_account_ux');
   const { topic } = useLocalSearchParams<{ topic: string }>();
   const key: Topic = topic === 'terms' || topic === 'privacy' || topic === 'help' ? topic : 'safety';
   const c = CONTENT[key];
+  const requestDeletionWithAccountIdentity = requestAccountDeletion as (
+    accountDisplayName?: string,
+  ) => ReturnType<typeof requestAccountDeletion>;
 
   const deleteAccount = async () => {
     const ok = await confirm({
@@ -69,7 +77,7 @@ export default function InfoDetailScreen() {
     });
     if (!ok) return;
     try {
-      const outcome = await requestAccountDeletion();
+      const outcome = await requestDeletionWithAccountIdentity(accountIdentity.displayName);
       toast({
         message: outcome === 'recorded'
           ? 'Deletion request recorded; processing is pending. We’ll confirm within 30 days.'
@@ -80,6 +88,40 @@ export default function InfoDetailScreen() {
       toast({ message: (e as Error).message, tone: 'error' });
     }
   };
+
+  const contextualSupport = compositionEnabled && key !== 'help';
+  const supportActions = key === 'help' || contextualSupport ? (
+    <View style={{ gap: t.spacing.sm }}>
+      <Button
+        title={`Email ${supportContact.email}`}
+        variant="outline"
+        leftIcon="mail-outline"
+        onPress={() => void Linking.openURL(`mailto:${supportContact.email}?subject=${encodeURIComponent(key === 'help' ? 'Sign-in help' : `Support: ${c.title}`)}`).catch(() =>
+          toast({ message: 'Could not open your email app.', tone: 'error' }),
+        )}
+      />
+      {supportContact.phone ? (
+        <Button
+          title="Call support"
+          variant="outline"
+          leftIcon="call-outline"
+          onPress={() => void Linking.openURL(`tel:${supportContact.phone}`).catch(() =>
+            toast({ message: 'Could not start a call.', tone: 'error' }),
+          )}
+        />
+      ) : null}
+      {supportContact.whatsapp ? (
+        <Button
+          title="Message support on WhatsApp"
+          variant="outline"
+          leftIcon="chatbubble-outline"
+          onPress={() => void Linking.openURL(`https://wa.me/${supportContact.whatsapp}`).catch(() =>
+            toast({ message: 'Could not open WhatsApp.', tone: 'error' }),
+          )}
+        />
+      ) : null}
+    </View>
+  ) : null;
 
   return (
     <Screen header={<Header title={c.title} />} gap={t.spacing.xl}>
@@ -103,38 +145,7 @@ export default function InfoDetailScreen() {
           </View>
         ))}
       </Card>
-      {key === 'help' ? (
-        <View style={{ gap: t.spacing.sm }}>
-          <Button
-            title={`Email ${supportContact.email}`}
-            variant="outline"
-            leftIcon="mail-outline"
-            onPress={() => void Linking.openURL(`mailto:${supportContact.email}?subject=${encodeURIComponent('Sign-in help')}`).catch(() =>
-              toast({ message: 'Could not open your email app.', tone: 'error' }),
-            )}
-          />
-          {supportContact.phone ? (
-            <Button
-              title="Call support"
-              variant="outline"
-              leftIcon="call-outline"
-              onPress={() => void Linking.openURL(`tel:${supportContact.phone}`).catch(() =>
-                toast({ message: 'Could not start a call.', tone: 'error' }),
-              )}
-            />
-          ) : null}
-          {supportContact.whatsapp ? (
-            <Button
-              title="Message support on WhatsApp"
-              variant="outline"
-              leftIcon="chatbubble-outline"
-              onPress={() => void Linking.openURL(`https://wa.me/${supportContact.whatsapp}`).catch(() =>
-                toast({ message: 'Could not open WhatsApp.', tone: 'error' }),
-              )}
-            />
-          ) : null}
-        </View>
-      ) : null}
+      {supportActions}
       {key === 'privacy' && session ? (
         <View style={{ gap: t.spacing.sm }}>
           <Text variant="overline" color="muted" style={{ paddingHorizontal: t.spacing.lg }}>
