@@ -1,0 +1,185 @@
+{
+  "stageId": "O23-ID14",
+  "workPackage": "O23",
+  "taskId": "ID-T14",
+  "findingId": "ID-F14",
+  "base": {
+    "branch": "lane/oorva-o23-id14-b109",
+    "sha": "91f7ad9409816f10fe45dbc86daaedcbc4d4f5ed",
+    "worktreeInitiallyClean": true
+  },
+  "planning": {
+    "planCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+    "currentMainBaseline": "83866cdee544a3eca01950285c51970d6e5c2df1"
+  },
+  "decisions": {
+    "E0": "APPROVED",
+    "D01": "APPROVED",
+    "D05-public-text": "PENDING; separate and non-blocking; new composition copy remains behind the default-OFF switch"
+  },
+  "implementation": {
+    "summary": [
+      "One AccountScreen/controller keeps both account modes. Effective oorva_brand plus oorva_account_ux selects composition; customer mode places personal settings before own-provider/delegated-business destinations, while provider mode presents canonical Marketplace readiness and work before personal settings.",
+      "Provider service management keeps existing direct actions, uses enabled/disabled wording only in the new composition, and adds a composition-only link to the existing sectioned service editor. An unavailable readiness read can link to the existing provider profile. Admin visibility, membership reads, role switching, routes, and return intent are unchanged.",
+      "Account and receiptChrome identity remain on useBrandIdentity(context), outside the composition selection. The deletion-email subject receives only the account-context display name; the existing request RPC, request-not-erasure outcome, and configured email fallback remain intact.",
+      "The non-cash/non-transferable qualifier now immediately follows the unchanged coin summary. Composition mode orders eligibility policy, optional denomination notice, history, then full explanatory text; both-OFF wallet history and signed adjustments remain readable.",
+      "Configured support actions are contextual in the new info composition. The corrected legacy layout remains selected when either composition flag is OFF; privacy deletion confirmation remains a separate danger action."
+    ],
+    "moneyArithmeticAuthorizationServerBehavior": "UNCHANGED",
+    "routeHostExtraction": "UNCHANGED; existing route exports retained",
+    "files": [
+      "app\\src\\components\\AccountScreen.tsx",
+      "app\\src\\components\\ProviderMeSections.tsx",
+      "app\\src\\components\\__tests__\\accountComposition.test.tsx",
+      "app\\src\\lib\\supabaseApi.ts",
+      "app\\src\\features\\identityScreens\\CoinsScreen.tsx",
+      "app\\src\\features\\identityScreens\\InfoDetailScreen.tsx",
+      "docs\\design\\oorva\\evidence\\o23-id14.json"
+    ]
+  },
+  "targetHierarchy": {
+    "S04": [
+      "Compact identity and edit name",
+      "Personal settings and readable rewards history",
+      "Explicit own-provider and delegated-business destinations; retain List your business paths",
+      "Admin destination only for confirmed admin",
+      "Support, legal and logout"
+    ],
+    "S11": [
+      "Identity plus separately labelled canonical readiness",
+      "Own-provider management or delegated business work as applicable",
+      "Service management summary linking to sectioned editor",
+      "Personal settings",
+      "Support/legal/logout"
+    ],
+    "S42": [
+      "Coin count/value with immediate not-cash qualifier",
+      "Current capability/eligibility policy",
+      "Optional denomination notice",
+      "Dated ledger and readable empty/error",
+      "Secondary full explanatory text"
+    ],
+    "S46": [
+      "Correct topic title and concise scope-qualified summary",
+      "Relevant policy sections",
+      "Configured support action where relevant",
+      "Clearly labelled Request account deletion in privacy with confirmation"
+    ]
+  },
+  "placements": {
+    "S04": [
+      {
+        "element": "Identity and name edit",
+        "target": "Keep identity first and the existing edit sheet; keep personal details out of business cards."
+      },
+      {
+        "element": "Personal versus work grouping",
+        "target": "In the Oorva account composition, put personal settings before clearly labelled own-business and delegated-business groups."
+      },
+      {
+        "element": "Delegated Business work destination",
+        "target": "Read listMyBusinessMemberships under merchant_staff and show Business work for actual active memberships; distinguish Start provider profile from Manage provider profile."
+      },
+      {
+        "element": "Coin balance and history entry",
+        "target": "Render balance loading/error independently; keep a Seva Coins history entry and existing balance readable when both switches are OFF."
+      },
+      {
+        "element": "Admin and legal/support boundaries",
+        "target": "Keep the admin check, working support contacts and logout confirmation; show a retriable eligibility error rather than interpreting a failed admin read as a role change."
+      }
+    ],
+    "S11": [
+      {
+        "element": "Identity checkmark and edit destination",
+        "target": "Use an explicit Marketplace readiness label from go_live; keep payout verification labelled separately. In provider edit context, identity opens the hub/basics section rather than resuming the wizard."
+      },
+      {
+        "element": "Service activation language",
+        "target": "Say Service enabled/disabled and link to canonical readiness if unavailable. Consolidate deep editing in the existing services section."
+      },
+      {
+        "element": "Work settings and payout/KYC",
+        "target": "Retain the payout-specific name and route; keep it subordinate to overall readiness and own-provider management."
+      },
+      {
+        "element": "Reviews received",
+        "target": "Keep review metadata/replies secondary and display review load failure/retry independently."
+      },
+      {
+        "element": "Business/personal/legal navigation",
+        "target": "Group actual ownership and delegated memberships separately, then personal settings/support/legal; retain admin check and confirmed logout."
+      }
+    ],
+    "S42": [
+      {
+        "element": "Balance/value/disclaimer",
+        "target": "Show coin count first or alongside the unchanged rupee-equivalent value; put Not cash, non-transferable directly under that summary."
+      },
+      {
+        "element": "Policy/eligibility",
+        "target": "Keep existing policy fields; say Eligible completed bookings and show paused states; qualify rewards by existing caps/eligibility and in-app use."
+      },
+      {
+        "element": "Loading/error/empty states",
+        "target": "Use explicit initial loading and loaded-empty states, retry on failure, and stale-labelled prior data on refresh failure; a notice-storage failure must not discard a valid wallet read."
+      },
+      {
+        "element": "Ledger row hierarchy",
+        "target": "Keep type/date/signed value/reason hierarchy; add coin-count equivalent only as a derived display and never remove negative refund/expiry adjustments."
+      },
+      {
+        "element": "Denomination notice and refresh",
+        "target": "Keep explicit acknowledgement, current policy read and fallback handling; do not rewrite historical credits when denomination changes."
+      }
+    ],
+    "S46": [
+      {
+        "element": "Topic header and policy scope",
+        "target": "Qualify home-service-specific statements and direct other bookings to their displayed approved scope/payment/cancellation details; retain reviewed policy numbers until money/legal owners approve exact copy."
+      },
+      {
+        "element": "Configured support actions",
+        "target": "Keep configured actions adjacent to help context and offer the existing support destination in other relevant topics."
+      },
+      {
+        "element": "Deletion request and confirmation",
+        "target": "Keep privacy danger zone separate; explain that this records a request and preserves legally required records pending fulfilment."
+      },
+      {
+        "element": "Deletion outcome/readback",
+        "target": "Keep recorded versus email outcome distinction and external-launch error; do not add a cosmetic flag to deletion requests or existing money/history access."
+      }
+    ]
+  },
+  "tests": {
+    "authoredCases": [
+      "ID-ACCOUNT-ORDER",
+      "ID-ACCOUNT-ROLES",
+      "ID-COINS-QUALIFIER-ORDER",
+      "ID-INFO-CONTEXT",
+      "ID-ACCOUNT-FLAG-PARENTS",
+      "Account name edit draft survives theme/brand refresh",
+      "Both rewards OFF retain positive and negative wallet history",
+      "Deletion confirmation cancel submits no request",
+      "Deletion email fallback uses account display name and configured support address"
+    ],
+    "status": "NOT RUN"
+  },
+  "review": {
+    "reviewRequired": "none"
+  },
+  "validation": {
+    "status": "NOT RUN",
+    "blocker": "Codespace returned HTTP 402 quota. No Windows app build/test/install, lane push, or private E2E was run per the stage packet; validation is reserved for combined Batch109 Lane CI and e2e-local."
+  },
+  "visualEvidence": {
+    "status": "NOT VERIFIED",
+    "followUp": "Native/device narrow-width and enlarged-text screenshot evidence is follow-up, not a promotion gate under the owner decision."
+  },
+  "promotion": {
+    "batch109Integration": "NOT PERFORMED",
+    "deployment": "NOT PERFORMED",
+    "publicDistribution": "NOT PERFORMED"
+  }
+}

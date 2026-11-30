@@ -1,5 +1,9 @@
 import type React from 'react';
 
+jest.mock('../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: () => ({ displayName: 'QuickServe' }),
+}));
+
 const mockRuntime = { hookIndex: 0, states: [] as unknown[], refs: [] as Array<{ current: unknown } | undefined> };
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 const mockUseFocusEffect = jest.fn();

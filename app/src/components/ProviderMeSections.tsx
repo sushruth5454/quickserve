@@ -22,7 +22,7 @@ function isOwnerProvider(provider: ProviderContext): provider is Provider {
 /** react-native-web paints the ON thumb teal unless ctiveThumbColor is set (not in the RN types). */
 
 /** Provider-only sections of the Me tab: services (with active toggle + edit), work settings, reviews received. */
-export function ProviderMeSections({ provider }: { provider: ProviderContext }) {
+export function ProviderMeSections({ provider, compositionEnabled = false }: { provider: ProviderContext; compositionEnabled?: boolean }) {
   const t = useTheme();
   const toast = useToast();
   const webSwitchThumb = { activeThumbColor: t.colors.onPrimary } as object;
@@ -93,7 +93,14 @@ export function ProviderMeSections({ provider }: { provider: ProviderContext }) 
       } else {
         await deleteService(s.id);
       }
-      toast({ message: on ? `${s.categories?.name ?? 'Service'} is enabled` : `${s.categories?.name ?? 'Service'} paused · hidden from search`, tone: on ? 'success' : 'default' });
+      toast({
+        message: on
+          ? `${s.categories?.name ?? 'Service'} is enabled`
+          : compositionEnabled
+            ? `${s.categories?.name ?? 'Service'} disabled · hidden from search`
+            : `${s.categories?.name ?? 'Service'} paused · hidden from search`,
+        tone: on ? 'success' : 'default',
+      });
       await loadServices();
     } catch (e) {
       setServices((current) => ({ ...current, value: previousServices, error: null, loading: false }));
@@ -116,6 +123,15 @@ export function ProviderMeSections({ provider }: { provider: ProviderContext }) 
   return (
     <>
       <Group title="My services" action={{ label: 'Add', onPress: () => router.push({ pathname: '/provider-profile/[section]', params: { section: 'services', returnTo: 'hub' } }) }}>
+        {compositionEnabled ? (
+          <ListItem
+            icon="settings-outline"
+            title="Manage services"
+            subtitle="Service details and availability"
+            chevron
+            onPress={() => router.push({ pathname: '/provider-profile/[section]', params: { section: 'services', returnTo: 'hub' } })}
+          />
+        ) : null}
         {services.value === null ? (
           <View style={{ padding: t.spacing.lg, gap: t.spacing.sm }}>
             {services.loading ? (
@@ -153,7 +169,9 @@ export function ProviderMeSections({ provider }: { provider: ProviderContext }) 
                         {s.categories?.name ?? 'Service'} · {skillLabel[s.skill_level]}
                       </Text>
                       <Text variant="footnote" color="muted" numberOfLines={1} tabular>
-                        {s.active ? `Visit ${formatINR(s.visit_fee)} · Labour ${formatINR(s.labour_rate)}/${s.rate_unit}` : 'Paused · not shown to customers'}
+                        {s.active
+                          ? `Visit ${formatINR(s.visit_fee)} · Labour ${formatINR(s.labour_rate)}/${s.rate_unit}`
+                          : compositionEnabled ? 'Disabled · not shown to customers' : 'Paused · not shown to customers'}
                       </Text>
                     </View>
                   </Pressable>

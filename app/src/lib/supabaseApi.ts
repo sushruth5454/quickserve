@@ -93,13 +93,13 @@ export function onAuthChange(cb: (s: AuthSession | null) => void): () => void {
   return () => data.subscription.unsubscribe();
 }
 
-export async function requestAccountDeletion(): Promise<AccountDeletionOutcome> {
+export async function requestAccountDeletion(accountDisplayName = 'QuickServe'): Promise<AccountDeletionOutcome> {
   const uid = await requireUserId();
   try {
     unwrap(await supabase.rpc('request_account_deletion'));
     return 'recorded';
   } catch {
-    const subject = encodeURIComponent('Delete my QuickServe account');
+    const subject = encodeURIComponent(`Delete my ${accountDisplayName} account`);
     const body = encodeURIComponent(`Please delete my account and personal data.\n\nUser ID: ${uid}`);
     await Linking.openURL(`mailto:${supportContact.email}?subject=${subject}&body=${body}`);
     return 'email';
