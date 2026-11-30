@@ -3,18 +3,60 @@ import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { ProviderCard } from '../../components/ProviderCard';
-import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Section, Skeleton, SkeletonProviderCard, Text } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Section, Skeleton, SkeletonProviderCard, Text } from '../../components/ui';
 import { searchProviders } from '../../lib/api';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useSelectedLocation } from '../../lib/locationContext';
 import type { Category, ProviderSearchResult, SearchFilters } from '../../lib/types';
 import { useTheme } from '../../theme';
 import { PackageCard } from '../booking/packages/PackageCard';
-import { canPayInstantly } from '../booking/packages/packageModel';
+import { canPayInstantly, packageDisplayPrice } from '../booking/packages/packageModel';
 import { listCataloguePackages, type CataloguePackage } from './api';
 import { useEntityRefresh } from '../../lib/useEntityRefresh';
 
+export function cataloguePackageAction(
+  category: Category,
+  item: CataloguePackage,
+  mode: 'package' | 'proposal' = 'package',
+) {
+  const instant = mode === 'package' && canPayInstantly(item.package);
+  const label = item.providerPaused
+    ? 'On holiday'
+    : mode === 'proposal'
+      ? 'Get proposal'
+      : instant
+        ? category.archetype === 'time_based' ? 'Choose session' : 'Book package'
+        : item.package.price_type === 'quote' ? 'Get proposal' : 'Request final quote';
+  const route = mode === 'proposal'
+    ? {
+      pathname: '/request/new' as const,
+      params: {
+        categoryId: category.id,
+        name: category.name,
+        providerId: item.providerId,
+        providerName: item.providerName,
+        package: item.package.id,
+      },
+    }
+    : instant
+      ? {
+        pathname: '/book/[providerServiceId]' as const,
+        params: {
+          providerServiceId: item.providerServiceId,
+          packageId: item.package.id,
+          archetype: category.archetype!,
+        },
+      }
+      : {
+        pathname: '/request/new' as const,
+        params: { categoryId: category.id, name: category.name, package: item.package.id },
+      };
+  return { label, route: item.providerPaused ? null : route };
+}
+
 export function ArchetypeCategory({ category }: { category: Category }) {
   const t = useTheme();
+  const catalogueUx = useAppFeatureFlags().isOn('oorva_catalogue_ux');
   const { location } = useSelectedLocation();
   const city = location.city;
   const packageScope = JSON.stringify([category.slug, city]);
@@ -59,10 +101,19 @@ export function ArchetypeCategory({ category }: { category: Category }) {
         <EmptyState icon="cube-outline" title={fixed ? 'No packages live yet' : 'No sessions available yet'} message="Verified providers add packages before a category opens for booking." actionLabel="Browse other services" onAction={() => router.navigate('/')} />
       ) : (
         packages.map((item) => {
-          const instant = canPayInstantly(item.package);
-          const action = instant
-            ? timeBased ? 'Choose session' : 'Book package'
-            : item.package.price_type === 'quote' ? 'Get proposal' : 'Request final quote';
+          const action = cataloguePackageAction(category, item);
+          const route = action.route;
+          const onPress = route ? () => router.push(route) : undefined;
+          if (catalogueUx) {
+            return (
+              <CataloguePackageCard
+                key={item.package.id}
+                item={item}
+                actionLabel={action.label}
+                onPress={onPress}
+              />
+            );
+          }
           return (
             <PackageCard
               key={item.package.id}
@@ -72,14 +123,8 @@ export function ArchetypeCategory({ category }: { category: Category }) {
               ratingCount={item.ratingCount}
               providerOnline={item.providerOnline}
               providerPaused={item.providerPaused}
-              actionLabel={item.providerPaused ? 'On holiday' : action}
-              onPress={item.providerPaused ? undefined : () => {
-                if (!instant) {
-                  router.push({ pathname: '/request/new', params: { categoryId: category.id, name: category.name, package: item.package.id } });
-                  return;
-                }
-                router.push({ pathname: '/book/[providerServiceId]', params: { providerServiceId: item.providerServiceId, packageId: item.package.id, archetype: category.archetype! } });
-              }}
+              actionLabel={action.label}
+              onPress={onPress}
             />
           );
         })
@@ -92,6 +137,7 @@ const CREATOR_FILTERS: SearchFilters = { sort: 'recommended', minRating: null, s
 
 function ProposalCategory({ category }: { category: Category }) {
   const t = useTheme();
+  const catalogueUx = useAppFeatureFlags().isOn('oorva_catalogue_ux');
   const { coords, location } = useSelectedLocation();
   const city = location.city;
   const scope = JSON.stringify([category.slug, city, coords.lat, coords.lng]);
@@ -165,28 +211,31 @@ function ProposalCategory({ category }: { category: Category }) {
       ) : null}
       {packages?.length ? (
         <Section title="Creator packages" subtitle="Choose a package to include its terms in your request.">
-          {packages.map((item) => (
-            <PackageCard
-              key={item.package.id}
-              servicePackage={item.package}
-              providerName={item.providerName}
-              rating={item.rating}
-              ratingCount={item.ratingCount}
-              providerOnline={item.providerOnline}
-              providerPaused={item.providerPaused}
-              actionLabel={item.providerPaused ? 'On holiday' : 'Get proposal'}
-              onPress={item.providerPaused ? undefined : () => router.push({
-                pathname: '/request/new',
-                params: {
-                  categoryId: category.id,
-                  name: category.name,
-                  providerId: item.providerId,
-                  providerName: item.providerName,
-                  package: item.package.id,
-                },
-              })}
-            />
-          ))}
+          {packages.map((item) => {
+            const action = cataloguePackageAction(category, item, 'proposal');
+            const route = action.route;
+            const onPress = route ? () => router.push(route) : undefined;
+            return catalogueUx ? (
+              <CataloguePackageCard
+                key={item.package.id}
+                item={item}
+                actionLabel={action.label}
+                onPress={onPress}
+              />
+            ) : (
+              <PackageCard
+                key={item.package.id}
+                servicePackage={item.package}
+                providerName={item.providerName}
+                rating={item.rating}
+                ratingCount={item.ratingCount}
+                providerOnline={item.providerOnline}
+                providerPaused={item.providerPaused}
+                actionLabel={action.label}
+                onPress={onPress}
+              />
+            );
+          })}
         </Section>
       ) : null}
 
@@ -209,6 +258,7 @@ function ProposalCategory({ category }: { category: Category }) {
               key={pro.provider_service_id}
               provider={pro}
               mode="proposal"
+              presentation={catalogueUx ? 'oorva' : 'legacy'}
               onPress={() => router.push({ pathname: '/provider/[id]', params: { id: pro.provider_id, category: category.slug } })}
               onBook={() => requestFrom(pro)}
             />
@@ -217,4 +267,83 @@ function ProposalCategory({ category }: { category: Category }) {
       </Section>
     </Screen>
   );
+}
+
+function CataloguePackageCard({
+  item,
+  actionLabel,
+  onPress,
+}: {
+  item: CataloguePackage;
+  actionLabel: string;
+  onPress?: () => void;
+}) {
+  const t = useTheme();
+  const servicePackage = item.package;
+  const availability = item.providerPaused ? 'On holiday' : item.providerOnline ? 'Online' : 'Offline';
+  const price = cataloguePackagePriceLabel(servicePackage);
+
+  return (
+    <Card variant="elevated" gap={t.spacing.md}>
+      <View style={{ minWidth: 0, gap: t.spacing.xs }}>
+        <Text variant="title3">{servicePackage.title}</Text>
+        <Text variant="footnote" color="muted">{item.providerName}</Text>
+        <Badge
+          label={availability}
+          tone={item.providerPaused ? 'warning' : item.providerOnline ? 'success' : 'neutral'}
+          dot
+        />
+        {item.ratingCount > 0 && Number.isFinite(item.rating) ? (
+          <Text variant="footnote">
+            Rated {item.rating.toFixed(1)} from {item.ratingCount} reviews
+          </Text>
+        ) : null}
+      </View>
+      <Text variant="calloutStrong" color="primaryText">{price}</Text>
+      {servicePackage.description ? <Text variant="callout" color="textSecondary">{servicePackage.description}</Text> : null}
+      {(servicePackage.deliverables ?? []).map((deliverable, index) => (
+        <Text key={`${deliverable.type}-${index}`} variant="footnote" color="text">
+          {deliverable.qty} × {deliverable.type.replaceAll('_', ' ')} — {deliverable.spec}
+        </Text>
+      ))}
+      {(servicePackage.inclusions ?? []).length ? (
+        <View style={{ minWidth: 0, gap: t.spacing.xs }}>
+          <Text variant="footnoteStrong" color="muted">Includes</Text>
+          {(servicePackage.inclusions ?? []).map((item) => (
+            <Text key={item} variant="footnote" color="textSecondary">• {item}</Text>
+          ))}
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xs }}>
+        {servicePackage.duration_min != null ? <Badge label={`${servicePackage.duration_min} min`} tone="neutral" /> : null}
+        {servicePackage.turnaround_days != null ? <Badge label={`${servicePackage.turnaround_days} day delivery`} tone="neutral" /> : null}
+        <Badge
+          label={`${servicePackage.revisions_included ?? 0} revision${servicePackage.revisions_included === 1 ? '' : 's'}`}
+          tone="neutral"
+        />
+        {servicePackage.usage_rights?.paid_ads_days ? <Badge label={`${servicePackage.usage_rights.paid_ads_days} days paid-ad use`} tone="neutral" /> : null}
+        {servicePackage.travel_included_km > 0 ? <Badge label={`${servicePackage.travel_included_km} km travel included`} tone="neutral" /> : null}
+      </View>
+      {servicePackage.price_type !== 'fixed' ? (
+        <Text variant="caption" color="muted">A fixed final amount will be approved before any payment.</Text>
+      ) : null}
+      {onPress ? (
+        <Button title={actionLabel} onPress={onPress} fullWidth />
+      ) : (
+        <Text variant="bodyStrong" color="muted">{actionLabel}</Text>
+      )}
+    </Card>
+  );
+}
+
+function cataloguePackagePriceLabel(servicePackage: CataloguePackage['package']): string {
+  const hasPrice = servicePackage.price_type === 'fixed'
+    ? servicePackage.price != null && servicePackage.price > 0
+    : servicePackage.price_type === 'range'
+      ? servicePackage.price_min != null && servicePackage.price_max != null
+      : servicePackage.price_type === 'from'
+        ? servicePackage.price_min != null
+        : true;
+  if (!hasPrice) return servicePackage.price_type === 'fixed' ? 'Price to be confirmed' : 'Price unavailable';
+  return `${packageDisplayPrice(servicePackage)} per ${servicePackage.unit.replaceAll('_', ' ')}`;
 }

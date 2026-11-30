@@ -1,0 +1,112 @@
+{
+  "stageId": "O14C",
+  "title": "Flagged catalogue and ranked-provider composition",
+  "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "implementationBase": "41a578620bd75f683ac19da8eef3b8ff61105578",
+  "currentMainBaseline": "83866cdee544a3eca01950285c51970d6e5c2df1",
+  "dependencyHeads": {
+    "O00": "ec6cc74983c3441d115e2f0d548e2dc7e13f0259",
+    "O14-MK12": "e8ee45152f790240a54126e67f1d83eabb9416f3",
+    "O14-MK13": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+    "O12-MK16": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+    "O14-ID20": "7eb7ada1a380f899febd5fee442d1261511fec99",
+    "O03": "886be92b1fccf0de3e71b7e21caa7884c6676e0f",
+    "O05I": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+    "O06B": "de989f95e5d57f78540417587023318afef123c6",
+    "O11": "7479864f743024b8e80ac26fea071a8962ed6265",
+    "O08": "7479864f743024b8e80ac26fea071a8962ed6265",
+    "O25-ID08": "41a578620bd75f683ac19da8eef3b8ff61105578"
+  },
+  "sourceDrift": {
+    "scope": "Assigned O14C files only; no repeat audit.",
+    "changedOwnedPathsFromImplementationBaseToCurrentMain": [],
+    "dependencyAncestry": "All supplied dependency SHAs and the implementation base were verified as ancestors of the worktree HEAD.",
+    "preserved": [
+      "The current S40 CategoryDetailScreen host and S87 TopRatedScreen host are present.",
+      "The existing S40 and S87 app routes remain unchanged thin exports.",
+      "O25-ID08 is present in the implementation base."
+    ]
+  },
+  "implementation": {
+    "featureFlag": {
+      "key": "oorva_catalogue_ux",
+      "effectiveResolution": "useAppFeatureFlags().isOn('oorva_catalogue_ux'), including the existing oorva_brand parent relationship.",
+      "productionFlagChanged": false,
+      "offBehavior": "Legacy composition remains selected when oorva_catalogue_ux or its oorva_brand parent is OFF."
+    },
+    "S40": "Proposal intent precedes proposal-package and provider sections; inspect providers use the service-provider variant; fixed, time-based, remote and proposal package actions keep existing destinations, IDs, price semantics and paused-state handling.",
+    "S87": "Selected-city header and server-ranked order remain; cards expose the actual public service, rating/review count, jobs, city, effective online state and provider-card price semantics. Primary destination remains the provider profile.",
+    "responsiveComposition": "Enabled provider and ranked-provider variants allow content wrapping and retain full names, fee/package amounts and units without line clamps; package actions use full-width buttons.",
+    "categoryGlyphs": "Existing learning and beauty vertical/category slugs map to existing school/beauty glyphs; archetype navigation is unchanged.",
+    "trustAndMoney": "No rating, portfolio, stock, price, availability or trust facts are synthesized; no booking, authorization, role, server, SQL or payment behavior changed."
+  },
+  "routeHostBindings": [
+    {
+      "screenId": "S40",
+      "route": "app/app/category/[slug].tsx",
+      "host": "app/src/features/marketplaceScreens/CategoryDetailScreen.tsx",
+      "controller": "useCategoryDetailController",
+      "routeEdited": false
+    },
+    {
+      "screenId": "S87",
+      "route": "app/app/top-rated.tsx",
+      "host": "app/src/features/marketplaceScreens/TopRatedScreen.tsx",
+      "controller": "useTopRatedController",
+      "routeEdited": false
+    }
+  ],
+  "changedPaths": [
+    "app/src/features/catalogue/ArchetypeCategory.tsx",
+    "app/src/components/ProviderCard.tsx",
+    "app/src/components/TopRatedCard.tsx",
+    "app/src/components/CategoryIcon.tsx",
+    "app/src/components/categoryIconMap.ts",
+    "app/src/features/catalogue/__tests__/composition.test.tsx",
+    "app/src/features/marketplaceScreens/CategoryDetailScreen.tsx",
+    "app/src/features/marketplaceScreens/TopRatedScreen.tsx",
+    "docs/design/oorva/evidence/o14c.json"
+  ],
+  "tests": {
+    "ownedCompositionTest": {
+      "path": "app/src/features/catalogue/__tests__/composition.test.tsx",
+      "casesAdded": [
+        "Effective catalogue flag and inspect/provider destination preservation",
+        "Real fixed package amount/unit and package/provider-service route IDs",
+        "Missing fixed package price is not rendered as zero",
+        "Leaf-OFF and parent-OFF legacy composition",
+        "Proposal-intent ordering before proposal-package and provider sections",
+        "Fixed, time-based, remote and proposal package destination matrix; paused provider has no route",
+        "Selected-city ranked public facts, active-leave state, private-field exclusion and profile-only action",
+        "Leaf-OFF and parent-OFF ranked legacy row",
+        "Guest/customer/provider role-neutral public projection with no booking action",
+        "Home ranked card wrapping with provider, actual price/unit, rating and city facts",
+        "Existing learning and beauty category glyphs"
+      ],
+      "execution": "NOT_RUN"
+    }
+  },
+  "validation": {
+    "gitDiffCheck": "PASS_ON_STAGED_WORKER_FILES",
+    "codespaceApp": {
+      "status": "NOT_RUN",
+      "reason": "Coordinator reported HTTP 402 quota and explicitly directed no retry."
+    },
+    "windowsAppTestsBuildOrInstall": "NOT_RUN_PER_PACKET",
+    "stageLaneCi": "NOT_RUN_PER_PACKET",
+    "stagePrivateE2e": "NOT_RUN_PER_PACKET",
+    "combinedBatchValidation": "REQUIRED_ON_FINAL_EXACT_integrate/db-batch-109_SHA",
+    "nativeOrDeviceEvidence": "NOT_VERIFIED"
+  },
+  "scope": {
+    "workerFilesOnly": true,
+    "routeFilesChanged": false,
+    "coordinatorRegistrationsChanged": false,
+    "migrationsOrSqlChanged": false,
+    "sharedE2eChanged": false,
+    "productionFlagChanged": false,
+    "moneyOrAuthorizationBehaviorChanged": false
+  },
+  "status": "WORKER_FILES_READY_FOR_BATCH_VALIDATION",
+  "verifiedAt": "2026-11-30"
+}

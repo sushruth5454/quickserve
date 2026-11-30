@@ -1,4 +1,10 @@
 export const CATEGORY_SLUG_TO_ICON: Readonly<Record<string, string>> = {
+  'beauty-wellness': 'beauty',
+  learning: 'school',
+  education: 'school',
+  tutoring: 'school',
+  'home-tutor': 'school',
+  wellness: 'sparkles',
   'household-help': 'home',
   'home-repairs': 'hammer',
   'home-other': 'home',
