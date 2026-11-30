@@ -166,21 +166,63 @@ async function cleanupFixture(client, fixture) {
   }
 }
 
-async function waitForAdvisoryLock(observer, pid, blockerPid, operation, fixture, timeoutMs = 10000) {
+async function waitForAdvisoryLock(
+  observer,
+  pid,
+  blockerPid,
+  resourceId,
+  operation,
+  fixture,
+  timeoutMs = 10000,
+) {
   const deadline = Date.now() + timeoutMs;
   let lastActivity = null;
   while (Date.now() < deadline) {
     lastActivity = (await observer.query(`
-      select wait_event_type, wait_event, query, pg_blocking_pids(pid) as blocking_pids
-        from pg_stat_activity
-       where pid = $1::int
-    `, [pid])).rows[0] ?? null;
+      with expected as (
+        select hashtext($3::uuid::text)::bigint as resource_lock_key
+      )
+      select activity.pid::int as pid, activity.state, activity.wait_event_type,
+             activity.wait_event, activity.query,
+             pg_blocking_pids(activity.pid) as blocking_pids,
+             waiter_lock.locktype, waiter_lock.database::bigint as database_oid,
+             waiter_lock.classid::bigint as classid, waiter_lock.objid::bigint as objid,
+             waiter_lock.objsubid::int as objsubid, waiter_lock.mode, waiter_lock.granted,
+             ((waiter_lock.classid::bigint << 32) | waiter_lock.objid::bigint)::text as actual_lock_key,
+             expected.resource_lock_key::text as expected_lock_key,
+             exists (
+               select 1
+                 from pg_locks as held
+                where held.pid = $2::int
+                  and held.locktype = 'advisory'
+                  and held.database is not distinct from waiter_lock.database
+                  and held.classid = waiter_lock.classid
+                  and held.objid = waiter_lock.objid
+                  and held.objsubid = waiter_lock.objsubid
+                  and held.mode = 'ExclusiveLock'
+                  and held.granted
+             ) as blocker_holds_resource_lock
+        from pg_stat_activity as activity
+        cross join expected
+        left join pg_locks as waiter_lock
+          on waiter_lock.pid = activity.pid
+         and waiter_lock.locktype = 'advisory'
+         and waiter_lock.objsubid = 1
+         and ((waiter_lock.classid::bigint << 32) | waiter_lock.objid::bigint) = expected.resource_lock_key
+       where activity.pid = $1::int
+    `, [pid, blockerPid, resourceId])).rows[0] ?? null;
     const blockingPids = (lastActivity?.blocking_pids ?? []).map(Number);
     if (
       lastActivity?.wait_event_type === 'Lock'
       && lastActivity?.wait_event === 'advisory'
       && blockingPids.includes(Number(blockerPid))
       && String(lastActivity.query).includes('request_sports_slot')
+      && lastActivity.locktype === 'advisory'
+      && lastActivity.objsubid === 1
+      && lastActivity.mode === 'ExclusiveLock'
+      && lastActivity.granted === false
+      && lastActivity.actual_lock_key === lastActivity.expected_lock_key
+      && lastActivity.blocker_holds_resource_lock === true
     ) {
       return lastActivity;
     }
@@ -291,9 +333,16 @@ export async function run(context) {
             return secondResult;
           },
         );
-        const lockBarrier = await waitForAdvisoryLock(
-          first, secondPid, firstPid, secondResult, fixture,
-        );
+        const lockBarrier = await context.withClient(async (observer) => {
+          const observerPid = Number((await observer.query('select pg_backend_pid() as pid')).rows[0].pid);
+          const observerDiagnostics = { firstPid, secondPid, observerPid, fixture };
+          assert.ok(observerPid !== firstPid && observerPid !== secondPid,
+            `lock observer must use a third independent PostgreSQL backend: ${JSON.stringify(observerDiagnostics)}`);
+          const barrier = await waitForAdvisoryLock(
+            observer, secondPid, firstPid, fixture.resourceId, secondResult, fixture,
+          );
+          return { ...barrier, observerPid };
+        });
         await first.query('commit');
         firstTransactionOpen = false;
         const completedSecond = await secondPromise;
@@ -331,6 +380,15 @@ export async function run(context) {
         const expected = {
           independentBackends: true,
           secondWaitedOnResourceAdvisoryLock: true,
+          observerUsesThirdBackend: true,
+          lockState: {
+            locktype: 'advisory',
+            objsubid: 1,
+            mode: 'ExclusiveLock',
+            waiterGranted: false,
+            keyMatchesResource: true,
+            blockerHoldsSameLock: true,
+          },
           secondError: 'slot is no longer available',
           capacity: fixture.capacity,
           occupancy: [2, 2],
@@ -348,6 +406,22 @@ export async function run(context) {
           `competing request must wait on the function resource advisory lock: ${JSON.stringify({ expected, actual, fixture })}`);
         assert.ok(lockBarrier.blocking_pids.map(Number).includes(firstPid),
           `resource advisory lock must be held by the first request backend: ${JSON.stringify({ expected, actual, fixture })}`);
+        assert.ok(lockBarrier.observerPid !== firstPid && lockBarrier.observerPid !== secondPid,
+          `lock observation must use a third backend: ${JSON.stringify({ expected, actual, fixture })}`);
+        assert.equal(lockBarrier.pid, secondPid,
+          `pg_locks waiter must be the competing request backend: ${JSON.stringify({ expected, actual, fixture })}`);
+        assert.equal(lockBarrier.locktype, expected.lockState.locktype,
+          `waiter must hold the matching advisory lock tag: ${JSON.stringify({ expected, actual, fixture })}`);
+        assert.equal(lockBarrier.objsubid, expected.lockState.objsubid,
+          `waiter lock tag must use the single-bigint advisory key representation: ${JSON.stringify({ expected, actual, fixture })}`);
+        assert.equal(lockBarrier.mode, expected.lockState.mode,
+          `waiter must request the function's exclusive advisory lock: ${JSON.stringify({ expected, actual, fixture })}`);
+        assert.equal(lockBarrier.granted, expected.lockState.waiterGranted,
+          `competing function lock must remain ungranted until the first request commits: ${JSON.stringify({ expected, actual, fixture })}`);
+        assert.equal(lockBarrier.actual_lock_key, lockBarrier.expected_lock_key,
+          `waiter lock key must equal hashtext(resource_id::text): ${JSON.stringify({ expected, actual, fixture })}`);
+        assert.equal(lockBarrier.blocker_holds_resource_lock, expected.lockState.blockerHoldsSameLock,
+          `first backend must hold the exact resource advisory lock while the second waits: ${JSON.stringify({ expected, actual, fixture })}`);
         assert.equal(completedSecond.value?.ok, false,
           `second request must be refused after the first commits: ${JSON.stringify({ expected, actual, fixture })}`);
         assert.match(completedSecond.value?.message ?? '', /slot is no longer available/,
