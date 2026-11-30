@@ -121,21 +121,21 @@ export async function run(context) {
          set value = '{"stalled_timeout_hours":24,"no_show_grace_minutes":30}'::jsonb
        where key = 'home_booking_safety'
     `));
-    await context.withTwoClients(async (expiry, webhook) => {
+    await context.withTwoClients(async (expiry, attacher) => {
       const expiryPid = Number((await expiry.query('select pg_backend_pid() pid')).rows[0].pid);
-      const attachPid = Number((await webhook.query('select pg_backend_pid() pid')).rows[0].pid);
+      const attachPid = Number((await attacher.query('select pg_backend_pid() pid')).rows[0].pid);
       assert.notEqual(expiryPid, attachPid,
         `lock barrier requires independent PostgreSQL backends: ${JSON.stringify({ expiryPid, attachPid, fixture })}`);
       await expiry.query(`set statement_timeout = '15000ms'`);
-      await webhook.query(`set statement_timeout = '15000ms'`);
+      await attacher.query(`set statement_timeout = '15000ms'`);
       await expiry.query('begin');
-      await webhook.query('begin');
+      await attacher.query('begin');
       let expiryTransactionOpen = true;
       let attachTransactionOpen = true;
       try {
         await expiry.query('select id from bookings where id = $1::uuid for update', [fixture.booking]);
-        await webhook.query('select id from payments where id = $1::uuid for update', [fixture.payment]);
-        const attached = (await webhook.query(`
+        await attacher.query('select id from payments where id = $1::uuid for update', [fixture.payment]);
+        const attached = (await attacher.query(`
           update payments
              set razorpay_link_id = $1::text, short_url = $2::text
            where id = $3::uuid and status = 'created'
@@ -143,6 +143,10 @@ export async function run(context) {
         `, [fixture.link, 'https://checkout.example.test/o16', fixture.payment])).rows;
         assert.equal(attached.length, 1,
           `the edge attach succeeds while holding the payment-row lock: ${JSON.stringify({ attached, fixture })}`);
+        const attachState = await one(attacher, `
+          select status::text as payment_status, razorpay_link_id, short_url, cancel_link_pending
+            from payments where id = $1::uuid
+        `, [fixture.payment]);
         const startedAt = Date.now();
         const expiredCount = (await expiry.query('select public.expire_stalled_bookings() as count')).rows[0].count;
         const deferredState = await one(expiry, `
@@ -156,7 +160,7 @@ export async function run(context) {
            where b.id = $1::uuid
         `, [fixture.booking, fixture.quote, fixture.payment]);
         const elapsedMs = Date.now() - startedAt;
-        const deferredDetails = JSON.stringify({ expiryPid, attachPid, attached, expiredCount, elapsedMs, deferredState });
+        const deferredDetails = JSON.stringify({ expiryPid, attachPid, attached, attachState, expiredCount, elapsedMs, deferredState });
         assert.equal(expiredCount, 0,
           `contended expiry must defer this booking instead of closing it with a live link: ${deferredDetails}`);
         assert.ok(elapsedMs < 5000,
@@ -169,22 +173,31 @@ export async function run(context) {
           `the attachment remains active only while its booking remains open: ${deferredDetails}`);
         assert.equal(deferredState.cancel_link_pending, false,
           `no cancellation is claimed until the payment row can be locked: ${deferredDetails}`);
-        assert.equal(deferredState.razorpay_link_id, fixture.link,
-          `the committed attachment belongs to the still-active booking: ${deferredDetails}`);
-        assert.equal(deferredState.short_url, 'https://checkout.example.test/o16',
-          `the attachment is returned only while the booking remains active: ${deferredDetails}`);
         assert.equal(deferredState.expiry_retryable, true,
           `the stale booking remains durably eligible for the next expiry pass: ${deferredDetails}`);
+        assert.ok(attachState.payment_status === 'created'
+          && attachState.razorpay_link_id === fixture.link
+          && attachState.short_url === 'https://checkout.example.test/o16'
+          && attachState.cancel_link_pending === false,
+        `the Edge attach result remains a live link only while expiry keeps its booking active: ${deferredDetails}`);
         await expiry.query('commit');
         expiryTransactionOpen = false;
-        await webhook.query('commit');
+        await attacher.query('commit');
         attachTransactionOpen = false;
       } finally {
         if (expiryTransactionOpen) await expiry.query('rollback').catch(() => undefined);
-        if (attachTransactionOpen) await webhook.query('rollback').catch(() => undefined);
+        if (attachTransactionOpen) await attacher.query('rollback').catch(() => undefined);
       }
     });
     const final = await context.withClient(async (client) => {
+      const committedState = await one(client, `
+        select b.status::text as booking_status, p.status::text as payment_status,
+               p.razorpay_link_id, p.short_url, p.cancel_link_pending,
+               b.updated_at < now() - interval '24 hours' as expiry_retryable
+          from bookings b
+          join payments p on p.booking_id = b.id
+         where b.id = $1::uuid and p.id = $2::uuid
+      `, [fixture.booking, fixture.payment]);
       const expiredCount = (await client.query('select public.expire_stalled_bookings() as count')).rows[0].count;
       const cancellationClaims = (await client.query(
         'select * from public.claim_link_cancellations($1::uuid, $2::int)',
@@ -213,9 +226,16 @@ export async function run(context) {
           join payments p on p.id = $3::uuid
          where b.id = $1::uuid
       `, [fixture.booking, fixture.quote, fixture.payment, lateCapture.capture_payment_id]);
-      return { expiredCount, cancellationClaims, prepareError, lateCapture, finalState };
+      return { committedState, expiredCount, cancellationClaims, prepareError, lateCapture, finalState };
     });
     const details = JSON.stringify(final);
+    assert.ok(final.committedState.booking_status === 'awaiting_payment'
+      && final.committedState.payment_status === 'created'
+      && final.committedState.razorpay_link_id === fixture.link
+      && final.committedState.short_url === 'https://checkout.example.test/o16'
+      && final.committedState.cancel_link_pending === false
+      && final.committedState.expiry_retryable,
+    `the attachment is committed while the booking is still open and durably retryable: ${details}`);
     assert.equal(final.expiredCount, 1,
       `the unchanged stale-booking predicate retries and expires after lock release: ${details}`);
     assert.equal(final.finalState.booking_status, 'closed_no_work',
@@ -226,7 +246,7 @@ export async function run(context) {
       `the stale payment link is retired before closure: ${details}`);
     assert.equal(final.finalState.cancel_link_pending, true,
       `the retired link leaves a durable cancellation claim: ${details}`);
-    assert.equal(final.cancellationClaims.length, 1
+    assert.ok(final.cancellationClaims.length === 1
       && final.cancellationClaims[0].payment_id === fixture.payment
       && final.cancellationClaims[0].razorpay_link_id === fixture.link,
     `the existing cancellation worker can claim the stale external link: ${details}`);
