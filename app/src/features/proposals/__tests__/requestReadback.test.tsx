@@ -43,7 +43,7 @@ jest.mock('../../serviceLifecycle/useFocusedServiceRefresh', () => {
     },
   };
 }, { virtual: true });
-jest.mock('react-native', () => ({ View: 'div' }));
+jest.mock('react-native', () => ({ Pressable: 'div', View: 'div' }));
 jest.mock('../../../components/ui', () => {
   const ReactRuntime = require('react') as typeof React;
   const element = (name: string) => ({
