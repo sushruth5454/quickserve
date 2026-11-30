@@ -1,7 +1,11 @@
 import { canReportProposalPaymentDefault, fmt, heroCopy, paymentRefundPresentation, paymentRowLabel, shouldShowPaymentRow } from '../model';
 import type { Payment, PaymentSchedule } from '../../../lib/types';
 import { canManageServiceQuotes, canPayPendingQuoteWithoutSchedule, getQuoteApprovalMode, getQuoteEditorMode } from '../../../lib/fixedBooking';
-import { selectDeliveryFooterAction, type BookingUiCapabilities } from '../capabilities';
+import {
+  selectDeliveryFooterAction,
+  unavailableBookingUiCapabilities,
+  type BookingUiCapabilities,
+} from '../capabilities';
 
 jest.mock('../../../lib/supabase', () => ({ supabase: {} }));
 
@@ -216,6 +220,32 @@ describe('booking detail hero copy', () => {
         2500,
         false,
       )).toBe('none');
+    });
+  });
+
+  describe('capability read outage fallback', () => {
+    it('keeps customer payment and cancellation reachable while withholding server-only actions', () => {
+      const booking = {
+        id: 'booking-1',
+        customer_id: 'customer-1',
+        provider_id: 'provider-1',
+        status: 'awaiting_payment',
+        archetype: 'inspect_quote',
+        booking_origin: 'marketplace',
+        approved_quote_id: 'quote-1',
+      } as never;
+      const state = unavailableBookingUiCapabilities(booking, 'customer-1');
+
+      expect(state).toMatchObject({
+        viewer_role: 'customer',
+        can_cancel: true,
+        can_pay_due: true,
+        can_pay_pending_quote: true,
+        payable_quote_id: 'quote-1',
+        can_report_no_show: false,
+        can_manage_quotes: false,
+        can_accept_delivery: false,
+      });
     });
   });
 

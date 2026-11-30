@@ -51,7 +51,12 @@ import { useTheme } from '../../theme';
 import { getMyProviderBusinessContext, getServiceBookingUiState } from '../merchantStaff/api';
 import { ActionsRow, OtpCard } from './ActionsRow';
 import { CancelSection, type HelpItem } from './CancelSection';
-import { demoBookingUiCapabilities, selectDeliveryFooterAction, type BookingUiCapabilities } from './capabilities';
+import {
+  demoBookingUiCapabilities,
+  selectDeliveryFooterAction,
+  unavailableBookingUiCapabilities,
+  type BookingUiCapabilities,
+} from './capabilities';
 import { DeliverySection } from './DeliverySection';
 import { PaymentsSection } from './PaymentsSection';
 import { StatusHeader } from './StatusHeader';
@@ -74,6 +79,7 @@ interface Data {
   creatorRevisionsEnabled: boolean;
   businessRole: 'owner' | 'manager' | 'staff' | null;
   capabilities: BookingUiCapabilities;
+  capabilityReadAvailable: boolean;
 }
 
 type CreatorRevisionBooking = Omit<Booking, 'delivery_status'> & {
@@ -112,7 +118,16 @@ export default function BookingDetailScreen() {
   const load = useCallback(async (guard: { isCurrent: () => boolean }) => {
     if (!id || !userId || !guard.isCurrent()) return;
     try {
-      const serverCapabilities = isDemoMode ? null : await getServiceBookingUiState(id);
+      let serverCapabilities: BookingUiCapabilities | null = null;
+      let capabilityReadAvailable = isDemoMode;
+      if (!isDemoMode) {
+        try {
+          serverCapabilities = await getServiceBookingUiState(id);
+          capabilityReadAvailable = true;
+        } catch {
+          capabilityReadAvailable = false;
+        }
+      }
       if (!guard.isCurrent()) return;
       if (serverCapabilities?.viewer_role === 'admin') {
         setData(null);
@@ -132,7 +147,7 @@ export default function BookingDetailScreen() {
         return;
       }
       const isCustomer = booking.customer_id === userId;
-      const readOnlyStaff = serverCapabilities?.viewer_role === 'staff' || serverCapabilities?.viewer_role === 'admin';
+      const readOnlyStaff = serverCapabilities?.viewer_role === 'staff';
       const [quotes, payments, events, otps, address, review, counterpart, photoUrls, scheduleResult, revisionsEnabled, businessContext] = await Promise.all([
         readOnlyStaff ? Promise.resolve([] as Quote[]) : api.getQuotes(id),
         readOnlyStaff ? Promise.resolve([] as Payment[]) : api.getPayments(id),
@@ -164,8 +179,6 @@ export default function BookingDetailScreen() {
             : serverCapabilities?.viewer_role === 'manager' || serverCapabilities?.viewer_role === 'staff'
               ? serverCapabilities.viewer_role
               : null;
-      const capabilities = serverCapabilities
-        ?? demoBookingUiCapabilities(effectiveBooking, userId, businessRole);
       const effectiveQuotes = isDemoMode
         ? quotes.map((quote) => ({
             ...quote,
@@ -173,6 +186,14 @@ export default function BookingDetailScreen() {
           }))
         : quotes;
       const sentQuote = effectiveQuotes.find((q) => q.status === 'sent') ?? null;
+      const capabilities = serverCapabilities
+          ?? (isDemoMode
+            ? demoBookingUiCapabilities(effectiveBooking, userId, businessRole)
+            : unavailableBookingUiCapabilities(
+                effectiveBooking,
+                userId,
+                !!sentQuote && getQuoteApprovalMode(effectiveBooking, sentQuote) !== null,
+              ));
       const coinPreview = isCustomer && sentQuote && getQuoteApprovalMode(effectiveBooking, sentQuote) === 'itemized'
         ? await api.getCoinRedemptionPreview(id, sentQuote.id).catch(() => null)
         : null;
@@ -194,6 +215,7 @@ export default function BookingDetailScreen() {
         creatorRevisionsEnabled: revisionsEnabled,
         businessRole,
         capabilities,
+        capabilityReadAvailable,
       });
       setLoadError(null);
     } catch (e) {
@@ -687,6 +709,18 @@ export default function BookingDetailScreen() {
       onRefresh={refresh}
     >
       {currentError ? <ErrorState message={currentError} onRetry={() => void refresh()} /> : null}
+      {!visibleData.capabilityReadAvailable ? (
+        <InlineAlert
+          tone="warning"
+          message="Some booking actions are temporarily unavailable. Refresh to reload current eligibility."
+        />
+      ) : null}
+      {!visibleData.capabilityReadAvailable ? (
+        <InlineAlert
+          tone="warning"
+          message="Action eligibility is temporarily unavailable. This view may be read-only; refresh to retry."
+        />
+      ) : null}
       <StatusHeader
         status={s}
         copy={hero}

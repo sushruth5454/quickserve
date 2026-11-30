@@ -12,6 +12,11 @@ async function createFixture(client) {
   const phone2 = `+1555${randomUUID().replace(/\D/g, '').slice(0, 10)}`;
   const city = `O16 private PG ${randomUUID()}`;
   const label = `o16cap${randomUUID().replace(/-/g, '')}`;
+  await client.query(`
+    update app_config
+       set value = coalesce(value, '{}'::jsonb) || '{"inspect_quote":true}'::jsonb
+     where key = 'archetype_flags'
+  `);
   const link = `o16-link-${randomUUID()}`;
   const capture = `o16-capture-${randomUUID()}`;
   await client.query(`
@@ -36,6 +41,10 @@ async function createFixture(client) {
       '{}'::jsonb, 1::int, 365::int, 1::int, '{}'::text[], 72::int
     ) returning id
   `, [label, `O16 PG ${label}`])).id;
+  await client.query(`
+    insert into category_cities (category_id, city, live, launched_at)
+    values ($1::uuid, $2::text, true, '2026-01-01T00:00:00Z'::timestamptz)
+  `, [category, city]);
   const service = (await one(client, `
     insert into provider_services (provider_id, category_id, visit_fee, labour_rate, active)
     values ($1::uuid, $2::uuid, 0::int, 1000::int, true) returning id
@@ -52,8 +61,8 @@ async function createFixture(client) {
       booking_origin, delivery_status, updated_at
     ) values (
       $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid,
-      'O16 lock-order fixture', '2030-04-15T04:30:00Z'::timestamptz,
-      tstzrange('2030-04-15T04:30:00Z'::timestamptz, '2030-04-15T06:30:00Z'::timestamptz, '[)'),
+      'O16 lock-order fixture', '2027-04-15T04:30:00Z'::timestamptz,
+      tstzrange('2027-04-15T04:30:00Z'::timestamptz, '2027-04-15T06:30:00Z'::timestamptz, '[)'),
       'awaiting_payment'::public.booking_status,
       0::int, 0::int, 1000::int, 'inspect_quote', 'marketplace',
       'not_applicable', now() - interval '72 hours'
@@ -76,7 +85,7 @@ async function createFixture(client) {
     users: [customer, provider] };
 }
 
-async function cleanupFixture(client, fixture, safetyConfig) {
+async function cleanupFixture(client, fixture, safetyConfig, archetypeFlags) {
   await client.query('delete from bookings where id = $1::uuid', [fixture.booking]);
   await client.query('delete from providers where id = $1::uuid', [fixture.provider]);
   await client.query('delete from category_cities where category_id = $1::uuid', [fixture.category]);
@@ -87,6 +96,12 @@ async function cleanupFixture(client, fixture, safetyConfig) {
     await client.query(
       'update app_config set value = $1::jsonb where key = $2::text',
       [JSON.stringify(safetyConfig), 'home_booking_safety'],
+    );
+  }
+  if (archetypeFlags) {
+    await client.query(
+      'update app_config set value = $1::jsonb where key = $2::text',
+      [JSON.stringify(archetypeFlags), 'archetype_flags'],
     );
   }
 }
@@ -122,6 +137,9 @@ async function waitForRecorderBarrier(observer, pid, blockerPid, operation, fixt
 export async function run(context) {
   const safetyConfig = await context.withClient(async (client) => (
     (await client.query("select value from app_config where key = 'home_booking_safety'")).rows[0]?.value ?? null
+  ));
+  const archetypeFlags = await context.withClient(async (client) => (
+    (await client.query("select value from app_config where key = 'archetype_flags'")).rows[0]?.value ?? null
   ));
   const fixture = await context.withClient((client) => createFixture(client));
   try {
@@ -207,6 +225,6 @@ export async function run(context) {
       }
     });
   } finally {
-    await context.withClient((client) => cleanupFixture(client, fixture, safetyConfig));
+    await context.withClient((client) => cleanupFixture(client, fixture, safetyConfig, archetypeFlags));
   }
 }

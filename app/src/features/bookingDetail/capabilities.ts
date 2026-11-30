@@ -263,3 +263,84 @@ export function demoBookingUiCapabilities(
     payable_quote_id: null,
   };
 }
+
+export function unavailableBookingUiCapabilities(
+  booking: Booking,
+  userId: string,
+  canRespondToQuote = false,
+): BookingUiCapabilities {
+  const isCustomer = booking.customer_id === userId;
+  const isProviderOwner = booking.provider_id === userId;
+  const base = demoBookingUiCapabilities(booking, userId, null);
+  const deliveryDueAt = (booking as Booking & { delivery_due_at?: string | null }).delivery_due_at;
+  const canCancelDelivery = isCustomer
+    && booking.archetype === 'proposal'
+    && booking.status === 'delivery_pending'
+    && !!deliveryDueAt
+    && Date.now() > Date.parse(deliveryDueAt) + 48 * 60 * 60 * 1000;
+  const customerCanCancel = isCustomer && (
+    ['pending_payment', 'requested', 'accepted', 'confirmed', 'en_route',
+      'inspecting', 'quote_sent', 'awaiting_payment', 'in_progress',
+      'completion_requested'].includes(booking.status)
+    || canCancelDelivery
+  );
+  const customerCanPay = isCustomer
+    && ['pending_payment', 'awaiting_payment', 'in_progress', 'completion_requested'].includes(booking.status);
+  const pendingQuoteCanPay = isCustomer
+    && ['awaiting_payment', 'in_progress'].includes(booking.status)
+    && !!booking.approved_quote_id;
+
+  return {
+    ...base,
+    actual_party: isCustomer ? 'customer' : isProviderOwner ? 'provider' : null,
+    can_report_no_show: false,
+    report_party: null,
+    no_show_opens_at: null,
+    no_show_reason: 'capability_read_unavailable',
+    can_manage_quotes: false,
+    manage_quotes_reason: 'capability_read_unavailable',
+    can_respond_to_quote: isCustomer && canRespondToQuote,
+    respond_to_quote_reason: isCustomer && canRespondToQuote ? null : 'capability_read_unavailable',
+    can_cancel: customerCanCancel,
+    cancel_reason: customerCanCancel ? null : 'capability_read_unavailable',
+    can_cancel_delivery: canCancelDelivery,
+    can_provider_cancel: false,
+    provider_cancel_reason: 'capability_read_unavailable',
+    can_start_trip: false,
+    start_trip_reason: 'capability_read_unavailable',
+    can_verify_start: false,
+    verify_start_reason: 'capability_read_unavailable',
+    can_verify_completion: false,
+    verify_completion_reason: 'capability_read_unavailable',
+    can_confirm_completion: false,
+    confirm_completion_reason: 'capability_read_unavailable',
+    can_request_completion: false,
+    request_completion_reason: 'capability_read_unavailable',
+    start_opens_at: null,
+    start_window_open: false,
+    start_window_reason: 'capability_read_unavailable',
+    can_begin_delivery: false,
+    begin_delivery_reason: 'capability_read_unavailable',
+    can_submit_delivery: false,
+    submit_delivery_reason: 'capability_read_unavailable',
+    can_accept_delivery: false,
+    accept_delivery_reason: 'capability_read_unavailable',
+    delivery_review_deadline_at: null,
+    can_request_revision: false,
+    revision_reason: 'capability_read_unavailable',
+    can_report_payment_default: false,
+    payment_default_reason: 'capability_read_unavailable',
+    can_dispute: isCustomer
+      && ['in_progress', 'delivery_pending', 'completion_requested', 'completed', 'closed'].includes(booking.status),
+    dispute_reason: 'capability_read_unavailable',
+    closed_dispute_deadline_at: null,
+    can_review: false,
+    review_reason: 'capability_read_unavailable',
+    review_id: null,
+    can_pay_due: customerCanPay,
+    pay_due_reason: customerCanPay ? null : 'capability_read_unavailable',
+    can_pay_pending_quote: pendingQuoteCanPay,
+    pay_pending_quote_reason: pendingQuoteCanPay ? null : 'capability_read_unavailable',
+    payable_quote_id: pendingQuoteCanPay ? booking.approved_quote_id : null,
+  };
+}

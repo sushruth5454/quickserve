@@ -11,8 +11,11 @@ const originalStaffFlag = (await db.query(
 const originalNoShowFlag = (await db.query(
   "select enabled from public.feature_flags where key = 'home_no_show_reporting'",
 )).rows[0]?.enabled;
+const originalArchetypeFlags = (await db.query(
+  "select value from public.app_config where key = 'archetype_flags'",
+)).rows[0]?.value;
 const fixtures = [];
-const FIXED_START = '2030-04-15T04:30:00.000Z';
+const FIXED_START = '2027-04-15T04:30:00.000Z';
 
 const h = createHarness({
   cleanup: async () => {
@@ -36,6 +39,10 @@ const h = createHarness({
     if (originalNoShowFlag != null) {
       await db.query('update public.feature_flags set enabled = $1::boolean where key = $2::text',
         [originalNoShowFlag, 'home_no_show_reporting']);
+    }
+    if (originalArchetypeFlags) {
+      await db.query('update public.app_config set value = $1::jsonb where key = $2::text',
+        [JSON.stringify(originalArchetypeFlags), 'archetype_flags']);
     }
   },
 });
@@ -91,6 +98,11 @@ async function makeFixture(
   scheduledAt = FIXED_START,
   updatedAt = new Date().toISOString(),
 ) {
+  await db.query(`
+    update public.app_config
+       set value = coalesce(value, '{}'::jsonb) || '{"inspect_quote":true}'::jsonb
+     where key = 'archetype_flags'
+  `);
   const customer = await makeUser(`${label}-customer`);
   const provider = await makeUser(`${label}-provider`);
   const manager = await makeUser(`${label}-manager`);
@@ -157,7 +169,7 @@ async function makeFixture(
 }
 
 await h.scenario('O16-NOSHOW-BOUNDARY-AUTH-01', async () => {
-  const fixture = await makeFixture('no-show', 'accepted', new Date(Date.now() - 31 * 60 * 1000).toISOString());
+  const fixture = await makeFixture('no-show', 'accepted');
   await db.query(`
     update public.feature_flags set enabled = true
      where key in ('merchant_staff', 'home_no_show_reporting')
@@ -246,7 +258,7 @@ await h.scenario('O16-NOSHOW-BOUNDARY-AUTH-01', async () => {
 });
 
 await h.scenario('O16-ENDED-BALANCE-CAPTURE-02', async () => {
-  const fixture = await makeFixture('late-capture', 'closed_no_work', '2030-04-16T04:30:00.000Z');
+  const fixture = await makeFixture('late-capture', 'closed_no_work', '2027-04-16T04:30:00.000Z');
   const quote = (await one(`
     insert into public.quotes (booking_id, version, status, is_change_order, total)
     values ($1::uuid, 1::int, 'approved_pending_payment', false, 1000::int)
@@ -291,11 +303,11 @@ await h.scenario('O16-ENDED-BALANCE-CAPTURE-02', async () => {
 
 await h.scenario('O16-EXPIRY-EXACT-RECORD-ONLY-03', async () => {
   const expiring = await makeFixture(
-    'expiry-current', 'awaiting_payment', '2030-04-17T04:30:00.000Z',
+    'expiry-current', 'awaiting_payment', '2027-04-17T04:30:00.000Z',
     new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
   );
   const alreadyClosed = await makeFixture(
-    'expiry-history', 'closed_no_work', '2030-04-18T04:30:00.000Z',
+    'expiry-history', 'closed_no_work', '2027-04-18T04:30:00.000Z',
     new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString(),
   );
   await db.query(`

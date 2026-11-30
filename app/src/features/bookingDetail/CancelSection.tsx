@@ -16,8 +16,9 @@ export interface HelpItem {
   onPress: () => void;
 }
 
-type CreatorDeadlineBooking = Booking & {
+type CreatorDeadlineBooking = Omit<Booking, 'delivery_status'> & {
   delivery_due_at?: string | null;
+  delivery_status?: 'not_applicable' | 'pending' | 'submitted' | 'revision_requested' | 'accepted';
   revisions_allowed?: number;
   revisions_used?: number;
 };
