@@ -7,7 +7,7 @@ import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useFeatureControlHydrationReady, useFeatureControlState, type FeatureControlFreshness } from '../../branding/FeatureFlagsProvider';
 import { getCataloguePackage, type CataloguePackage } from '../catalogue/api';
 import { getCreatorProposalConfig, sendProposalWithDeadline, type CreatorProposalConfig } from '../proposals/api';
-import { packageProposalPrefill, parseDeliveryDate, proposalAmountError } from '../proposals/model';
+import { hasProposalDelivery, packageProposalPrefill, parseDeliveryDate, proposalAmountError } from '../proposals/model';
 import type { ProposalPackagePrefill } from '../proposals/model';
 import type { ProposalRequest } from '../../lib/types';
 
@@ -125,8 +125,6 @@ export default function ProposalComposeDetailScreen() {
       }
       const amount = rupeesToPaise(totalRupees);
       const advanceAmount = Math.round(amount * advancePercent / 100);
-      const hasDelivery = !!delivery.trim()
-        || (packagePrefill?.deliverables ?? []).some((item) => item.type !== 'revisions');
       let deliveryDueAt: Date | null = null;
       if (deadlineEnabled) {
         deliveryDueAt = parseDeliveryDate(deliveryDate);
@@ -141,6 +139,7 @@ export default function ProposalComposeDetailScreen() {
       }
       const deliverables = (packagePrefill?.deliverables ?? []).filter((item) => item.type !== 'revisions');
       if (delivery.trim()) deliverables.push({ type: 'final_delivery', qty: 1, spec: delivery.trim() });
+      const hasDelivery = hasProposalDelivery(deliverables);
       deliverables.push({ type: 'revisions', qty: revisionCount, spec: 'Revision rounds' });
       await sendProposalWithDeadline({
         requestId,
