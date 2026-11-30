@@ -74,9 +74,10 @@ interface Props {
   onBook: () => void;
   /** Creator/event categories have no visit fee; providers send a fixed proposal per brief. */
   mode?: 'visit' | 'proposal';
+  presentation?: 'legacy' | 'oorva';
 }
 
-export function ProviderCard({ provider: p, onPress, onBook, mode = 'visit' }: Props) {
+export function ProviderCard({ provider: p, onPress, onBook, mode = 'visit', presentation = 'legacy' }: Props) {
   const t = useTheme();
   const rating = Number(p.rating_avg);
   const name = p.full_name || 'Provider';
@@ -112,16 +113,18 @@ export function ProviderCard({ provider: p, onPress, onBook, mode = 'visit' }: P
         verified
         tags={[p.is_online ? 'Online' : 'Offline', skillLabel[p.skill_level]]}
         priceLabel={model.priceLabel}
+        presentation={presentation}
         onPress={onPress}
         testID={`provider-${p.provider_service_id}`}
       />
-      <View style={{ alignItems: 'flex-end' }}>
+      <View style={{ alignItems: presentation === 'oorva' ? 'stretch' : 'flex-end' }}>
         <Button
           title={model.ctaLabel}
           size="sm"
           onPress={onBook}
           accessibilityLabel={ctaAccessibilityLabel}
-          style={{ minWidth: 88 }}
+          fullWidth={presentation === 'oorva'}
+          style={presentation === 'oorva' ? undefined : { minWidth: 88 }}
         />
       </View>
     </View>

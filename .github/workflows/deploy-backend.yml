@@ -457,6 +457,11 @@ jobs:
              ("0137", "0137_o21_sv19_oorva.sql"),
              ("0138", "0138_o22_sv02_oorva.sql"),
              ("0139", "0139_o32_mn08_oorva.sql"),
+             ("0140", "0140_o38_id01_oorva.sql"),
+             ("0141", "0141_o21_sv20_oorva.sql"),
+             ("0142", "0142_o30_cm07_oorva.sql"),
+             ("0143", "0143_o25_sv12_oorva.sql"),
+             ("0144", "0144_o22_delivery_oorva.sql"),
           ]:
               if applied(version):
                   print(f"{version} already applied; skipped.")

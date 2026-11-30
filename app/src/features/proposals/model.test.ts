@@ -1,10 +1,27 @@
 import {
   packageProposalPrefill,
+  hasProposalDelivery,
   parseDeliveryDate,
   proposalAmountError,
   proposalFeeChanged,
   proposalFeeLabel,
 } from './model';
+
+describe('proposal delivery presence', () => {
+  it('deliveryPresenceExcludesRevisionMetadata', () => {
+    expect(hasProposalDelivery([])).toBe(false);
+    expect(hasProposalDelivery([{ type: 'revisions' }])).toBe(false);
+    expect(hasProposalDelivery([{ type: 'revisions' }, { type: 'revisions' }])).toBe(false);
+    expect(hasProposalDelivery([{ type: '' }])).toBe(false);
+    expect(hasProposalDelivery([{ type: ' revisions ' }])).toBe(false);
+    expect(hasProposalDelivery([{ type: '\trevisions\t' }])).toBe(false);
+  });
+
+  it('recognizes any non-revision deliverable', () => {
+    expect(hasProposalDelivery([{ type: 'revisions' }, { type: 'edited_reel' }])).toBe(true);
+    expect(hasProposalDelivery([{ type: 'usage_rights' }])).toBe(true);
+  });
+});
 
 describe('creator package proposal prefill', () => {
   it('carries price, deliverables, revision count, and turnaround date', () => {

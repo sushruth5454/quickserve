@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { TopRatedRow } from '../../components/TopRatedCard';
 import { EmptyState, ErrorState, Header, InlineAlert, Screen, SkeletonProviderCard } from '../../components/ui';
 import { listTopRated, type TopRatedProvider } from '../../lib/api';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useSelectedLocation } from '../../lib/locationContext';
 import { useTheme } from '../../theme';
 import { topRatedHeaderModel } from '../../components/providerCardModel';
@@ -10,6 +11,7 @@ import { useEntityRefresh } from '../../lib/useEntityRefresh';
 
 export default function TopRatedScreen() {
   const t = useTheme();
+  const catalogueUx = useAppFeatureFlags().isOn('oorva_catalogue_ux');
   const { location } = useSelectedLocation();
   const city = location.city;
   const scope = JSON.stringify([city]);
@@ -59,6 +61,7 @@ export default function TopRatedScreen() {
           <TopRatedRow
             key={p.id}
             provider={p}
+            presentation={catalogueUx ? 'oorva' : 'legacy'}
             onPress={() => router.push({ pathname: '/provider/[id]', params: { id: p.id } })}
           />
         ))

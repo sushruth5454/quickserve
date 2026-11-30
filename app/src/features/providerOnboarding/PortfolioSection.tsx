@@ -1,22 +1,120 @@
 import { Image } from 'expo-image';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Badge, BottomSheet, Button, Card, Chip, InlineAlert, Input, ListItem, Screen, Text, useConfirm, useToast, type Tone } from '../../components/ui';
-import { onboardingApi, type DocStatus, type ProviderDocument, type ProviderLink, type ProviderLinkKind } from '../../lib/onboarding';
+import { onboardingApi, type DocStatus, type DocumentRequirement, type ProviderDocument, type ProviderLink, type ProviderLinkKind } from '../../lib/onboarding';
 import { LIMITS } from '../../lib/onboarding/validation';
 import { useTheme } from '../../theme';
 import { pickDocument, pickPhoto } from './media';
-import { FieldLabel, Intro, SectionFooter, istToday, type SectionProps } from './parts';
+import { FieldLabel, Intro, SectionFooter, istToday, type SectionProps, useOnboardingReadState } from './parts';
 
 type Need = 'required' | 'recommended' | 'optional';
 
 const STATUS: Record<DocStatus, { label: string; tone: Tone }> = {
   pending: { label: 'In review', tone: 'warning' },
-  approved: { label: 'Live', tone: 'success' },
+  approved: { label: 'Approved', tone: 'success' },
   rejected: { label: 'Not accepted', tone: 'danger' },
   expired: { label: 'Expired', tone: 'danger' },
   superseded: { label: 'Replaced', tone: 'neutral' },
 };
+
+export function documentStatusLabel(status: DocStatus): string {
+  return STATUS[status].label;
+}
+
+export interface DocumentRow {
+  key: string;
+  code: string;
+  need: Need;
+  categoryName?: string;
+  requirement?: DocumentRequirement;
+  latest?: ProviderDocument;
+  validCredential?: ProviderDocument;
+}
+
+export function documentRows(data: SectionProps['data']): DocumentRow[] {
+  return docNeeds(data).flatMap((need) => {
+    const requirements = need.need === 'required'
+      ? (data.state.document_requirements ?? []).filter((item) => item.doc_type === need.code)
+      : [];
+    if (requirements.length) {
+      return requirements.map((requirement) => ({
+        key: `${need.code}:${requirement.category_id}`,
+        code: need.code,
+        need: need.need,
+        categoryName: requirement.category_name,
+        requirement,
+        latest: data.state.documents.find((doc) => doc.id === requirement.latest_document_id),
+        validCredential: requirement.satisfied
+          ? data.state.documents.find((doc) => doc.id === requirement.approved_document_id)
+          : undefined,
+      }));
+    }
+    if (need.need === 'required') {
+      const categories = activeRequiredCategories(data, need.code);
+      if (categories.length) {
+        return categories.map((category) => ({
+          key: `${need.code}:${category.id}`,
+          code: need.code,
+          need: need.need,
+          categoryName: category.name,
+          latest: latestDoc(data.state.documents, need.code, category.id),
+          validCredential: validCredential(data.state.documents, need.code, data.state.server_local_date ?? istToday(), category.id),
+        }));
+      }
+    }
+    return [{
+      key: need.code,
+      code: need.code,
+      need: need.need,
+      categoryName: need.forCategories.join(', ') || undefined,
+      latest: latestDoc(data.state.documents, need.code),
+    }];
+  });
+}
+
+export function requirementPresentation(requirement: DocumentRequirement): {
+  latestStatus: Exclude<DocStatus, 'superseded'> | null;
+  validCredential: boolean;
+  separateValidCredential: boolean;
+} {
+  const latestStatus = requirement.effective_latest_status ?? requirement.latest_status;
+  const validCredential = requirement.satisfied && requirement.approved_status === 'approved' && !!requirement.approved_document_id;
+  return {
+    latestStatus: latestStatus === 'superseded' ? null : latestStatus,
+    validCredential,
+    separateValidCredential: validCredential && requirement.approved_document_id !== requirement.latest_document_id,
+  };
+}
+
+export function requiredCredentialRepairs(data: SectionProps['data']): DocumentRow[] {
+  return documentRows(data).filter((row) => {
+    if (row.need !== 'required') return false;
+    const latestStatus = row.requirement
+      ? row.requirement.effective_latest_status ?? row.requirement.latest_status
+      : row.latest?.status;
+    const satisfied = row.requirement ? row.requirement.satisfied : !!row.validCredential;
+    return !satisfied && latestStatus !== 'pending';
+  });
+}
+
+export type PortfolioSectionKey = 'requiredCredentials' | 'links' | 'photos' | 'documents';
+
+export function portfolioSectionOrder(oorvaComposition: boolean, repairCount: number): PortfolioSectionKey[] {
+  const optionalFirst: PortfolioSectionKey[] = ['links', 'photos', 'documents'];
+  return oorvaComposition && repairCount > 0
+    ? ['requiredCredentials', ...optionalFirst]
+    : optionalFirst;
+}
+
+export function portfolioPrimaryAction(mode: SectionProps['mode'], photoCount: number): string {
+  return mode === 'wizard' ? (photoCount ? 'Continue' : 'Skip for now') : 'Done';
+}
+
+function activeRequiredCategories(data: SectionProps['data'], code: string) {
+  const activeCategoryIds = new Set(data.services.filter((service) => service.active).map((service) => service.category_id));
+  return data.categories.filter((category) => activeCategoryIds.has(category.id) && category.requires_docs?.includes(code));
+}
 
 /** Which documents to ask for, from the categories the provider offers (categories.requires_docs / recommended_docs). */
 export function docNeeds(data: SectionProps['data']): { code: string; need: Need; forCategories: string[] }[] {
@@ -46,12 +144,26 @@ export function docNeeds(data: SectionProps['data']): { code: string; need: Need
     .sort((a, b) => order(a.need) - order(b.need) || (data.docTypes.find((d) => d.code === a.code)?.sort_order ?? 99) - (data.docTypes.find((d) => d.code === b.code)?.sort_order ?? 99));
 }
 
-function latestDoc(docs: ProviderDocument[], code: string): ProviderDocument | undefined {
-  return docs.filter((d) => d.doc_type === code && d.status !== 'superseded').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+function latestDoc(docs: ProviderDocument[], code: string, categoryId?: string): ProviderDocument | undefined {
+  return docs
+    .filter((d) => d.doc_type === code && d.status !== 'superseded' && (!categoryId || d.category_id === null || d.category_id === categoryId))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
 }
 
-export function PortfolioSection({ data, reload, header, mode, onDone, onBack }: SectionProps) {
+function validCredential(docs: ProviderDocument[], code: string, providerDate: string, categoryId?: string): ProviderDocument | undefined {
+  return docs
+    .filter((doc) =>
+      doc.doc_type === code &&
+      doc.status === 'approved' &&
+      (!doc.expires_on || doc.expires_on >= providerDate) &&
+      (!categoryId || doc.category_id === null || doc.category_id === categoryId),
+    )
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+}
+
+export function PortfolioSection({ data, reload, header, mode, oorvaComposition = false, onDone, onBack }: SectionProps) {
   const t = useTheme();
+  const readState = useOnboardingReadState();
   const toast = useToast();
   const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +179,21 @@ export function PortfolioSection({ data, reload, header, mode, onDone, onBack }:
   const [linkHandle, setLinkHandle] = useState('');
   const portfolio = data.state.portfolio;
   const needs = useMemo(() => docNeeds(data), [data]);
-  const missingRequired = needs.filter((n) => n.need === 'required' && !latestDoc(data.state.documents, n.code));
+  const requiredRequirements = data.state.document_requirements ?? [];
+  const providerDate = data.state.server_local_date ?? istToday();
+  const missingRequired = needs.filter((need) => need.need === 'required').flatMap((need) => {
+    const requirements = requiredRequirements.filter((item) => item.doc_type === need.code);
+    if (requirements.length) {
+      return requirements.filter((item) => !item.satisfied).map((item) => `${need.code}:${item.category_id}`);
+    }
+    const categories = activeRequiredCategories(data, need.code);
+    if (categories.length) {
+      return categories
+        .filter((category) => !validCredential(data.state.documents, need.code, providerDate, category.id))
+        .map((category) => `${need.code}:${category.id}`);
+    }
+    return validCredential(data.state.documents, need.code, providerDate) ? [] : [need.code];
+  });
   const docType = data.docTypes.find((d) => d.code === docSheet);
 
   useEffect(() => {
@@ -151,23 +277,76 @@ export function PortfolioSection({ data, reload, header, mode, onDone, onBack }:
     onDone();
   };
 
-  const visibleNeeds = showOptional ? needs : needs.filter((n) => n.need !== 'optional' || latestDoc(data.state.documents, n.code));
+  const rows = useMemo(() => documentRows(data), [data]);
+  const repairRows = useMemo(() => requiredCredentialRepairs(data), [data]);
+  const visibleRows = showOptional ? rows : rows.filter((row) => row.need !== 'optional' || row.latest);
+  const promoteRequired = oorvaComposition && readState?.state.status !== 'stale' && repairRows.length > 0;
+  const promotedKeys = new Set(promoteRequired ? repairRows.map((row) => row.key) : []);
+  const documentsVisibleRows = visibleRows.filter((row) => !promotedKeys.has(row.key));
+  const requiredAlertMessage = missingRequired.length
+    ? `Required before customers can book you: ${[...new Set(missingRequired)].map((key) => {
+        const [code, categoryId] = key.split(':');
+        const category = data.categories.find((item) => item.id === categoryId);
+        const label = data.docTypes.find((item) => item.code === code)?.label ?? code;
+        return category ? `${label} for ${category.name}` : label;
+      }).join(', ')}.`
+    : null;
 
-  return (
-    <Screen
-      header={header}
-      gap={t.spacing.xl}
-      footer={
-        <SectionFooter
-          primary={mode === 'wizard' ? (portfolio.length ? 'Continue' : 'Skip for now') : 'Done'}
-          onPrimary={() => void next()}
-          onBack={onBack}
-        />
-      }
-    >
-      <Intro title="Your work, links & credentials" subtitle="Your Instagram, YouTube or website and photos of real work help customers trust you. Documents are private — only our review team sees them." />
-      <InlineAlert message={error} />
+  const renderDocumentRows = (documentRows: DocumentRow[]) => documentRows.map((row) => {
+    const type = data.docTypes.find((d) => d.code === row.code);
+    const doc = row.latest;
+    const presentation = row.requirement ? requirementPresentation(row.requirement) : null;
+    const fallbackStatus = doc?.status === 'approved' && doc.expires_on && doc.expires_on < providerDate ? 'expired' : doc?.status;
+    const latestStatus = presentation?.latestStatus ?? fallbackStatus ?? null;
+    const hasValidCredential = presentation?.validCredential ?? !!row.validCredential;
+    const hasSeparateValidCredential = presentation?.separateValidCredential
+      ?? (!!row.validCredential && row.validCredential.id !== doc?.id);
+    const st = latestStatus ? STATUS[latestStatus] : null;
+    const sub = [
+      row.need === 'required' ? `Required for ${row.categoryName ?? 'this service'}` : row.need === 'recommended' ? `Recommended for ${row.categoryName ?? 'this service'}` : 'Optional',
+      hasValidCredential ? 'A valid approved credential is on file' : null,
+      (latestStatus === 'rejected' || latestStatus === 'expired') && (row.requirement?.reject_reason ?? doc?.reject_reason)
+        ? `Reason: ${row.requirement?.reject_reason ?? doc?.reject_reason}`
+        : null,
+      !row.requirement && doc?.expires_on ? `Valid till ${doc.expires_on}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <ListItem
+        key={row.key}
+        icon={row.need === 'required' ? 'shield-checkmark-outline' : 'document-text-outline'}
+        title={type?.label ?? row.code}
+        subtitle={sub}
+        right={
+          <View style={{ alignItems: 'flex-end', gap: 4 }}>
+            {st ? <Badge label={st.label} tone={st.tone} /> : null}
+            {hasSeparateValidCredential ? <Badge label="Approved" tone="success" /> : null}
+            <Button
+              title={doc || row.requirement?.latest_document_id ? 'Replace' : 'Upload'}
+              size="sm"
+              variant={doc || row.requirement?.latest_document_id ? 'ghost' : 'outline'}
+              loading={busy === row.code}
+              onPress={() => {
+                setExpiry('');
+                setDocSheet(row.code);
+              }}
+            />
+          </View>
+        }
+      />
+    );
+  });
 
+  const sectionContent: Record<PortfolioSectionKey, ReactNode> = {
+    requiredCredentials: (
+      <View style={{ gap: t.spacing.md }}>
+        <FieldLabel>Required credentials</FieldLabel>
+        {requiredAlertMessage ? <InlineAlert tone="warning" message={requiredAlertMessage} /> : null}
+        <Card gap={0} padding={0}>{renderDocumentRows(repairRows)}</Card>
+      </View>
+    ),
+    links: (
       <View style={{ gap: t.spacing.md }}>
         <FieldLabel hint="Portfolio links only. Don't include phone numbers, WhatsApp, email or payment handles.">
           Instagram, YouTube & website links
@@ -178,7 +357,7 @@ export function PortfolioSection({ data, reload, header, mode, onDone, onBack }:
               key={link.id}
               icon="link-outline"
               title={link.handle || LINK_LABEL[link.kind]}
-              subtitle={`${link.url} · ${link.status === 'approved' ? 'Live on your profile' : link.status === 'rejected' ? `Not approved: ${link.review_reason ?? 'Review needed'}` : 'Live on your profile'}`}
+              subtitle={`${link.url} · ${link.status === 'approved' ? 'Approved' : link.status === 'rejected' ? `Not approved: ${link.review_reason ?? 'Review needed'}` : 'In review'}`}
               right={
                 <Button
                   title="Remove"
@@ -202,7 +381,8 @@ export function PortfolioSection({ data, reload, header, mode, onDone, onBack }:
           <Button title="Add link" leftIcon="add" variant="outline" onPress={() => void saveLink()} loading={busy === 'link'} disabled={!linkUrl.trim()} />
         </Card>
       </View>
-
+    ),
+    photos: (
       <View style={{ gap: t.spacing.md }}>
         <FieldLabel hint={`Up to ${LIMITS.portfolioMax} photos of jobs you did. No customer faces, house numbers or personal details.`}>
           {`Work photos (${portfolio.length}/${LIMITS.portfolioMax})`}
@@ -213,7 +393,7 @@ export function PortfolioSection({ data, reload, header, mode, onDone, onBack }:
               key={ph.id}
               uri={onboardingApi.publicUrl('portfolio', ph.file_path)}
               caption={ph.caption}
-              onSaveCaption={(c) => onboardingApi.updatePortfolioCaption(ph.id, c).then(reload).catch((e: Error) => setError(e.message))}
+              onSaveCaption={(c) => onboardingApi.updatePortfolioCaption(ph.id, c).then(() => reload({ afterMutation: true })).catch((e: Error) => setError(e.message))}
               onDelete={async () => {
                 const ok = await confirm({ title: 'Delete this photo?', confirmLabel: 'Delete', destructive: true });
                 if (!ok) return;
@@ -230,49 +410,33 @@ export function PortfolioSection({ data, reload, header, mode, onDone, onBack }:
           </View>
         ) : null}
       </View>
-
+    ),
+    documents: (
       <View style={{ gap: t.spacing.md }}>
         <FieldLabel hint="Aadhaar is never uploaded here — identity is verified by our payment partner with your PAN and bank account.">Documents</FieldLabel>
-        {missingRequired.length ? <InlineAlert tone="warning" message={`Required before customers can book you: ${missingRequired.map((n) => data.docTypes.find((d) => d.code === n.code)?.label ?? n.code).join(', ')}.`} /> : null}
-        <Card gap={0} padding={0}>
-          {visibleNeeds.map((n) => {
-            const type = data.docTypes.find((d) => d.code === n.code);
-            const doc = latestDoc(data.state.documents, n.code);
-            const st = doc ? STATUS[doc.status] : null;
-            const sub = [
-              n.need === 'required' ? `Required for ${n.forCategories.join(', ')}` : n.need === 'recommended' ? `Recommended for ${n.forCategories.join(', ')}` : 'Optional',
-              doc?.status === 'rejected' && doc.reject_reason ? `Reason: ${doc.reject_reason}` : null,
-              doc?.expires_on ? `Valid till ${doc.expires_on}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ');
-            return (
-              <ListItem
-                key={n.code}
-                icon={n.need === 'required' ? 'shield-checkmark-outline' : 'document-text-outline'}
-                title={type?.label ?? n.code}
-                subtitle={sub}
-                right={
-                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                    {st ? <Badge label={st.label} tone={st.tone} /> : null}
-                    <Button
-                      title={doc ? 'Replace' : 'Upload'}
-                      size="sm"
-                      variant={doc ? 'ghost' : 'outline'}
-                      loading={busy === n.code}
-                      onPress={() => {
-                        setExpiry('');
-                        setDocSheet(n.code);
-                      }}
-                    />
-                  </View>
-                }
-              />
-            );
-          })}
-        </Card>
+        {!promoteRequired && requiredAlertMessage ? <InlineAlert tone="warning" message={requiredAlertMessage} /> : null}
+        <Card gap={0} padding={0}>{renderDocumentRows(documentsVisibleRows)}</Card>
         {!showOptional ? <Button title="Add another certificate" size="sm" variant="ghost" leftIcon="add" onPress={() => setShowOptional(true)} style={{ alignSelf: 'flex-start' }} /> : null}
       </View>
+    ),
+  };
+  const sectionOrder = portfolioSectionOrder(promoteRequired, repairRows.length);
+
+  return (
+    <Screen
+      header={header}
+      gap={t.spacing.xl}
+      footer={
+        <SectionFooter
+          primary={portfolioPrimaryAction(mode, portfolio.length)}
+          onPrimary={() => void next()}
+          onBack={onBack}
+        />
+      }
+    >
+      <Intro title="Your work, links & credentials" subtitle="Your Instagram, YouTube or website and photos of real work help customers trust you. Documents are private — only our review team sees them." />
+      <InlineAlert message={error} />
+      {sectionOrder.map((section) => <Fragment key={section}>{sectionContent[section]}</Fragment>)}
 
       <BottomSheet visible={photoSheet} onClose={() => setPhotoSheet(false)} title="Add work photo">
         <View style={{ marginHorizontal: -t.spacing.xl }}>

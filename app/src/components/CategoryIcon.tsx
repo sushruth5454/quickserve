@@ -85,6 +85,7 @@ export function CategoryIcon({ icon, size = 52, radius }: { icon: string | undef
       style={{
         width: size,
         height: size,
+        flexShrink: 0,
         borderRadius: radius ?? (size >= 56 ? t.radii.lg : t.radii.md),
         backgroundColor: t.dark ? t.colors.surfaceRaised : t.colors.surfaceAlt,
         alignItems: 'center',

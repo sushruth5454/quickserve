@@ -1,0 +1,53 @@
+{
+  "stageId": "O21-SV20",
+  "sourceTaskIds": [
+    "SV-T20"
+  ],
+  "sourceFindingIds": [
+    "SV-F20"
+  ],
+  "implementationBaseSha": "18461baeca9eafb1c6d733da538cce16e5decbbc",
+  "doneDependencies": {
+    "P": "b40e3ac3da80dc7dba677457413180bca6070222",
+    "O00": "b40e3ac3da80dc7dba677457413180bca6070222",
+    "O21-READ": "9206a782561fa51f705f7644aea4dbf0d4e02dff",
+    "O21-SV16": "44f0db707f84947c86fbe8173d527e6f706611ce",
+    "O37A": "886be92b1fccf0de3e71b7e21caa7884c6676e0f"
+  },
+  "migrationClaim": {
+    "id": "MIG-O21-SV20",
+    "numericVersion": "0141",
+    "filename": "supabase\\migrations\\0141_o21_sv20_oorva.sql",
+    "acknowledged": true
+  },
+  "registrationCommit": "0c216bfd0d055b2eabb756803696fe912bd5e79f",
+  "ownedFiles": [
+    "app\\src\\features\\proposals\\api.ts",
+    "supabase\\migrations\\0141_o21_sv20_oorva.sql",
+    "supabase\\tests-postgres\\o21_sv20.pg.test.mjs",
+    "app\\src\\features\\proposals\\__tests__\\requestReadback.test.tsx",
+    "supabase\\tests\\oorva_o21_sv20.test.mjs",
+    "app\\src\\features\\serviceScreens\\RequestDetailScreen.tsx",
+    "docs\\design\\oorva\\evidence\\o21-sv20.json"
+  ],
+  "implementation": {
+    "requestCancellation": "cancel_service_request locks the service request first, rejects the exact active booking statuses used by accept_proposal before any writes, and continues to cancel eligible open/closed requests and reject sent proposals when no active booking exists. It takes sent-proposal row locks with NOWAIT before changing request/proposal rows so an acceptance holding a proposal cannot form a request/proposal lock cycle; callers receive a retryable error.",
+    "bookingReadback": "Request detail uses the current booking ID/status/hold from the existing T05 proposal view state. Closed requests with an active hold route to Continue/Manage booking; historical cancelled/expired bookings do not suppress request cancellation.",
+    "existingBookingSafety": "The existing cancel_booking path is unchanged and remains available while the proposal acquisition switch is OFF; no alternate request refund path or new feature flag was added.",
+    "concurrency": "A private PostgreSQL integration test uses two distinct backend PIDs and service-request row-lock barriers to overlap accept_proposal and cancel_service_request in both lock acquisition orders, prove request-first cancellation blocking, exercise NOWAIT contention against an acceptance-locked proposal, and verify the accepted hold cannot coexist with a cancelled request. Each fixture uses a unique event slot 60-plus days ahead at 10:00 IST, with request/proposal expiry derived from that slot and max_lead_days remaining within 365."
+  },
+  "validation": {
+    "metadata": "LANE_CI_PASS",
+    "workerCheckpoint": "d4e2a214c9893a4e2231b4e83699777da9401a03",
+    "gitDiffCheck": "PASS",
+    "preFixSql": "FAIL: exact PGlite selector first exposed category_not_bookable in three booking fixtures; fixture setup now enables proposal archetype, seeds a live category city, and uses unique 60-plus-day event slots within max_lead_days.",
+    "codespaceApp": "PASS: exact requestReadback selector; 1 suite, 2 tests; snapshot d077d9f7.",
+    "codespaceSql": "PASS: exact oorva_o21_sv20 selector; 1 of 1 PGlite test files selected; snapshot 50041ec6.",
+    "migrationParser": "PASS: exact o21_sv20_oorva.sql selector; 1 parse file, 1 statement, 1 function body, 0 errors; snapshot f310f573.",
+    "intermediateFixtureAttempt": "FAIL: max_lead_days 10000 violated categories_lead_check (allowed range 0-365); replaced with unique 60-plus-day future slots at 10:00 IST and expiries derived from each slot.",
+    "focusedConcurrencyReview": "PASS: no actionable findings on fixed implementation head 5d192059ee7ec9015047eaa5831e205a34335f61. Earlier review finding about hard-coded proposal expiry was fixed with per-fixture 60-plus-day event slots, request/proposal expiries derived from each slot, fixed 10:00 IST event times, and category max_lead_days 365.",
+    "exactHeadLaneCi": "PASS: Lane CI 46005716478 attempt 2 SUCCESS @ 0b0ff8b87920814175d450be7e5ff1eda357dd9f; changes, deno, app, sql, and private-postgres succeeded; tooling skipped.",
+    "privateIntegration": "PASS: job 140910775731; disposable Supabase stack, harness verification, and discovered private PostgreSQL tests all succeeded.",
+    "runtimeDeviceEvidence": "NOT_VERIFIED"
+  }
+}
