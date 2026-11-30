@@ -79,6 +79,7 @@ jest.mock('../../../components/ui', () => ({
   InlineAlert: 'InlineAlert',
   RatingStars: 'RatingStars',
   Screen: 'Screen',
+  Section: 'Section',
   Skeleton: 'Skeleton',
   SkeletonProviderCard: 'SkeletonProviderCard',
   Text: 'Text',
@@ -258,7 +259,17 @@ function findElements(node: unknown, type: string): Array<React.ReactElement<Rec
   return [
     ...(element.type === type ? [element] : []),
     ...findElements(element.props.children, type),
+    ...findElements(element.props.header, type),
   ];
+}
+
+function textContent(node: unknown): string {
+  if (Array.isArray(node)) return node.map(textContent).join('');
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (ReactRuntime.isValidElement(node)) {
+    return textContent((node as React.ReactElement<Record<string, unknown>>).props.children);
+  }
+  return '';
 }
 
 function renderNode(node: unknown): unknown {
@@ -455,7 +466,7 @@ describe('O14C catalogue and ranked-provider composition', () => {
 
   it('reflows the top-rated home card without hiding provider, unit, amount or trust facts', () => {
     const tree = renderScreen(() => TopRatedCard({ provider: rankedProvider, width: 240, onPress: jest.fn() }));
-    const labels = findElements(tree, 'Text').map((item) => item.props.children);
+    const labels = findElements(tree, 'Text').map((item) => textContent(item.props.children));
 
     expect(labels).toContain('A real provider name');
     expect(labels).toContain('Home Tutor · Certified');
