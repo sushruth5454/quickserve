@@ -625,7 +625,7 @@ await step('login', async () => {
 await step('verify', async () => {
   await page.getByLabel('6-digit verification code').fill(OTP);
   await page.waitForURL((u) => new URL(u).pathname === '/dashboard');
-  await page.getByText(/^You're (online|offline)$/).first().waitFor();
+  await page.getByText(/^You're (?:marked )?(online|offline)$/).first().waitFor();
 });
 await step('returning-provider-switch-to-customer', async () => {
   await go('/pro-account');
@@ -3508,7 +3508,7 @@ await step('switch-to-provider', async () => {
 });
 await step('dashboard-next-job', async () => {
   await visible('Next job');
-  await page.getByText(/^You're (online|offline)$/).first().waitFor();
+  await page.getByText(/^You're (?:marked )?(online|offline)$/).first().waitFor();
 });
 await optional('dashboard-scrolled', () => snapScrolled('dashboard-scrolled', 700));
 await step('earnings', async () => {
