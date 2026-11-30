@@ -55,6 +55,7 @@ export function heroCopy(p: {
   status: BookingStatus;
   archetype: BookingArchetype;
   isCustomer: boolean;
+  viewerRole?: 'customer' | 'provider_owner' | 'manager' | 'staff' | 'admin';
   first: string;
   visitFee: number;
   startCode: string | null;
@@ -63,15 +64,24 @@ export function heroCopy(p: {
   cancelledReason: string | null;
   defaultStatusLabel: string;
   deliveryReview?: boolean;
+  deliveryReviewDeadlineAt?: string | null;
+  closureReason?: string | null;
+  startWindowOpen?: boolean;
+  startWindowReason?: string | null;
+  startOpensAt?: string | null;
+  serverNow?: string;
 }): BookingHeroCopy {
   const { first } = p;
-  const refundLine = 'Any payment you made is refunded — see Payments below.';
+  const refundLine = 'No further work is scheduled. Check Payments below for charges and any refund.';
+  if (p.viewerRole && !['customer', 'provider_owner'].includes(p.viewerRole)) {
+    return { title: p.defaultStatusLabel, subtitle: 'Read-only booking view. Contact the booking owner for actions.' };
+  }
   if (p.isCustomer) {
     switch (p.status) {
       case 'pending_payment':
         if (p.archetype === 'proposal') return { title: 'Pay the advance to confirm', subtitle: `Your hold keeps ${first} reserved for 30 minutes. Pay the booking advance and platform fee below.` };
-        if (p.archetype === 'fixed') return { title: 'Pay to confirm your booking', subtitle: `Pay the package price to send the booking to ${first}. It's refunded if they can't take it.` };
-        if (p.archetype === 'time_based') return { title: 'Pay to confirm your session', subtitle: `Pay for the session to send it to ${first}. It's refunded if they can't take it.` };
+        if (p.archetype === 'fixed') return { title: 'Pay to confirm your booking', subtitle: `Pay the package price to send the booking to ${first}. See Payments for any later refund outcome.` };
+        if (p.archetype === 'time_based') return { title: 'Pay to confirm your session', subtitle: `Pay for the session to send it to ${first}. See Payments for any later refund outcome.` };
         return { title: 'Pay the visit fee to send your request', subtitle: `${first} is notified as soon as the ${formatINR(p.visitFee)} visit fee is paid. It's adjusted in your final bill.` };
       case 'confirmed':
         if (p.archetype === 'proposal') return { title: 'Booking confirmed', subtitle: p.startCode ? `Share code ${p.startCode} with ${first} when the work starts.` : `Share your start code with ${first} when the work starts.` };
@@ -81,9 +91,7 @@ export function heroCopy(p: {
       case 'requested':
         return {
           title: `Waiting for ${first} to accept`,
-          subtitle: p.archetype === 'inspect_quote'
-            ? 'Pros respond within 15 minutes. If not, your visit fee is refunded automatically.'
-            : 'Pros respond within 15 minutes. If not, your payment is refunded automatically.',
+          subtitle: 'Your provider has been notified. Check Payments for the recorded payment and refund outcome.',
         };
       case 'accepted':
         return { title: `${first} accepted your booking`, subtitle: p.startCode ? `Share code ${p.startCode} when ${first} arrives.` : `Share your start code when ${first} arrives.` };
@@ -94,24 +102,31 @@ export function heroCopy(p: {
       case 'quote_sent':
         return { title: `${first} sent a quote — review & approve`, subtitle: 'Nothing more is charged until you approve.' };
       case 'awaiting_payment':
-        return { title: 'Pay the balance to start work', subtitle: 'Your payment is held safely until the job is done.' };
+        return { title: 'Pay the balance to start work', subtitle: 'Review the payment details below before continuing.' };
       case 'in_progress':
         return p.changeOrderOpen
           ? { title: `${first} sent a change order`, subtitle: 'Review the extra work below. Declining keeps the approved scope.' }
-          : { title: 'Work in progress', subtitle: 'Your payment is held safely until you confirm the job is done.' };
+          : { title: 'Work in progress', subtitle: 'Check Payments below for current payment details.' };
       case 'completion_requested':
         if (p.archetype === 'proposal' && p.deliveryReview) {
+          const deadline = p.deliveryReviewDeadlineAt
+            ? ` Review by ${new Date(p.deliveryReviewDeadlineAt).toLocaleString('en-IN')}.`
+            : '';
           return {
             title: 'Review the delivery',
-            subtitle: 'Open the delivered work below, pay any final milestone, then accept. It is accepted automatically 72 hours after delivery once fully paid.',
+            subtitle: `Open the delivered work below, pay any outstanding milestone, then accept.${deadline}`,
           };
         }
-        return { title: `${first} marked the job done`, subtitle: p.endCode ? `Check the work, then share code ${p.endCode}.` : 'Check the work, then share your completion code.' };
+        return { title: `${first} marked the job done`, subtitle: 'Check the work, then share your completion code if everything is right.' };
       case 'completed':
       case 'closed':
         return { title: 'Job completed', subtitle: 'Thanks for booking with QuickServe.' };
       case 'closed_no_work':
-        return { title: 'Closed — no work done', subtitle: 'The quote was declined, so only the inspection was charged.' };
+        return p.closureReason === 'quote_declined'
+          ? { title: 'Quote declined — no further work', subtitle: 'Check Payments below for the inspection charge and any refund.' }
+          : p.closureReason === 'quote_payment_timeout'
+            ? { title: 'Quote expired — no further work', subtitle: 'The payment window expired. Check Payments below for charges and any refund.' }
+            : { title: 'Closed — no work done', subtitle: 'Check Payments below for charges and any refund.' };
       case 'declined':
         return { title: `${first} couldn't take this job`, subtitle: refundLine };
       case 'expired':
@@ -127,14 +142,40 @@ export function heroCopy(p: {
 
   switch (p.status) {
     case 'confirmed':
-      return p.archetype === 'proposal'
-        ? { title: 'Booking confirmed', subtitle: `When the work starts, ask ${first} for the 4-digit start code.` }
-        : { title: p.defaultStatusLabel };
+      if (p.archetype === 'proposal') {
+        if (p.startWindowReason === 'payment_due') {
+          return { title: 'Booking confirmed', subtitle: 'Pay the due milestone before starting work.' };
+        }
+        if (p.startWindowOpen === false && p.startOpensAt && p.serverNow
+          && Date.parse(p.startOpensAt) > Date.parse(p.serverNow)) {
+          return {
+            title: 'Booking confirmed',
+            subtitle: `The start-code window opens ${new Date(p.startOpensAt).toLocaleString('en-IN')}.`,
+          };
+        }
+        if (p.startWindowOpen === false) {
+          return { title: 'Booking confirmed', subtitle: 'The start-code window is not open. Refresh booking details before starting.' };
+        }
+        return { title: 'Booking confirmed', subtitle: `When work starts, ask ${first} for the start code.` };
+      }
+      return { title: p.defaultStatusLabel };
     case 'delivery_pending':
       return { title: 'Prepare the deliverables', subtitle: `Submit the delivery links so ${first} can review them.` };
     case 'requested':
       return { title: `New request from ${first}`, subtitle: 'Accept or decline from your Jobs tab within 15 minutes.' };
     case 'accepted':
+      if (p.archetype === 'time_based' && p.startWindowOpen === false) {
+        if (p.startWindowReason === 'payment_due') {
+          return { title: 'Session accepted', subtitle: 'Pay the due session obligation before starting.' };
+        }
+        if (p.startOpensAt && p.serverNow && Date.parse(p.startOpensAt) > Date.parse(p.serverNow)) {
+          return {
+            title: 'Session accepted',
+            subtitle: `The start-code window opens ${new Date(p.startOpensAt).toLocaleString('en-IN')}.`,
+          };
+        }
+        return { title: 'Session accepted', subtitle: 'The start-code window is not open. Refresh booking details before starting.' };
+      }
       return { title: `Head to ${first}'s address`, subtitle: 'Tap Start trip when you leave.' };
     case 'en_route':
       return { title: 'Arrived? Enter the start code', subtitle: `Ask ${first} for the 4-digit start code.` };
@@ -155,14 +196,23 @@ export function heroCopy(p: {
           subtitle: 'Waiting for the customer to review and pay the final milestone.',
         };
       }
-      return { title: 'Enter the completion code', subtitle: `Ask ${first} for the 4-digit completion code.` };
+      return { title: 'Enter the completion code', subtitle: `Ask ${first} for the completion code.` };
     case 'completed':
     case 'closed':
-      return { title: 'Job complete', subtitle: 'Your payout is released after the 24-hour dispute window.' };
+      return { title: 'Job complete', subtitle: 'Check Payments below for the current payment and payout status.' };
     case 'disputed':
       return { title: 'Customer raised a dispute', subtitle: 'Your payout is on hold until support resolves it.' };
     case 'cancelled':
       return { title: 'Booking cancelled', subtitle: p.cancelledReason ?? undefined };
+    case 'closed_no_work':
+      return p.closureReason === 'quote_payment_timeout'
+        ? { title: 'Quote expired — no further work', subtitle: 'The payment window expired. Check Payments for the final outcome.' }
+        : p.closureReason === 'quote_declined'
+          ? { title: 'Quote declined — no further work', subtitle: 'Check Payments for the final outcome.' }
+          : { title: p.defaultStatusLabel, subtitle: 'Check Payments for the final outcome.' };
+    case 'declined':
+    case 'expired':
+      return { title: p.defaultStatusLabel, subtitle: 'No further work is scheduled. Check Payments for the final outcome.' };
     default:
       return { title: p.defaultStatusLabel };
   }

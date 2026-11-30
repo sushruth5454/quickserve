@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 import { Card, Button, Divider, InlineAlert, LIST_INSET, ListItem, Section, Text, TextArea, useConfirm, useToast } from '../../components/ui';
+import { cancellationPreviewCopy } from '../../lib/cancellationCopy';
 import * as api from '../../lib/api';
-import { useAuth } from '../../lib/auth';
 import type { Booking } from '../../lib/types';
+import type { BookingUiCapabilities } from './capabilities';
 
 export interface HelpItem {
   key: string;
@@ -18,51 +18,49 @@ export interface HelpItem {
 
 type CreatorDeadlineBooking = Booking & {
   delivery_due_at?: string | null;
-  delivery_status?: string;
   revisions_allowed?: number;
   revisions_used?: number;
 };
 
-const DELIVERY_GRACE_MS = 48 * 60 * 60 * 1000;
-
-export function CancelSection({ items, busy }: { items: HelpItem[]; busy: boolean }) {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { userId } = useAuth();
+export function CancelSection({
+  items,
+  busy,
+  booking,
+  capabilities,
+  onRefresh,
+}: {
+  items: HelpItem[];
+  busy: boolean;
+  booking: CreatorDeadlineBooking;
+  capabilities: BookingUiCapabilities;
+  onRefresh: () => void | Promise<void>;
+}) {
   const confirm = useConfirm();
   const toast = useToast();
-  const [booking, setBooking] = useState<CreatorDeadlineBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [reason, setReason] = useState('');
-
-  const load = useCallback(async () => {
-    if (!id) return;
-    try {
-      setBooking(await api.getBooking(id) as CreatorDeadlineBooking);
-      setError(null);
-    } catch (caught) {
-      setError((caught as Error).message);
-    }
-  }, [id]);
-
-  useEffect(() => { void load(); }, [load, items]);
-
-  const customerOwnsBooking = !!booking && booking.customer_id === userId;
-  const deliveryDueAt = booking?.archetype === 'proposal' ? booking.delivery_due_at ?? null : null;
-  const canCancelOverdueDelivery = customerOwnsBooking
-    && booking?.status === 'delivery_pending'
-    && !!deliveryDueAt
-    && Date.now() > new Date(deliveryDueAt).getTime() + DELIVERY_GRACE_MS;
+  const customerOwnsBooking = capabilities.viewer_role === 'customer';
+  const canSeeDelivery = customerOwnsBooking || capabilities.viewer_role === 'provider_owner';
+  const deliveryDueAt = canSeeDelivery && booking.archetype === 'proposal' ? booking.delivery_due_at ?? null : null;
+  const canCancelOverdueDelivery = customerOwnsBooking && capabilities.can_cancel_delivery;
   const canDisputeDelivery = customerOwnsBooking
-    && booking?.archetype === 'proposal'
-    && booking?.status === 'delivery_pending';
+    && capabilities.can_dispute
+    && booking.archetype === 'proposal'
+    && booking.status === 'delivery_pending';
 
   const cancelOverdueDelivery = async () => {
-    if (!booking || !canCancelOverdueDelivery) return;
+    if (!canCancelOverdueDelivery) return;
+    let message = cancellationPreviewCopy(null);
+    try {
+      message = cancellationPreviewCopy(await api.previewCancellation(booking.id));
+    } catch {
+      message = cancellationPreviewCopy(null);
+    }
     const confirmed = await confirm({
       title: 'Cancel this booking?',
-      message: 'The agreed delivery date plus 48 hours has passed. Cancel now for a full refund of the amounts paid.',
+      message: `The delivery deadline has passed. ${message}`,
       confirmLabel: 'Cancel booking',
       cancelLabel: 'Keep booking',
       destructive: true,
@@ -72,8 +70,8 @@ export function CancelSection({ items, busy }: { items: HelpItem[]; busy: boolea
     setError(null);
     try {
       await api.cancelBooking(booking.id, 'delivery deadline missed');
-      toast({ message: 'Booking cancelled and refund requested', tone: 'success' });
-      await load();
+      toast({ message: 'Booking cancelled. Check Payments for the refund status.', tone: 'success' });
+      await onRefresh();
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
@@ -82,7 +80,7 @@ export function CancelSection({ items, busy }: { items: HelpItem[]; busy: boolea
   };
 
   const submitDeliveryDispute = async () => {
-    if (!booking || !reason.trim() || !canDisputeDelivery) return;
+    if (!reason.trim() || !canDisputeDelivery) return;
     setActionBusy(true);
     setError(null);
     try {
@@ -90,7 +88,7 @@ export function CancelSection({ items, busy }: { items: HelpItem[]; busy: boolea
       toast({ message: 'Dispute raised', tone: 'success' });
       setDisputeOpen(false);
       setReason('');
-      await load();
+      await onRefresh();
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
@@ -111,7 +109,7 @@ export function CancelSection({ items, busy }: { items: HelpItem[]; busy: boolea
   if (canCancelOverdueDelivery) {
     c2Items.push({
       key: 'creator-delivery-overdue-cancel',
-      title: 'Delivery is overdue — cancel for a full refund',
+      title: 'Delivery is overdue — cancellation is available',
       icon: 'close-circle-outline',
       destructive: true,
       onPress: () => void cancelOverdueDelivery(),
@@ -126,7 +124,7 @@ export function CancelSection({ items, busy }: { items: HelpItem[]; busy: boolea
           <Text variant="bodyStrong">Delivery by {new Date(deliveryDueAt).toLocaleDateString('en-IN')}</Text>
         </Card>
       ) : null}
-      {booking?.archetype === 'proposal' ? (
+      {canSeeDelivery && booking.archetype === 'proposal' ? (
         <Card>
           <Text variant="bodyStrong">Revisions included: {booking.revisions_allowed ?? 1}</Text>
           <Text variant="footnote" color="muted">Revisions used: {booking.revisions_used ?? 0}</Text>

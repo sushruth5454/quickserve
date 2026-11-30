@@ -76,16 +76,17 @@ export const statusTone: Record<BookingStatus, Tone> = {
 /** One-line "what happens next" copy for booking cards. */
 export const nextStepCopy: Partial<Record<BookingStatus, string>> = {
   pending_payment: 'Complete payment to send your booking',
-  confirmed: 'Pay remaining milestones and prepare the start code',
+  confirmed: 'Booking confirmed · check details for the next step',
   requested: 'Waiting for the pro to accept · usually ~15 min',
-  accepted: 'Pro confirmed · share the start code on arrival',
-  en_route: 'Pro is on the way · keep your start code ready',
+  accepted: 'Provider accepted · check details for the next step',
+  en_route: 'Provider is on the way · check your booking details',
   inspecting: 'Pro is inspecting the problem',
   quote_sent: 'Review and approve the quote',
   awaiting_payment: 'Pay the balance to start work',
-  in_progress: 'Work in progress · payment held safely',
+  in_progress: 'Work in progress · check Payments for current details',
   delivery_pending: 'Final deliverables are being prepared',
-  completion_requested: 'Check the work and share the completion code',
+  completion_requested: 'Review the booking details and follow the available next step',
+  closed_no_work: 'No further work is scheduled · check Payments for charges and any refund',
   disputed: 'Support is reviewing your report',
 };
 

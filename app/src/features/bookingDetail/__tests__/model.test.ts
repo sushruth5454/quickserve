@@ -1,6 +1,7 @@
 import { canReportProposalPaymentDefault, fmt, heroCopy, paymentRefundPresentation, paymentRowLabel, shouldShowPaymentRow } from '../model';
 import type { Payment, PaymentSchedule } from '../../../lib/types';
 import { canManageServiceQuotes, canPayPendingQuoteWithoutSchedule, getQuoteApprovalMode, getQuoteEditorMode } from '../../../lib/fixedBooking';
+import { selectDeliveryFooterAction, type BookingUiCapabilities } from '../capabilities';
 
 jest.mock('../../../lib/supabase', () => ({ supabase: {} }));
 
@@ -86,17 +87,19 @@ describe('booking detail hero copy', () => {
     });
   });
 
-  it('uses the 72-hour delivery review copy for the customer', () => {
+  it('uses the server-projected delivery deadline without promising a fixed period', () => {
+    const deadline = '2026-11-30T12:00:00.000Z';
     expect(
       heroCopy({
         ...baseInput,
         status: 'completion_requested',
         archetype: 'proposal',
         deliveryReview: true,
+        deliveryReviewDeadlineAt: deadline,
       }),
     ).toEqual({
       title: 'Review the delivery',
-      subtitle: 'Open the delivered work below, pay any final milestone, then accept. It is accepted automatically 72 hours after delivery once fully paid.',
+      subtitle: `Open the delivered work below, pay any outstanding milestone, then accept. Review by ${new Date(deadline).toLocaleString('en-IN')}.`,
     });
   });
 
@@ -124,7 +127,7 @@ describe('booking detail hero copy', () => {
       }),
     ).toEqual({
       title: 'Asha marked the job done',
-      subtitle: 'Check the work, then share your completion code.',
+      subtitle: 'Check the work, then share your completion code if everything is right.',
     });
   });
 
@@ -138,7 +141,25 @@ describe('booking detail hero copy', () => {
       }),
     ).toEqual({
       title: 'Enter the completion code',
-      subtitle: 'Ask Asha for the 4-digit completion code.',
+      subtitle: 'Ask Asha for the completion code.',
+    });
+  });
+
+  it('uses closure history to distinguish quote timeout from customer rejection', () => {
+    expect(heroCopy({ ...baseInput, status: 'closed_no_work', closureReason: 'quote_payment_timeout' })).toEqual({
+      title: 'Quote expired — no further work',
+      subtitle: 'The payment window expired. Check Payments below for charges and any refund.',
+    });
+    expect(heroCopy({ ...baseInput, status: 'closed_no_work', closureReason: 'quote_declined' })).toEqual({
+      title: 'Quote declined — no further work',
+      subtitle: 'Check Payments below for the inspection charge and any refund.',
+    });
+  });
+
+  it('keeps staff and administrators read-only without owner action copy', () => {
+    expect(heroCopy({ ...baseInput, status: 'accepted', isCustomer: false, viewerRole: 'staff', defaultStatusLabel: 'Accepted' })).toEqual({
+      title: 'Accepted',
+      subtitle: 'Read-only booking view. Contact the booking owner for actions.',
     });
   });
 
@@ -169,6 +190,32 @@ describe('booking detail hero copy', () => {
       } finally {
         format.mockRestore();
       }
+    });
+  });
+
+  describe('delivery footer capability selection', () => {
+    const capability = (overrides: Partial<BookingUiCapabilities> = {}): BookingUiCapabilities => ({
+      viewer_role: 'customer',
+      can_accept_delivery: false,
+      can_pay_due: false,
+      ...overrides,
+    } as unknown as BookingUiCapabilities);
+
+    it('offers payment, not acceptance, while the server reports an unpaid prerequisite', () => {
+      expect(selectDeliveryFooterAction(
+        capability({ can_accept_delivery: false, can_pay_due: true }),
+        2500,
+        false,
+      )).toBe('pay');
+    });
+
+    it('requires server acceptance permission and keeps wrong actors read-only', () => {
+      expect(selectDeliveryFooterAction(capability({ can_accept_delivery: true }), 0, false)).toBe('accept');
+      expect(selectDeliveryFooterAction(
+        capability({ viewer_role: 'staff', can_accept_delivery: true, can_pay_due: true }),
+        2500,
+        false,
+      )).toBe('none');
     });
   });
 

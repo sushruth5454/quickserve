@@ -1,0 +1,72 @@
+{
+  "stageId": "O16-CAP",
+  "frozenPlan": {
+    "sha": "b40e3ac3da80dc7dba677457413180bca6070222",
+    "baseSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce"
+  },
+  "migration": "supabase/migrations/0146_o16_cap_oorva.sql",
+  "sourceEvidence": [
+    {
+      "path": "docs/audit/18-WS4-Identity-Provider-Workspaces.md",
+      "anchor": "id-t04",
+      "finding": "ID-F08",
+      "scope": "Authenticated actual-party no-show capability read with configured strict grace; no mutation or private policy data."
+    },
+    {
+      "path": "docs/design/oorva/audit/identity.json",
+      "rows": ["ID-T04", "ID-F08"]
+    },
+    {
+      "path": "docs/audit/18-WS3-Services-Creators-Recurring.md",
+      "anchors": ["sv-t14", "sv-t25"],
+      "findings": ["SV-F12", "SV-F13", "SV-F22"],
+      "scope": "Family-aware read/action capabilities and exact-record ended-payment safety."
+    },
+    {
+      "path": "docs/design/oorva/audit/services.json",
+      "rows": ["SV-T14", "SV-T25", "SV-F12", "SV-F13", "SV-F22"]
+    },
+    {
+      "path": "docs/design/oorva/execution-plan.json",
+      "stageId": "O16-CAP",
+      "authority": "Stage card and implementation overrides govern where source-card scope differs."
+    }
+  ],
+  "implementation": {
+    "capabilityRead": "Adds one SECURITY DEFINER, read-only get_service_booking_ui_state(uuid) projection. It authorizes the customer, actual provider, current business staff/manager, or admin; action booleans/reasons are family/state/role aware. No OTP, payout, document, gateway, or admin configuration payload is returned.",
+    "noShow": "Uses home_no_show_reporting, home_booking_safety.no_show_grace_minutes, actual customer/provider identity, supported home archetypes, accepted/en_route state, and strict server now() > scheduled_at + configured grace. Managers and staff receive false capability.",
+    "endedPaymentSafety": "The generic balance-recorder accepts only awaiting_payment/in_progress bookings; the existing capture/refund and idempotency paths remain. Stalled expiry cleans quote/payment rows only for the exact booking it is currently expiring, using payment-row NOWAIT and preserving the existing late-capture refund path.",
+    "historicalData": "No migration-time DML, backfill, sweep, normalization, bulk repair, or live-money operation. Already-ended records are not scanned or repaired.",
+    "flags": "No new capability flag. Existing cancellation, payment, refund, settlement, expiry, and in-flight resolution remain ungated."
+  },
+  "workerFiles": [
+    "app/src/features/merchantStaff/api.ts",
+    "app/src/features/bookingDetail/capabilities.ts",
+    "app/src/features/bookingDetail/BookingDetailScreen.tsx",
+    "app/src/features/bookingDetail/ActionsRow.tsx",
+    "app/src/features/bookingDetail/CancelSection.tsx",
+    "app/src/features/bookingDetail/model.ts",
+    "app/src/components/status.tsx",
+    "app/src/components/StatusTimeline.tsx",
+    "app/app/proposal-delivery/[id].tsx",
+    "app/src/components/QuoteView.tsx",
+    "app/src/features/bookingDetail/__tests__/model.test.ts",
+    "supabase/migrations/0146_o16_cap_oorva.sql",
+    "supabase/tests-postgres/o16_cap.pg.test.mjs",
+    "app/src/features/merchantStaff/__tests__/api.test.ts",
+    "app/src/features/bookingDetail/__tests__/DeliverySection.test.tsx",
+    "supabase/tests/oorva_o16_cap.test.mjs",
+    "app/src/features/serviceScreens/ProposalDeliveryDetailScreen.tsx",
+    "docs/design/oorva/evidence/o16-cap.json"
+  ],
+  "checkpoint": {
+    "state": "worker-files-only",
+    "sharedRegistration": "coordinator-owned; not edited",
+    "migrationParserAndPGliteSelector": "coordinator-owned; not edited",
+    "privatePostgreSQLTest": "real-PG two-connection lock-barrier test; not PGlite",
+    "authReview": "pending coordinator registration",
+    "moneyReview": "pending coordinator registration",
+    "validation": "not run; pause at the required worker-files-only checkpoint",
+    "lanePushAndCI": "not started"
+  }
+}

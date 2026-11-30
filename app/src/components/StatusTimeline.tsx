@@ -17,7 +17,7 @@ const VISIT_FLOW: FlowStep[] = [
   { status: 'inspecting', label: 'Inspecting', hint: 'Provider is checking the problem' },
   { status: 'quote_sent', label: 'Quote ready', hint: 'Review and approve the itemised quote' },
   { status: 'awaiting_payment', label: 'Payment', hint: 'Pay the balance to start work' },
-  { status: 'in_progress', label: 'Work in progress', hint: 'Your money is held until completion' },
+  { status: 'in_progress', label: 'Work in progress', hint: 'Check Payments for current payment details' },
   { status: 'completion_requested', label: 'Check the work', hint: 'Share the completion code if satisfied' },
   { status: 'completed', label: 'Completed', hint: 'Thanks for using QuickServe' },
 ];
@@ -27,14 +27,14 @@ const FLOWS: Partial<Record<BookingArchetype, FlowStep[]>> = {
     { status: 'requested', label: 'Booked', hint: 'Paid — waiting for the provider to accept' },
     { status: 'accepted', also: ['confirmed'], label: 'Accepted', hint: 'Provider confirmed your booking' },
     { status: 'en_route', label: 'On the way', hint: 'Share the start code when they arrive' },
-    { status: 'in_progress', label: 'Work in progress', hint: 'Your money is held until completion' },
+    { status: 'in_progress', label: 'Work in progress', hint: 'Check Payments for current payment details' },
     { status: 'completion_requested', label: 'Check the work', hint: 'Share the completion code if satisfied' },
     { status: 'completed', label: 'Completed', hint: 'Thanks for using QuickServe' },
   ],
   time_based: [
     { status: 'requested', label: 'Booked', hint: 'Paid — waiting for the provider to accept' },
     { status: 'accepted', also: ['confirmed', 'en_route'], label: 'Accepted', hint: 'Share the start code when the session begins' },
-    { status: 'in_progress', label: 'Session in progress', hint: 'Your money is held until completion' },
+    { status: 'in_progress', label: 'Session in progress', hint: 'Check Payments for current payment details' },
     { status: 'completion_requested', label: 'Confirm the session', hint: 'Share the completion code if satisfied' },
     { status: 'completed', label: 'Completed', hint: 'Thanks for using QuickServe' },
   ],
@@ -43,7 +43,7 @@ const FLOWS: Partial<Record<BookingArchetype, FlowStep[]>> = {
     { status: 'confirmed', also: ['accepted'], label: 'Confirmed', hint: 'Advance paid — share the start code when work begins' },
     { status: 'in_progress', also: ['en_route'], label: 'Work started', hint: 'Shoot / event in progress' },
     { status: 'delivery_pending', label: 'Delivery', hint: 'Final edits and deliverables are being prepared' },
-    { status: 'completion_requested', label: 'Review delivery', hint: 'Check the work, then share the completion code' },
+    { status: 'completion_requested', label: 'Review delivery', hint: 'Review the delivery, pay any outstanding milestone, then accept' },
     { status: 'completed', label: 'Completed', hint: 'Thanks for using QuickServe' },
   ],
 };
@@ -65,6 +65,27 @@ const dayKey = (iso: string) => new Date(iso).toDateString();
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 const fmtDayTime = (iso: string) => `${fmtDay(iso)}, ${fmtTime(iso)}`;
+
+function endedStatusHint(status: BookingStatus, events: BookingEvent[]): string | null {
+  const event = [...events].reverse().find((item) => item.to_status === status);
+  const note = event?.note ?? '';
+  if (status === 'closed_no_work') {
+    if (/automatically closed after/i.test(note)) {
+      return 'The quote payment window ended without work. Check Payments for the final outcome.';
+    }
+    if (/quote v\d+ rejected/i.test(note)) {
+      return 'The customer declined the quote. Check Payments for the final outcome.';
+    }
+    return 'No further work is scheduled. Check Payments for charges and any refund.';
+  }
+  if (status === 'declined' || status === 'expired') {
+    return 'No further work is scheduled. Check Payments for charges and any refund.';
+  }
+  if (status === 'cancelled' || status === 'refunded') {
+    return 'Check Payments for the recorded payment and refund outcome.';
+  }
+  return null;
+}
 
 /** Position of a status in the booking type's happy-path flow (−1 for side states). */
 export function flowIndex(status: BookingStatus, archetype?: BookingArchetype | null): number {
@@ -98,6 +119,7 @@ export function StatusTimeline({
   const side = flowIndex(status, archetype) < 0 ? SIDE_ICON[status] : undefined;
   if (side) {
     const c = toneColors(t.colors, statusTone[status]);
+    const hint = endedStatusHint(status, events);
     return (
       <View
         accessibilityRole="summary"
@@ -105,7 +127,7 @@ export function StatusTimeline({
       >
         <Ionicons name={side} size={20} color={c.fg} />
         <Text variant="calloutStrong" style={{ color: c.fg, flex: 1 }}>
-          {statusLabel[status]}
+          {hint ?? statusLabel[status]}
         </Text>
       </View>
     );
