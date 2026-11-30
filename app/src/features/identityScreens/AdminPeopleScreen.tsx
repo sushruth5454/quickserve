@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Badge, Button, Card, EmptyState, ErrorState, Header, Input, Screen, SegmentedControl, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { listProviders, setProviderReview, setProviderSuspended, type AdminProvider } from '../../lib/adminApi';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { providerReviewActions, type ProviderReviewAction } from '../adminPeople/model';
 import { formatPhone } from '../../lib/phone';
 import { useTheme } from '../../theme';
@@ -37,6 +38,8 @@ function remainingGateContext(provider: AdminProvider): string {
 
 export default function AdminPeopleScreen() {
   const t = useTheme();
+  const flags = useAppFeatureFlags();
+  const queueFirstCompositionEnabled = flags.isOn('oorva_admin_ops_ux');
   const confirm = useConfirm();
   const toast = useToast();
   const [filter, setFilter] = useState('all');
@@ -140,9 +143,13 @@ export default function AdminPeopleScreen() {
     }
   };
 
+  const auditLogShortcut = (
+    <Button title="Audit log" variant="outline" onPress={() => router.push('/admin/audit')} />
+  );
+
   return (
-    <Screen header={<Header title="Providers & creators" subtitle="Admin review, payout, readiness, and availability" />}>
-      <Button title="Audit log" variant="outline" onPress={() => router.push('/admin/audit')} />
+    <Screen header={<Header title="Providers" subtitle="Admin review" />}>
+      {queueFirstCompositionEnabled ? null : auditLogShortcut}
       <Input label="Search" placeholder="Name, phone or city" value={q} onChangeText={setQ} />
       <SegmentedControl
         options={[{ value: 'all', label: 'All' }, { value: 'creators', label: 'Creators' }, { value: 'pending', label: 'Review' }, { value: 'suspended', label: 'Suspended' }]}
@@ -157,11 +164,15 @@ export default function AdminPeopleScreen() {
         const saving = savingIds.has(provider.id);
         return (
           <Card key={provider.id} gap={t.spacing.md}>
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-              <View style={{ flex: 1, gap: 3 }}>
-                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                  <Text variant="calloutStrong" style={{ flexShrink: 1 }}>{provider.full_name || 'Unnamed provider'}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                <Text variant="calloutStrong" style={{ flexShrink: 1, minWidth: 0 }}>{provider.full_name || 'Unnamed provider'}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 6 }}>
                   {provider.is_creator ? <Badge label="Creator" tone="info" /> : null}
+                  <Badge
+                    label={`Admin review: ${provider.admin_review_status.replaceAll('_', ' ')}`}
+                    tone={STATUS_TONE[provider.admin_review_status] ?? 'neutral'}
+                  />
                 </View>
                 <Text variant="caption" color="muted">{formatPhone(provider.phone)} · {provider.city || 'No city'}</Text>
                 <Text variant="caption" color="muted">{provider.categories.join(', ') || 'No active services'}</Text>
@@ -176,10 +187,6 @@ export default function AdminPeopleScreen() {
                   Availability: admin suspension {provider.suspended ? 'on' : 'off'} · provider pause {provider.paused ? 'on' : 'off'} · online preference {provider.is_online ? 'on' : 'off'}
                 </Text>
               </View>
-              <Badge
-                label={`Admin review: ${provider.admin_review_status.replaceAll('_', ' ')}`}
-                tone={STATUS_TONE[provider.admin_review_status] ?? 'neutral'}
-              />
             </View>
             {provider.review_note?.trim() ? (
               <Text variant="footnote" color="muted">Stored review note: {provider.review_note}</Text>
@@ -222,6 +229,7 @@ export default function AdminPeopleScreen() {
       }) : rows?.length === 0 ? (
         <EmptyState title="No providers found" message="No providers match this search and filter." />
       ) : null}
+      {queueFirstCompositionEnabled ? auditLogShortcut : null}
     </Screen>
   );
 }
