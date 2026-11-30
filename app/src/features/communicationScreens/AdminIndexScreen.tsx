@@ -7,22 +7,43 @@ import { isAdminRulesEditorEnabled } from '../../lib/adminFeaturePresentation';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 
 const compact = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 
 export default function AdminIndexScreen() {
   const t = useTheme();
+  const identity = useBrandIdentity('account');
   const features = useAppFeatureFlags();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { data, error, load } = useAdminIndexController();
+  const operationsFirst = features.isOn('oorva_admin_ops_ux');
   const backToProfile = () => router.dismissTo(returnTo === 'pro-account' ? '/pro-account' : '/account');
 
   return (
-    <Screen header={<Header title="Admin" subtitle="QuickServe operations · last 30 days" onBack={backToProfile} />}>
+    <Screen header={<Header title="Admin" subtitle={identity.displayName} onBack={backToProfile} />}>
+      <Text
+        variant="caption"
+        color="muted"
+        accessibilityLabel="Operations summary for the last 30 days"
+      >
+        Operations · last 30 days
+      </Text>
       {error ? <EmptyState icon="alert-circle-outline" title="Dashboard unavailable" message={error} actionLabel="Retry" onAction={load} /> : !data ? (
         <Skeleton height={360} radius={t.radii.lg} />
       ) : (
         <>
+          {operationsFirst ? (
+            <View style={{ gap: t.spacing.sm }}>
+              <Text variant="title3">Operational queues</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
+                <Action label="People" icon="people-outline" badge={data.totals.providers_pending} minWidth={280} onPress={() => router.push('/admin/people')} />
+                <Action label="Bookings" icon="calendar-outline" badge={data.totals.disputes_open} minWidth={280} onPress={() => router.push('/admin/bookings')} />
+                <Action label="Support" icon="chatbubbles-outline" badge={data.totals.support_unread} minWidth={280} onPress={() => router.push('/admin/support')} />
+              </View>
+            </View>
+          ) : null}
+
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
             <Metric label="Gross payments collected" value={formatINR(data.totals.gmv_period_paise)} wide />
             <Metric label="Bookings" value={compact(data.totals.bookings_active)} note={`${data.totals.bookings} total`} />
@@ -56,9 +77,14 @@ export default function AdminIndexScreen() {
             <Action label="Documents" icon="document-text-outline" onPress={() => router.push('/admin/documents')} />
             <Action label="Product RFQs" icon="document-text-outline" onPress={() => router.push('/admin/rfqs')} />
             <Action label="Services" icon="grid-outline" onPress={() => router.push('/admin/services')} />
-            <Action label="People" icon="people-outline" badge={data.totals.providers_pending} onPress={() => router.push('/admin/people')} />
-            <Action label="Bookings" icon="calendar-outline" badge={data.totals.disputes_open} onPress={() => router.push('/admin/bookings')} />
-            <Action label="Support" icon="chatbubbles-outline" badge={data.totals.support_unread} onPress={() => router.push('/admin/support')} />
+            {!operationsFirst ? (
+              <>
+                <Action label="People" icon="people-outline" badge={data.totals.providers_pending} onPress={() => router.push('/admin/people')} />
+                <Action label="Bookings" icon="calendar-outline" badge={data.totals.disputes_open} onPress={() => router.push('/admin/bookings')} />
+                <Action label="Support" icon="chatbubbles-outline" badge={data.totals.support_unread} onPress={() => router.push('/admin/support')} />
+              </>
+            ) : null}
+            <Action label="Settings" icon="settings-outline" onPress={() => router.push('/admin/settings')} />
           </View>
 
           <Card padding={0} gap={0}>
@@ -94,9 +120,9 @@ function Metric({ label, value, note, wide = false }: { label: string; value: st
   );
 }
 
-function Action({ label, icon, badge, onPress }: { label: string; icon: any; badge?: number; onPress: () => void }) {
+function Action({ label, icon, badge, onPress, minWidth = 150 }: { label: string; icon: any; badge?: number; onPress: () => void; minWidth?: number }) {
   return (
-    <Card onPress={onPress} style={{ width: '48%', minWidth: 150 }}>
+    <Card onPress={onPress} style={{ width: '48%', minWidth }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text variant="title3" style={{ flex: 1 }}>{label}</Text>
         {badge ? <Badge label={String(badge)} tone="danger" /> : null}
