@@ -80,5 +80,23 @@
       "conclusion": "success",
       "url": "https://github.com/sushruth5454/quickserve/actions/runs/45984582183"
     }
+  },
+  "followUp": {
+    "sourceHead": "44f0db707f84947c86fbe8173d527e6f706611ce",
+    "candidateBase": "547ba2ced66483ae20682c4f27caac9ad9ac5c7c",
+    "reason": "Reapply the O21-SV16 request comparison integration after the later O21-SV20 RequestDetailScreen change, retaining the SV20 active-booking request-cancellation guard and booking-management action.",
+    "comparison": "RequestDetailScreen now supplies buildProposalComparison current-provider rows, selectable IDs, excludeFromLowest IDs, and warnings to QuoteCompareTable; older versions remain readable in history.",
+    "moneyOrAcceptanceChanges": "NONE",
+    "changedFiles": [
+      "app\\src\\features\\serviceScreens\\RequestDetailScreen.tsx",
+      "docs\\design\\oorva\\evidence\\o21-sv16.json"
+    ],
+    "validation": {
+      "standaloneTests": "NOT_RUN_PER_INSTRUCTION",
+      "codespace": "NOT_RUN_USER_REPORTED_HTTP_402_QUOTA",
+      "selectedAppTest": "app\\src\\features\\proposals\\__tests__\\comparePresentation.test.ts",
+      "selector": "src.features.proposals.__tests__.comparePresentation[.]test[.]ts$",
+      "finalValidation": "Single combined Batch109 Lane CI and e2e-local run, coordinator-owned."
+    }
   }
 }
