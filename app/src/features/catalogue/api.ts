@@ -167,6 +167,15 @@ export async function getCataloguePackage(packageId: string): Promise<CatalogueP
   };
 }
 
+export async function getSessionPackFee(): Promise<number> {
+  const fee = unwrap(await supabase.rpc('get_session_pack_fee'));
+  const amount = Number(fee);
+  if (!Number.isSafeInteger(amount) || amount < 0) {
+    throw new Error('The session pack fee is invalid');
+  }
+  return amount;
+}
+
 export async function createFixedPackageBooking(input: {
   packageId: string;
   quantity: number;
