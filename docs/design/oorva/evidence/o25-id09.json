@@ -77,34 +77,36 @@
     },
     "laneCi": {
       "workflow": ".github/workflows/lane-ci.yml",
-      "status": "REMEDIATION_REQUIRED_AFTER_INITIAL_FAILURE",
-      "initialRun": {
-        "runId": 46753871110,
-        "headSha": "f4d88558db57b2d5b5c7bf1d95008ac6cbe8cfb6",
-        "result": "FAILURE",
-        "failedStep": "app / Unit tests",
-        "cause": "Jest mock-hoist rejected the out-of-scope functional-setter type parameter named previous before this test suite executed.",
-        "appSelection": "179 suites selected; 178 passed, this suite failed to load; target tests executed: 0"
-      },
-      "secondRun": {
-        "runId": 46754497093,
-        "headSha": "9965bd20f9b33df6ac6e19653bdd6ecef8b5d28e",
-        "result": "FAILURE",
-        "appSelection": "179 suites selected; 3 target assertions failed, 1250 tests passed, 1 skipped",
-        "causes": [
-          "The test tree helper does not traverse Screen.header props.",
-          "Customer no-show target is report_party=provider, so the existing UI label is Provider did not come.",
-          "The stale-load fixture changed route before the capability read completed and the deferred booking read began."
-        ]
-      },
-      "thirdRun": {
-        "runId": 46755211059,
-        "headSha": "fb4094c41cb775c31b8ba61b20450a8b3b4ccee0",
-        "result": "FAILURE",
-        "appSelection": "179 suites selected; 1 target assertion failed, 1253 tests passed, 1 skipped",
-        "cause": "The composer is supplied through the Screen.footer prop, which the tree helper does not traverse."
-      },
-      "remediation": "Read the TextArea and Send button from Screen.footer; rerun Lane CI on the exact pushed remediation head.",
+      "priorRuns": [
+        {
+          "runId": 46753871110,
+          "headSha": "f4d88558db57b2d5b5c7bf1d95008ac6cbe8cfb6",
+          "result": "FAILURE",
+          "cause": "Jest mock-hoist rejected a functional-setter type parameter named previous before the target suite could load.",
+          "appSelection": "179 suites; target tests executed: 0"
+        },
+        {
+          "runId": 46754497093,
+          "headSha": "9965bd20f9b33df6ac6e19653bdd6ecef8b5d28e",
+          "result": "FAILURE",
+          "cause": "Test assertions did not traverse Screen.header, customer report-party label was wrong, and the stale-load fixture switched identity before its deferred read began.",
+          "appSelection": "179 suites; 3 target assertions failed; 1250 passed; 1 skipped"
+        },
+        {
+          "runId": 46755211059,
+          "headSha": "fb4094c41cb775c31b8ba61b20450a8b3b4ccee0",
+          "result": "FAILURE",
+          "cause": "Composer assertions did not traverse Screen.footer.",
+          "appSelection": "179 suites; 1 target assertion failed; 1253 passed; 1 skipped"
+        },
+        {
+          "runId": 46755755541,
+          "headSha": "87165057033560c3ac04219bbb9f4600628db121",
+          "result": "SUCCESS",
+          "appSelection": "179 suites passed; 1254 tests passed; 1 skipped; merchantJob.test.tsx passed"
+        }
+      ],
+      "currentHeadRule": "Only the Lane CI result whose headSha equals the pushed branch HEAD is authoritative; final run details are in the delivery handoff.",
       "zeroTestsSelected": "FAIL"
     },
     "focusedAuthReview": "REQUIRED_ON_EXACT_CODE_GREEN_HEAD; coordinator to arrange"

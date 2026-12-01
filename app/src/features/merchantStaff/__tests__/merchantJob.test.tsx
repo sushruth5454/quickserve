@@ -455,6 +455,8 @@ describe('MerchantJobDetailScreen', () => {
     mockRuntime.userId = 'customer-2';
     renderScreen();
     oldCleanup?.();
+    expect(unsubscribeBooking).toHaveBeenCalledTimes(1);
+    expect(unsubscribeMessages).toHaveBeenCalledTimes(1);
     const newCleanup = mockRuntime.focusEffect?.();
     await settle();
     resolveOldBooking(makeBooking('accepted', 'booking-1'));
