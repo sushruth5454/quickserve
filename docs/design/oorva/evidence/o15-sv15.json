@@ -115,10 +115,10 @@
       "pwsh -NoProfile -File $Helper -Suite jest -Filter 'src.features.booking.packages.__tests__.fixedCheckout[.]test[.]tsx$'"
     ],
     "laneCI": {
-      "status": "passed on final pre-correction head; evidence-only correction requires a new exact-head rerun",
-      "runId": 46756100980,
-      "headSha": "ee2c204d24bd461fe604d9675c10d35939e0ae22",
-      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46756100980",
+      "status": "passed on exact head",
+      "runId": 46757201799,
+      "headSha": "813b12c85589d814a25f389be08753b743c945ec",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46757201799",
       "jobs": {
         "changes": "success",
         "app": "success",
@@ -152,9 +152,6 @@
           "checkoutLayout.test.tsx:152 mocked PackageBookingScreen from an unresolvable relative path."
         ],
         "correction": "Use the single-amount sticky footer consistently, explicitly narrow saved address fields before payload construction, and fix the test mock path."
-      },
-      "evidenceCorrectionRerun": {
-        "status": "pending after evidence-only commit"
       }
     },
     "privateE2E": "not required for this UI-only lane; mandatory on integration batch"
