@@ -64,7 +64,7 @@
       "workflowId": "422887280",
       "workflowFile": "lane-ci.yml",
       "appJobExecution": "npx jest --watchAll=false",
-      "status": "FOLLOWUP_PUSH_PENDING",
+      "status": "PASS_FOR_RECORDED_HEAD",
       "pushCommand": "git push origin HEAD:refs/heads/lane/oorva-o12-mk19",
       "requirement": "confirm required HomeV2 cases have nonzero selection and Lane CI is green for the exact pushed head",
       "watchIntervalSeconds": 60,
@@ -73,7 +73,22 @@
         "head": "19b3a7ceb437169e1209355fd4992e6c5b146a38",
         "result": "FAIL",
         "homeV2TestFile": "PASS",
-        "blockingFailure": "Two homeModel.test.ts expectations failed after homeFeatureState returned an additional property; the helper shape was restored and composition gating moved into HomeV2."
+        "blockingFailure": "The sole blocking failure was src/features/home/__tests__/homeModel.test.ts: two deep-equality assertions expected the prior homeFeatureState shape but received an extra oorvaHomeUx:false.",
+        "resolution": "Restored the original homeFeatureState return shape and moved effective brand/leaf composition gating into HomeV2."
+      },
+      "successfulRun": {
+        "runId": 46753557392,
+        "head": "763143286910cb34689c1210857f87f784a7eda4",
+        "result": "SUCCESS",
+        "url": "https://github.com/sushruth5454/quickserve/actions/runs/46753557392",
+        "appJob": {
+          "testSuitesPassed": 178,
+          "testSuitesTotal": 178,
+          "testsPassed": 1247,
+          "testsSkipped": 1,
+          "testsTotal": 1248,
+          "homeV2TestFile": "PASS"
+        }
       }
     },
     "localDiffCheck": "PASS"
