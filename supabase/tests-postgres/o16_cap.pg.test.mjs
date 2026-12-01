@@ -129,6 +129,7 @@ export async function run(context) {
     (await client.query("select value from app_config where key = 'archetype_flags'")).rows[0]?.value ?? null
   ));
   const fixture = await context.withClient((client) => createFixture(client));
+  let stalePreparedPaymentId = null;
   try {
     await context.withClient((client) => client.query(`
       update app_config
@@ -143,12 +144,10 @@ export async function run(context) {
       await expiry.query(`set statement_timeout = '15000ms'`);
       await attacher.query(`set statement_timeout = '15000ms'`);
       await expiry.query('begin');
-      await attacher.query('begin');
       let expiryTransactionOpen = true;
-      let attachTransactionOpen = true;
+      let attachTransactionOpen = false;
       try {
         await expiry.query('select id from bookings where id = $1::uuid for update', [fixture.booking]);
-        await attacher.query('select id from payments where id = $1::uuid for update', [fixture.payment]);
         await expiry.query(
           "update bookings set updated_at = now() - interval '24 hours' where id = $1::uuid",
           [fixture.booking],
@@ -171,6 +170,7 @@ export async function run(context) {
         const exactBoundaryPrepared = await one(expiry,
           'select * from public.prepare_payment($1::uuid, $2::uuid)',
           [fixture.booking, fixture.customer]);
+        stalePreparedPaymentId = exactBoundaryPrepared.payment_id;
         const exactBoundaryPaymentCount = (await one(expiry,
           'select count(*)::int as count from payments where booking_id = $1::uuid',
           [fixture.booking])).count;
@@ -185,6 +185,14 @@ export async function run(context) {
           && exactBoundaryPrepared.short_url === null
           && exactBoundaryPaymentCount === 2,
         `prepare_payment remains allowed at the exact configured timeout boundary: ${exactPreparationDetails}`);
+        const exactBoundaryPayable = (await as(expiry, fixture.customer, `
+          select public.get_service_booking_ui_state($1::uuid) as state
+        `, [fixture.booking]))[0].state;
+        assert.ok(exactBoundaryPayable.can_pay_pending_quote,
+          `the read capability remains payable at the exact configured timeout boundary: ${JSON.stringify({
+            exactBoundaryPayable,
+            exactBoundaryPrepared,
+          })}`);
         await expiry.query(
           "update bookings set updated_at = now() - interval '72 hours' where id = $1::uuid",
           [fixture.booking],
@@ -218,18 +226,21 @@ export async function run(context) {
           `stale prepare_payment inserts no new payment attempt: ${stalePreparationDetails}`);
         assert.equal(afterStalePrepare.has_link, false,
           `stale prepare_payment returns no usable checkout link: ${stalePreparationDetails}`);
+        await attacher.query('begin');
+        attachTransactionOpen = true;
+        await attacher.query('select id from payments where id = $1::uuid for update', [stalePreparedPaymentId]);
         const attached = (await attacher.query(`
           update payments
              set razorpay_link_id = $1::text, short_url = $2::text
            where id = $3::uuid and status = 'created'
            returning id
-        `, [fixture.link, 'https://checkout.example.test/o16', fixture.payment])).rows;
+        `, [fixture.link, 'https://checkout.example.test/o16', stalePreparedPaymentId])).rows;
         assert.equal(attached.length, 1,
           `the edge attach succeeds while holding the payment-row lock: ${JSON.stringify({ attached, fixture })}`);
         const attachState = await one(attacher, `
           select status::text as payment_status, razorpay_link_id, short_url, cancel_link_pending
             from payments where id = $1::uuid
-        `, [fixture.payment]);
+        `, [stalePreparedPaymentId]);
         const startedAt = Date.now();
         const expiredCount = (await expiry.query('select public.expire_stalled_bookings() as count')).rows[0].count;
         const deferredState = await one(expiry, `
@@ -241,7 +252,7 @@ export async function run(context) {
             join quotes q on q.id = $2::uuid
             join payments p on p.id = $3::uuid
            where b.id = $1::uuid
-        `, [fixture.booking, fixture.quote, fixture.payment]);
+        `, [fixture.booking, fixture.quote, stalePreparedPaymentId]);
         const deferredCapability = (await as(expiry, fixture.customer, `
           select public.get_service_booking_ui_state($1::uuid) as state
         `, [fixture.booking]))[0].state;
@@ -294,7 +305,7 @@ export async function run(context) {
           from bookings b
           join payments p on p.booking_id = b.id
          where b.id = $1::uuid and p.id = $2::uuid
-      `, [fixture.booking, fixture.payment]);
+      `, [fixture.booking, stalePreparedPaymentId]);
       const staleCaptureResult = (await client.query(
         'select public.record_payment_paid($1::text, $2::text, $3::int) as result',
         [fixture.link, fixture.capture, 1000],
@@ -307,7 +318,7 @@ export async function run(context) {
           join quotes q on q.id = $2::uuid
           join payments p on p.id = $3::uuid
          where b.id = $1::uuid
-      `, [fixture.booking, fixture.quote, fixture.payment]);
+      `, [fixture.booking, fixture.quote, stalePreparedPaymentId]);
       const retryPayment = (await one(client, `
         insert into payments (booking_id, quote_id, purpose, amount, status, razorpay_link_id, short_url)
         values ($1::uuid, $2::uuid, 'balance'::public.payment_purpose, 1000::int,
@@ -343,7 +354,7 @@ export async function run(context) {
           join payments captured on captured.id = $3::uuid
           join payments retry on retry.id = $5::uuid
          where b.id = $1::uuid
-      `, [fixture.booking, fixture.quote, fixture.payment, afterClosureCapture.capture_payment_id, retryPayment]);
+      `, [fixture.booking, fixture.quote, stalePreparedPaymentId, afterClosureCapture.capture_payment_id, retryPayment]);
       return {
         committedState, staleCaptureResult, staleCaptureState, expiredCount,
         afterClosureCapture,

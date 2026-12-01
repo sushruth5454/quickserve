@@ -44,7 +44,12 @@
     "noShow": "Uses home_no_show_reporting, home_booking_safety.no_show_grace_minutes, actual customer/provider identity, supported home archetypes, accepted/en_route state, and strict server now() > scheduled_at + configured grace. Managers and staff receive false capability.",
     "endedPaymentSafety": "The generic balance-recorder rejects inspect_quote balance captures when updated_at is strictly older than configured stalled_timeout_hours; it records captured value and queues the existing refund without activating the quote. The read-only capability and prepare_payment both fail closed for stale inspect_quote/awaiting_payment bookings using that same strict boundary; prepare_payment adds no payment row or link. Stalled expiry NOWAIT-locks exact-booking balance attempts before cleanup. On lock conflict it leaves the booking and quote active with the stale updated_at retry predicate intact; after locks clear it retires links and queues cancellation before closure. In-progress balance payment preparation remains available and no money formula changes.",
     "preparePaymentSource": "0147 redefines the exact latest public.prepare_payment(uuid,uuid) body from the frozen base's 0029_single_due_payment.sql, adding only the configured stale inspect_quote/awaiting_payment guard after existing customer authorization. Historical 0029 remains unchanged.",
-    "migrationRegistrationRequest": "Coordinator-owned supabase/tests/package.json parser/full-chain registration: add node parse.cjs ../migrations/0147_o16_cap_prepare_oorva.sql. Existing O16 PGlite selector stays node oorva_o16_cap.test.mjs; private PG discovery already selects o16_cap.pg.test.mjs.",
+    "migrationRegistration": {
+      "coordinatorCommit": "268151f17e89c8def54adbd04c7d4560108f5cd1",
+      "parserSelector": "node parse.cjs ../migrations/0147_o16_cap_prepare_oorva.sql (one registration)",
+      "pgliteSelector": "node oorva_o16_cap.test.mjs (one existing registration)",
+      "privatePostgreSQLDiscovery": "o16_cap.pg.test.mjs remains auto-discovered by the real PostgreSQL harness"
+    },
     "historicalData": "No migration-time DML, backfill, sweep, normalization, bulk repair, or live-money operation. Already-ended records are not scanned or repaired.",
     "flags": "No new capability flag. Existing cancellation, payment, refund, settlement, expiry, and in-flight resolution remain ungated."
   },
