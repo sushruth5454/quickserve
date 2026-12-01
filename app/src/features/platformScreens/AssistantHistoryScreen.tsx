@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { EmptyState, ErrorState, Header, Screen, Skeleton, Text } from '../../components/ui';
 import { createConversationGeneration, commitIfCurrent } from '../../lib/assistant/conversationState';
 import { HISTORY_LIMIT, listConversations, type ConversationSummary } from '../../lib/assistant/history';
@@ -49,13 +50,16 @@ function useAssistantHistoryController() {
   return { items, error, unavailable, retry: load };
 }
 
-/** The customer's last 20 QuickServe AI conversations (owner-only via RLS). */
+/** The customer's last assistant conversations (owner-only via RLS). */
 export default function AssistantHistoryScreen() {
   const t = useTheme();
+  const identity = useBrandIdentity('assistant');
+  const assistantName = `${identity.displayName} AI`;
+  const openConversationLabel = identity.source === 'legacy' ? 'Open conversation' : `Open ${assistantName} conversation`;
   const { items, error, unavailable, retry } = useAssistantHistoryController();
 
   return (
-    <Screen header={<Header title="Past conversations" subtitle={`Your last ${HISTORY_LIMIT} chats with QuickServe AI`} />} gap={t.spacing.sm}>
+    <Screen header={<Header title="Past conversations" subtitle={`Your last ${HISTORY_LIMIT} chats with ${assistantName}`} />} gap={t.spacing.sm}>
       {error ? (
         <ErrorState message={error} onRetry={retry} />
       ) : unavailable ? (
@@ -63,13 +67,13 @@ export default function AssistantHistoryScreen() {
       ) : items == null ? (
         [0, 1, 2].map((i) => <Skeleton key={i} height={64} />)
       ) : !items.length ? (
-        <EmptyState icon="chatbubbles-outline" title="No conversations yet" message="Ask QuickServe AI about any problem at home." actionLabel="Start a chat" onAction={() => router.replace('/assistant')} />
+        <EmptyState icon="chatbubbles-outline" title="No conversations yet" message={`Ask ${assistantName} about any problem at home.`} actionLabel="Start a chat" onAction={() => router.replace('/assistant')} />
       ) : (
         items.map((c) => (
           <Pressable
             key={c.id}
             accessibilityRole="button"
-            accessibilityLabel={`${c.title}, ${when(c.updatedAt)}. Open conversation`}
+            accessibilityLabel={`${c.title}, ${when(c.updatedAt)}. ${openConversationLabel}`}
             onPress={() => router.replace({ pathname: '/assistant', params: { conversation: c.id } })}
             style={({ pressed }) => ({
               flexDirection: 'row',

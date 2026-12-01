@@ -1,0 +1,394 @@
+import type React from 'react';
+
+type Hook =
+  | { kind: 'state'; value: unknown }
+  | { kind: 'ref'; value: { current: unknown } }
+  | { kind: 'memo'; value: unknown; deps: readonly unknown[] | undefined };
+
+const mockRuntime: {
+  hookIndex: number;
+  hooks: Hook[];
+  flags: Record<string, unknown>;
+  params: Record<string, string | undefined>;
+  identityContexts: string[];
+  collectEffects: boolean;
+  effects: Array<() => void | (() => void)>;
+} = {
+  hookIndex: 0,
+  hooks: [],
+  flags: { ai_assistant: true, oorva_brand: false, oorva_ai_ux: false, archetypes: {} },
+  params: {},
+  identityContexts: [],
+  collectEffects: false,
+  effects: [],
+};
+
+const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), push: jest.fn(), replace: jest.fn() };
+const mockSendToAssistant = jest.fn();
+const mockListConversations = jest.fn();
+const mockThemeFor = (variant: string) => ({
+  colors: new Proxy(
+    { onPrimary: `on-primary-${variant}`, primary: `primary-${variant}`, primaryPressed: `primary-pressed-${variant}` },
+    { get: (target, key: PropertyKey) => target[key as keyof typeof target] ?? `color-${String(key)}-${variant}` },
+  ),
+  fontFamily: { regular: 'Inter' },
+  radii: { md: 12, pill: 999 },
+  spacing: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 40 },
+});
+let mockTheme = mockThemeFor('light');
+const sameDeps = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined) =>
+  a === b || (!!a && !!b && a.length === b.length && a.every((value, index) => Object.is(value, b[index])));
+
+jest.mock('react', () => {
+  const actual = jest.requireActual<typeof import('react')>('react');
+  return {
+    ...actual,
+    useCallback: (callback: unknown, deps: readonly unknown[]) => {
+      const index = mockRuntime.hookIndex++;
+      const previous = mockRuntime.hooks[index];
+      if (previous?.kind === 'memo' && sameDeps(previous.deps, deps)) return previous.value;
+      mockRuntime.hooks[index] = { kind: 'memo', value: callback, deps };
+      return callback;
+    },
+    useEffect: (effect: () => void | (() => void)) => {
+      mockRuntime.hookIndex++;
+      if (mockRuntime.collectEffects) mockRuntime.effects.push(effect);
+    },
+    useMemo: (factory: () => unknown, deps: readonly unknown[]) => {
+      const index = mockRuntime.hookIndex++;
+      const previous = mockRuntime.hooks[index];
+      if (previous?.kind === 'memo' && sameDeps(previous.deps, deps)) return previous.value;
+      const value = factory();
+      mockRuntime.hooks[index] = { kind: 'memo', value, deps };
+      return value;
+    },
+    useRef: (initial: unknown) => {
+      const index = mockRuntime.hookIndex++;
+      const previous = mockRuntime.hooks[index];
+      if (previous?.kind === 'ref') return previous.value;
+      const value = { current: initial };
+      mockRuntime.hooks[index] = { kind: 'ref', value };
+      return value;
+    },
+    useState: (initial: unknown) => {
+      const index = mockRuntime.hookIndex++;
+      const previous = mockRuntime.hooks[index];
+      if (previous?.kind !== 'state') {
+        mockRuntime.hooks[index] = {
+          kind: 'state',
+          value: typeof initial === 'function' ? (initial as () => unknown)() : initial,
+        };
+      }
+      return [
+        (mockRuntime.hooks[index] as Extract<Hook, { kind: 'state' }>).value,
+        (next: unknown) => {
+          const current = mockRuntime.hooks[index] as Extract<Hook, { kind: 'state' }>;
+          current.value = typeof next === 'function' ? (next as (value: unknown) => unknown)(current.value) : next;
+        },
+      ];
+    },
+  };
+});
+
+jest.mock('react-native', () => ({
+  ActivityIndicator: 'ActivityIndicator',
+  Linking: { openSettings: jest.fn(), openURL: jest.fn() },
+  Platform: { OS: 'web' },
+  Pressable: 'Pressable',
+  ScrollView: 'ScrollView',
+  TextInput: 'TextInput',
+  View: 'View',
+}));
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { View: 'AnimatedView' },
+  FadeInDown: { duration: () => undefined },
+  cancelAnimation: jest.fn(),
+  useAnimatedStyle: (factory: () => unknown) => factory(),
+  useReducedMotion: () => false,
+  useSharedValue: (value: unknown) => ({ value }),
+  withRepeat: (value: unknown) => value,
+  withTiming: (value: unknown) => value,
+}));
+jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
+jest.mock('expo-image', () => ({ Image: 'Image' }));
+jest.mock('expo-image-picker', () => ({}));
+jest.mock('expo-router', () => ({
+  router: mockRouter,
+  useLocalSearchParams: () => mockRuntime.params,
+}));
+jest.mock('../../../components/ui', () => ({
+  Button: 'Button',
+  EmptyState: 'EmptyState',
+  ErrorState: 'ErrorState',
+  Header: 'Header',
+  IconButton: 'IconButton',
+  InlineAlert: 'InlineAlert',
+  Screen: 'Screen',
+  Skeleton: 'Skeleton',
+  Text: 'Text',
+  useToast: () => jest.fn(),
+}));
+jest.mock('../../../components/assistant/AssistantCards', () => ({
+  DiagnosisCardView: 'DiagnosisCardView',
+  DraftCardView: 'DraftCardView',
+  EstimateCardView: 'EstimateCardView',
+  ProvidersCardView: 'ProvidersCardView',
+  SafetyCardView: 'SafetyCardView',
+}));
+jest.mock('../../../components/assistant/ChatBits', () => ({
+  AssistantAvatar: 'AssistantAvatar',
+  AssistantBubble: 'AssistantBubble',
+  FeedbackBar: 'FeedbackBar',
+  HandoffCard: 'HandoffCard',
+  QuickReplies: 'QuickReplies',
+  StarterList: 'StarterList',
+  UserBubble: 'UserBubble',
+}));
+jest.mock('../../../components/assistant/Composer', () => ({ Composer: 'Composer' }));
+jest.mock('../../../components/assistant/ProgressSteps', () => ({ ProgressSteps: 'ProgressSteps' }));
+jest.mock('../../../components/assistant/VoicePreview', () => ({ VoicePreview: 'VoicePreview' }));
+jest.mock('../../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: (context: string) => {
+    mockRuntime.identityContexts.push(context);
+    const branded = mockRuntime.flags.oorva_brand === true;
+    return {
+      displayName: branded ? 'Oorva' : 'QuickServe',
+      tagline: branded ? 'Your world, closer.' : null,
+      source: branded ? 'bundled' : 'legacy',
+    };
+  },
+}));
+jest.mock('../../../lib/featureFlags', () => {
+  const { isFeatureOn } = jest.requireActual<typeof import('../../../lib/featureFlagModel')>(
+    '../../../lib/featureFlagModel',
+  );
+  return {
+    useAppFeatureFlags: () => ({
+      ...mockRuntime.flags,
+      isOn: (key: string) => isFeatureOn(mockRuntime.flags, key),
+    }),
+  };
+});
+jest.mock('../../../theme', () => ({ useTheme: () => mockTheme }));
+jest.mock('../../../i18n', () => ({ useT: () => (key: string) => key }));
+jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
+jest.mock('../../../lib/api', () => ({
+  getMyProfile: jest.fn(async () => null),
+  getProviderService: jest.fn(),
+  listMyBookings: jest.fn(async () => []),
+}));
+jest.mock('../../../lib/assistant/client', () => ({
+  AssistantError: class AssistantError extends Error {
+    kind: string;
+    requestId: string | null = null;
+    constructor(message: string, _code: string, kind: string) {
+      super(message);
+      this.kind = kind;
+    }
+  },
+  sendToAssistant: (...args: unknown[]) => mockSendToAssistant(...args),
+  transcribeVoice: jest.fn(),
+}));
+jest.mock('../../../lib/assistant/history', () => ({
+  HISTORY_LIMIT: 20,
+  listConversations: (...args: unknown[]) => mockListConversations(...args),
+  loadConversation: jest.fn(),
+  photoUrl: jest.fn(),
+  setFeedback: jest.fn(),
+}));
+jest.mock('../../../lib/errors', () => ({ friendlyError: () => ({ key: '' }) }));
+jest.mock('../../../features/ai/imagePrivacy', () => ({ visualPiiRedactionReady: true }));
+jest.mock('../../../lib/assistant/prefill', () => ({
+  isServiceBookingEnabled: () => true,
+  resolveServiceBookingEntry: () => ({ kind: 'unavailable' }),
+}));
+jest.mock('../../../lib/assistant/progress', () => ({
+  applyStage: (rows: unknown[]) => rows,
+  progressSummary: () => 'Done',
+  stageLabel: (key: string) => key,
+  uiLanguage: () => 'en',
+  uiText: () => 'Working',
+}));
+jest.mock('../../../lib/assistant/speech', () => ({ speak: jest.fn(), stopSpeaking: jest.fn() }));
+jest.mock('../../../lib/assistant/suggestions', () => ({ starterPrompts: () => [] }));
+jest.mock('../../../lib/config', () => ({ aiAssistantEnabled: true, isDemoMode: false }));
+jest.mock('../../../lib/locationContext', () => ({
+  useSelectedLocation: () => ({
+    location: { area: 'Madhapur', city: 'Hyderabad', lat: 17.4, lng: 78.4, addressId: null },
+  }),
+}));
+jest.mock('../../../lib/locationModel', () => ({ locationTitle: () => 'Madhapur, Hyderabad' }));
+
+const ReactRuntime = require('react') as typeof import('react');
+const { default: AssistantScreen } = require('../../platformScreens/AssistantScreen') as typeof import('../../platformScreens/AssistantScreen');
+const { default: AssistantHistoryScreen } = require('../../platformScreens/AssistantHistoryScreen') as typeof import('../../platformScreens/AssistantHistoryScreen');
+const { TextComposer } = require('../../../components/assistant/TextComposer') as typeof import('../../../components/assistant/TextComposer');
+const { ProgressSteps: ActualProgressSteps } = jest.requireActual<typeof import('../../../components/assistant/ProgressSteps')>(
+  '../../../components/assistant/ProgressSteps',
+);
+const { parseAssistantReply } = require('../../../lib/assistant/parse') as typeof import('../../../lib/assistant/parse');
+const { HISTORY_LIMIT } = require('../../../lib/assistant/history') as typeof import('../../../lib/assistant/history');
+
+function resetRuntime() {
+  mockRuntime.hookIndex = 0;
+  mockRuntime.hooks = [];
+  mockRuntime.flags = { ai_assistant: true, oorva_brand: false, oorva_ai_ux: false, archetypes: {} };
+  mockRuntime.params = {};
+  mockRuntime.identityContexts = [];
+  mockRuntime.collectEffects = false;
+  mockRuntime.effects = [];
+  mockTheme = mockThemeFor('light');
+  mockRouter.back.mockClear();
+  mockRouter.canGoBack.mockClear().mockReturnValue(true);
+  mockRouter.push.mockClear();
+  mockRouter.replace.mockClear();
+  mockSendToAssistant.mockClear();
+  mockListConversations.mockReset().mockResolvedValue([]);
+}
+
+function render<T>(screen: () => T): T {
+  mockRuntime.hookIndex = 0;
+  if (mockRuntime.collectEffects) mockRuntime.effects = [];
+  return screen();
+}
+
+function elements(node: unknown, type: unknown): Array<React.ReactElement<Record<string, any>>> {
+  if (Array.isArray(node)) return node.flatMap((child) => elements(child, type));
+  if (!ReactRuntime.isValidElement(node)) return [];
+  const element = node as React.ReactElement<Record<string, any>>;
+  return [
+    ...(element.type === type ? [element] : []),
+    ...elements(element.props.children, type),
+    ...elements(element.props.header, type),
+    ...elements(element.props.footer, type),
+  ];
+}
+
+describe('O36C assistant conversation and history composition', () => {
+  beforeEach(resetRuntime);
+
+  it('gates only the new conversation composition while identity remains controlled by oorva_brand', () => {
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_ai_ux: false, archetypes: {} };
+    const legacyLeaf = render(() => AssistantScreen());
+    const legacyHeader = elements(legacyLeaf, 'Header')[0];
+    expect(legacyHeader?.props.title).toBe('Oorva AI');
+    expect(legacyHeader?.props.subtitle).toBe("Describe the problem. I'll find the right pro.");
+    expect(elements(legacyLeaf, 'Pressable').some((item) => item.props.testID === 'o36c-assistant-composition')).toBe(false);
+    expect(mockRuntime.identityContexts).toContain('assistant');
+
+    resetRuntime();
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_ai_ux: true, archetypes: {} };
+    const composed = render(() => AssistantScreen());
+    const composedHeader = elements(composed, 'Header')[0];
+    expect(composedHeader?.props.title).toBe('Oorva AI');
+    expect(composedHeader?.props.subtitle).toBe('Your world, closer.');
+    expect(elements(composed, 'Pressable').some((item) => item.props.testID === 'o36c-assistant-composition')).toBe(true);
+
+    for (const flags of [
+      { ai_assistant: true, oorva_brand: false, oorva_ai_ux: true, archetypes: {} },
+      { ai_assistant: false, oorva_brand: true, oorva_ai_ux: true, archetypes: {} },
+    ]) {
+      resetRuntime();
+      mockRuntime.flags = flags;
+      const tree = render(() => AssistantScreen());
+      expect(elements(tree, 'Pressable').some((item) => item.props.testID === 'o36c-assistant-composition')).toBe(false);
+    }
+  });
+
+  it('uses the assistant identity in history while retaining the actual history limit and destination', async () => {
+    const legacy = render(() => AssistantHistoryScreen());
+    expect(elements(legacy, 'Header')[0]?.props.subtitle).toBe(`Your last ${HISTORY_LIMIT} chats with QuickServe AI`);
+
+    resetRuntime();
+    mockRuntime.flags.oorva_brand = true;
+    mockListConversations.mockResolvedValue([
+      { id: 'conversation-42', title: 'Kitchen tap repair', updatedAt: '2026-11-30T12:00:00.000Z' },
+    ]);
+    mockRuntime.collectEffects = true;
+    const loading = render(() => AssistantHistoryScreen());
+    const loadingHeader = elements(loading, 'Header')[0];
+    expect(loadingHeader?.props.title).toBe('Past conversations');
+    expect(loadingHeader?.props.subtitle).toBe(`Your last ${HISTORY_LIMIT} chats with Oorva AI`);
+    expect(mockRuntime.identityContexts).toContain('assistant');
+    mockRuntime.effects.forEach((effect) => effect());
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const populated = render(() => AssistantHistoryScreen());
+    const row = elements(populated, 'Pressable')[0];
+    expect(row?.props.accessibilityLabel).toContain('Kitchen tap repair');
+    row?.props.onPress();
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/assistant',
+      params: { conversation: 'conversation-42' },
+    });
+  });
+
+  it('does not start an AI request through a stale composer callback after ai_assistant turns off', async () => {
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_ai_ux: true, archetypes: {} };
+    const beforeOff = render(() => AssistantScreen());
+    const onSend = elements(beforeOff, 'Composer')[0]?.props.onSend as ((text: string) => void) | undefined;
+    expect(onSend).toBeDefined();
+
+    mockRuntime.flags.ai_assistant = false;
+    render(() => AssistantScreen());
+    await onSend?.('The kitchen tap is leaking');
+    expect(mockSendToAssistant).not.toHaveBeenCalled();
+  });
+
+  it('retains entered text across theme changes and uses the semantic primary foreground', () => {
+    const onSend = jest.fn();
+    const props = { busy: false, onSend, assistantName: 'Oorva AI' };
+    const initial = render(() => TextComposer(props));
+    const input = elements(initial, 'TextInput')[0];
+    input?.props.onChangeText('Keep this draft');
+
+    mockTheme = mockThemeFor('oorva');
+    const themed = render(() => TextComposer(props));
+    const themedInput = elements(themed, 'TextInput')[0];
+    expect(themedInput?.props.value).toBe('Keep this draft');
+    expect(themedInput?.props.accessibilityLabel).toBe('Message Oorva AI');
+    expect(elements(themed, 'Ionicons').find((icon) => icon.props.name === 'arrow-up')?.props.color).toBe('on-primary-oorva');
+  });
+
+  it('announces failed server progress as failed rather than skipped', () => {
+    const props = {
+      rows: [{ key: 'services', status: 'failed' }] as never,
+      live: false,
+      lang: 'en' as const,
+      elapsedMs: 1200,
+    };
+    const collapsed = render(() => ActualProgressSteps(props));
+    elements(collapsed, 'Pressable')[0]?.props.onPress();
+    const tree = render(() => ActualProgressSteps(props));
+
+    expect(elements(tree, 'View').some((item) => item.props.accessibilityLabel === 'services: failed')).toBe(true);
+  });
+
+  it('keeps only validated structured provider evidence and preserves safety-first card ordering', () => {
+    const reply = parseAssistantReply({
+      reply_text: '',
+      cards: [
+        {
+          type: 'providers',
+          category_slug: 'plumbing',
+          providers: [
+            {
+              provider_id: 'p-1',
+              provider_service_id: 'ps-1',
+              visit_fee: 350,
+              evidence_quotes: ['Repairs taps', 7, ''],
+            },
+          ],
+        },
+        { type: 'safety', steps: ['Turn off the water supply'] },
+      ],
+    });
+
+    expect(reply.cards.map((card) => card.type)).toEqual(['safety', 'providers']);
+    expect(reply.cards[1]?.type === 'providers' ? reply.cards[1].providers[0]?.evidence_quotes : undefined).toEqual([
+      'Repairs taps',
+    ]);
+  });
+});

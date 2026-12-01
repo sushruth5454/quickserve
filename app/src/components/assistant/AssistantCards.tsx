@@ -173,7 +173,7 @@ function ProviderRow({ p, onOpen, onBook }: { p: ProviderPick; onOpen: () => voi
       >
         <Avatar name={p.name} size={44} online={p.is_online} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="subheadStrong" numberOfLines={1}>
+          <Text variant="subheadStrong" style={{ flexShrink: 1 }}>
             {p.name}
           </Text>
           {p.tier ? (
@@ -202,7 +202,7 @@ function ProviderRow({ p, onOpen, onBook }: { p: ProviderPick; onOpen: () => voi
           {p.reason ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Ionicons name={p.previously_booked ? 'heart' : 'sparkles'} size={12} color={t.colors.primaryText} />
-              <Text variant="caption" color="primaryText" numberOfLines={1} style={{ flex: 1 }}>
+              <Text variant="caption" color="primaryText" style={{ flex: 1 }}>
                 {p.reason}
               </Text>
             </View>
@@ -280,7 +280,7 @@ export function DraftCardView({ card, onReview }: { card: DraftCard; onReview: (
           <Text variant="overline" color="primaryText">
             Booking draft
           </Text>
-          <Text variant="calloutStrong" numberOfLines={1}>
+          <Text variant="calloutStrong" style={{ flexShrink: 1 }}>
             {card.category_name} · {card.provider.name}
           </Text>
         </View>

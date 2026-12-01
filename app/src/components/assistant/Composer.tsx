@@ -17,7 +17,7 @@ const mmss = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-function VoiceComposer({ busy, onSend, onVoice, onVoiceError, onMicDenied, onStop, attach, canSendEmpty }: ComposerProps) {
+function VoiceComposer({ busy, onSend, onVoice, onVoiceError, onMicDenied, onStop, attach, canSendEmpty, assistantName = 'QuickServe AI' }: ComposerProps) {
   const t = useTheme();
   // HIGH_QUALITY records AAC in an .m4a container on iOS and Android (a format Gemini accepts as audio/m4a).
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -30,7 +30,7 @@ function VoiceComposer({ busy, onSend, onVoice, onVoiceError, onMicDenied, onSto
       const perm = await AudioModule.requestRecordingPermissionsAsync();
       if (!perm.granted) {
         if (onMicDenied) onMicDenied();
-        else onVoiceError('Microphone access is off. Allow it in Settings to talk to QuickServe AI, or type instead.');
+        else onVoiceError(`Microphone access is off. Allow it in Settings to talk to ${assistantName}, or type instead.`);
         return;
       }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
@@ -136,7 +136,7 @@ function VoiceComposer({ busy, onSend, onVoice, onVoiceError, onMicDenied, onSto
             backgroundColor: pressed ? t.colors.primaryPressed : t.colors.primary,
           })}
         >
-          <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
+          <Ionicons name="arrow-up" size={20} color={t.colors.onPrimary} />
         </Pressable>
       </View>
     );
@@ -149,6 +149,7 @@ function VoiceComposer({ busy, onSend, onVoice, onVoiceError, onMicDenied, onSto
       onStop={onStop}
       attach={attach}
       canSendEmpty={canSendEmpty}
+      assistantName={assistantName}
       mic={
         <Pressable
           accessibilityRole="button"
@@ -167,7 +168,7 @@ function VoiceComposer({ busy, onSend, onVoice, onVoiceError, onMicDenied, onSto
             opacity: busy ? 0.5 : 1,
           })}
         >
-          <Ionicons name="mic" size={20} color="#FFFFFF" />
+          <Ionicons name="mic" size={20} color={t.colors.onPrimary} />
         </Pressable>
       }
     />
@@ -176,7 +177,7 @@ function VoiceComposer({ busy, onSend, onVoice, onVoiceError, onMicDenied, onSto
 
 export function Composer(props: ComposerProps) {
   return isDemoMode ? (
-    <TextComposer busy={props.busy} onSend={props.onSend} onStop={props.onStop} attach={props.attach} canSendEmpty={props.canSendEmpty} />
+    <TextComposer busy={props.busy} onSend={props.onSend} onStop={props.onStop} attach={props.attach} canSendEmpty={props.canSendEmpty} assistantName={props.assistantName} />
   ) : (
     <VoiceComposer {...props} />
   );
