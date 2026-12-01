@@ -80,8 +80,18 @@
       "result": "FAIL",
       "finding": "The SQL fixture booking was outside the category max_lead_days window; fixture corrected to schedule 60 days ahead."
     },
-    "currentLaneCi": "pending on corrected pushed lane head",
-    "checkpoint": "registration complete; waiting for Lane CI and required MONEY review",
+    "passingLaneCi": {
+      "runId": "46768819075",
+      "headSha": "e1088c38255339df8aea99aa2515a977276faa00",
+      "result": "SUCCESS",
+      "selectedAndPassed": [
+        "sql",
+        "app",
+        "deno"
+      ],
+      "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
+    },
+    "checkpoint": "registration complete; waiting for required MONEY review",
     "push": "feature lane only; no main push or deploy"
   }
 }
