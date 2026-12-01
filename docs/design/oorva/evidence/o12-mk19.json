@@ -64,10 +64,17 @@
       "workflowId": "422887280",
       "workflowFile": "lane-ci.yml",
       "appJobExecution": "npx jest --watchAll=false",
-      "status": "PENDING_PUSH",
+      "status": "FOLLOWUP_PUSH_PENDING",
       "pushCommand": "git push origin HEAD:refs/heads/lane/oorva-o12-mk19",
       "requirement": "confirm required HomeV2 cases have nonzero selection and Lane CI is green for the exact pushed head",
-      "watchIntervalSeconds": 60
+      "watchIntervalSeconds": 60,
+      "initialRun": {
+        "runId": 46752952602,
+        "head": "19b3a7ceb437169e1209355fd4992e6c5b146a38",
+        "result": "FAIL",
+        "homeV2TestFile": "PASS",
+        "blockingFailure": "Two homeModel.test.ts expectations failed after homeFeatureState returned an additional property; the helper shape was restored and composition gating moved into HomeV2."
+      }
     },
     "localDiffCheck": "PASS"
   },

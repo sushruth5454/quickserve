@@ -51,7 +51,8 @@ function OorvaHomeBrandLogo({ dark }: { dark: boolean }) {
 export function HomeV2({ flags }: { flags: HomeFlagReader }) {
   const t = useTheme();
   const translate = useT();
-  const { unifiedSearch, oorvaHomeUx } = homeFeatureState(flags);
+  const { unifiedSearch } = homeFeatureState(flags);
+  const oorvaHomeUx = flags.isOn('oorva_brand') && flags.isOn('oorva_home_ux');
   const homeIdentity = useBrandIdentity('home');
   const aiEnabled = aiAssistantEnabled && flags.isOn('ai_assistant');
   const unread = useUnread();
