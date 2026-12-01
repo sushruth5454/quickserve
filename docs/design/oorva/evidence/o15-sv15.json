@@ -115,10 +115,10 @@
       "pwsh -NoProfile -File $Helper -Suite jest -Filter 'src.features.booking.packages.__tests__.fixedCheckout[.]test[.]tsx$'"
     ],
     "laneCI": {
-      "status": "passed on exact code head; this evidence update is documentation-only",
-      "runId": 46755522806,
-      "headSha": "afa41c99164ab090a15b7652aaa5b2ac0fd10e36",
-      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46755522806",
+      "status": "passed on final pre-correction head; evidence-only correction requires a new exact-head rerun",
+      "runId": 46756100980,
+      "headSha": "ee2c204d24bd461fe604d9675c10d35939e0ae22",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46756100980",
       "jobs": {
         "changes": "success",
         "app": "success",
@@ -136,16 +136,25 @@
         "testSuites": "180 passed",
         "tests": "1249 passed, 1 skipped"
       },
+      "priorSuccessfulRun": {
+        "runId": 46755522806,
+        "headSha": "afa41c99164ab090a15b7652aaa5b2ac0fd10e36",
+        "conclusion": "success"
+      },
       "priorRun": {
         "runId": 46754712324,
         "headSha": "558df08de54eabe3b391343ef24d66855e0ed03a",
         "conclusion": "failure",
         "findings": [
-          "BookScreenContent retained a stale steps reference after removing the non-functional step indicator.",
-          "Address readiness guards did not narrow nullable address fields for the package and fixed booking payloads.",
-          "The checkoutLayout test mocked PackageBookingScreen from the wrong relative path."
+          "BookScreenContent.tsx:98 retained a stale steps reference.",
+          "PackageBookingScreen.tsx:302,314 passed nullable address IDs where string was required.",
+          "BookFixedDetailScreen.tsx:476 passed a nullable address line where string or undefined was required.",
+          "checkoutLayout.test.tsx:152 mocked PackageBookingScreen from an unresolvable relative path."
         ],
         "correction": "Use the single-amount sticky footer consistently, explicitly narrow saved address fields before payload construction, and fix the test mock path."
+      },
+      "evidenceCorrectionRerun": {
+        "status": "pending after evidence-only commit"
       }
     },
     "privateE2E": "not required for this UI-only lane; mandatory on integration batch"
