@@ -127,6 +127,13 @@ describe('creator package proposal prefill', () => {
       expect(proposalFeeChanged(shown, { ...shown, service_due: 30000, total_today: 39900 })).toBe(true);
     });
 
+    it('totalTodayAndFreshness', () => {
+      const shown = { platform_fee: 9900, service_due: 25000, total_today: 34900 };
+      expect(proposalFeeLabel(shown)).toBe('Platform fee ₹99 · Total today ₹349');
+      expect(proposalFeeChanged(shown, { ...shown })).toBe(false);
+      expect(proposalFeeChanged(shown, { ...shown, total_today: 35000 })).toBe(true);
+    });
+
     it('rejects malformed or impossible delivery dates', () => {
       expect(parseDeliveryDate('2027-03-25')?.toISOString()).toBe('2027-03-25T18:29:59.000Z');
       expect(parseDeliveryDate('2027-02-31')).toBeNull();

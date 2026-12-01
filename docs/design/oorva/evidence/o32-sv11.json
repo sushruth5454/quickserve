@@ -1,0 +1,49 @@
+{
+  "stage": "O32-SV11",
+  "sourceTask": "SV-T11",
+  "finding": "SV-F10",
+  "frozenPlanSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "baseSha": "5f4c6bb35063e08e7cea48e0ac92c9b3fdb383a3",
+  "migration": "supabase\\migrations\\0148_o32_sv11_oorva.sql",
+  "workerFiles": [
+    "app\\src\\features\\booking\\packages\\PackageBookingScreen.tsx",
+    "app\\src\\features\\catalogue\\api.ts",
+    "supabase\\migrations\\0148_o32_sv11_oorva.sql",
+    "app\\src\\features\\proposals\\model.test.ts",
+    "supabase\\tests\\oorva_o32_sv11.test.mjs",
+    "app\\src\\features\\serviceScreens\\ProposalDetailScreen.tsx",
+    "docs\\design\\oorva\\evidence\\o32-sv11.json"
+  ],
+  "changes": [
+    "Preview SQL now reads configured inspect/time fees; authenticated pack-fee getter reads the configured pack fee.",
+    "New recurring quotes use the configured time fee; stored plan overrides and fixed-fee paths remain unchanged.",
+    "Package checkout refreshes the applicable server fee on payable-context changes and before booking.",
+    "Proposal acceptance footer shows total_today separately from the labeled service total; existing freshness guards remain."
+  ],
+  "focusedChecks": {
+    "appSelector": "src.features.proposals.model.test.ts$",
+    "appCase": "totalTodayAndFreshness",
+    "sqlFile": "supabase\\tests\\oorva_o32_sv11.test.mjs",
+    "sqlCases": [
+      "SV-FEE-SOURCE-01",
+      "configuredInspectAndTimeFee",
+      "packPreviewMatchesWriter",
+      "SV-FEE-SNAPSHOT-02"
+    ],
+    "registrationRequest": [
+      "node parse.cjs ../migrations/0148_o32_sv11_oorva.sql",
+      "node oorva_o32_sv11.test.mjs"
+    ],
+    "state": "awaiting coordinator registration and exact selection proof"
+  },
+  "validation": {
+    "tests": "not run",
+    "build": "not run",
+    "push": "not performed",
+    "reason": "Codespace is unavailable (HTTP 402); local validation is prohibited until coordinator selection proof."
+  },
+  "review": {
+    "moneyReview": "pending fresh focused review on final head",
+    "deployment": "none"
+  }
+}

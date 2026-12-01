@@ -13,12 +13,38 @@ import { onboardingApi, type ProviderSchedule } from '../../../lib/onboarding';
 import { asapAvailable } from '../../../lib/onboarding/availability';
 import { useTheme } from '../../../theme';
 import { useAppFeatureFlags } from '../../../lib/featureFlags';
-import { createFixedPackageBooking, createPackPayment, createTimeBooking, getCataloguePackage, listCataloguePackages, type CataloguePackage } from '../../catalogue/api';
+import { createFixedPackageBooking, createPackPayment, createTimeBooking, getCataloguePackage, getSessionPackFee, listCataloguePackages, type CataloguePackage } from '../../catalogue/api';
 import { isServiceBookingEnabled, type BookPrefill, type ServiceBookingEntry } from '../../../lib/assistant/prefill';
 import { SchemaForm } from '../../catalogue/SchemaForm';
 import { validateValues } from '../../catalogue/schema';
 import { PackageCard } from './PackageCard';
 import { canPayInstantly, canProceedAfterSlotPrefill, canPurchaseSessionPack, fixedBookingDuration, getTimeBookingModes, initialPackageAsap, packageDuration, packageRepeatPlanRoute, packageTotal, timeBookingQuantity } from './packageModel';
+
+async function getPayablePlatformFee(
+  archetype: 'fixed' | 'time_based',
+  providerServiceId: string,
+  pack: boolean,
+): Promise<number> {
+  if (archetype === 'time_based' && pack) return getSessionPackFee();
+
+  const result = archetype === 'fixed'
+    ? await supabase.rpc('get_fixed_booking_fee')
+    : await supabase.rpc('get_booking_price_preview', {
+        p_provider_service_id: providerServiceId,
+        p_quantity: 1,
+      });
+  if (result.error) throw new Error(result.error.message);
+  const data = result.data as { platform_fee?: unknown } | number | null;
+  const rawFee = archetype === 'fixed'
+    ? data
+    : data && typeof data === 'object'
+      ? data.platform_fee
+      : null;
+  if (rawFee == null || typeof rawFee === 'boolean') throw new Error('The booking price is incomplete');
+  const fee = Number(rawFee);
+  if (!Number.isSafeInteger(fee) || fee < 0) throw new Error('The booking price is invalid');
+  return fee;
+}
 
 export function PackageBookingScreen({
   packageId,
@@ -42,6 +68,7 @@ export function PackageBookingScreen({
   const [choiceError, setChoiceError] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [platformFee, setPlatformFee] = useState<number | null>(null);
+  const [feePreviewKey, setFeePreviewKey] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [pack, setPack] = useState(false);
   const [dayIndex, setDayIndex] = useState(prefill.dayIndex ?? 0);
@@ -61,6 +88,10 @@ export function PackageBookingScreen({
     item?.category,
   );
   const packAvailable = archetype === 'time_based' && !!item && canPurchaseSessionPack(item.package);
+  const effectiveQuantity = archetype === 'time_based' ? timeBookingQuantity(pack, quantity) : quantity;
+  const payableContextKey = item
+    ? `${item.package.id}:${item.providerServiceId}:${archetype}:${pack}:${effectiveQuantity}`
+    : null;
   const slotSelectionReady = canProceedAfterSlotPrefill(prefill.slotInvalid, slotReselected);
   useEffect(() => {
     if (pack && !packAvailable) {
@@ -68,29 +99,29 @@ export function PackageBookingScreen({
       setQuantity(1);
     }
   }, [pack, packAvailable]);
-  const effectiveQuantity = archetype === 'time_based' ? timeBookingQuantity(pack, quantity) : quantity;
   const repeatPlanAvailable = timeBookingModes.includes('repeat') && !pack && effectiveQuantity === 1;
   const day = days[dayIndex] ?? days[0]!;
   useEffect(() => {
     if (!packageId) {
       setItem(null);
       setPlatformFee(null);
+      setFeePreviewKey(null);
       setError(null);
       return;
     }
     let alive = true;
     setItem(null);
     setPlatformFee(null);
+    setFeePreviewKey(null);
     setError(null);
     void getCataloguePackage(packageId)
-      .then(async (next) => {
+      .then((next) => {
         if (next.providerServiceId !== providerServiceId || next.category.archetype !== archetype) {
           throw new Error('This package is not available for the selected service');
         }
         if (!familyEnabled) {
           if (!alive) return;
           setItem(next);
-          setPlatformFee(0);
           return;
         }
         if (!canPayInstantly(next.package)) {
@@ -101,25 +132,8 @@ export function PackageBookingScreen({
           }
           return;
         }
-        const priceResult = archetype === 'fixed'
-          ? await supabase.rpc('get_fixed_booking_fee')
-          : await supabase.rpc('get_booking_price_preview', {
-              p_provider_service_id: next.providerServiceId,
-              p_quantity: 1,
-            });
-        if (priceResult.error) throw new Error(priceResult.error.message);
-        const priceData = priceResult.data as { platform_fee?: unknown } | number | null;
-        const rawFee = archetype === 'fixed'
-          ? priceData
-          : priceData && typeof priceData === 'object'
-            ? priceData.platform_fee
-            : null;
-        if (rawFee == null || typeof rawFee === 'boolean') throw new Error('The booking price is incomplete');
-        const fee = Number(rawFee);
-        if (!Number.isSafeInteger(fee) || fee < 0) throw new Error('The booking price is invalid');
         if (!alive) return;
         setItem(next);
-        setPlatformFee(fee);
         setQuantity(archetype === 'fixed' ? Math.max(1, Number(next.package.qty_min)) : 1);
         if (archetype === 'fixed') {
           void onboardingApi.getProviderSchedule(next.providerId).then((s) => {
@@ -132,6 +146,29 @@ export function PackageBookingScreen({
       .catch((caught: Error) => alive && setError(caught.message));
     return () => { alive = false; };
   }, [packageId, providerServiceId, archetype, loadAttempt, familyEnabled, proposalEnabled, entry]);
+
+  useEffect(() => {
+    if (!item || !payableContextKey) return;
+    let alive = true;
+    setPlatformFee(null);
+    setFeePreviewKey(null);
+    setError(null);
+    if (!familyEnabled) {
+      setPlatformFee(0);
+      setFeePreviewKey(payableContextKey);
+      return () => { alive = false; };
+    }
+    void getPayablePlatformFee(archetype, item.providerServiceId, pack)
+      .then((fee) => {
+        if (!alive) return;
+        setPlatformFee(fee);
+        setFeePreviewKey(payableContextKey);
+      })
+      .catch((caught: Error) => {
+        if (alive) setError(caught.message);
+      });
+    return () => { alive = false; };
+  }, [item, payableContextKey, archetype, pack, familyEnabled]);
 
   useEffect(() => {
     if (packageId) return;
@@ -184,7 +221,7 @@ export function PackageBookingScreen({
     </Screen>
   );
 
-  if (!item || platformFee === null) return (
+  if (!item || platformFee === null || feePreviewKey !== payableContextKey) return (
     <Screen header={<Header title="Book package" />}>
       {error ? <ErrorState message={error} onRetry={() => setLoadAttempt((attempt) => attempt + 1)} /> :
         <Skeleton height={260} radius={t.radii.lg} />}
@@ -194,7 +231,7 @@ export function PackageBookingScreen({
   const schema = item.category.intake_schema ?? { type: 'object', properties: {} };
   const schemaIssues = validateValues(schema, intake);
   const total = packageTotal(item.package, effectiveQuantity);
-  const dueNow = pack ? total + 4900 : packageCheckoutTotal(item.package, effectiveQuantity, platformFee);
+  const dueNow = pack ? total + platformFee : packageCheckoutTotal(item.package, effectiveQuantity, platformFee);
   const totalMinutes = archetype === 'fixed'
     ? fixedBookingDuration(item.package, quantity)
     : packageDuration(item.package, 1);
@@ -222,9 +259,16 @@ export function PackageBookingScreen({
           : null;
 
   const book = async () => {
-    if (!familyEnabled || !slotSelectionReady || (pack && !packAvailable) || blocker || !location.addressId || !start || !end) return;
+    if (!familyEnabled || feePreviewKey !== payableContextKey || !slotSelectionReady || (pack && !packAvailable) || blocker || !location.addressId || !start || !end) return;
     setBusy(true);
     try {
+      const currentFee = await getPayablePlatformFee(archetype, item.providerServiceId, pack);
+      if (currentFee !== platformFee) {
+        setPlatformFee(currentFee);
+        setFeePreviewKey(payableContextKey);
+        setError('The platform fee changed. Review the updated total and tap Pay again.');
+        return;
+      }
       if (archetype === 'fixed') {
         const bookingId = await createFixedPackageBooking({
           packageId,
@@ -281,10 +325,10 @@ export function PackageBookingScreen({
           <PriceRow label={archetype === 'fixed' ? 'Package' : pack ? 'Session pack' : 'Session service'} amount={total} />
           <PriceRow
             label={pack ? 'Pack fee' : 'Platform fee'}
-            amount={pack ? 4900 : platformFee}
+            amount={platformFee}
             hint={pack ? undefined : 'Charged once'}
           />
-          <PriceRow label={pack ? `${quantity} sessions + ₹49 pack fee` : 'Total'} amount={dueNow} emphasis="total" />
+          <PriceRow label={pack ? `${quantity} sessions + pack fee` : 'Total'} amount={dueNow} emphasis="total" />
           <Button title={`Pay ${formatINR(dueNow, { alwaysShowPaise: true })}`} onPress={() => void book()} loading={busy} disabled={!!blocker} accessibilityHint={blocker ?? undefined} fullWidth size="lg" leftIcon="lock-closed" />
         </View> : null
       }
