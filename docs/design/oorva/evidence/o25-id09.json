@@ -20,7 +20,21 @@
     "O38R": {
       "requestedSha": "14bb7e02ce0df0df2e4af317db80a3b9aaf51c0e",
       "requestedShaAvailable": false,
-      "verification": "Rechecked against local refs and origin/main at cac89269cfe82b64766bafdbd5350bf32f667190. The requested ledger SHA is absent locally; git fetch origin <SHA> returned 'not our ref'. The GitHub commits API previously returned HTTP 422 for the requested SHA.",
+      "coordinatorClaim": "Both O38R SHAs are present and ancestors of the current base; merge-base is 4071e0.",
+      "localVerification": {
+        "repositoriesChecked": [
+          "Q:\\repos\\quickserve",
+          "Q:\\repos\\qs-o25-id09"
+        ],
+        "originMain": "cac89269cfe82b64766bafdbd5350bf32f667190",
+        "ledgerShaCatFile": "NOT_FOUND in both checkouts; ancestry cannot be verified locally",
+        "ledgerShaFetch": "In qs-o25-id09, git fetch origin <SHA> returned 'not our ref'; git fetch --all in both checkouts still did not retrieve it",
+        "remoteRefs": "origin/heads includes integrate/oorva-base-1 at 4071e026cc857f69d7e8707e02decb13125e71cd; no 14bb ref was returned",
+        "evidenceShaCatFile": "FOUND",
+        "evidenceShaAncestorOfOriginMain": true,
+        "mergeBaseLedgerShaWithEvidenceSha": "UNVERIFIABLE because ledger SHA object is absent"
+      },
+      "verification": "The coordinator-provided O38R correction could not be reproduced in either accessible checkout after fetching all refs. Retain the canonical SHA and report the discrepancy rather than mark the unavailable object as verified.",
       "evidenceSha": "4071e026cc857f69d7e8707e02decb13125e71cd",
       "evidenceShaAvailable": true,
       "evidenceShaAncestorOfBase": true,
@@ -126,19 +140,38 @@
           "headSha": "ff121da1de564abeb18e5bf9b610570d5ebf311a",
           "result": "PASS",
           "appSelection": "179 suites passed; 1254 tests passed; 1 skipped; merchantJob.test.tsx passed"
+        },
+        {
+          "runId": 46758271281,
+          "headSha": "c2eb5a46989ff19e388525c795f5d87746e1f7d8",
+          "event": "workflow_dispatch (all=true)",
+          "result": "PASS",
+          "jobs": "changes, app, deno, sql passed; tooling and private-postgres skipped",
+          "appSelection": "179 suites passed; 1254 tests passed; 1 skipped; merchantJob.test.tsx passed"
         }
       ],
       "currentHeadRule": "Only the Lane CI result whose headSha equals the pushed branch HEAD is authoritative; final run details are in the delivery handoff.",
       "zeroTestsSelected": "FAIL"
     },
-    "focusedAuthReview": "PENDING_COORDINATOR_REVIEW_ON_EXACT_CODE_GREEN_HEAD"
+    "focusedAuthReview": {
+      "status": "PASS",
+      "reviewer": "Coordinator",
+      "reviewedHead": "ff121da1de564abeb18e5bf9b610570d5ebf311a",
+      "findings": "NO_FINDINGS (0)",
+      "reviewedPoints": [
+        "UI uses authenticated get_service_booking_ui_state.",
+        "Owner-only actions require server capabilities plus provider identity.",
+        "Address/chat reads and writes remain RLS/RPC-controlled.",
+        "No server policy changes."
+      ]
+    }
   },
   "browserEvidence": {
     "status": "NOT_RUN_COORDINATOR_REGISTRATION_PENDING",
     "harness": "e2e\\web-smoke.mjs does not contain the ID-T09 same-booking remote-cancellation case",
     "sharedE2eFileEdited": false,
-    "browserDiagnostic": "No connected Browser instance; read-only doctor found the matching Copilot browser extension missing or disabled.",
-    "registrationStatus": "PENDING_COORDINATOR_REGISTRATION_BEFORE_COMBINED_E2E_LOCAL",
+    "browserDiagnostic": "Manual browser interaction was not used; the coordinator-owned combined private e2e-local Playwright run is the required test path. No browser-extension work is needed.",
+    "registrationStatus": "PENDING_COORDINATOR_REGISTRATION_FOR_BATCH116_PRIVATE_E2E_LOCAL",
     "executionStatus": "NOT_RUN",
     "proposedCase": {
       "id": "ID-MJOB-WEB-REMOTE-CANCEL-SAME-PK",
@@ -155,7 +188,7 @@
         "Separate isolated customer/provider booking fixtures for scheduled-after-grace, future-scheduled and unscheduled no-show eligibility cases.",
         "Separate manager/staff identities for owner-only cancellation/no-show denial and multiple team sender IDs for attribution."
       ],
-      "registrationOwner": "Coordinator owns the shared e2e/web-smoke.mjs addition before combined e2e-local."
+      "registrationOwner": "Coordinator owns shared e2e/web-smoke.mjs registration before Batch116 combined private e2e-local."
     }
   },
   "releaseBoundary": {
