@@ -13,26 +13,82 @@
     "scope": "UI only; no SQL functions, SQL objects, migration, or shared registration"
   },
   "dependencyInputs": [
-    { "stageId": "O16-SV13", "sha": "586a1b4a2d17357210767e904a537f38d13064cb", "laneCiRunId": 46760552149, "state": "EXACT_BASE_AND_GREEN_RUN_VERIFIED" },
-    { "stageId": "O00", "sha": "f28ac679c0f252a14f34cb25afe071f5deaaf1c", "state": "USER_PROVIDED_DONE_IN_BASE" },
-    { "stageId": "O17-PLAN", "sha": "0521d9934d8dfbe68e58fa6c019f76bd6eabb218", "state": "USER_PROVIDED_DONE_IN_BASE" },
-    { "stageId": "O18-MK04", "sha": "0521d9934d8dfbe68e58fa6c019f76bd6eabb218", "state": "USER_PROVIDED_DONE_IN_BASE" },
-    { "stageId": "O21-SV04", "sha": "0400eff8a8a97dfafdb7a51a279b92c17b5305a1", "state": "USER_PROVIDED_DONE_IN_BASE" },
-    { "stageId": "O16-CAP", "sha": "cac89269cfe82b64766bafdbd5350bf32f667190", "state": "USER_PROVIDED_DONE_IN_BASE" },
-    { "stageId": "O03", "sha": "886be92b1fccf0de3e71b7e21caa7884c6676e0f", "state": "USER_PROVIDED_DONE_IN_BASE" },
-    { "stageId": "O05I", "sha": "914274914f6c7e1ab59d1e5e38088184166bef1d", "state": "USER_PROVIDED_DONE_IN_BASE" },
-    { "stageId": "O06B", "sha": "de989f95e5d57f78540417587023318afef123c6", "state": "USER_PROVIDED_DONE_IN_BASE" },
-    { "stageId": "O08", "sha": "7479864f743024b8e80ac26fea071a8962ed6265", "state": "USER_PROVIDED_DONE_IN_BASE" }
+    {
+      "stageId": "O16-SV13",
+      "sha": "586a1b4a2d17357210767e904a537f38d13064cb",
+      "laneCiRunId": 46760552149,
+      "state": "EXACT_BASE_AND_GREEN_RUN_VERIFIED"
+    },
+    {
+      "stageId": "O00",
+      "sha": "f28ac679c0f252a14f34cb25afe071f5deaaf1c",
+      "state": "USER_PROVIDED_DONE_IN_BASE"
+    },
+    {
+      "stageId": "O17-PLAN",
+      "sha": "0521d9934d8dfbe68e58fa6c019f76bd6eabb218",
+      "state": "USER_PROVIDED_DONE_IN_BASE"
+    },
+    {
+      "stageId": "O18-MK04",
+      "sha": "0521d9934d8dfbe68e58fa6c019f76bd6eabb218",
+      "state": "USER_PROVIDED_DONE_IN_BASE"
+    },
+    {
+      "stageId": "O21-SV04",
+      "sha": "0400eff8a8a97dfafdb7a51a279b92c17b5305a1",
+      "state": "USER_PROVIDED_DONE_IN_BASE"
+    },
+    {
+      "stageId": "O16-CAP",
+      "sha": "cac89269cfe82b64766bafdbd5350bf32f667190",
+      "state": "USER_PROVIDED_DONE_IN_BASE"
+    },
+    {
+      "stageId": "O03",
+      "sha": "886be92b1fccf0de3e71b7e21caa7884c6676e0f",
+      "state": "USER_PROVIDED_DONE_IN_BASE"
+    },
+    {
+      "stageId": "O05I",
+      "sha": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+      "state": "USER_PROVIDED_DONE_IN_BASE"
+    },
+    {
+      "stageId": "O06B",
+      "sha": "de989f95e5d57f78540417587023318afef123c6",
+      "state": "USER_PROVIDED_DONE_IN_BASE"
+    },
+    {
+      "stageId": "O08",
+      "sha": "7479864f743024b8e80ac26fea071a8962ed6265",
+      "state": "USER_PROVIDED_DONE_IN_BASE"
+    }
   ],
   "sourceDrift": {
     "comparisonBase": "b40e3ac3da80dc7dba677457413180bca6070222",
     "implementationBase": "586a1b4a2d17357210767e904a537f38d13064cb",
     "scopedUpstreamChanges": [
-      { "commit": "f0896365bae28b4dc7f715137176726503e13f0a", "scope": "O16-SV13 review eligibility in ServicesSegment; preserved server capability and review readback contract" },
-      { "commit": "cb75b3529d042f77ffe35f4a85ced36e978397b4", "scope": "O21-SV04 focused service refresh in RequestsSegment; preserved" },
-      { "commit": "0ce7f326e60eff14df874ccfcd67f16a7b378813", "scope": "O18-MK04 validation changes; retained" },
-      { "commit": "5d80afc281c2f62cbd7ebd4e6111fcb32b5f7a79", "scope": "O18-MK04 capability-off history; retained" },
-      { "commit": "0da335de100875a40e423f1342e6c45880e70885", "scope": "O17 recurring plan projection/actions; retained" }
+      {
+        "commit": "f0896365bae28b4dc7f715137176726503e13f0a",
+        "scope": "O16-SV13 review eligibility in ServicesSegment; preserved server capability and review readback contract"
+      },
+      {
+        "commit": "cb75b3529d042f77ffe35f4a85ced36e978397b4",
+        "scope": "O21-SV04 focused service refresh in RequestsSegment; preserved"
+      },
+      {
+        "commit": "0ce7f326e60eff14df874ccfcd67f16a7b378813",
+        "scope": "O18-MK04 validation changes; retained"
+      },
+      {
+        "commit": "5d80afc281c2f62cbd7ebd4e6111fcb32b5f7a79",
+        "scope": "O18-MK04 capability-off history; retained"
+      },
+      {
+        "commit": "0da335de100875a40e423f1342e6c45880e70885",
+        "scope": "O17 recurring plan projection/actions; retained"
+      }
     ],
     "unapprovedPaths": [],
     "unresolvedFileOrFunctionConflicts": []
@@ -80,13 +136,59 @@
       "SV-CARD-BOOKING-04",
       "layoutFlagsAndPlansHistory"
     ],
-    "codespace": { "status": "BLOCKED_HTTP_402", "retried": false },
+    "codespace": {
+      "status": "BLOCKED_HTTP_402",
+      "retried": false
+    },
     "windowsTestsBuildOrInstall": "NOT_RUN_AS_DIRECTED",
-    "privateE2e": "DEFERRED_TO_COMBINED_BATCH"
+    "privateE2e": "DEFERRED_TO_COMBINED_BATCH",
+    "focusedFileResults": [
+      {
+        "cases": [
+          "SV-CARD-BOOKING-01",
+          "SV-CARD-BOOKING-02",
+          "SV-CARD-BOOKING-03",
+          "SV-CARD-BOOKING-04"
+        ],
+        "path": "app/src/features/activity/__tests__/ServiceBookingCard.test.tsx",
+        "status": "PASS"
+      },
+      {
+        "cases": [
+          "layoutFlagsAndPlansHistory"
+        ],
+        "path": "app/src/features/activity/__tests__/activityModel.test.ts",
+        "status": "PASS"
+      }
+    ],
+    "laneCiAppTotals": {
+      "typecheck": "PASS",
+      "uiLint": "PASS",
+      "unitTests": "PASS",
+      "tests": "1253 passed, 1 skipped, 1254 total",
+      "testSuites": "180 passed, 180 total"
+    },
+    "laneCiSqlTotals": "222/222 SQL checks passed"
   },
   "validation": {
     "gitDiffCheck": "PASS",
-    "laneCi": { "status": "PENDING_EXACT_HEAD_PUSH", "runId": null, "headSha": null },
+    "laneCi": {
+      "workflow": "Lane CI (tests only)",
+      "status": "PASS",
+      "runId": 46766742736,
+      "headSha": "4874e09867284354d55c8808f723594422da7ada",
+      "branch": "lane/oorva-o16-sv21",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46766742736",
+      "jobs": {
+        "changes": "PASS",
+        "deno": "PASS",
+        "app": "PASS",
+        "sql": "PASS",
+        "tooling": "SKIPPED",
+        "privatePostgres": "SKIPPED"
+      }
+    },
     "runtimeNarrowWidthAndLargeText": "NOT_VERIFIED_WITH_DEVICE_RUNTIME"
-  }
+  },
+  "implementationCommit": "4874e09867284354d55c8808f723594422da7ada"
 }
