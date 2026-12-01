@@ -37,6 +37,20 @@ Deno.test("refund request builder preserves the payment amount and idempotency m
   assertEquals(refundRequest(row({ refund_id: "r".repeat(48) })).body.receipt, "r".repeat(40));
 });
 
+Deno.test("submission idempotency stays stable for ambiguous retries and rotates after terminal failure", () => {
+  const firstAttempt = refundRequest(row({ gateway_retry_key: null, attempts: 1 }));
+  const ambiguousRetry = refundRequest(row({ gateway_retry_key: null, attempts: 4 }));
+  const explicitFailureRetry = refundRequest(row({
+    gateway_retry_key: "retry-key-2",
+    attempts: 2,
+  }));
+
+  assertEquals(firstAttempt.headers["X-Refund-Idempotency"], "refund-1");
+  assertEquals(ambiguousRetry.headers["X-Refund-Idempotency"], "refund-1");
+  assertEquals(explicitFailureRetry.headers["X-Refund-Idempotency"], "retry-key-2");
+  assertEquals(explicitFailureRetry.body.notes.refund_submission_key, "retry-key-2");
+});
+
 Deno.test("demo refund detection matches only demo payment references", () => {
   assertEquals(isDemoRefund(row({ razorpay_payment_id: "pay_demo_123" })), true);
   assertEquals(isDemoRefund(row({ razorpay_payment_id: "pay_123" })), false);
@@ -115,6 +129,60 @@ Deno.test("stale failed gateway status is recorded as failed, never as completed
   assertEquals(result, { refund_id: "refund-1", ok: true, action: "failed", gateway_status: "failed" });
   assertEquals(recorded, [["refund-1", "rfnd-failed", "failed"]]);
   assertEquals(requeued, []);
+});
+
+Deno.test("stale reconciliation ignores a prior failed submission after the retry key rotates", async () => {
+  let statusCalls = 0;
+  const requeued: string[] = [];
+  const result = await reconcileStaleRefund(
+    row({ gateway_retry_key: "retry-key-2" }),
+    async () => [{
+      id: "rfnd-old",
+      status: "failed",
+      notes: { refund_id: "refund-1" },
+    }],
+    async () => {
+      statusCalls++;
+      return { error: null };
+    },
+    async (refundId) => {
+      requeued.push(refundId);
+      return { error: null };
+    },
+  );
+  assertEquals(result, { refund_id: "refund-1", ok: true, action: "requeued" });
+  assertEquals(statusCalls, 0);
+  assertEquals(requeued, ["refund-1"]);
+});
+
+Deno.test("stale reconciliation prefers the currently recorded gateway refund id", async () => {
+  let statusCalls: [string, string, string][] = [];
+  const result = await reconcileStaleRefund(
+    row({
+      gateway_retry_key: "retry-key-2",
+      razorpay_refund_id: "rfnd-current",
+    }),
+    async () => [
+      { id: "rfnd-old", status: "failed", notes: { refund_id: "refund-1" } },
+      {
+        id: "rfnd-current",
+        status: "pending",
+        notes: { refund_id: "refund-1", refund_submission_key: "retry-key-2" },
+      },
+    ],
+    async (refundId, gatewayId, status) => {
+      statusCalls.push([refundId, gatewayId, status]);
+      return { error: null };
+    },
+    async () => ({ error: null }),
+  );
+  assertEquals(result, {
+    refund_id: "refund-1",
+    ok: false,
+    action: "deferred",
+    gateway_status: "pending",
+  });
+  assertEquals(statusCalls, []);
 });
 
 Deno.test("fresh gateway submission with missing status is saved and deferred", async () => {

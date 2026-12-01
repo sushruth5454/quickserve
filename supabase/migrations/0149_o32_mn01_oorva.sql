@@ -1,5 +1,8 @@
 -- O32-MN01: persist the gateway submission separately from terminal refund proof.
 
+alter table public.refunds
+  add column if not exists gateway_retry_key uuid;
+
 create or replace function public.record_refund_status(
   p_razorpay_refund_id text,
   p_status text,
@@ -60,6 +63,22 @@ begin
   on conflict do nothing
   returning razorpay_refund_id into v_event_id;
   if v_event_id is null then
+    if p_status = 'failed'
+       and r.status = 'processing'
+       and r.gateway_retry_key is null
+       and (r.razorpay_refund_id is null or r.razorpay_refund_id = p_razorpay_refund_id) then
+      update public.refunds
+         set status = 'pending',
+             razorpay_refund_id = null,
+             gateway_retry_key = gen_random_uuid(),
+             processing_started_at = null,
+             next_attempt_at = now() + interval '5 minutes',
+             last_error = 'Razorpay replayed a previously failed refund'
+       where id = r.id and status = 'processing';
+      update public.payments
+         set status = 'refund_pending'
+       where id = r.payment_id and status in ('refund_pending', 'refund_processing', 'refunded');
+    end if;
     return;
   end if;
 
@@ -116,7 +135,10 @@ begin
     v_attempts := r.attempts + 1;
     update public.refunds
        set attempts = v_attempts,
-           razorpay_refund_id = p_razorpay_refund_id,
+           razorpay_refund_id = case when v_attempts >= 5 then p_razorpay_refund_id else null end,
+           gateway_retry_key = case when v_attempts >= 5
+                                    then r.gateway_retry_key
+                                    else gen_random_uuid() end,
            status = case when v_attempts >= 5
                          then 'failed'::public.refund_status
                          else 'pending'::public.refund_status end,
@@ -161,6 +183,28 @@ begin
    where x.id = p_refund_id
    for update;
   perform public._assert(found, 'refund not found');
+  if exists (
+    select 1
+      from public.refund_gateway_status_events e
+     where e.refund_id = r.id
+       and e.razorpay_refund_id = p_razorpay_refund_id
+       and e.status = 'failed'
+  ) and (r.razorpay_refund_id is null or r.razorpay_refund_id = p_razorpay_refund_id) then
+    if r.status = 'processing' then
+      update public.refunds
+         set status = 'pending',
+             razorpay_refund_id = null,
+             gateway_retry_key = gen_random_uuid(),
+             processing_started_at = null,
+             next_attempt_at = now() + interval '5 minutes',
+             last_error = 'Razorpay replayed a previously failed refund'
+       where id = r.id and status = 'processing';
+      update public.payments
+         set status = 'refund_pending'
+       where id = r.payment_id and status in ('refund_pending', 'refund_processing', 'refunded');
+    end if;
+    return;
+  end if;
   if r.razorpay_refund_id is not null then
     perform public._assert(
       r.razorpay_refund_id = p_razorpay_refund_id,

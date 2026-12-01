@@ -24,9 +24,11 @@
   ],
   "implementation": {
     "gatewaySubmission": [
-      "Persist the claimed refund's gateway ID under a row lock; reject a different ID without replacing the recorded value.",
+      "Persist the active gateway ID under a row lock; reject mismatches, while explicit failed terminal proof releases the old ID for a safe retry.",
       "Retain processing for missing, pending, processing, or unknown gateway status.",
-      "Pass only explicit processed or failed status through record_refund_status."
+      "Pass only explicit processed or failed status through record_refund_status.",
+      "Rotate gateway_retry_key only after explicit failed proof; ambiguous transport/timeouts retain the current idempotency key.",
+      "Keep prior failed refund IDs in refund_gateway_status_events, release them from the active child slot, and safely requeue a duplicate failed replay."
     ],
     "completionEvidence": [
       "The process-refunds worker routes only explicit processed gateway proof to the refund_processed event and refund_completed notification; submission alone leaves the refund processing.",
@@ -58,7 +60,8 @@
       "supabase/functions/process-refunds/logic_test.ts",
       "app/src/features/bookingDetail/__tests__/model.test.ts",
       "supabase/tests/oorva_o32_mn01.test.mjs"
-    ]
+    ],
+    "retryContractTest": "MN01-FAILED-RETRY-ROTATES-KEY-AND-PROCESSES-ONCE verifies timeout key stability, terminal-failure key rotation, duplicate failed replay recovery, and a single processed event/notification."
   },
   "registration": {
     "status": "coordinator registration commit merged fast-forward",
@@ -69,7 +72,7 @@
     ]
   },
   "review": {
-    "money": "REQUIRED after implementation and before CODE_GREEN; awaiting coordinator arrangement.",
+    "money": "Initial MONEY review found a retry defect; this correction awaits follow-up MONEY review and is not approved.",
     "auth": "covered by SQL permission assertions for service_role and authenticated caller sessions."
   },
   "validation": {
@@ -84,6 +87,7 @@
       "runId": "46768819075",
       "headSha": "e1088c38255339df8aea99aa2515a977276faa00",
       "result": "SUCCESS",
+      "scope": "pre-retry-correction baseline",
       "selectedAndPassed": [
         "sql",
         "app",
@@ -91,7 +95,7 @@
       ],
       "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
     },
-    "checkpoint": "registration complete; waiting for required MONEY review",
+    "checkpoint": "registration complete; retry correction pending author validation and required MONEY review",
     "push": "feature lane only; no main push or deploy"
   }
 }

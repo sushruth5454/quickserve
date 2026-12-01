@@ -207,6 +207,113 @@ await scenario('MN01-PROCESSED-REPLAY-IS-IDEMPOTENT', async () => {
   );
 });
 
+await scenario('MN01-FAILED-RETRY-ROTATES-KEY-AND-PROCESSES-ONCE', async () => {
+  const fixture = await createFixture();
+  const paymentId = await createPayment(fixture.booking, 20000, 'refund_processing');
+  const refundId = await createRefund(paymentId, 20000);
+  const failedGatewayId = `rfnd_mn01_${randomUUID().replaceAll('-', '')}`;
+  const processedGatewayId = `rfnd_mn01_${randomUUID().replaceAll('-', '')}`;
+
+  await recordSubmission(refundId, failedGatewayId, 'failed');
+  const afterFailure = await one(`
+    select status::text as status, attempts, razorpay_refund_id, gateway_retry_key
+      from public.refunds where id = $1::uuid
+  `, [refundId]);
+  check(
+    afterFailure.status === 'pending'
+      && afterFailure.attempts === 1
+      && afterFailure.razorpay_refund_id === null
+      && afterFailure.gateway_retry_key !== null
+      && afterFailure.gateway_retry_key !== refundId,
+    'explicit gateway failure releases the old id and rotates a retry key',
+    afterFailure,
+  );
+  const retryKey = afterFailure.gateway_retry_key;
+
+  await db.query(`update public.refunds set next_attempt_at = now() where id = $1::uuid`, [refundId]);
+  const firstClaim = await service(
+    `select refund_id from public.claim_due_refunds(50) where refund_id = $1::uuid`,
+    [refundId],
+  );
+  check(firstClaim.length === 1, 'failed refund is claimed for its retry', firstClaim);
+
+  await service(`select public.fail_refund($1::uuid, $2::text)`, [refundId, 'ambiguous retry timeout']);
+  const afterTimeout = await one(`
+    select status::text as status, attempts, gateway_retry_key
+      from public.refunds where id = $1::uuid
+  `, [refundId]);
+  check(
+    afterTimeout.status === 'pending'
+      && afterTimeout.attempts === 2
+      && afterTimeout.gateway_retry_key === retryKey,
+    'an ambiguous timeout keeps the same idempotency key for the same gateway attempt',
+    afterTimeout,
+  );
+
+  await db.query(`update public.refunds set next_attempt_at = now() where id = $1::uuid`, [refundId]);
+  const secondClaim = await service(
+    `select refund_id from public.claim_due_refunds(50) where refund_id = $1::uuid`,
+    [refundId],
+  );
+  check(secondClaim.length === 1, 'ambiguous retry is claimable again with its stable key', secondClaim);
+  await recordSubmission(refundId, failedGatewayId, 'failed');
+  const afterReplay = await one(`
+    select status::text as status, attempts, gateway_retry_key, razorpay_refund_id,
+           processing_started_at
+      from public.refunds where id = $1::uuid
+  `, [refundId]);
+  check(
+    afterReplay.status === 'pending'
+      && afterReplay.attempts === 2
+      && afterReplay.gateway_retry_key !== null
+      && afterReplay.gateway_retry_key !== retryKey
+      && afterReplay.razorpay_refund_id === null
+      && afterReplay.processing_started_at === null,
+    'replayed old failed refund is safely requeued with a fresh key without counting the old failure twice',
+    afterReplay,
+  );
+
+  await db.query(`update public.refunds set next_attempt_at = now() where id = $1::uuid`, [refundId]);
+  const thirdClaim = await service(
+    `select refund_id from public.claim_due_refunds(50) where refund_id = $1::uuid`,
+    [refundId],
+  );
+  check(thirdClaim.length === 1, 'refund is reclaimable for a new gateway attempt', thirdClaim);
+  await recordSubmission(refundId, processedGatewayId, 'processed');
+  const finalState = await one(`
+    select r.status::text as refund_status, r.razorpay_refund_id, r.amount,
+           p.status::text as payment_status,
+           (select count(*)::int from public.refunds x where x.payment_id = p.id) as refund_rows,
+           (select count(*)::int from public.refund_gateway_status_events e
+             where e.refund_id = r.id and e.status = 'failed') as failed_events,
+           (select count(*)::int from public.financial_events e
+             where e.refund_id = r.id and e.kind = 'refund_failed') as failed_financial_events,
+           (select count(*)::int from public.financial_events e
+             where e.refund_id = r.id and e.kind = 'refund_processed') as processed_events,
+           (select count(*)::int from public.notifications n
+             where n.collapse_key = 'refund-completed:' || r.id::text) as completion_notifications,
+           (select count(*)::int from public.claim_due_refunds(50) c
+             where c.refund_id = r.id) as eligible_for_resubmission
+      from public.refunds r
+      join public.payments p on p.id = r.payment_id
+     where r.id = $1::uuid
+  `, [refundId]);
+  check(
+    finalState.refund_status === 'refunded'
+      && finalState.razorpay_refund_id === processedGatewayId
+      && finalState.payment_status === 'refunded'
+      && finalState.amount === 20000
+      && finalState.refund_rows === 1
+      && finalState.failed_events === 1
+      && finalState.failed_financial_events === 1
+      && finalState.processed_events === 1
+      && finalState.completion_notifications === 1
+      && finalState.eligible_for_resubmission === 0,
+    'a failed attempt can retry to one processed refund without duplicate money or stuck processing',
+    finalState,
+  );
+});
+
 await scenario('MN01-FAILED-STATUS-IS-NOT-COMPLETION', async () => {
   const fixture = await createFixture();
   const paymentId = await createPayment(fixture.booking, 20000, 'refund_processing');

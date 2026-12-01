@@ -42,8 +42,22 @@ Deno.serve(async (req) => {
   if (staleError) return json({ error: staleError.message }, 500);
   const staleResults: RefundResolution[] = [];
   for (const r of (stale ?? []) as DueRefund[]) {
+    const { data: submissionState, error: submissionStateError } = await admin
+      .from("refunds")
+      .select("razorpay_refund_id, gateway_retry_key")
+      .eq("id", r.refund_id)
+      .maybeSingle();
+    if (submissionStateError || !submissionState) {
+      staleResults.push({
+        refund_id: r.refund_id,
+        ok: false,
+        action: "deferred",
+        error: submissionStateError?.message ?? "refund submission state unavailable",
+      });
+      continue;
+    }
     const result = await reconcileStaleRefund(
-      r,
+      { ...r, ...submissionState },
       async (paymentId) => {
         const page = await razorpayRequest<RazorpayRefundList>(
           "GET",
@@ -92,10 +106,24 @@ Deno.serve(async (req) => {
       results.push(result);
       continue;
     }
+    const { data: submissionState, error: submissionStateError } = await admin
+      .from("refunds")
+      .select("razorpay_refund_id, gateway_retry_key")
+      .eq("id", r.refund_id)
+      .maybeSingle();
+    if (submissionStateError || !submissionState) {
+      results.push({
+        refund_id: r.refund_id,
+        ok: false,
+        action: "deferred",
+        error: submissionStateError?.message ?? "refund submission state unavailable",
+      });
+      continue;
+    }
     let response: { id: string; status?: string };
     try {
-      // X-Refund-Idempotency makes retries of the same refund row safe even after an ambiguous failure.
-      const request = refundRequest(r);
+      // The key changes only after an explicit terminal failure; ambiguous retries reuse it.
+      const request = refundRequest({ ...r, ...submissionState });
       response = await razorpay<{ id: string; status?: string }>(
         request.path,
         request.body,

@@ -6,6 +6,8 @@ export interface StaleRefund {
   amount: number;
   is_full: boolean;
   attempts: number;
+  razorpay_refund_id?: string | null;
+  gateway_retry_key?: string | null;
 }
 
 export interface RazorpayRefund {
@@ -33,6 +35,7 @@ export function isDemoRefund(refund: Pick<StaleRefund, "razorpay_payment_id">): 
 }
 
 export function refundRequest(refund: StaleRefund) {
+  const submissionKey = refund.gateway_retry_key ?? refund.refund_id;
   return {
     path: `/payments/${refund.razorpay_payment_id}/refund`,
     body: {
@@ -43,9 +46,10 @@ export function refundRequest(refund: StaleRefund) {
         refund_id: refund.refund_id,
         payment_id: refund.payment_id,
         booking_id: refund.booking_id,
+        ...(refund.gateway_retry_key ? { refund_submission_key: submissionKey } : {}),
       },
     },
-    headers: { "X-Refund-Idempotency": refund.refund_id },
+    headers: { "X-Refund-Idempotency": submissionKey },
   };
 }
 
@@ -136,7 +140,13 @@ export async function reconcileStaleRefund(
     };
   }
 
-  const match = refunds.find((candidate) => candidate.notes?.refund_id === refund.refund_id);
+  const match = refund.razorpay_refund_id
+    ? refunds.find((candidate) => candidate.id === refund.razorpay_refund_id)
+    : refunds.find((candidate) =>
+      candidate.notes?.refund_id === refund.refund_id
+      && (candidate.notes?.refund_submission_key === (refund.gateway_retry_key ?? refund.refund_id)
+        || (!refund.gateway_retry_key && !candidate.notes?.refund_submission_key))
+    );
   if (match) {
     const action = terminalAction(match.status);
     if (action === "deferred") {
