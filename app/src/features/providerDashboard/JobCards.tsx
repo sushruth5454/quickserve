@@ -32,6 +32,10 @@ export function RequestCard(props: {
   const t = useTheme();
   const j = props.job;
   const actions = getRequestActionState(j, props.now);
+  const visitFeeBooking =
+    j.archetype === 'fixed' ||
+    j.archetype === 'inspect_quote' ||
+    j.archetype === 'time_based';
   return (
     <Animated.View entering={FadeInDown.duration(240)} layout={LinearTransition}>
       <Card variant="elevated" gap={t.spacing.md}>
@@ -74,19 +78,21 @@ export function RequestCard(props: {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
             <Ionicons name="time-outline" size={14} color={t.colors.muted} />
             <Text variant="footnote" color="textSecondary" numberOfLines={1}>
-              {j.scheduled_at ? scheduleLabel(j.scheduled_at) : 'As soon as possible'}
+              {j.scheduled_at ? `Scheduled ${scheduleLabel(j.scheduled_at)}` : 'As soon as possible'}
             </Text>
           </View>
-          {props.minEarning == null || props.minEarning <= 0 || j.visit_fee <= 0 || j.booking_origin === 'byo' ? (
-            <Text variant="footnote" color="muted" numberOfLines={1}>Earning estimate unavailable</Text>
-          ) : (
-            <Text variant="footnote" color="muted" numberOfLines={1}>
-              You earn{' '}
-              <Text variant="footnoteStrong" color="successText" tabular>
-                {formatINR(props.minEarning)}+
+          {visitFeeBooking ? (
+            props.minEarning == null || props.minEarning <= 0 || j.visit_fee <= 0 || j.booking_origin === 'byo' ? (
+              <Text variant="footnote" color="muted" numberOfLines={1}>Earning estimate unavailable</Text>
+            ) : (
+              <Text variant="footnote" color="muted" numberOfLines={1}>
+                You earn{' '}
+                <Text variant="footnoteStrong" color="successText" tabular>
+                  {formatINR(props.minEarning)}+
+                </Text>
               </Text>
-            </Text>
-          )}
+            )
+          ) : null}
         </View>
         <Text variant="caption" color="muted">
           Exact address is shared after you accept · {bookingRef(j.booking_id)}
@@ -129,7 +135,7 @@ export function NextJobCard(props: {
       </View>
       <View style={{ gap: t.spacing.sm }}>
         <Badge label={statusShort[j.status]} tone={statusTone[j.status]} dot />
-        <Meta icon="time-outline" text={j.scheduled_at ? scheduleLabel(j.scheduled_at) : 'As soon as possible'} />
+        <Meta icon="time-outline" text={j.scheduled_at ? `Scheduled ${scheduleLabel(j.scheduled_at)}` : 'As soon as possible'} />
         <Meta
           icon="location-outline"
           text={`${j.address_line ? `${j.address_line}, ` : ''}${j.area}${j.distance_km != null ? ` · ${j.distance_km} km away` : ''}`}

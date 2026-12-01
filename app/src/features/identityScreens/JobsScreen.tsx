@@ -7,6 +7,7 @@ import { UnreadMessagesRow } from '../../components/UnreadChat';
 import { Card, EmptyState, ErrorState, Header, InlineAlert, Screen, SegmentedControl, SkeletonBookingCard, Text } from '../../components/ui';
 import { getProviderJobs, listCategories } from '../../lib/api';
 import { formatINR } from '../../lib/money';
+import { scheduleLabel } from '../../lib/schedule';
 import type { Category, ProviderJob } from '../../lib/types';
 import { useUnread } from '../../lib/unreadContext';
 import { useTheme } from '../../theme';
@@ -85,41 +86,52 @@ export default function JobsScreen() {
       ) : list.length === 0 ? (
         <EmptyState icon="briefcase-outline" title={EMPTY_STATE[filter].title} message={EMPTY_STATE[filter].message} />
       ) : (
-        list.map((job) => (
-          <Card
-            key={job.booking_id}
-            onPress={() => router.push({ pathname: '/booking/[id]', params: { id: job.booking_id } })}
-            accessibilityLabel={`${job.category_name} for ${job.customer_name}`}
-            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.md }}
-          >
-            <CategoryIcon icon={iconForCategory(categories.find((category) => category.name === job.category_name))} size={44} />
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text variant="calloutStrong" numberOfLines={1}>
-                {job.customer_name || 'Customer'}
-              </Text>
-              <Text variant="footnote" color="muted" numberOfLines={1}>
-                {job.category_name} · {new Date(job.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-              </Text>
-              {job.area ? (
-                <Text variant="footnote" color="muted" numberOfLines={1}>
-                  {job.area}
+        list.map((job) => {
+          const dateLabel = activeStatuses.includes(job.status) && job.scheduled_at
+            ? `Scheduled ${scheduleLabel(job.scheduled_at)}`
+            : `Created ${new Date(job.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
+          const hasVisitFee =
+            job.archetype === 'fixed' ||
+            job.archetype === 'inspect_quote' ||
+            job.archetype === 'time_based';
+          return (
+            <Card
+              key={job.booking_id}
+              onPress={() => router.push({ pathname: '/booking/[id]', params: { id: job.booking_id } })}
+              accessibilityLabel={`${job.category_name} for ${job.customer_name}`}
+              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.md }}
+            >
+              <CategoryIcon icon={iconForCategory(categories.find((category) => category.name === job.category_name))} size={44} />
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text variant="calloutStrong" numberOfLines={1}>
+                  {job.customer_name || 'Customer'}
                 </Text>
-              ) : null}
-              <View style={{ marginTop: 4 }}>
-                <StatusPill status={job.status} />
+                <Text variant="footnote" color="muted" numberOfLines={1}>
+                  {job.category_name} · {dateLabel}
+                </Text>
+                {job.area ? (
+                  <Text variant="footnote" color="muted" numberOfLines={1}>
+                    {job.area}
+                  </Text>
+                ) : null}
+                <View style={{ marginTop: 4 }}>
+                  <StatusPill status={job.status} />
+                </View>
+                <UnreadMessagesRow bookingId={job.booking_id} count={unread.countFor(job.booking_id)} />
               </View>
-              <UnreadMessagesRow bookingId={job.booking_id} count={unread.countFor(job.booking_id)} />
-            </View>
-            <View style={{ alignItems: 'flex-end', gap: 2 }}>
-              <Text variant="calloutStrong" tabular>
-                {formatINR(job.visit_fee)}
-              </Text>
-              <Text variant="caption" color="muted">
-                Visit fee
-              </Text>
-            </View>
-          </Card>
-        ))
+              {hasVisitFee ? (
+                <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                  <Text variant="calloutStrong" tabular>
+                    {formatINR(job.visit_fee)}
+                  </Text>
+                  <Text variant="caption" color="muted">
+                    Visit fee
+                  </Text>
+                </View>
+              ) : null}
+            </Card>
+          );
+        })
       )}
     </Screen>
   );
