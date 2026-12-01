@@ -23,7 +23,8 @@ REDESIGN_FLAGS = (
     "book_again",
 )
 BRAND_FLAG = "oorva_brand"
-RESTORE_FLAGS = (*REDESIGN_FLAGS, BRAND_FLAG)
+HOME_FLAG = "oorva_home_ux"
+RESTORE_FLAGS = (*REDESIGN_FLAGS, BRAND_FLAG, HOME_FLAG)
 
 
 def query(sql):
@@ -154,7 +155,7 @@ def main(mode):
                 "e2e-flags: restored switch values differ from snapshot: "
                 f"expected={json.dumps(expected, sort_keys=True)} actual={json.dumps(actual, sort_keys=True)}"
             )
-        print("e2e-flags: all redesign switches and oorva_brand match the original snapshot")
+        print("e2e-flags: all redesign switches, oorva_brand and oorva_home_ux match the original snapshot")
     else:
         sys.exit("usage: e2e-flags.py pin|legacy-off|redesign-on|oorva-brand-on|restore|verify")
 

@@ -237,6 +237,16 @@ async function rest(path) {
   return res.json();
 }
 
+async function publicAppFeatures() {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_app_features`, {
+    method: 'POST',
+    headers: { apikey: ANON, Authorization: `Bearer ${ANON}`, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (!res.ok) throw new Error(`get_app_features: ${res.status}`);
+  return res.json();
+}
+
 // Call self-service RPCs with the signed-in browser session; never use service-role credentials or table writes.
 async function currentUserRpc(name, args = {}) {
   const result = await page.evaluate(async ({ url, anonKey, functionName, params }) => {
@@ -809,6 +819,17 @@ await step('home', async () => {
     await visible('Choose a category');
     await page.getByRole('button', { name: /^(Home & vehicle services|Home services)$/ }).first().waitFor({ state: 'visible' });
   }
+});
+await step('MK-HOME-explicit-flag-matrix-before-after', async () => {
+  await go('/');
+  const flags = await publicAppFeatures();
+  const expected = { oorva_brand: OORVA_BRAND_ON, oorva_home_ux: true };
+  const actual = { oorva_brand: flags.oorva_brand, oorva_home_ux: flags.oorva_home_ux };
+  if (actual.oorva_brand !== expected.oorva_brand || actual.oorva_home_ux !== expected.oorva_home_ux) {
+    throw new Error(`unexpected home/brand flag matrix: ${JSON.stringify({ expected, actual })}`);
+  }
+  await assertBrandAppearance('home');
+  console.log(`MK-HOME-explicit-flag-matrix-before-after ${JSON.stringify(actual)}`);
 });
 if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
   await step('MK-PILLAR-portrait-before-after', async () => {

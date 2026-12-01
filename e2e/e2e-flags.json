@@ -37,7 +37,7 @@
   "oorva_comms_ux": false,
   "oorva_creators_ux": false,
   "oorva_external_brand": false,
-  "oorva_home_ux": false,
+  "oorva_home_ux": true,
   "oorva_launch_animation": false,
   "oorva_merchant_shop_ux": false,
   "oorva_onboarding_ux": false,
