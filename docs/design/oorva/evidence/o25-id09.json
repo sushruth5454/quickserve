@@ -20,27 +20,37 @@
     "O38R": {
       "requestedSha": "14bb7e02ce0df0df2e4af317db80a3b9aaf51c0e",
       "requestedShaAvailable": false,
-      "coordinatorClaim": "Both O38R SHAs are present and ancestors of the current base; merge-base is 4071e0.",
+      "requestedShaStatus": "COORDINATOR CORRECTED: exact requested SHA is absent; do not infer availability or calculate its merge-base",
+      "resolutionStatus": "RESOLVED_VIA_PROMOTED_SOURCE",
+      "verifiedResolutionChain": {
+        "o38rLaneHead": "25e88c290a0d37b8f7b09943b50d80ab547376d7",
+        "promotionCommit": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+        "implementationBase": "cac89269cfe82b64766bafdbd5350bf32f667190",
+        "o38rLaneHeadToPromotionAncestor": true,
+        "promotionToOriginMainAncestor": true,
+        "sourceFilesPresentAtO38rLaneHead": [
+          "app\\src\\lib\\entityInvalidation.ts",
+          "app\\src\\lib\\useEntityRefresh.ts",
+          "app\\src\\lib\\__tests__\\entityInvalidation.test.ts",
+          "app\\src\\lib\\__tests__\\useEntityRefresh.test.tsx",
+          "docs\\design\\oorva\\evidence\\o38r.json"
+        ]
+      },
       "localVerification": {
         "repositoriesChecked": [
           "Q:\\repos\\quickserve",
           "Q:\\repos\\qs-o25-id09"
         ],
         "originMain": "cac89269cfe82b64766bafdbd5350bf32f667190",
-        "ledgerShaCatFile": "NOT_FOUND in both checkouts; ancestry cannot be verified locally",
-        "ledgerShaFetch": "In qs-o25-id09, git fetch origin <SHA> returned 'not our ref'; git fetch --all in both checkouts still did not retrieve it",
-        "remoteRefs": "origin/heads includes integrate/oorva-base-1 at 4071e026cc857f69d7e8707e02decb13125e71cd; no 14bb ref was returned",
-        "evidenceShaCatFile": "FOUND",
-        "evidenceShaAncestorOfOriginMain": true,
-        "mergeBaseLedgerShaWithEvidenceSha": "UNVERIFIABLE because ledger SHA object is absent"
+        "requestedLedgerShaCatFile": "NOT_FOUND in both checkouts",
+        "requestedLedgerShaFetch": "In qs-o25-id09, git fetch origin <SHA> returned 'not our ref'; git fetch --all did not retrieve it",
+        "promotionChain": "Verified in both checkouts with git cat-file and git merge-base --is-ancestor"
       },
-      "verification": "The coordinator-provided O38R correction could not be reproduced in either accessible checkout after fetching all refs. Retain the canonical SHA and report the discrepancy rather than mark the unavailable object as verified.",
+      "verification": "The dependency is present through the verified O38R lane-head -> promotion -> implementation-base chain. The originally supplied ledger SHA remains unavailable and unchanged as canonical metadata.",
       "evidenceSha": "4071e026cc857f69d7e8707e02decb13125e71cd",
       "evidenceShaAvailable": true,
       "evidenceShaAncestorOfBase": true,
-      "mergeBaseEvidenceShaWithBase": "4071e026cc857f69d7e8707e02decb13125e71cd",
-      "mergeBaseRequestedShaWithEvidenceSha": "UNVERIFIABLE because the requested SHA object is unavailable",
-      "resolution": "Retain the canonical requested dependency SHA unchanged; do not assert the coordinator-provided ancestry or merge-base claim without the missing commit object."
+      "evidenceShaRole": "O38R evidence/integration ancestry; not a replacement for the canonical requested dependency SHA"
     },
     "O21-SV06": {
       "requestedSha": "80d0c286f60ecacf3ef49eb719d25d337fd8d03b",
@@ -148,6 +158,14 @@
           "result": "PASS",
           "jobs": "changes, app, deno, sql passed; tooling and private-postgres skipped",
           "appSelection": "179 suites passed; 1254 tests passed; 1 skipped; merchantJob.test.tsx passed"
+        },
+        {
+          "runId": 46760249290,
+          "headSha": "322b6e99ac816b55010d3171c227c2f2f9bbde11",
+          "event": "workflow_dispatch (all=true)",
+          "result": "PASS",
+          "jobs": "changes, app, deno, sql passed; tooling and private-postgres skipped",
+          "appSelection": "179 suites passed; 1254 tests passed; 1 skipped; merchantJob.test.tsx passed"
         }
       ],
       "currentHeadRule": "Only the Lane CI result whose headSha equals the pushed branch HEAD is authoritative; final run details are in the delivery handoff.",
@@ -167,11 +185,11 @@
     }
   },
   "browserEvidence": {
-    "status": "NOT_RUN_COORDINATOR_REGISTRATION_PENDING",
+    "status": "NOT_RUN_BATCH116_COMBINED_E2E_PENDING",
     "harness": "e2e\\web-smoke.mjs does not contain the ID-T09 same-booking remote-cancellation case",
     "sharedE2eFileEdited": false,
     "browserDiagnostic": "Manual browser interaction was not used; the coordinator-owned combined private e2e-local Playwright run is the required test path. No browser-extension work is needed.",
-    "registrationStatus": "PENDING_COORDINATOR_REGISTRATION_FOR_BATCH116_PRIVATE_E2E_LOCAL",
+    "registrationStatus": "REGISTERED_FOR_BATCH116_PRIVATE_E2E_LOCAL",
     "executionStatus": "NOT_RUN",
     "proposedCase": {
       "id": "ID-MJOB-WEB-REMOTE-CANCEL-SAME-PK",
@@ -188,7 +206,7 @@
         "Separate isolated customer/provider booking fixtures for scheduled-after-grace, future-scheduled and unscheduled no-show eligibility cases.",
         "Separate manager/staff identities for owner-only cancellation/no-show denial and multiple team sender IDs for attribution."
       ],
-      "registrationOwner": "Coordinator owns shared e2e/web-smoke.mjs registration before Batch116 combined private e2e-local."
+      "registrationOwner": "Coordinator registered the shared case for Batch116 combined private e2e-local; execution is still pending."
     }
   },
   "releaseBoundary": {
