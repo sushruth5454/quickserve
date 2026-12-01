@@ -1,0 +1,119 @@
+{
+  "stageId": "O36C",
+  "title": "Flagged AI conversation/history composition and contextual identity",
+  "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "planningCommitResolution": "The SHA was not present in the checkout object database and GitHub's commit endpoint returned HTTP 422. The checked-in docs/design/oorva/execution-plan.json O36C entry and audit/platform.json S34/S35 rows were read and used as the stage contract.",
+  "branch": "lane/oorva-o36c",
+  "implementationBase": "7262c7500aa098eef29958bc4e4b812438a61b7a",
+  "approvals": {
+    "E0": "approved",
+    "D01": "approved",
+    "flagClass": "C",
+    "productionFlagInstruction": "Keep oorva_ai_ux OFF in production."
+  },
+  "dependencyHeads": {
+    "O00": "f28ac679c0f252a14f34cb25afe071f5deaaf1c",
+    "O15-SV10": "19970058253143a5f82f68b2c97b725ed8b1529d",
+    "O36-SAFETY": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+    "O03": "886be92b1fccf0de3e71b7e21caa7884c6676e0f",
+    "O05I": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+    "O06B": "de989f95e5d57f78540417587023318afef123c6",
+    "O08": "7479864f743024b8e80ac26fea071a8962ed6265",
+    "O12-MK19": {
+      "head": "7262c7500aa098eef29958bc4e4b812438a61b7a",
+      "laneCiRunId": 46754703779,
+      "laneCiConclusion": "success"
+    }
+  },
+  "sourceDriftCheck": {
+    "status": "PASS",
+    "source": [
+      "docs/design/oorva/execution-plan.json",
+      "docs/design/oorva/audit/platform.json"
+    ],
+    "details": "S34/S35 target rows were compared with the current platform-screen hosts. Existing app/app route files remain thin exports and were not changed; existing query/return paths and conversation parameters remain intact."
+  },
+  "scope": {
+    "migrations": 0,
+    "sqlFunctions": 0,
+    "sharedRegistrations": 0,
+    "serverPolicyOrModelAuthorityChanged": false,
+    "moneyOrCheckoutFilesChanged": false,
+    "productionFlagActivationPerformed": false
+  },
+  "implementation": {
+    "status": "CODE_GREEN",
+    "sourceCodeHead": "820bf0d8ef264fab47835e3d2f3cd54a82a3df86",
+    "files": [
+      "app\\src\\components\\assistant\\AssistantCards.tsx",
+      "app\\src\\components\\assistant\\ChatBits.tsx",
+      "app\\src\\components\\assistant\\Composer.tsx",
+      "app\\src\\components\\assistant\\Composer.web.tsx",
+      "app\\src\\components\\assistant\\ProgressSteps.tsx",
+      "app\\src\\components\\assistant\\TextComposer.tsx",
+      "app\\src\\lib\\assistant\\parse.ts",
+      "app\\src\\features\\assistant\\__tests__\\composition.test.tsx",
+      "app\\src\\features\\platformScreens\\AssistantHistoryScreen.tsx",
+      "app\\src\\features\\platformScreens\\AssistantScreen.tsx",
+      "docs\\design\\oorva\\evidence\\o36c.json"
+    ],
+    "behavior": [
+      "The effective oorva_ai_ux composition is gated by ai_assistant and its oorva_brand parent; display identity comes from useBrandIdentity('assistant') independently of the composition leaf.",
+      "History keeps the existing limit, owner-only query, error/loading/empty states, /assistant destination, and conversation parameter while adapting brand display/accessibility copy.",
+      "Assistant provider evidence quotes are parsed defensively; long provider and draft labels can wrap; user-bubble and send/mic foregrounds use onPrimary.",
+      "Failed progress stages are announced as failed. Existing text/voice/photo, privacy, stop, retry, history, and review-before-book flows remain in the existing hosts."
+    ]
+  },
+  "validation": {
+    "gitDiffCheck": "PASS",
+    "codespace": {
+      "status": "NOT RUN",
+      "detail": "The task reported HTTP 402 and directed no retry."
+    },
+    "localWindowsTestsOrBuilds": "NOT RUN as directed.",
+    "laneCi": {
+      "workflow": "Lane CI (tests only)",
+      "runId": 46767175320,
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46767175320",
+      "status": "completed",
+      "conclusion": "success",
+      "headSha": "820bf0d8ef264fab47835e3d2f3cd54a82a3df86",
+      "jobs": {
+        "changes": "success",
+        "app": "success",
+        "UI lint": "success",
+        "Typecheck": "success",
+        "Unit tests": "success"
+      },
+      "unitTestSummary": "179 suites passed; 1,253 tests passed, 1 skipped.",
+      "targetSuite": {
+        "path": "app\\src\\features\\assistant\\__tests__\\composition.test.tsx",
+        "result": "PASS"
+      }
+    },
+    "priorLaneCiRuns": [
+      {
+        "runId": 46765978373,
+        "headSha": "a7d2d6bdce40608e6d73c4df873641b7bae0ee98",
+        "result": "failure",
+        "resolution": "UI lint rejected the raw fontFamily test fixture; replaced it with a theme proxy."
+      },
+      {
+        "runId": 46766289167,
+        "headSha": "76abde7966b49e42c4debfb195127d2c351ee04a",
+        "result": "failure",
+        "resolution": "Jest rejected a mock-factory reference; renamed mock helpers/values."
+      },
+      {
+        "runId": 46766727147,
+        "headSha": "7445f43a8a366ae5c3dad64f8ea47b80f3d1e368",
+        "result": "failure",
+        "resolution": "A test-only import loaded the native ThemeProvider dependency; replaced it with a local theme proxy."
+      }
+    ]
+  },
+  "notVerified": [
+    "Native/device runtime behavior was not verified.",
+    "Private lane E2E was not run; combined Batch116 E2E remains required later."
+  ]
+}
