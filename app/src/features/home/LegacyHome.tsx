@@ -10,6 +10,7 @@ import { TopRatedCard, TopRatedCardSkeleton } from '../../components/TopRatedCar
 import { StatusPill, activeStatuses, nextStepCopy } from '../../components/status';
 import { ProgressBar } from '../../components/StatusTimeline';
 import { Card, EmptyState, ErrorState, IconButton, InlineAlert, Screen, Section, Skeleton, Text } from '../../components/ui';
+import { BrandLogo } from '../../branding/BrandLogo';
 import { getMyProfile, listMyBookings, listTopRated, type TopRatedProvider } from '../../lib/api';
 import { aiAssistantEnabled } from '../../lib/config';
 import { useSelectedLocation } from '../../lib/locationContext';
@@ -18,6 +19,7 @@ import { useUnread } from '../../lib/unreadContext';
 import { useEntityRefresh } from '../../lib/useEntityRefresh';
 import type { Booking, Category } from '../../lib/types';
 import { useTheme } from '../../theme';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useT } from '../../i18n';
 import { getCatalogue } from '../catalogue/api';
 import { CatalogueSections } from '../catalogue/CatalogueSections';
@@ -26,6 +28,7 @@ import type { HomeFlagReader } from './homeModel';
 
 export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
   const t = useTheme();
+  const identity = useBrandIdentity('home');
   const translate = useT();
   const aiEnabled = aiAssistantEnabled && flags.isOn('ai_assistant');
   const unread = useUnread();
@@ -186,6 +189,14 @@ export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
             badge={bellCount}
           />
         </View>
+        {identity.source !== 'legacy' ? (
+          <BrandLogo
+            context="home"
+            variant="full"
+            colorScheme={t.dark ? 'dark' : 'light'}
+            testID="oorva-brand-home"
+          />
+        ) : null}
 
         {needsLocationPrompt(location) ? (
           <InlineAlert

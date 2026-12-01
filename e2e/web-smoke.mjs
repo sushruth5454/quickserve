@@ -12,6 +12,7 @@ const SUPABASE_URL = process.env.SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY;
 const QA_MARKER = process.env.QA_MARKER ?? `QA-E2E manual-${Date.now()}`;
 const E2E_FLAGS_ON = process.env.E2E_FLAGS === 'on';
+const OORVA_BRAND_ON = process.env.E2E_OORVA_BRAND === 'on';
 const CITY = (process.env.EXPO_PUBLIC_DEMO_CITY ?? '').trim() || 'Vijayawada';
 const TOP_RATED_HOME_TITLE = E2E_FLAGS_ON ? `Top rated in ${CITY}` : 'Top rated near you';
 const TOP_RATED_DETAIL_TITLE = `Top rated in ${CITY}`;
@@ -188,6 +189,30 @@ const goOn = async (target, path) => {
   await target.waitForLoadState('networkidle').catch(() => undefined);
 };
 const go = (path) => goOn(page, path);
+async function assertBrandAppearance(screen, target = page) {
+  const logo = target.getByTestId(`oorva-brand-${screen}`);
+  const count = await logo.count();
+  if (!OORVA_BRAND_ON) {
+    if (count) throw new Error(`${screen} unexpectedly mounted the Oorva logo while oorva_brand is OFF`);
+    if (screen === 'login' || screen === 'admin') {
+      await target.getByText('QuickServe', { exact: true }).waitFor({ state: 'visible' });
+    }
+    return;
+  }
+
+  await logo.waitFor({ state: 'visible' });
+  const image = await logo.evaluate((element) => {
+    const imageElement = element.tagName.toLowerCase() === 'img' ? element : element.querySelector('img');
+    return {
+      tag: imageElement?.tagName.toLowerCase() ?? '',
+      alt: imageElement?.getAttribute('alt') ?? imageElement?.getAttribute('aria-label') ?? '',
+      src: imageElement?.getAttribute('src') ?? '',
+    };
+  });
+  if (image.tag !== 'img' || image.alt !== 'Oorva' || !image.src) {
+    throw new Error(`${screen} did not render the selected Oorva logo image: ${JSON.stringify(image)}`);
+  }
+}
 // Scrolls the screen's main scroll view (react-native-web renders it as an overflow div) and takes an extra shot.
 async function snapScrolled(name, dy = 640) {
   await page.mouse.move(195, 420);
@@ -612,6 +637,8 @@ if (E2E_FLAGS_ON) {
 }
 await step('login', async () => {
   await go('/login');
+  await assertBrandAppearance('login');
+  await snap('brand-sign-in');
   const phoneCollisions = phoneRoleCollisions([
     ['E2E_CUSTOMER_PHONE', PHONE],
     ['NEW_PRO_PHONE', NEW_PRO_PHONE],
@@ -756,6 +783,7 @@ if (PRIVATE_LOCAL_E2E) {
 // ---------- Customer ----------
 await step('home', async () => {
   await go('/');
+  await assertBrandAppearance('home');
   if (E2E_FLAGS_ON) {
     await page.getByText(/Search services, shops, venues/).first().waitFor({ state: 'visible' });
     for (const pillar of ['Home services', 'Shops & products', 'Sports & venues', 'Creators & freelancers']) {
@@ -3505,6 +3533,7 @@ await step('switch-to-provider', async () => {
   await page.getByText('Switch to provider mode', { exact: true }).click();
   await page.waitForURL(/\/dashboard$/);
   await page.getByText(/New requests|Active jobs|Waiting for requests|You're offline/).first().waitFor();
+  await assertBrandAppearance('provider');
 });
 await step('dashboard-next-job', async () => {
   await visible('Next job');
@@ -3859,6 +3888,8 @@ await step('admin-feature-registry', async () => {
   await go(accountPath);
   await page.getByText('Admin portal', { exact: true }).click();
   await page.waitForURL((u) => new URL(u).pathname === '/admin');
+  await assertBrandAppearance('admin');
+  await snap('admin-brand-header');
   await page.getByLabel('Go back').last().click();
   await page.waitForURL((u) => new URL(u).pathname === accountPath);
   await page.getByRole('button', { name: /Admin portal/ }).last().waitFor({ state: 'visible' });

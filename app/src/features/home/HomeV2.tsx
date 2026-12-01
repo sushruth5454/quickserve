@@ -14,6 +14,8 @@ import { TopRatedCard } from '../../components/TopRatedCard';
 import { StatusPill, activeStatuses, nextStepCopy } from '../../components/status';
 import { ProgressBar } from '../../components/StatusTimeline';
 import { Card, EmptyState, ErrorState, IconButton, InlineAlert, Screen, Section, Skeleton, Text } from '../../components/ui';
+import { BrandLogo } from '../../branding/BrandLogo';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useT } from '../../i18n';
 import { listMyBookings, listTopRated, type TopRatedProvider } from '../../lib/api';
 import { aiAssistantEnabled } from '../../lib/config';
@@ -37,6 +39,7 @@ const PILLAR_COPY = {
 
 export function HomeV2({ flags }: { flags: HomeFlagReader }) {
   const t = useTheme();
+  const identity = useBrandIdentity('home');
   const translate = useT();
   const { unifiedSearch } = homeFeatureState(flags);
   const aiEnabled = aiAssistantEnabled && flags.isOn('ai_assistant');
@@ -264,6 +267,14 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
             badge={bellCount}
           />
         </View>
+        {identity.source !== 'legacy' ? (
+          <BrandLogo
+            context="home"
+            variant="full"
+            colorScheme={t.dark ? 'dark' : 'light'}
+            testID="oorva-brand-home"
+          />
+        ) : null}
 
         {needsLocationPrompt(location) ? (
           <InlineAlert

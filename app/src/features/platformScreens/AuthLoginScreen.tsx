@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, InlineAlert, Input, Screen, Text } from '../../components/ui';
+import { BrandLogo } from '../../branding/BrandLogo';
 import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useFeature } from '../../branding/FeatureFlagsProvider';
 import { isDemoMode, sendOtp } from '../../lib/api';
@@ -70,6 +71,32 @@ export default function AuthLoginScreen() {
     useAuthLoginController();
   const identity = useBrandIdentity('auth');
   const authUx = useFeature('oorva_auth_ux');
+  const brandHeader = identity.source !== 'legacy' ? (
+    <BrandLogo
+      context="auth"
+      variant="full"
+      colorScheme="dark"
+      testID="oorva-brand-login"
+    />
+  ) : (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
+      <View
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 14,
+          backgroundColor: t.colors.onHero,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <MaterialCommunityIcons name="hammer-wrench" size={26} color={t.colors.primary} />
+      </View>
+      <Text variant="title1" style={{ color: t.colors.onHero }}>
+        {identity.displayName}
+      </Text>
+    </View>
+  );
 
   const link = (topic: 'terms' | 'privacy' | 'help') => router.push({ pathname: '/info/[topic]', params: { topic } });
   const legalText = tr('login.legal.template', { terms: '__TERMS_LINK__', privacy: '__PRIVACY_LINK__' });
@@ -93,23 +120,7 @@ export default function AuthLoginScreen() {
       >
         {authUx ? (
           <View testID="o13c-auth-ux" style={{ gap: t.spacing.md }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
-              <View
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 14,
-                  backgroundColor: t.colors.onHero,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <MaterialCommunityIcons name="hammer-wrench" size={26} color={t.colors.primary} />
-              </View>
-              <Text variant="title1" style={{ color: t.colors.onHero }}>
-                {identity.displayName}
-              </Text>
-            </View>
+            {brandHeader}
             <Text variant="title2" accessibilityRole="header" style={{ color: t.colors.onHero }}>
               {tr('login.title')}
             </Text>
@@ -119,23 +130,7 @@ export default function AuthLoginScreen() {
           </View>
         ) : (
           <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
-              <View
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 14,
-                  backgroundColor: t.colors.onHero,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <MaterialCommunityIcons name="hammer-wrench" size={26} color={t.colors.primary} />
-              </View>
-              <Text variant="title1" style={{ color: t.colors.onHero }}>
-                {identity.displayName}
-              </Text>
-            </View>
+            {brandHeader}
             <Text variant="body" style={{ color: t.colors.onHero, opacity: 0.92 }}>
               {tr('login.tagline')}
             </Text>

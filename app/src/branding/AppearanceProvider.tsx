@@ -3,13 +3,22 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { Image as NativeImage, Platform } from 'react-native';
 import { useFeatureControlState } from './FeatureFlagsProvider';
 import { validateAppearanceCandidate, preloadAppearanceAssets } from './api';
 import { OORVA_BRANDING_CANDIDATE } from './defaults';
+import {
+  createBrandHeadController,
+  createBrandIdentityState,
+  resolveBrandIdentity,
+  type BrandHeadController,
+  type ResolvedBrandIdentity,
+} from './identity';
 import type { BrandingV1 } from './types';
 
 export interface AppearanceState {
@@ -28,6 +37,36 @@ const DEFAULT_APPEARANCE_STATE: AppearanceState = {
 };
 
 const AppearanceContext = createContext<AppearanceState>(DEFAULT_APPEARANCE_STATE);
+
+function faviconHref(identity: ResolvedBrandIdentity): string | null {
+  const asset = identity.compactLight ?? identity.compactDark ?? identity.logoLight ?? identity.logoDark;
+  if (typeof asset === 'string') return asset;
+  if (typeof asset === 'number') return NativeImage.resolveAssetSource(asset)?.uri ?? null;
+  return null;
+}
+
+function BrandHeadMetadata({ identity }: { identity: ResolvedBrandIdentity }) {
+  const controller = useRef<BrandHeadController | null>(null);
+  const iconHref = faviconHref(identity);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    controller.current ??= createBrandHeadController(document);
+    if (identity.source === 'legacy') controller.current.restore();
+    else controller.current.show(identity, iconHref);
+    return () => controller.current?.restore();
+  }, [
+    iconHref,
+    identity.compactDark,
+    identity.compactLight,
+    identity.displayName,
+    identity.logoDark,
+    identity.logoLight,
+    identity.source,
+  ]);
+
+  return null;
+}
 
 export interface PreloadedAppearance {
   key: string;
@@ -93,13 +132,26 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       preloaded,
     });
   }, [brandingEnabled, runtimeFlag, candidate, candidateKey, preloaded]);
+  const brandIdentity = useMemo(
+    () => resolveBrandIdentity(
+      'home',
+      createBrandIdentityState(brandingEnabled, runtimeEnabled, config),
+    ),
+    [brandingEnabled, config, runtimeEnabled],
+  );
 
   const value = useMemo<AppearanceState>(
     () => ({ brandingEnabled, runtimeEnabled, config, refresh }),
     [brandingEnabled, runtimeEnabled, config, refresh],
   );
 
-  return createAppearanceProviderElement(value, children);
+  return createAppearanceProviderElement(
+    value,
+    <>
+      {children}
+      <BrandHeadMetadata identity={brandIdentity} />
+    </>,
+  );
 }
 
 export function useAppearance(): AppearanceState {

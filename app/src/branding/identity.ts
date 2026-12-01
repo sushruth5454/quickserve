@@ -2,6 +2,7 @@ import {
   OORVA_BRANDING_CANDIDATE,
   OORVA_SELECTED_BRAND_EXPORTS,
 } from './defaults';
+import type { BrandingV1 } from './types';
 
 export type BrandContext =
   | 'login' | 'auth' | 'home' | 'account' | 'providerShare' | 'protectedInvite'
@@ -36,6 +37,86 @@ export type ResolvedBrandIdentity = {
   compactDark: BrandAssetReference;
   source: 'legacy' | 'bundled' | 'published';
 };
+
+export interface BrandHeadController {
+  show(identity: ResolvedBrandIdentity, faviconHref: string | null): void;
+  restore(): void;
+}
+
+export function createBrandIdentityState(
+  brandOn: boolean,
+  runtimeOn: boolean,
+  config: BrandingV1 | null,
+): BrandIdentityState {
+  const published =
+    runtimeOn &&
+    config &&
+    config !== OORVA_BRANDING_CANDIDATE &&
+    config.assets &&
+    typeof config.assets === 'object'
+      ? {
+          displayName: config.displayName,
+          tagline: config.tagline,
+          logoLight: config.assets.logoLight,
+          logoDark: config.assets.logoDark,
+          compactLight: config.assets.compactLight,
+          compactDark: config.assets.compactDark,
+        }
+      : null;
+
+  return {
+    brandOn,
+    runtimeOn,
+    bundledIdentityReady: brandOn,
+    published,
+  };
+}
+
+export function createBrandHeadController(documentRef: Document): BrandHeadController {
+  const originalTitle = documentRef.title;
+  const originalIcon = documentRef.querySelector<HTMLLinkElement>('link[rel~="icon"]');
+  const originalIconHadHref = originalIcon?.hasAttribute('href') ?? false;
+  const originalIconHref = originalIcon?.getAttribute('href') ?? null;
+  let activeIcon = originalIcon;
+  let createdIcon = false;
+  let showingBrand = false;
+
+  const restore = () => {
+    if (!showingBrand) return;
+    documentRef.title = originalTitle;
+    if (createdIcon) {
+      activeIcon?.remove();
+      activeIcon = originalIcon;
+      createdIcon = false;
+    } else if (originalIcon) {
+      if (originalIconHadHref) originalIcon.setAttribute('href', originalIconHref ?? '');
+      else originalIcon.removeAttribute('href');
+    }
+    showingBrand = false;
+  };
+
+  return {
+    show(identity, faviconHref) {
+      if (identity.source === 'legacy') {
+        restore();
+        return;
+      }
+
+      documentRef.title = identity.displayName;
+      if (faviconHref) {
+        if (!activeIcon) {
+          activeIcon = documentRef.createElement('link');
+          activeIcon.setAttribute('rel', 'icon');
+          documentRef.head.appendChild(activeIcon);
+          createdIcon = true;
+        }
+        activeIcon.setAttribute('href', faviconHref);
+      }
+      showingBrand = true;
+    },
+    restore,
+  };
+}
 
 const LEGACY_NAME_BY_CONTEXT: Record<BrandContext, 'QuickServe' | 'Nearo'> = {
   login: 'QuickServe',

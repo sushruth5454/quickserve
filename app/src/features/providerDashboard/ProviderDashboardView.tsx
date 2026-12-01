@@ -14,6 +14,8 @@ import type { BusinessProviderContext } from '../merchantStaff/api';
 import { useUnread } from '../../lib/unreadContext';
 import type { Theme } from '../../theme/ThemeProvider';
 import { GoLiveStatusCard } from '../providerOnboarding/GoLiveStatusCard';
+import { BrandLogo } from '../../branding/BrandLogo';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import type { DocumentType, GoLive } from '../../lib/onboarding';
 import { TravelRequestInbox } from '../travel/TravelRequestInbox';
 import { ProviderProposalInbox } from '../proposals/ProviderProposalInbox';
@@ -61,6 +63,8 @@ type ProviderDashboardViewProps = {
 export function ProviderDashboardView(props: ProviderDashboardViewProps) {
   const { t, insets, gutter, refreshing, setRefreshing, load, provider, online, toggleOnline, goLive, goLiveReadFailed, payoutReadFailed, error, bellCount, stats, today, me, incoming, jobs, photos, now, earningRates, busyId, unread, iconFor, act, primaryAction, next, rest, declining, setDeclining, toast } = props;
   const merchantStaffEnabled = useFeature('merchant_staff');
+  const identity = useBrandIdentity('account');
+  const branded = identity.source !== 'legacy';
   const readinessReadFailed = goLiveReadFailed || !!error;
   const nextCardJob = next && (next.status === 'confirmed' || next.status === 'delivery_pending')
     ? { ...next, archetype: undefined }
@@ -87,6 +91,15 @@ export function ProviderDashboardView(props: ProviderDashboardViewProps) {
               {me ? `Hi ${me}` : 'Your jobs'}
             </Text>
           </View>
+          {branded ? (
+            <BrandLogo
+              context="account"
+              variant="compact"
+              colorScheme={t.dark ? 'dark' : 'light'}
+              imageStyle={{ width: 32, height: 32 }}
+              testID="oorva-brand-provider"
+            />
+          ) : null}
           <IconButton
             icon="notifications-outline"
             accessibilityLabel={bellCount ? `Notifications, ${bellCount} unread` : 'Notifications'}

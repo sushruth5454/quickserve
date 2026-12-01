@@ -116,6 +116,7 @@ jobs:
           NEW_PRO_PHONE: '9000000301'
           GUEST_E2E_PHONE: '9000000999'
           QA_MARKER: 'QA-E2E local ${{ github.run_id }}-${{ github.run_attempt }}'
+          E2E_OORVA_BRAND: 'off'
         run: SUPABASE_URL="$LOCAL_API_URL" SUPABASE_ANON_KEY="$LOCAL_ANON_KEY" node web-smoke.mjs
 
       - name: Archive legacy smoke artifacts
@@ -180,9 +181,18 @@ jobs:
           SUPABASE_MGMT_URL: http://127.0.0.1:54399
         run: python3 scripts/ci/e2e-flags.py redesign-on
 
+      - name: Enable Oorva brand for Pass B screenshots
+        id: oorva_brand
+        if: ${{ always() && steps.redesign_flags.outcome == 'success' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: local
+          PROJECT_REF: local
+          SUPABASE_MGMT_URL: http://127.0.0.1:54399
+        run: python3 scripts/ci/e2e-flags.py oorva-brand-on
+
       - name: Prepare guest OTP helper state against local Management API
         id: guest_otp_prepare
-        if: ${{ always() && steps.redesign_flags.outcome == 'success' }}
+        if: ${{ always() && steps.oorva_brand.outcome == 'success' }}
         env:
           SUPABASE_ACCESS_TOKEN: local
           PROJECT_REF: local
@@ -217,6 +227,7 @@ jobs:
           O27_CUSTOMER_PHONE: '9000000702'
           QA_MARKER: 'QA-E2E local ${{ github.run_id }}-${{ github.run_attempt }}'
           E2E_FLAGS: 'on'
+          E2E_OORVA_BRAND: 'on'
         run: SUPABASE_URL="$LOCAL_API_URL" SUPABASE_ANON_KEY="$LOCAL_ANON_KEY" node web-smoke.mjs
 
       - name: Archive redesigned smoke artifacts
@@ -317,6 +328,7 @@ jobs:
           RESEED_SANGAREDDY_OUTCOME: ${{ steps.reseed_sangareddy_pass_b.outcome }}
           RESET_NEW_PRO_PASS_B_OUTCOME: ${{ steps.reset_new_pro_pass_b.outcome }}
           REDESIGN_FLAGS_OUTCOME: ${{ steps.redesign_flags.outcome }}
+          OORVA_BRAND_OUTCOME: ${{ steps.oorva_brand.outcome }}
           PREPARE_GUEST_OTP_OUTCOME: ${{ steps.guest_otp_prepare.outcome }}
           PASS_B_OUTCOME: ${{ steps.pass_b.outcome }}
           RESTORE_GUEST_OTP_OUTCOME: ${{ steps.restore_guest_otp.outcome }}
@@ -326,7 +338,7 @@ jobs:
           RESTORE_FLAGS_OUTCOME: ${{ steps.restore_flags.outcome }}
           VERIFY_FLAGS_OUTCOME: ${{ steps.verify_flags.outcome }}
         run: |
-          for outcome in "$PIN_FLAGS_OUTCOME" "$TEST_OTP_OUTCOME" "$TEST_DEMO_STATE_OUTCOME" "$LEGACY_FLAGS_OUTCOME" "$PASS_A_OUTCOME" "$CLEANUP_PASS_A_OUTCOME" "$RESET_PASS_B_DEMO_OUTCOME" "$SEED_SETTINGS_PASS_B_OUTCOME" "$RESEED_SANGAREDDY_OUTCOME" "$RESET_NEW_PRO_PASS_B_OUTCOME" "$REDESIGN_FLAGS_OUTCOME" "$PREPARE_GUEST_OTP_OUTCOME" "$PASS_B_OUTCOME" "$RESTORE_GUEST_OTP_OUTCOME" "$VERIFY_GUEST_OTP_OUTCOME" "$CLEANUP_GUEST_OTP_OUTCOME" "$CLEANUP_FINAL_OUTCOME" "$RESTORE_FLAGS_OUTCOME" "$VERIFY_FLAGS_OUTCOME"; do
+          for outcome in "$PIN_FLAGS_OUTCOME" "$TEST_OTP_OUTCOME" "$TEST_DEMO_STATE_OUTCOME" "$LEGACY_FLAGS_OUTCOME" "$PASS_A_OUTCOME" "$CLEANUP_PASS_A_OUTCOME" "$RESET_PASS_B_DEMO_OUTCOME" "$SEED_SETTINGS_PASS_B_OUTCOME" "$RESEED_SANGAREDDY_OUTCOME" "$RESET_NEW_PRO_PASS_B_OUTCOME" "$REDESIGN_FLAGS_OUTCOME" "$OORVA_BRAND_OUTCOME" "$PREPARE_GUEST_OTP_OUTCOME" "$PASS_B_OUTCOME" "$RESTORE_GUEST_OTP_OUTCOME" "$VERIFY_GUEST_OTP_OUTCOME" "$CLEANUP_GUEST_OTP_OUTCOME" "$CLEANUP_FINAL_OUTCOME" "$RESTORE_FLAGS_OUTCOME" "$VERIFY_FLAGS_OUTCOME"; do
             if [ "$outcome" != "success" ]; then
               echo "Local E2E gate failed; step outcome: $outcome"
               exit 1
