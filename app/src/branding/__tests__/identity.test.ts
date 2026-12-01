@@ -526,10 +526,12 @@ describe('contextual brand identity', () => {
 
     controller.show(identity, '/oorva.ico');
     expect(appended).toHaveLength(1);
-    expect(createdIcons[0].attributes.get('href')).toBe('/oorva.ico');
+    const createdIcon = createdIcons[0];
+    if (!createdIcon) throw new Error('expected the candidate favicon to be created');
+    expect(createdIcon.attributes.get('href')).toBe('/oorva.ico');
 
     controller.restore();
     expect(documentRef.title).toBe('QuickServe');
-    expect(createdIcons[0].element.remove).toHaveBeenCalledTimes(1);
+    expect(createdIcon.element.remove).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import {
   Text,
   type ImageStyle,
@@ -35,6 +34,7 @@ export function BrandLogo({
       : null;
 
   if (selectedAsset !== null && selectedAsset !== undefined) {
+    const { Image } = require('expo-image') as typeof import('expo-image');
     return (
       <Image
         accessible
