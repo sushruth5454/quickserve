@@ -1,0 +1,115 @@
+{
+  "stageId": "O25-ID09",
+  "workPackage": "O25",
+  "source": {
+    "taskId": "ID-T09",
+    "findingId": "ID-F08",
+    "report": "docs\\audit\\18-WS4-Identity-Provider-Workspaces.md#id-t09",
+    "stagePlan": "docs\\design\\oorva\\execution-plan.json",
+    "identityAudit": "docs\\design\\oorva\\audit\\identity.json",
+    "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+    "frozenAuditSha": "2f1e4638b145185b9e58c4c62e58f5c6dd491fa1",
+    "implementationBase": "cac89269cfe82b64766bafdbd5350bf32f667190",
+    "e0": "APPROVED"
+  },
+  "dependencies": {
+    "O00": {
+      "requestedSha": "ec6cc74983c3441d115e2f0d548e2dc7e13f0259",
+      "ancestorOfBase": true
+    },
+    "O38R": {
+      "requestedSha": "14bb7e02ce0df0df2e4af317db80a3b9aaf51c0e",
+      "requestedShaAvailable": false,
+      "lookup": "git object absent; GitHub API returned HTTP 422 (No commit found for SHA)",
+      "checkoutEvidence": "docs\\design\\oorva\\evidence\\o38r.json records integrationCommit 4071e026cc857f69d7e8707e02decb13125e71cd, which is an ancestor of the implementation base"
+    },
+    "O21-SV06": {
+      "requestedSha": "80d0c286f60ecacf3ef49eb719d25d337fd8d03b",
+      "ancestorOfBase": true
+    },
+    "O24-CM05": {
+      "requestedSha": "25552dfbbd781b829839ef00efca149fae9358c2",
+      "ancestorOfBase": true
+    },
+    "O16-CAP": {
+      "requestedSha": "cac89269cfe82b64766bafdbd5350bf32f667190",
+      "ancestorOfBase": true
+    }
+  },
+  "sourceDriftCheck": {
+    "result": "CONTRACT_MATCH",
+    "comparedAgainst": "2f1e4638b145185b9e58c4c62e58f5c6dd491fa1",
+    "references": {
+      "app\\app\\merchant-job\\[id].tsx": "UNCHANGED at base",
+      "supabase\\migrations\\0083_h3_home_booking_safety.sql": "UNCHANGED at base",
+      "supabase\\migrations\\0052_merchant_staff.sql": "UNCHANGED at base",
+      "app\\src\\lib\\unreadContext.tsx": "UNCHANGED at base",
+      "app\\src\\features\\merchantStaff\\api.ts": "Only the O16-CAP getServiceBookingUiState addition differs from the frozen source; API and capability parser are present at base"
+    },
+    "serverPolicyEdits": "NONE"
+  },
+  "implementation": {
+    "route": "app\\app\\merchant-job\\[id].tsx now re-exports the host; path and [id] param are unchanged",
+    "host": "app\\src\\features\\identityScreens\\MerchantJobDetailScreen.tsx owns the controller and UI",
+    "api": "app\\src\\features\\merchantStaff\\api.ts was not changed; existing getServiceBookingUiState from O16-CAP is used",
+    "test": "app\\src\\features\\merchantStaff\\__tests__\\merchantJob.test.tsx",
+    "assertions": [
+      "ID-MJOB-STATUS-PUSH",
+      "ID-MJOB-GRACE",
+      "ID-MJOB-TEAM-LABELS",
+      "ID-MJOB-DEDUP",
+      "ID-MJOB-UNREAD-CLEANUP",
+      "ID-MJOB-ROLE-DENY"
+    ],
+    "sqlFunctions": "UNCHANGED",
+    "migrations": "NONE",
+    "financialActionCosmeticGates": "NONE"
+  },
+  "validation": {
+    "codespace": {
+      "status": "BLOCKED_HTTP_402_PER_COORDINATOR",
+      "selection": "NOT_REACHED",
+      "localWindowsAppTestsOrBuilds": "NOT_RUN"
+    },
+    "requiredAppTest": {
+      "selector": "src.features.merchantStaff.__tests__.merchantJob[.]test[.]tsx$",
+      "command": "pwsh -NoProfile -File $Helper -Suite app -Filter 'src.features.merchantStaff.__tests__.merchantJob[.]test[.]tsx$'"
+    },
+    "laneCi": {
+      "workflow": ".github/workflows/lane-ci.yml",
+      "status": "REQUIRED_EXACT_HEAD_RESULT_RECORDED_IN_DELIVERY_HANDOFF",
+      "runAtEvidenceCommit": "NOT_YET_AVAILABLE",
+      "zeroTestsSelected": "FAIL"
+    },
+    "focusedAuthReview": "REQUIRED_ON_EXACT_CODE_GREEN_HEAD; coordinator to arrange"
+  },
+  "browserEvidence": {
+    "status": "NOT_RUN_BROWSER_UNAVAILABLE",
+    "harness": "e2e\\web-smoke.mjs does not contain the ID-T09 same-booking remote-cancellation case",
+    "sharedE2eFileEdited": false,
+    "browserDiagnostic": "No connected Browser instance; read-only doctor found the matching Copilot browser extension missing or disabled.",
+    "proposedCase": {
+      "id": "ID-MJOB-WEB-REMOTE-CANCEL-SAME-PK",
+      "environment": "Combined private e2e-local only; never use production or live customer data",
+      "steps": [
+        "Seed one accepted fixed/home booking and retain its booking PK; authorize customer A and active merchant-staff member M for that same booking.",
+        "Open /booking/<bookingPK> as customer A and /merchant-job/<bookingPK> as member M in separate authenticated browser contexts; verify both screens refer to that seeded PK and show the pre-cancel status.",
+        "Keep the member route focused while customer A completes the existing cancellation confirmation.",
+        "Without reload or route refocus, verify the member header and StatusPill show Cancelled, the composer is Chat closed and Send is disabled, owner-only actions are absent, and prior chat history remains readable."
+      ],
+      "requiredFixtures": [
+        "Distinct customer A, provider owner P and active staff member M; M belongs to P's business and is authorized for the booking.",
+        "One isolated accepted fixed/home booking PK shared by both browser contexts, with a pre-existing message and a valid customer cancellation path.",
+        "Separate isolated customer/provider booking fixtures for scheduled-after-grace, future-scheduled and unscheduled no-show eligibility cases.",
+        "Separate manager/staff identities for owner-only cancellation/no-show denial and multiple team sender IDs for attribution."
+      ],
+      "registrationOwner": "Coordinator owns the shared e2e/web-smoke.mjs addition before combined e2e-local."
+    }
+  },
+  "releaseBoundary": {
+    "branch": "lane/oorva-o25-id09",
+    "mainPromotion": "NOT_AUTHORIZED",
+    "productionFeatureActivation": "NOT_AUTHORIZED",
+    "liveMoneyOrDataChanges": "NONE"
+  }
+}
