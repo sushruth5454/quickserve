@@ -1,0 +1,80 @@
+{
+  "stageId": "O16-SV13",
+  "sourceTaskId": "SV-T13",
+  "findingId": "SV-F12",
+  "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "implementationBaseSha": "cac89269cfe82b64766bafdbd5350bf32f667190",
+  "branch": "lane/oorva-o16-sv13",
+  "sourceEvidence": {
+    "path": "docs/audit/18-WS3-Services-Creators-Recurring.md",
+    "anchor": "sv-t13",
+    "sourceFrozenSha": "2f1e4638b145185b9e58c4c62e58f5c6dd491fa1",
+    "scope": "Consume the existing safe review capability and review id; preserve the current submit_review contract."
+  },
+  "functionDriftCheck": {
+    "result": "REFERENCED REVIEW WRITE PREDICATE AND LOCKED UNIQUENESS UNCHANGED",
+    "evidence": [
+      "Frozen and implementation-base submit_review snippets both require the booking customer, completed/closed status, non-null total, paid total >= total, and no existing review.",
+      "submit_review continues to lock the booking through _lock_booking; reviews.booking_id remains unique.",
+      "The current detail screen already consumes can_review; the current activity CTA remained completed-only and status-derived."
+    ]
+  },
+  "implementation": {
+    "status": "worker-files-only",
+    "capabilitySelection": "Activity and detail use server can_review and review_id; a review id takes precedence and yields View review.",
+    "readOnlyExplanation": "Detail translates the server review_reason and does not infer payment or pack eligibility from labels.",
+    "constraints": "Existing review tags and rating form constraints are unchanged.",
+    "readback": "The existing detail action runner reloads booking/provider summary, capabilities, and review after submit; activity focus reloads bookings/provider summaries and review capabilities when returning.",
+    "flags": "No flag dependency or new flag. Existing review eligibility remains available with Oorva flags OFF.",
+    "sqlFunctionEdits": [],
+    "migrationClaims": []
+  },
+  "workerFiles": [
+    "app/src/features/activity/segments/ServicesSegment.tsx",
+    "app/src/features/bookingDetail/BookingDetailScreen.tsx",
+    "app/src/features/bookingDetail/capabilities.ts",
+    "app/src/features/bookingDetail/__tests__/reviewEligibility.test.tsx",
+    "supabase/tests/oorva_o16_sv13.test.mjs",
+    "docs/design/oorva/evidence/o16-sv13.json"
+  ],
+  "registration": {
+    "file": "supabase/tests/package.json",
+    "owner": "coordinator",
+    "workerEdit": false,
+    "plannedSqlTestWasRegisteredAtBase": false,
+    "status": "PAUSED_FOR_REGISTRATION",
+    "requiredProof": "Coordinator registration commit SHA plus SELECTION PASS."
+  },
+  "tests": {
+    "app": {
+      "selector": "src.features.bookingDetail.__tests__.reviewEligibility[.]test[.]tsx$",
+      "command": "pwsh -NoProfile -File $Helper -Suite app -Filter 'src.features.bookingDetail.__tests__.reviewEligibility[.]test[.]tsx$'",
+      "cases": [
+        "closedEligible",
+        "alreadyReviewed",
+        "unpaidAndPackIneligible",
+        "otherRole"
+      ],
+      "status": "NOT_RUN"
+    },
+    "sql": {
+      "file": "supabase/tests/oorva_o16_sv13.test.mjs",
+      "selector": "oorva_o16_sv13",
+      "command": "pwsh -NoProfile -File $Helper -Suite sql -Filter 'oorva_o16_sv13'",
+      "cases": [
+        "SV-REVIEW-01",
+        "SV-REVIEW-02",
+        "SV-REVIEW-03"
+      ],
+      "status": "NOT_RUN"
+    },
+    "reason": "Tests and builds were not run on Windows. The Codespace quota returned HTTP 402; targeted validation awaits coordinator registration and selector proof."
+  },
+  "gates": {
+    "E0": "APPROVED",
+    "class": "A",
+    "focusedAuthReview": "PENDING exact code-green head",
+    "laneCI": "PENDING registration and exact-head validation"
+  },
+  "pause": "PAUSED_FOR_REGISTRATION"
+}

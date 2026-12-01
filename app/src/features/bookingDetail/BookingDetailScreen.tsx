@@ -53,6 +53,8 @@ import { ActionsRow, OtpCard } from './ActionsRow';
 import { CancelSection, type HelpItem } from './CancelSection';
 import {
   demoBookingUiCapabilities,
+  reviewActionFor,
+  reviewReadOnlyExplanation,
   selectDeliveryFooterAction,
   unavailableBookingUiCapabilities,
   type BookingUiCapabilities,
@@ -154,7 +156,7 @@ export default function BookingDetailScreen() {
         api.getEvents(id).catch(() => [] as BookingEvent[]),
         isCustomer ? api.getBookingOtps(id) : Promise.resolve(null),
         api.getBookingAddress(id),
-        api.getReviewForBooking(id),
+        api.getReviewForBooking(id).catch(() => null),
         api.getProfileName(isCustomer ? booking.provider_id : booking.customer_id),
         api.signedPhotoUrls(booking.photos).catch(() => []),
         api.listPaymentSchedule(id).then(
@@ -363,6 +365,7 @@ export default function BookingDetailScreen() {
   const { booking, quotes, payments, otps, review } = visibleData;
   const capabilities = visibleData.capabilities;
   const s = booking.status;
+  const reviewAction = reviewActionFor(capabilities);
   const isCustomer = capabilities.viewer_role === 'customer' && booking.customer_id === userId;
   const isProviderOwner = capabilities.viewer_role === 'provider_owner';
   const canManageQuotes = capabilities.can_manage_quotes;
@@ -846,8 +849,17 @@ export default function BookingDetailScreen() {
           paymentState={pendingQuotePayable ? 'payable' : 'historical'}
         />
       ) : null}
-      {capabilities.can_review && isCustomer && !review ? (
+      {reviewAction === 'leave' && isCustomer && !review ? (
         <ReviewForm name={first} busy={busy} reviewTags={booking.categories?.review_tags ?? []} onSubmit={(r) => void run(() => api.submitReview(booking.id, r), 'Thanks for your review!')} />
+      ) : null}
+      {isCustomer && !review && reviewAction === null && (s === 'completed' || s === 'closed') ? (
+        <Section title="Review">
+          <Card>
+            <Text variant="callout" color="muted">
+              {reviewReadOnlyExplanation(capabilities.review_reason)}
+            </Text>
+          </Card>
+        </Section>
       ) : null}
       {isCustomer && (s === 'completed' || s === 'closed') && approvedQuote ? (
         <InlineAlert
@@ -972,15 +984,19 @@ export default function BookingDetailScreen() {
         </Card>
       </Section>
 
-      {isCustomer && review ? (
+      {isCustomer && (review || reviewAction === 'view') ? (
         <Section title="Your review">
           <Card gap={t.spacing.sm}>
-            <RatingStars value={review.rating} size={18} />
-            {review.comment ? (
+            {review ? <RatingStars value={review.rating} size={18} /> : null}
+            {review?.comment ? (
               <Text variant="callout" color="textSecondary">
                 {review.comment}
               </Text>
-            ) : null}
+            ) : review ? null : (
+              <Text variant="callout" color="muted">
+                {reviewReadOnlyExplanation(capabilities.review_reason)}
+              </Text>
+            )}
           </Card>
         </Section>
       ) : null}
