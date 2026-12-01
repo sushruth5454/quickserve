@@ -1,0 +1,79 @@
+{
+  "stageId": "O32-MN01",
+  "sourceTaskId": "MN-T01",
+  "sourceFindingId": "MN-F01",
+  "baseSha": "586a1b4a2d17357210767e904a537f38d13064cb",
+  "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "branch": "lane/oorva-o32-mn01",
+  "stackDependencies": {
+    "O16-SV13": {
+      "codeGreen": "586a1b4a2d17357210767e904a537f38d13064cb",
+      "laneCi": "46760552149"
+    },
+    "O00": "f28ac679c0f252a14f34cb25afe071f5deaaf1c",
+    "O16-CAP": "cac89269cfe82b64766bafdbd5350bf32f667190"
+  },
+  "migration": {
+    "claim": "MIG-O32-MN01",
+    "filename": "supabase/migrations/0149_o32_mn01_oorva.sql"
+  },
+  "functions": [
+    "public.record_refund_submission(uuid,text,text)",
+    "public.record_refund_status(text,text,uuid)",
+    "public.complete_refund(uuid,text)"
+  ],
+  "implementation": {
+    "gatewaySubmission": [
+      "Persist the claimed refund's gateway ID under a row lock; reject a different ID without replacing the recorded value.",
+      "Retain processing for missing, pending, processing, or unknown gateway status.",
+      "Pass only explicit processed or failed status through record_refund_status."
+    ],
+    "completionEvidence": [
+      "The process-refunds worker routes only explicit processed gateway proof to the refund_processed event and refund_completed notification; submission alone leaves the refund processing.",
+      "The notification collapse key remains refund-completed:<refund UUID>; status-event and notification dedupe prevent duplicates.",
+      "Partial processed refunds do not change the payment parent to refunded until processed child amounts cover the payment."
+    ],
+    "worker": [
+      "Fresh POST responses and stale refund-list entries carry gateway status.",
+      "Stale matching entries without terminal status are deferred; lookup failures are deferred.",
+      "The pay_demo_ path remains synthetic and makes no live gateway request."
+    ],
+    "bookingDetail": [
+      "A refunded booking parent says Refund arranged and directs the viewer to Payments without claiming the money has returned.",
+      "Refund children distinguish queued, processing, partially processed, fully processed, and failed states."
+    ],
+    "sportsPresentationContract": {
+      "aggregateField": "public.sports_bookings.refund_paise",
+      "aggregateMeaning": "Queued/requested refund amount, not processed money. The cancellation path increments this field from the amount returned by _queue_sports_refund before a terminal gateway refund status is available.",
+      "currentPresentation": "SportsBookingCard displays a positive aggregate as Refund requested · <amount>.",
+      "processedEvidence": "A terminal processed child is represented by refunds.status = refunded and refund_gateway_status_events.status = processed.",
+      "ownerNote": "Do not describe the aggregate refund_paise value as money returned. Use processed refund-child evidence for that claim; no sports-stage files are changed here.",
+      "sources": [
+        "supabase/migrations/0058_sports_payments.sql",
+        "app/src/features/sports/SportsBookingCard.tsx",
+        "supabase/migrations/0078_f6_reconciliation_chargebacks.sql"
+      ]
+    },
+    "testsAdded": [
+      "supabase/functions/process-refunds/logic_test.ts",
+      "app/src/features/bookingDetail/__tests__/model.test.ts",
+      "supabase/tests/oorva_o32_mn01.test.mjs"
+    ]
+  },
+  "registration": {
+    "status": "await coordinator roundtrip for supabase/tests/package.json",
+    "requiredEntries": [
+      "node oorva_o32_mn01.test.mjs in scripts.test",
+      "node parse.cjs ../migrations/0149_o32_mn01_oorva.sql in scripts.pretest/full-chain in numeric order"
+    ]
+  },
+  "review": {
+    "money": "REQUIRED after implementation and before CODE_GREEN; awaiting coordinator arrangement.",
+    "auth": "covered by SQL permission assertions for service_role and authenticated caller sessions."
+  },
+  "validation": {
+    "testsBuildInstall": "not run; required registration pause prohibits validation before coordinator registration commit.",
+    "checkpoint": "PAUSED_FOR_REGISTRATION",
+    "push": "not performed"
+  }
+}

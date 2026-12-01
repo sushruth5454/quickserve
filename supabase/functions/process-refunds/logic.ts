@@ -10,6 +10,7 @@ export interface StaleRefund {
 
 export interface RazorpayRefund {
   id: string;
+  status?: string;
   notes?: Record<string, string>;
 }
 
@@ -17,12 +18,15 @@ export interface RefundRpcResult {
   error: { message: string } | null;
 }
 
-export type StaleRefundResult = {
+export type RefundResolution = {
   refund_id: string;
   ok: boolean;
-  action: "completed" | "requeued" | "deferred";
+  action: "completed" | "failed" | "requeued" | "deferred";
+  gateway_status?: string;
   error?: string;
 };
+
+export type StaleRefundResult = RefundResolution;
 
 export function isDemoRefund(refund: Pick<StaleRefund, "razorpay_payment_id">): boolean {
   return refund.razorpay_payment_id.startsWith("pay_demo_");
@@ -45,37 +49,78 @@ export function refundRequest(refund: StaleRefund) {
   };
 }
 
+function terminalAction(status: string | null | undefined): "completed" | "failed" | "deferred" {
+  return status === "processed" ? "completed" : status === "failed" ? "failed" : "deferred";
+}
+
 async function applyRpc(
   refundId: string,
-  action: "completed" | "requeued",
+  action: RefundResolution["action"],
   invoke: () => Promise<RefundRpcResult>,
-): Promise<StaleRefundResult> {
+  gatewayStatus?: string | null,
+): Promise<RefundResolution> {
+  const statusFields = gatewayStatus ? { gateway_status: gatewayStatus } : {};
   try {
     const result = await invoke();
     return result.error
-      ? { refund_id: refundId, ok: false, action: "deferred", error: result.error.message }
-      : { refund_id: refundId, ok: true, action };
+      ? {
+        refund_id: refundId,
+        ok: false,
+        action: "deferred",
+        ...statusFields,
+        error: result.error.message,
+      }
+      : { refund_id: refundId, ok: action !== "deferred", action, ...statusFields };
   } catch (error) {
     return {
       refund_id: refundId,
       ok: false,
       action: "deferred",
+      ...statusFields,
       error: error instanceof Error ? error.message : String(error),
     };
   }
 }
 
+export async function recordRefundSubmission(
+  refundId: string,
+  gatewayRefundId: string,
+  gatewayStatus: string | null | undefined,
+  recordSubmission: (
+    refundId: string,
+    gatewayRefundId: string,
+    gatewayStatus: string | null,
+  ) => Promise<RefundRpcResult>,
+): Promise<RefundResolution> {
+  const status = gatewayStatus ?? null;
+  return await applyRpc(
+    refundId,
+    terminalAction(status),
+    () => recordSubmission(refundId, gatewayRefundId, status),
+    status,
+  );
+}
+
 export async function reconcileStaleRefund(
   refund: StaleRefund,
   getRefunds: (paymentId: string) => Promise<RazorpayRefund[]>,
-  complete: (refundId: string, gatewayRefundId: string) => Promise<RefundRpcResult>,
+  recordStatus: (
+    refundId: string,
+    gatewayRefundId: string,
+    status: "processed" | "failed",
+  ) => Promise<RefundRpcResult>,
   requeue: (refundId: string) => Promise<RefundRpcResult>,
 ): Promise<StaleRefundResult> {
   if (isDemoRefund(refund)) {
     return await applyRpc(
       refund.refund_id,
       "completed",
-      () => complete(refund.refund_id, `rfnd_demo_${refund.refund_id.slice(0, 20)}`),
+      () => recordStatus(
+        refund.refund_id,
+        `rfnd_demo_${refund.refund_id.slice(0, 20)}`,
+        "processed",
+      ),
+      "processed",
     );
   }
 
@@ -93,10 +138,20 @@ export async function reconcileStaleRefund(
 
   const match = refunds.find((candidate) => candidate.notes?.refund_id === refund.refund_id);
   if (match) {
+    const action = terminalAction(match.status);
+    if (action === "deferred") {
+      return {
+        refund_id: refund.refund_id,
+        ok: false,
+        action: "deferred",
+        ...(match.status ? { gateway_status: match.status } : {}),
+      };
+    }
     return await applyRpc(
       refund.refund_id,
-      "completed",
-      () => complete(refund.refund_id, match.id),
+      action,
+      () => recordStatus(refund.refund_id, match.id, match.status as "processed" | "failed"),
+      match.status,
     );
   }
 

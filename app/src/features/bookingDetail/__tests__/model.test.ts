@@ -44,16 +44,29 @@ describe('payment row presentation', () => {
     expect(shouldShowPaymentRow(payment({ status: 'paid', funding_source: 'coins' }))).toBe(true);
   });
 
-  it('presents each refund amount in exact paise with its status and effective date', () => {
+  it('labels queued, processing and partially processed refund evidence in exact paise', () => {
     expect(paymentRefundPresentation(payment({
+      amount: 20000,
       refunds: [
-        { amount: 12345, status: 'processing', created_at: '2026-11-18T12:00:00.000Z', processed_at: null },
-        { amount: 6700, status: 'refunded', created_at: '2026-11-18T12:01:00.000Z', processed_at: '2026-11-19T13:14:00.000Z' },
+        { amount: 12500, status: 'refunded', created_at: '2026-11-18T12:00:00.000Z', processed_at: '2026-11-19T13:14:00.000Z' },
+        { amount: 2500, status: 'pending', created_at: '2026-11-18T12:01:00.000Z', processed_at: null },
+        { amount: 5000, status: 'processing', created_at: '2026-11-18T12:02:00.000Z', processed_at: null },
       ],
     }))).toEqual([
-      { amountPaise: 12345, status: 'processing', at: '2026-11-18T12:00:00.000Z' },
-      { amountPaise: 6700, status: 'refunded', at: '2026-11-19T13:14:00.000Z' },
+      { amountPaise: 12500, status: 'partially processed', at: '2026-11-19T13:14:00.000Z' },
+      { amountPaise: 2500, status: 'queued', at: '2026-11-18T12:01:00.000Z' },
+      { amountPaise: 5000, status: 'processing', at: '2026-11-18T12:02:00.000Z' },
     ]);
+  });
+
+  it('labels processed refund children fully processed only when they cover the payment', () => {
+    expect(paymentRefundPresentation(payment({
+      amount: 20000,
+      refunds: [
+        { amount: 12500, status: 'refunded' },
+        { amount: 7500, status: 'refunded' },
+      ],
+    })).map((refund) => refund.status)).toEqual(['fully processed', 'fully processed']);
   });
 });
 
@@ -70,6 +83,14 @@ const baseInput = {
 };
 
 describe('booking detail hero copy', () => {
+  it('describes a refunded parent as arranged and directs the customer to Payments', () => {
+    const copy = heroCopy({ ...baseInput, status: 'refunded' });
+    expect(copy.title).toBe('Refund arranged');
+    expect(copy.subtitle).toContain('Payments');
+    expect(copy.subtitle).not.toMatch(/returned|has been refunded/i);
+    expect(heroCopy({ ...baseInput, status: 'completed' }).title).not.toBe('Refund arranged');
+  });
+
   it('keeps the existing visit-fee payment instructions', () => {
     expect(heroCopy({ ...baseInput, status: 'pending_payment' })).toEqual({
       title: 'Pay the visit fee to send your request',
