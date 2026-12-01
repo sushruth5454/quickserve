@@ -8,6 +8,8 @@ as $$
 declare
   v_uid uuid := auth.uid();
   v_now timestamptz := now();
+  v_stalled_timeout_hours int := (public._home_booking_safety_config() ->> 'stalled_timeout_hours')::int;
+  v_stalled_awaiting_payment boolean := false;
   b public.bookings;
   q public.quotes;
   v_business_role text;
@@ -69,6 +71,9 @@ begin
   if not found then
     raise exception 'booking not found' using errcode = 'P0002';
   end if;
+  v_stalled_awaiting_payment := b.archetype = 'inspect_quote'
+    and b.status = 'awaiting_payment'
+    and b.updated_at < v_now - make_interval(hours => v_stalled_timeout_hours);
 
   v_business_role := public._business_role(b.provider_id);
   if b.customer_id = v_uid then
@@ -389,6 +394,7 @@ begin
     else null
   end;
   v_can_pay_due := v_viewer_role = 'customer'
+    and not v_stalled_awaiting_payment
     and (
       b.status = 'pending_payment'
       or (
@@ -404,13 +410,16 @@ begin
    where x.id = b.approved_quote_id
      and x.booking_id = b.id
      and x.status = 'approved_pending_payment'
-     and b.status in ('awaiting_payment', 'in_progress');
+     and b.status in ('awaiting_payment', 'in_progress')
+     and not v_stalled_awaiting_payment;
   v_can_pay_pending_quote := v_viewer_role = 'customer'
     and b.status in ('awaiting_payment', 'in_progress')
+    and not v_stalled_awaiting_payment
     and v_payable_quote_id is not null;
 
   v_pay_due_reason := case
     when v_viewer_role <> 'customer' then 'customer_required'
+    when v_stalled_awaiting_payment then 'stalled_payment_window_expired'
     when b.status not in ('pending_payment', 'awaiting_payment', 'in_progress', 'completion_requested')
       then 'payment_not_available_in_current_state'
     when not v_can_pay_due then 'no_due_payment'
@@ -418,6 +427,7 @@ begin
   end;
   v_pay_pending_quote_reason := case
     when v_viewer_role <> 'customer' then 'customer_required'
+    when v_stalled_awaiting_payment then 'stalled_payment_window_expired'
     when b.status not in ('awaiting_payment', 'in_progress') then 'booking_not_payable'
     when not v_can_pay_pending_quote then 'no_active_approved_quote_payment'
     else null
@@ -623,6 +633,8 @@ declare
   v_all_base boolean;
   v_all_addon boolean;
   v_refund int;
+  v_stalled_timeout_hours int := (public._home_booking_safety_config() ->> 'stalled_timeout_hours')::int;
+  v_now timestamptz := now();
 begin
   perform pg_advisory_xact_lock(hashtext(p_payment_id));
   if exists (select 1 from public.payments where razorpay_payment_id = p_payment_id) then
@@ -808,7 +820,13 @@ begin
   end if;
   v_accept := v_required is not null
     and public._net_paid(b.id) + p.amount <= v_required
-    and (p.purpose <> 'balance' or b.status in ('awaiting_payment', 'in_progress'));
+    and (p.purpose <> 'balance' or b.status in ('awaiting_payment', 'in_progress'))
+    and not (
+      p.purpose = 'balance'
+      and b.archetype = 'inspect_quote'
+      and b.status = 'awaiting_payment'
+      and b.updated_at < v_now - make_interval(hours => v_stalled_timeout_hours)
+    );
   update public.payments
      set status = 'paid', razorpay_payment_id = p_payment_id, paid_at = now(), cancel_link_pending = false
    where id = p.id;

@@ -5,6 +5,19 @@ async function one(client, sql, params = []) {
   return (await client.query(sql, params)).rows[0];
 }
 
+async function as(client, uid, sql, params = []) {
+  await client.query(
+    `select set_config('request.jwt.claim.sub', $1::text, false)`,
+    [uid ?? ''],
+  );
+  await client.query('set role authenticated');
+  try {
+    return (await client.query(sql, params)).rows;
+  } finally {
+    await client.query('reset role');
+  }
+}
+
 async function createFixture(client) {
   const customer = randomUUID();
   const provider = randomUUID();
@@ -18,6 +31,7 @@ async function createFixture(client) {
      where key = 'archetype_flags'
   `);
   const link = `o16-link-${randomUUID()}`;
+  const retryLink = `o16-retry-link-${randomUUID()}`;
   const capture = `o16-capture-${randomUUID()}`;
   await client.query(`
     insert into auth.users (id, phone, raw_user_meta_data)
@@ -81,7 +95,7 @@ async function createFixture(client) {
             'created'::public.payment_status)
     returning id
   `, [booking, quote])).id;
-  return { customer, provider, category, service, address, booking, quote, payment, link, capture,
+  return { customer, provider, category, service, address, booking, quote, payment, link, retryLink, capture,
     users: [customer, provider] };
 }
 
@@ -135,6 +149,29 @@ export async function run(context) {
       try {
         await expiry.query('select id from bookings where id = $1::uuid for update', [fixture.booking]);
         await attacher.query('select id from payments where id = $1::uuid for update', [fixture.payment]);
+        await expiry.query(
+          "update bookings set updated_at = now() - interval '24 hours' where id = $1::uuid",
+          [fixture.booking],
+        );
+        const exactBoundary = (await as(expiry, fixture.customer, `
+          select public.get_service_booking_ui_state($1::uuid) as state
+        `, [fixture.booking]))[0].state;
+        const exactBoundaryState = await one(expiry, `
+          select b.updated_at, now() as server_now
+            from bookings b where b.id = $1::uuid
+        `, [fixture.booking]);
+        const boundaryDetails = JSON.stringify({ exactBoundary, exactBoundaryState });
+        assert.ok(exactBoundary.can_pay_pending_quote,
+          `the strict timeout boundary remains payable at exactly configured timeout: ${boundaryDetails}`);
+        assert.equal(
+          Date.parse(exactBoundaryState.server_now) - Date.parse(exactBoundaryState.updated_at),
+          24 * 60 * 60 * 1000,
+          `fixture is exactly on the configured stale timeout boundary: ${boundaryDetails}`,
+        );
+        await expiry.query(
+          "update bookings set updated_at = now() - interval '72 hours' where id = $1::uuid",
+          [fixture.booking],
+        );
         const attached = (await attacher.query(`
           update payments
              set razorpay_link_id = $1::text, short_url = $2::text
@@ -159,8 +196,14 @@ export async function run(context) {
             join payments p on p.id = $3::uuid
            where b.id = $1::uuid
         `, [fixture.booking, fixture.quote, fixture.payment]);
+        const deferredCapability = (await as(expiry, fixture.customer, `
+          select public.get_service_booking_ui_state($1::uuid) as state
+        `, [fixture.booking]))[0].state;
         const elapsedMs = Date.now() - startedAt;
-        const deferredDetails = JSON.stringify({ expiryPid, attachPid, attached, attachState, expiredCount, elapsedMs, deferredState });
+        const deferredDetails = JSON.stringify({
+          expiryPid, attachPid, attached, attachState, expiredCount, elapsedMs,
+          deferredState, deferredCapability,
+        });
         assert.equal(expiredCount, 0,
           `contended expiry must defer this booking instead of closing it with a live link: ${deferredDetails}`);
         assert.ok(elapsedMs < 5000,
@@ -175,6 +218,14 @@ export async function run(context) {
           `no cancellation is claimed until the payment row can be locked: ${deferredDetails}`);
         assert.equal(deferredState.expiry_retryable, true,
           `the stale booking remains durably eligible for the next expiry pass: ${deferredDetails}`);
+        assert.equal(deferredCapability.can_pay_pending_quote, false,
+          `stale awaiting-payment UI state exposes no payable balance capability: ${deferredDetails}`);
+        assert.equal(deferredCapability.can_pay_due, false,
+          `stale awaiting-payment UI state exposes no due-payment capability: ${deferredDetails}`);
+        assert.equal(deferredCapability.payable_quote_id, null,
+          `stale awaiting-payment UI state exposes no payable quote identifier: ${deferredDetails}`);
+        assert.equal(deferredCapability.pay_pending_quote_reason, 'stalled_payment_window_expired',
+          `stale payment is explained by the configured timeout: ${deferredDetails}`);
         assert.ok(attachState.payment_status === 'created'
           && attachState.razorpay_link_id === fixture.link
           && attachState.short_url === 'https://checkout.example.test/o16'
@@ -198,6 +249,25 @@ export async function run(context) {
           join payments p on p.booking_id = b.id
          where b.id = $1::uuid and p.id = $2::uuid
       `, [fixture.booking, fixture.payment]);
+      const lateCapture = (await client.query(
+        'select public.record_payment_paid($1::text, $2::text, $3::int) as result',
+        [fixture.link, fixture.capture, 1000],
+      )).rows[0].result;
+      const staleCaptureState = await one(client, `
+        select b.status::text as booking_status, q.status::text as quote_status,
+               p.status::text as payment_status, p.razorpay_payment_id,
+               exists (select 1 from refunds r where r.payment_id = p.id) as refund_queued
+          from bookings b
+          join quotes q on q.id = $2::uuid
+          join payments p on p.id = $3::uuid
+         where b.id = $1::uuid
+      `, [fixture.booking, fixture.quote, fixture.payment]);
+      const retryPayment = (await one(client, `
+        insert into payments (booking_id, quote_id, purpose, amount, status, razorpay_link_id, short_url)
+        values ($1::uuid, $2::uuid, 'balance'::public.payment_purpose, 1000::int,
+                'created'::public.payment_status, $3::text, $4::text)
+        returning id
+      `, [fixture.booking, fixture.quote, fixture.retryLink, 'https://checkout.example.test/o16-retry'])).id;
       const expiredCount = (await client.query('select public.expire_stalled_bookings() as count')).rows[0].count;
       const cancellationClaims = (await client.query(
         'select * from public.claim_link_cancellations($1::uuid, $2::int)',
@@ -214,19 +284,24 @@ export async function run(context) {
       }
       const lateCapture = (await client.query(
         'select public.record_payment_paid($1::text, $2::text, $3::int) as result',
-        [fixture.link, fixture.capture, 1000],
+        [fixture.link, `o16-late-capture-${randomUUID()}`, 1000],
       )).rows[0].result;
       const finalState = await one(client, `
         select b.status::text as booking_status, q.status::text as quote_status,
-               p.status::text as payment_status, p.cancel_link_pending,
-               p.razorpay_link_id, p.razorpay_payment_id,
+               captured.status::text as captured_payment_status, captured.razorpay_payment_id,
+               retry.status::text as retry_payment_status, retry.cancel_link_pending,
+               retry.razorpay_link_id,
                exists (select 1 from refunds r where r.payment_id = $4::uuid) as capture_refund_queued
           from bookings b
           join quotes q on q.id = $2::uuid
-          join payments p on p.id = $3::uuid
+          join payments captured on captured.id = $3::uuid
+          join payments retry on retry.id = $5::uuid
          where b.id = $1::uuid
-      `, [fixture.booking, fixture.quote, fixture.payment, lateCapture.capture_payment_id]);
-      return { committedState, expiredCount, cancellationClaims, prepareError, lateCapture, finalState };
+      `, [fixture.booking, fixture.quote, fixture.payment, lateCapture.capture_payment_id, retryPayment]);
+      return {
+        committedState, lateCapture, staleCaptureState, expiredCount,
+        cancellationClaims, prepareError, finalState,
+      };
     });
     const details = JSON.stringify(final);
     assert.ok(final.committedState.booking_status === 'awaiting_payment'
@@ -236,24 +311,38 @@ export async function run(context) {
       && final.committedState.cancel_link_pending === false
       && final.committedState.expiry_retryable,
     `the attachment is committed while the booking is still open and durably retryable: ${details}`);
+    assert.equal(final.lateCapture.refund, true,
+      `stale awaiting-payment capture is not owed and queues a refund: ${details}`);
+    assert.equal(final.staleCaptureState.booking_status, 'awaiting_payment',
+      `stale capture does not move or reopen the booking: ${details}`);
+    assert.equal(final.staleCaptureState.quote_status, 'approved_pending_payment',
+      `stale capture does not activate the quote: ${details}`);
+    assert.equal(final.staleCaptureState.payment_status, 'refund_pending',
+      `stale capture remains recorded in refund processing: ${details}`);
+    assert.equal(final.staleCaptureState.razorpay_payment_id, fixture.capture,
+      `stale capture identity is retained: ${details}`);
+    assert.equal(final.staleCaptureState.refund_queued, true,
+      `stale capture creates a durable refund obligation: ${details}`);
     assert.equal(final.expiredCount, 1,
       `the unchanged stale-booking predicate retries and expires after lock release: ${details}`);
     assert.equal(final.finalState.booking_status, 'closed_no_work',
       `the retry closes the exact expired booking after successful retirement: ${details}`);
     assert.equal(final.finalState.quote_status, 'superseded',
       `the retry supersedes the exact stale quote: ${details}`);
-    assert.equal(final.finalState.payment_status, 'failed',
-      `the stale payment link is retired before closure: ${details}`);
+    assert.equal(final.finalState.captured_payment_status, 'refund_pending',
+      `the stale capture remains in refund processing after closure: ${details}`);
+    assert.equal(final.finalState.retry_payment_status, 'failed',
+      `the unconsumed stale payment link is retired before closure: ${details}`);
     assert.equal(final.finalState.cancel_link_pending, true,
-      `the retired link leaves a durable cancellation claim: ${details}`);
+      `the retry link leaves a durable cancellation claim: ${details}`);
     assert.ok(final.cancellationClaims.length === 1
-      && final.cancellationClaims[0].payment_id === fixture.payment
-      && final.cancellationClaims[0].razorpay_link_id === fixture.link,
+      && final.cancellationClaims[0].payment_id === retryPayment
+      && final.cancellationClaims[0].razorpay_link_id === fixture.retryLink,
     `the existing cancellation worker can claim the stale external link: ${details}`);
     assert.match(final.prepareError ?? '', /nothing to pay in this state/i,
       `the prepare/read path rejects closed booking payment attempts: ${details}`);
     assert.equal(final.lateCapture.refund, true,
-      `late capture is still recorded and refunded after closure: ${details}`);
+      `a second late capture is still recorded and refunded after closure: ${details}`);
     assert.equal(final.lateCapture.duplicate_capture, true,
       `late capture uses the established duplicate/refund branch: ${details}`);
     assert.equal(final.finalState.booking_status, 'closed_no_work',
