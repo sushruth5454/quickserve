@@ -4,6 +4,7 @@ import {
   reconcileStaleRefund,
   recordRefundSubmission,
   refundRequest,
+  type RazorpayRefund,
   type StaleRefund,
 } from "./logic.ts";
 
@@ -162,7 +163,7 @@ Deno.test("stale reconciliation prefers the currently recorded gateway refund id
       gateway_retry_key: "retry-key-2",
       razorpay_refund_id: "rfnd-current",
     }),
-    async () => [
+    async (): Promise<RazorpayRefund[]> => [
       { id: "rfnd-old", status: "failed", notes: { refund_id: "refund-1" } },
       {
         id: "rfnd-current",

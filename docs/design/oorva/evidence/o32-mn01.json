@@ -95,7 +95,13 @@
       ],
       "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
     },
-    "checkpoint": "registration complete; retry correction pending author validation and required MONEY review",
+    "retryCorrectionFirstLaneCi": {
+      "runId": "46773584348",
+      "headSha": "b4c4c4f1e09a8c134bcf48a95768fce101fe1287",
+      "result": "FAIL",
+      "finding": "Deno rejected an inferred refund-list test fixture union; the fixture callback now declares RazorpayRefund[] explicitly. SQL and app jobs passed."
+    },
+    "checkpoint": "registration complete; Deno annotation fix pending author validation and required follow-up MONEY review",
     "push": "feature lane only; no main push or deploy"
   }
 }
