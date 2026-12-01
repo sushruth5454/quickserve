@@ -195,7 +195,9 @@ async function assertBrandAppearance(screen, target = page) {
   const count = await logo.count();
   if (!OORVA_BRAND_ON) {
     if (count) throw new Error(`${screen} unexpectedly mounted the Oorva logo while oorva_brand is OFF`);
-    if (screen === 'login' || screen === 'admin') {
+    if (screen === 'welcome') {
+      await target.getByText(ROLE_WELCOME_TEXT, { exact: true }).waitFor({ state: 'visible' });
+    } else if (screen === 'login' || screen === 'admin') {
       await target.getByText('QuickServe', { exact: true }).waitFor({ state: 'visible' });
     }
     return;
@@ -579,6 +581,8 @@ if (E2E_FLAGS_ON) {
       await guestPage.getByLabel('6-digit verification code').fill(OTP);
       await guestPage.waitForURL((url) => new URL(url).pathname === '/role');
       await guestPage.getByText(ROLE_WELCOME_TEXT, { exact: true }).waitFor({ state: 'visible' });
+      await assertBrandAppearance('welcome', guestPage);
+      if (OORVA_BRAND_ON) await snap('brand-welcome-role', guestPage);
       await guestPage.getByRole('radio', { name: /^I need a service\./ }).click();
       const venueResponsePromise = guestPage.waitForResponse((response) => {
         if (
@@ -3741,6 +3745,7 @@ await step('new-pro-login', async () => {
     page.waitForURL((url) => new URL(url).pathname === '/dashboard').then(() => 'dashboard'),
     visible(ROLE_WELCOME_TEXT).then(() => 'role'),
   ]);
+  if (destination === 'role') await assertBrandAppearance('welcome');
   if (destination === 'dashboard') {
     newProReturningProvider = true;
     console.log('  Returning provider detected after login; onboarding form steps will be skipped.');
