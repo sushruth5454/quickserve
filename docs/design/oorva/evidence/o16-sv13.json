@@ -1,0 +1,116 @@
+{
+  "stageId": "O16-SV13",
+  "sourceTaskId": "SV-T13",
+  "findingId": "SV-F12",
+  "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "implementationBaseSha": "cac89269cfe82b64766bafdbd5350bf32f667190",
+  "branch": "lane/oorva-o16-sv13",
+  "sourceEvidence": {
+    "path": "docs/audit/18-WS3-Services-Creators-Recurring.md",
+    "anchor": "sv-t13",
+    "sourceFrozenSha": "2f1e4638b145185b9e58c4c62e58f5c6dd491fa1",
+    "scope": "Consume the existing safe review capability and review id; preserve the current submit_review contract."
+  },
+  "functionDriftCheck": {
+    "result": "REFERENCED REVIEW WRITE PREDICATE AND LOCKED UNIQUENESS UNCHANGED",
+    "evidence": [
+      "Frozen and implementation-base submit_review snippets both require the booking customer, completed/closed status, non-null total, paid total >= total, and no existing review.",
+      "submit_review continues to lock the booking through _lock_booking; reviews.booking_id remains unique.",
+      "The current detail screen already consumes can_review; the current activity CTA remained completed-only and status-derived."
+    ]
+  },
+  "implementation": {
+    "status": "worker-files-only",
+    "capabilitySelection": "Activity and detail use server can_review and review_id; a review id takes precedence and yields View review.",
+    "readOnlyExplanation": "Detail translates the server review_reason and does not infer payment or pack eligibility from labels.",
+    "constraints": "Existing review tags and rating form constraints are unchanged.",
+    "readback": "The existing detail action runner reloads booking/provider summary, capabilities, and review after submit; activity focus reloads bookings/provider summaries and review capabilities when returning.",
+    "flags": "No flag dependency or new flag. Existing review eligibility remains available with Oorva flags OFF.",
+    "sqlFunctionEdits": [],
+    "migrationClaims": []
+  },
+  "workerFiles": [
+    "app/src/features/activity/segments/ServicesSegment.tsx",
+    "app/src/features/bookingDetail/BookingDetailScreen.tsx",
+    "app/src/features/bookingDetail/capabilities.ts",
+    "app/src/features/bookingDetail/__tests__/reviewEligibility.test.tsx",
+    "supabase/tests/oorva_o16_sv13.test.mjs",
+    "docs/design/oorva/evidence/o16-sv13.json"
+  ],
+  "registration": {
+    "file": "supabase/tests/package.json",
+    "owner": "coordinator",
+    "workerEdit": false,
+    "plannedSqlTestWasRegisteredAtBase": false,
+    "coordinatorCommit": "b04b208924f953aa75253a024c33908ba48f4379",
+    "status": "COMPLETE",
+    "selectorSelectionProof": {
+      "selector": "oorva_o16_sv13",
+      "registeredCommand": "node oorva_o16_sv13.test.mjs",
+      "registeredOccurrences": 1,
+      "runAllSummary": "SQL checks: 121 parse, 101 test files"
+    }
+  },
+  "tests": {
+    "app": {
+      "selector": "src.features.bookingDetail.__tests__.reviewEligibility[.]test[.]tsx$",
+      "command": "pwsh -NoProfile -File $Helper -Suite app -Filter 'src.features.bookingDetail.__tests__.reviewEligibility[.]test[.]tsx$'",
+      "cases": [
+        "closedEligible",
+        "alreadyReviewed",
+        "unpaidAndPackIneligible",
+        "otherRole"
+      ],
+      "status": "PASS",
+      "evidence": "Lane CI 46756684742 on 9f7bc6b409d700a6d429fc587d53a1adda1b4bf5 selected the exact test file; 179 suites passed, 1248 tests passed, 1 skipped."
+    },
+    "sql": {
+      "file": "supabase/tests/oorva_o16_sv13.test.mjs",
+      "selector": "oorva_o16_sv13",
+      "command": "pwsh -NoProfile -File $Helper -Suite sql -Filter 'oorva_o16_sv13'",
+      "cases": [
+        "SV-REVIEW-01",
+        "SV-REVIEW-02",
+        "SV-REVIEW-03"
+      ],
+      "status": "PASS",
+      "evidence": "Lane CI 46756684742 on 9f7bc6b409d700a6d429fc587d53a1adda1b4bf5 selected node oorva_o16_sv13.test.mjs and passed in 15.3s; run-all reported 121 parse and 101 test files."
+    },
+    "firstLaneCiAttempt": {
+      "runId": 46754216769,
+      "head": "b04b208924f953aa75253a024c33908ba48f4379",
+      "result": "FAIL",
+      "cause": "SQL test calls with two arguments were ambiguous between historical/current submit_review overloads; test now supplies the full current eight-argument signature."
+    },
+    "laneCi": {
+      "runId": 46756684742,
+      "validatedImplementationHead": "9f7bc6b409d700a6d429fc587d53a1adda1b4bf5",
+      "result": "PASS",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46756684742"
+    },
+    "reason": "No tests/builds were run on Windows. Codespace returned HTTP 402; validation used the documented GitHub Actions Lane CI fallback."
+  },
+  "gates": {
+    "E0": "APPROVED",
+    "class": "A",
+    "focusedAuthReview": {
+      "status": "APPROVED",
+      "reviewer": "Coordinator",
+      "head": "9f7bc6b409d700a6d429fc587d53a1adda1b4bf5",
+      "findings": 0,
+      "scope": "Authenticated safe capability read, customer identity form guard, activity eligibility selection, and unchanged locked submit_review predicate."
+    },
+    "laneCI": {
+      "status": "PASS",
+      "runId": 46756684742,
+      "head": "9f7bc6b409d700a6d429fc587d53a1adda1b4bf5",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46756684742",
+      "jobs": {
+        "app": "PASS; 179 suites, 1248 passed, 1 skipped",
+        "sql": "PASS; 121 parse checks, 101 test files, O16-SV13 selected and passed",
+        "deno": "PASS"
+      }
+    }
+  },
+  "pause": "CLEARED_AFTER_REGISTRATION"
+}
