@@ -2,7 +2,7 @@
   "stageId": "O36C",
   "title": "Flagged AI conversation/history composition and contextual identity",
   "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
-  "planningCommitResolution": "The SHA was not present in the checkout object database and GitHub's commit endpoint returned HTTP 422. The checked-in docs/design/oorva/execution-plan.json O36C entry and audit/platform.json S34/S35 rows were read and used as the stage contract.",
+  "planningCommitResolution": "Verified in both Q:\\repos\\quickserve and Q:\\repos\\qs-o36c. Planning commit b40e3ac3da80dc7dba677457413180bca6070222 is an ancestor of the pre-correction lane head 707fc56582661459f37266636420ceace03535c1. The earlier GitHub HTTP 422 response did not establish that the local commit was absent.",
   "branch": "lane/oorva-o36c",
   "implementationBase": "7262c7500aa098eef29958bc4e4b812438a61b7a",
   "approvals": {
@@ -12,7 +12,7 @@
     "productionFlagInstruction": "Keep oorva_ai_ux OFF in production."
   },
   "dependencyHeads": {
-    "O00": "f28ac679c0f252a14f34cb25afe071f5deaaf1c",
+    "O00": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
     "O15-SV10": "19970058253143a5f82f68b2c97b725ed8b1529d",
     "O36-SAFETY": "914274914f6c7e1ab59d1e5e38088184166bef1d",
     "O03": "886be92b1fccf0de3e71b7e21caa7884c6676e0f",
@@ -23,6 +23,19 @@
       "head": "7262c7500aa098eef29958bc4e4b812438a61b7a",
       "laneCiRunId": 46754703779,
       "laneCiConclusion": "success"
+    }
+  },
+  "dependencyAncestry": {
+    "planningCommit": {
+      "sha": "b40e3ac3da80dc7dba677457413180bca6070222",
+      "ancestorOf": "707fc56582661459f37266636420ceace03535c1",
+      "verifiedIn": "Q:\\repos\\qs-o36c"
+    },
+    "O00": {
+      "sha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "ancestorOfO36cBase": true,
+      "quickserveOriginMain": "cac89269cfe82b64766bafdbd5350bf32f667190",
+      "ancestorOfQuickserveOriginMain": true
     }
   },
   "sourceDriftCheck": {
@@ -113,7 +126,8 @@
     ]
   },
   "notVerified": [
-    "Native/device runtime behavior was not verified.",
-    "Private lane E2E was not run; combined Batch116 E2E remains required later."
-  ]
+    "Native/device runtime behavior remains NOT_VERIFIED as a follow-up.",
+    "Combined Batch116 private E2E remains NOT_VERIFIED as a follow-up."
+  ],
+  "promotionBlockers": []
 }
