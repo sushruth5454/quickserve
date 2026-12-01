@@ -145,7 +145,14 @@ export default function ProposalDetailScreen() {
     <Screen
       header={<Header title={providerView ? 'Your proposal' : 'Proposal'} subtitle={status?.label ?? proposal?.providers?.profiles?.full_name ?? undefined} />}
       footer={proposal?.status === 'sent' && viewState?.can_accept
-        ? <Button title={`Accept & reserve · ${formatINR(proposal.total)}`} fullWidth size="lg" loading={busy} disabled={!feePreview} onPress={() => void accept()} />
+        ? <Button
+            title={feePreview ? `Accept & reserve · Total today ${formatINR(feePreview.total_today)}` : 'Accept & reserve'}
+            fullWidth
+            size="lg"
+            loading={busy}
+            disabled={!feePreview}
+            onPress={() => void accept()}
+          />
         : undefined}
     >
       {!proposal || !viewState ? (
@@ -179,6 +186,7 @@ export default function ProposalDetailScreen() {
             </Card>
           ) : null}
           <Card>
+            <Text variant="caption" color="muted">Service total</Text>
             <Text variant="title2">{formatINR(proposal.total)}</Text>
             {proposal.note ? <Text color="textSecondary">{proposal.note}</Text> : null}
             {proposalTerms?.delivery_due_at ? (
