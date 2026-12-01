@@ -78,7 +78,7 @@ async function createFixture() {
     values ($1::uuid, $2::uuid, 'Home', '1 MN01 Test Road', $3::text, 16.5, 80.6)
   `, [address, customer, city]);
   const booking = randomUUID();
-  const scheduledAt = '2030-02-01T10:00:00Z';
+  const scheduledAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString();
   await db.query(`
     insert into public.bookings (
       id, customer_id, provider_id, category_id, provider_service_id, address_id,

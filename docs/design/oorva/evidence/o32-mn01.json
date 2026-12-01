@@ -61,7 +61,8 @@
     ]
   },
   "registration": {
-    "status": "await coordinator roundtrip for supabase/tests/package.json",
+    "status": "coordinator registration commit merged fast-forward",
+    "commit": "51beb2e78a0adb1dfb8807db6a69b8c1f32ad0e6",
     "requiredEntries": [
       "node oorva_o32_mn01.test.mjs in scripts.test",
       "node parse.cjs ../migrations/0149_o32_mn01_oorva.sql in scripts.pretest/full-chain in numeric order"
@@ -72,8 +73,15 @@
     "auth": "covered by SQL permission assertions for service_role and authenticated caller sessions."
   },
   "validation": {
-    "testsBuildInstall": "not run; required registration pause prohibits validation before coordinator registration commit.",
-    "checkpoint": "PAUSED_FOR_REGISTRATION",
-    "push": "not performed"
+    "windowsTestsBuildInstall": "not run by instruction",
+    "priorLaneCi": {
+      "runId": "46766505448",
+      "headSha": "51beb2e78a0adb1dfb8807db6a69b8c1f32ad0e6",
+      "result": "FAIL",
+      "finding": "The SQL fixture booking was outside the category max_lead_days window; fixture corrected to schedule 60 days ahead."
+    },
+    "currentLaneCi": "pending on corrected pushed lane head",
+    "checkpoint": "registration complete; waiting for Lane CI and required MONEY review",
+    "push": "feature lane only; no main push or deploy"
   }
 }
