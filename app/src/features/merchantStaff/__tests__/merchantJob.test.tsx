@@ -295,7 +295,8 @@ describe('MerchantJobDetailScreen', () => {
     const tree = renderScreen();
 
     expect(mockGetBooking).toHaveBeenLastCalledWith('booking-1');
-    expect(findElements(tree, 'Header')[0]?.props.subtitle).toContain('Cancelled');
+    const header = findElements(tree, 'Screen')[0]?.props.header as { props?: Record<string, unknown> } | undefined;
+    expect(header?.props?.subtitle).toContain('Cancelled');
     expect(findElements(tree, 'StatusPill')[0]?.props.status).toBe('cancelled');
     expect(findElements(tree, 'TextArea')[0]?.props.label).toBe('Chat closed');
     expect(button(tree, 'Send message')?.props.disabled).toBe(true);
@@ -316,7 +317,7 @@ describe('MerchantJobDetailScreen', () => {
         capabilities('accepted', 'booking-1', 'customer', 'customer', false, opensAt),
       );
       const cleanup = await focusScreen();
-      expect(button(renderScreen(), 'Customer not home')).toBeUndefined();
+      expect(button(renderScreen(), 'Provider did not come')).toBeUndefined();
       cleanup?.();
       resetRuntime();
       mockRuntime.userId = 'customer-1';
@@ -335,14 +336,26 @@ describe('MerchantJobDetailScreen', () => {
       .mockResolvedValueOnce(capabilities('accepted', 'booking-1', 'customer', 'customer', true, '2026-12-01T10:01:00.000Z'));
     const cleanup = await focusScreen();
 
-    expect(button(renderScreen(), 'Customer not home')).toBeUndefined();
+    expect(button(renderScreen(), 'Provider did not come')).toBeUndefined();
     jest.advanceTimersByTime(59_999);
     await settle();
     expect(mockGetServiceBookingUiState).toHaveBeenCalledTimes(1);
     jest.advanceTimersByTime(1);
     await settle();
     expect(mockGetServiceBookingUiState).toHaveBeenCalledTimes(2);
+    expect(button(renderScreen(), 'Provider did not come')).toBeTruthy();
+    cleanup?.();
+  });
+
+  it('ID-MJOB-GRACE: an actual provider follows the server capability and sees the customer target', async () => {
+    mockGetServiceBookingUiState.mockResolvedValue(
+      capabilities('en_route', 'booking-1', 'provider_owner', 'provider', true),
+    );
+    mockGetBooking.mockResolvedValue(makeBooking('en_route'));
+    const cleanup = await focusScreen();
+
     expect(button(renderScreen(), 'Customer not home')).toBeTruthy();
+    expect(button(renderScreen(), 'Provider did not come')).toBeUndefined();
     cleanup?.();
   });
 
@@ -400,6 +413,7 @@ describe('MerchantJobDetailScreen', () => {
       const cleanup = await focusScreen();
       const tree = renderScreen();
       expect(button(tree, "Can't attend")).toBeUndefined();
+      expect(button(tree, 'Provider did not come')).toBeUndefined();
       expect(button(tree, 'Customer not home')).toBeUndefined();
       cleanup?.();
     }
@@ -432,6 +446,7 @@ describe('MerchantJobDetailScreen', () => {
 
     renderScreen();
     const oldCleanup = mockRuntime.focusEffect?.();
+    await settle();
     mockRuntime.bookingId = 'booking-2';
     mockRuntime.userId = 'customer-2';
     renderScreen();
