@@ -96,7 +96,8 @@
       "SV-UI-CHECKOUT-02",
       "SV-UI-FIXED-01",
       "SV-UI-FIXED-02",
-      "SV-UI-FIXED-OFF-03"
+      "SV-UI-FIXED-OFF-03",
+      "SV-UI-FIXED-STEPS-01"
     ]
   },
   "verification": {
@@ -116,9 +117,9 @@
     ],
     "laneCI": {
       "status": "passed on exact head",
-      "runId": 46757201799,
-      "headSha": "813b12c85589d814a25f389be08753b743c945ec",
-      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46757201799",
+      "runId": 46770938013,
+      "headSha": "eac6f94145dadc4c923f7f97d5c123e98698ce56",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46770938013",
       "jobs": {
         "changes": "success",
         "app": "success",
@@ -133,6 +134,13 @@
       "requiredSuites": {
         "checkoutLayout": "PASS",
         "fixedCheckout": "PASS",
+        "testSuites": "180 passed",
+        "tests": "1250 passed, 1 skipped"
+      },
+      "previousExactHeadRun": {
+        "runId": 46757201799,
+        "headSha": "813b12c85589d814a25f389be08753b743c945ec",
+        "conclusion": "success",
         "testSuites": "180 passed",
         "tests": "1249 passed, 1 skipped"
       },
@@ -154,6 +162,26 @@
         "correction": "Use the single-amount sticky footer consistently, explicitly narrow saved address fields before payload construction, and fix the test mock path."
       }
     },
-    "privateE2E": "not required for this UI-only lane; mandatory on integration batch"
+    "privateE2E": {
+      "batch": "Batch116",
+      "runId": 46764857936,
+      "status": "PENDING_COORDINATOR_FOLLOW_UP",
+      "coordinatorOwned": true,
+      "o15Observations": [
+        {
+          "case": "booking-steps-flag",
+          "result": "Source corrected: booking_steps now exposes accessible completion progress based on ready sections; it does not claim current step zero."
+        },
+        {
+          "case": "archetype-fixed-package-book-mocked-payment",
+          "result": "PriceFooter contract verified: review shows Package ₹999, Platform fee ₹29, Total ₹1,028; sticky footer shows To pay now ₹1,028.00 separately from the Pay & book action. Shared smoke assertion alignment is coordinator-owned."
+        }
+      ],
+      "otherCoordinatorFailure": {
+        "case": "ID-MJOB-WEB-REMOTE-CANCEL-SAME-PK",
+        "result": "Coordinator-owned selector mismatch; not modified by O15-SV15."
+      },
+      "sharedE2EFilesModified": []
+    }
   }
 }
