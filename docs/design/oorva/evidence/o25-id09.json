@@ -77,8 +77,16 @@
     },
     "laneCi": {
       "workflow": ".github/workflows/lane-ci.yml",
-      "status": "REQUIRED_EXACT_HEAD_RESULT_RECORDED_IN_DELIVERY_HANDOFF",
-      "runAtEvidenceCommit": "NOT_YET_AVAILABLE",
+      "status": "REMEDIATION_REQUIRED_AFTER_INITIAL_FAILURE",
+      "initialRun": {
+        "runId": 46753871110,
+        "headSha": "f4d88558db57b2d5b5c7bf1d95008ac6cbe8cfb6",
+        "result": "FAILURE",
+        "failedStep": "app / Unit tests",
+        "cause": "Jest mock-hoist rejected the out-of-scope functional-setter type parameter named previous before this test suite executed.",
+        "appSelection": "179 suites selected; 178 passed, this suite failed to load; target tests executed: 0"
+      },
+      "remediation": "Rename the mock setter parameter to mockPrevious; rerun Lane CI on the exact pushed remediation head.",
       "zeroTestsSelected": "FAIL"
     },
     "focusedAuthReview": "REQUIRED_ON_EXACT_CODE_GREEN_HEAD; coordinator to arrange"

@@ -38,7 +38,7 @@ jest.mock('react', () => {
         mockRuntime.slots[index],
         (next: unknown) => {
           mockRuntime.slots[index] = typeof next === 'function'
-            ? (next as (previous: unknown) => unknown)(mockRuntime.slots[index])
+              ? (next as (mockPrevious: unknown) => unknown)(mockRuntime.slots[index])
             : next;
         },
       ];
