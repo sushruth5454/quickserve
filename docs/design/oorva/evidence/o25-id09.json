@@ -20,8 +20,13 @@
     "O38R": {
       "requestedSha": "14bb7e02ce0df0df2e4af317db80a3b9aaf51c0e",
       "requestedShaAvailable": false,
-      "lookup": "git object absent; GitHub API returned HTTP 422 (No commit found for SHA)",
-      "checkoutEvidence": "docs\\design\\oorva\\evidence\\o38r.json records integrationCommit 4071e026cc857f69d7e8707e02decb13125e71cd, which is an ancestor of the implementation base"
+      "verification": "Rechecked against local refs and origin/main at cac89269cfe82b64766bafdbd5350bf32f667190. The requested ledger SHA is absent locally; git fetch origin <SHA> returned 'not our ref'. The GitHub commits API previously returned HTTP 422 for the requested SHA.",
+      "evidenceSha": "4071e026cc857f69d7e8707e02decb13125e71cd",
+      "evidenceShaAvailable": true,
+      "evidenceShaAncestorOfBase": true,
+      "mergeBaseEvidenceShaWithBase": "4071e026cc857f69d7e8707e02decb13125e71cd",
+      "mergeBaseRequestedShaWithEvidenceSha": "UNVERIFIABLE because the requested SHA object is unavailable",
+      "resolution": "Retain the canonical requested dependency SHA unchanged; do not assert the coordinator-provided ancestry or merge-base claim without the missing commit object."
     },
     "O21-SV06": {
       "requestedSha": "80d0c286f60ecacf3ef49eb719d25d337fd8d03b",
@@ -83,20 +88,31 @@
           "headSha": "f4d88558db57b2d5b5c7bf1d95008ac6cbe8cfb6",
           "result": "FAILURE",
           "cause": "Jest mock-hoist rejected a functional-setter type parameter named previous before the target suite could load.",
-          "appSelection": "179 suites; target tests executed: 0"
+          "appSelection": "179 suites; merchantJob.test.tsx suite selected but failed to load; target tests executed: 0",
+          "fix": "Renamed the mock setter parameter to mockPrevious."
         },
         {
           "runId": 46754497093,
           "headSha": "9965bd20f9b33df6ac6e19653bdd6ecef8b5d28e",
           "result": "FAILURE",
+          "failedCases": [
+            "ID-MJOB-STATUS-PUSH",
+            "ID-MJOB-GRACE",
+            "ID-MJOB-GENERATION-SCOPE"
+          ],
           "cause": "Test assertions did not traverse Screen.header, customer report-party label was wrong, and the stale-load fixture switched identity before its deferred read began.",
-          "appSelection": "179 suites; 3 target assertions failed; 1250 passed; 1 skipped"
+          "appSelection": "179 suites; 3 target assertions failed; 1250 passed; 1 skipped",
+          "fix": "Read the Header from Screen.header; expect Provider did not come for a customer report_party=provider; await the old capability read before switching identity so the deferred booking read exists."
         },
         {
           "runId": 46755211059,
           "headSha": "fb4094c41cb775c31b8ba61b20450a8b3b4ccee0",
           "result": "FAILURE",
+          "failedCases": [
+            "ID-MJOB-STATUS-PUSH"
+          ],
           "cause": "Composer assertions did not traverse Screen.footer.",
+          "fix": "Read TextArea and Send message from Screen.footer.",
           "appSelection": "179 suites; 1 target assertion failed; 1253 passed; 1 skipped"
         },
         {
@@ -104,18 +120,26 @@
           "headSha": "87165057033560c3ac04219bbb9f4600628db121",
           "result": "SUCCESS",
           "appSelection": "179 suites passed; 1254 tests passed; 1 skipped; merchantJob.test.tsx passed"
+        },
+        {
+          "runId": 46756393475,
+          "headSha": "ff121da1de564abeb18e5bf9b610570d5ebf311a",
+          "result": "PASS",
+          "appSelection": "179 suites passed; 1254 tests passed; 1 skipped; merchantJob.test.tsx passed"
         }
       ],
       "currentHeadRule": "Only the Lane CI result whose headSha equals the pushed branch HEAD is authoritative; final run details are in the delivery handoff.",
       "zeroTestsSelected": "FAIL"
     },
-    "focusedAuthReview": "REQUIRED_ON_EXACT_CODE_GREEN_HEAD; coordinator to arrange"
+    "focusedAuthReview": "PENDING_COORDINATOR_REVIEW_ON_EXACT_CODE_GREEN_HEAD"
   },
   "browserEvidence": {
-    "status": "NOT_RUN_BROWSER_UNAVAILABLE",
+    "status": "NOT_RUN_COORDINATOR_REGISTRATION_PENDING",
     "harness": "e2e\\web-smoke.mjs does not contain the ID-T09 same-booking remote-cancellation case",
     "sharedE2eFileEdited": false,
     "browserDiagnostic": "No connected Browser instance; read-only doctor found the matching Copilot browser extension missing or disabled.",
+    "registrationStatus": "PENDING_COORDINATOR_REGISTRATION_BEFORE_COMBINED_E2E_LOCAL",
+    "executionStatus": "NOT_RUN",
     "proposedCase": {
       "id": "ID-MJOB-WEB-REMOTE-CANCEL-SAME-PK",
       "environment": "Combined private e2e-local only; never use production or live customer data",
