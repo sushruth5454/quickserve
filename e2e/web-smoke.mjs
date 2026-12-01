@@ -13,6 +13,7 @@ const ANON = process.env.SUPABASE_ANON_KEY;
 const QA_MARKER = process.env.QA_MARKER ?? `QA-E2E manual-${Date.now()}`;
 const E2E_FLAGS_ON = process.env.E2E_FLAGS === 'on';
 const OORVA_BRAND_ON = process.env.E2E_OORVA_BRAND === 'on';
+const ROLE_WELCOME_TEXT = OORVA_BRAND_ON ? 'Welcome to Oorva' : 'Welcome to QuickServe';
 const CITY = (process.env.EXPO_PUBLIC_DEMO_CITY ?? '').trim() || 'Vijayawada';
 const TOP_RATED_HOME_TITLE = E2E_FLAGS_ON ? `Top rated in ${CITY}` : 'Top rated near you';
 const TOP_RATED_DETAIL_TITLE = `Top rated in ${CITY}`;
@@ -577,7 +578,7 @@ if (E2E_FLAGS_ON) {
       await sendOtpFromUi(guestPage, guestPhone, 'G-01 guest');
       await guestPage.getByLabel('6-digit verification code').fill(OTP);
       await guestPage.waitForURL((url) => new URL(url).pathname === '/role');
-      await guestPage.getByText('Welcome to QuickServe', { exact: true }).waitFor({ state: 'visible' });
+      await guestPage.getByText(ROLE_WELCOME_TEXT, { exact: true }).waitFor({ state: 'visible' });
       await guestPage.getByRole('radio', { name: /^I need a service\./ }).click();
       const venueResponsePromise = guestPage.waitForResponse((response) => {
         if (
@@ -3021,7 +3022,7 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
         await sendOtpFromUi(o27Page, ownerPhoneInput, 'O27-shop-owner');
         await o27Page.getByLabel('6-digit verification code').fill(OTP);
         await o27Page.waitForURL((url) => new URL(url).pathname === '/role');
-        await o27Page.getByText('Welcome to QuickServe', { exact: true }).waitFor({ state: 'visible' });
+        await o27Page.getByText(ROLE_WELCOME_TEXT, { exact: true }).waitFor({ state: 'visible' });
         await o27Page.getByLabel('Your name').fill(`${QA_MARKER} O27 shop owner`);
         await o27Page.getByRole('radio', { name: /^I need a service\./ }).click();
         await o27Page.getByText('Continue', { exact: true }).last().click();
@@ -3736,7 +3737,7 @@ await step('new-pro-login', async () => {
   await page.getByLabel('6-digit verification code').fill(OTP);
   const destination = await Promise.race([
     page.waitForURL((url) => new URL(url).pathname === '/dashboard').then(() => 'dashboard'),
-    visible('Welcome to QuickServe').then(() => 'role'),
+    visible(ROLE_WELCOME_TEXT).then(() => 'role'),
   ]);
   if (destination === 'dashboard') {
     newProReturningProvider = true;
