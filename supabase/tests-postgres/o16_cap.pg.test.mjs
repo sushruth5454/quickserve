@@ -301,7 +301,7 @@ export async function run(context) {
       return {
         committedState, staleCaptureResult, staleCaptureState, expiredCount,
         afterClosureCapture,
-        cancellationClaims, prepareError, finalState,
+        cancellationClaims, prepareError, finalState, retryPayment,
       };
     });
     const details = JSON.stringify(final);
@@ -337,7 +337,7 @@ export async function run(context) {
     assert.equal(final.finalState.cancel_link_pending, true,
       `the retry link leaves a durable cancellation claim: ${details}`);
     assert.ok(final.cancellationClaims.length === 1
-      && final.cancellationClaims[0].payment_id === retryPayment
+      && final.cancellationClaims[0].payment_id === final.retryPayment
       && final.cancellationClaims[0].razorpay_link_id === fixture.retryLink,
     `the existing cancellation worker can claim the stale external link: ${details}`);
     assert.match(final.prepareError ?? '', /nothing to pay in this state/i,
