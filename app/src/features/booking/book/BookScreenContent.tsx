@@ -3,11 +3,9 @@ import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { AddressEditorSheet } from '../../../components/AddressEditor';
-import { BookingStepLayout } from '../../../components/market/BookingStepLayout';
 import { PriceFooter } from '../../../components/market/PriceFooter';
 import { skillLabel } from '../../../components/ProviderCard';
-import { Avatar, Button, ErrorState, Header, InlineAlert, Screen, SegmentedControl, Skeleton, Text } from '../../../components/ui';
-import { useT } from '../../../i18n';
+import { Avatar, ErrorState, Header, InlineAlert, Screen, SegmentedControl, Skeleton, Text } from '../../../components/ui';
 import { fromSavedAddress } from '../../../lib/locationModel';
 import { formatINR } from '../../../lib/money';
 import { typicalRange } from '../../../lib/pricing';
@@ -18,11 +16,9 @@ import { hasSupportedRecurringFrequency } from '../packages/packageModel';
 import { BookAddressPriceSections } from './BookAddressPriceSections';
 import { BookIssueSection } from './BookIssueSection';
 import { BookScheduleSection } from './BookScheduleSection';
-import { getBookingStepKeys } from './model';
 import type { BookScreenController } from './useBookScreenController';
 
 export function BookScreenContent({ controller }: { controller: BookScreenController }) {
-  const translate = useT();
   const {
     t, toast, location, setLocation, service, loadError, load, pricePreview, priceError,
     setPriceAttempt, packageId, recurringEnabled, featureFlags, description,
@@ -33,9 +29,6 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
       router.replace({ pathname: bookingEntry.pathname, params: bookingEntry.params } as Href);
     }
   }, [bookingEntry, featureFlags.archetypes?.proposal]);
-  const stepKeys = getBookingStepKeys(featureFlags.isOn('booking_steps'), recurringEnabled);
-  const steps = stepKeys?.map((key) => translate(key)) ?? null;
-
   if (!service) {
     const loadingContent = loadError ? (
       <ErrorState message={loadError} onRetry={load} />
@@ -46,11 +39,7 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
         <Skeleton height={140} radius={t.radii.lg} />
       </>
     );
-    return (
-      steps
-        ? <BookingStepLayout title="Book" steps={steps} current={0} footer={null}>{loadingContent}</BookingStepLayout>
-        : <Screen header={<Header title="Book" />}>{loadingContent}</Screen>
-    );
+    return <Screen header={<Header title="Book" />}>{loadingContent}</Screen>;
   }
 
   const providerName = service.providers?.profiles?.full_name ?? 'Provider';
@@ -82,11 +71,7 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
         <Skeleton height={180} radius={t.radii.lg} />
       </>
     );
-    return (
-      steps
-        ? <BookingStepLayout title={`Book ${service.categories?.name ?? 'service'}`} steps={steps} current={0} footer={null}>{loadingContent}</BookingStepLayout>
-        : <Screen header={<Header title={`Book ${service.categories?.name ?? 'service'}`} />}>{loadingContent}</Screen>
-    );
+    return <Screen header={<Header title={`Book ${service.categories?.name ?? 'service'}`} />}>{loadingContent}</Screen>;
   }
   const firstName = providerName.split(' ')[0] ?? providerName;
   const slug = service.categories?.slug;
@@ -110,7 +95,7 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
     : `Pay ${formatINR(pricePreview.pay_now)} & book`;
 
   const title = `Book ${service.categories?.name ?? 'service'}`;
-  const footer = !familyEnabled ? null : steps ? (
+  const footer = !familyEnabled ? null : (
     <PriceFooter
       caption="To pay now"
       amountLabel={formatINR(pricePreview.pay_now)}
@@ -127,32 +112,6 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
         tone: blocker ? 'warningText' : 'muted',
       }}
     />
-  ) : (
-    <View style={{ gap: t.spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-        <View>
-          <Text variant="caption" color="muted">
-            To pay now
-          </Text>
-          <Text variant="title2" tabular>
-            {formatINR(pricePreview.pay_now)}
-          </Text>
-        </View>
-        <Button
-          title={travelChecking ? 'Checking travel…' : travelAction}
-          onPress={() => void submit()}
-          loading={busy || travelChecking}
-          disabled={!!blocker || controller.travelPending}
-          size="lg"
-          leftIcon="lock-closed"
-          style={{ flex: 1 }}
-          accessibilityHint={blocker ?? undefined}
-        />
-      </View>
-      <Text variant="caption" color={blocker ? 'warningText' : 'muted'} align="center">
-        {blocker ?? `Free cancellation until ${firstName} accepts · full refund if no one does`}
-      </Text>
-    </View>
   );
   const content = (
     <>
@@ -230,11 +189,7 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
       ) : null}
     </>
   );
-  const bookingScreen = steps ? (
-    <BookingStepLayout title={title} steps={steps} current={0} footer={footer}>
-      {content}
-    </BookingStepLayout>
-  ) : (
+  const bookingScreen = (
     <Screen header={<Header title={title} />} gap={t.spacing.section} footer={footer}>
       {content}
     </Screen>
