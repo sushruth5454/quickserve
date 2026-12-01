@@ -217,6 +217,10 @@ function button(tree: unknown, title: string) {
   return findElements(tree, 'Button').find(({ props }) => props.title === title);
 }
 
+function footer(tree: unknown) {
+  return findElements(tree, 'Screen')[0]?.props.footer;
+}
+
 function renderScreen() {
   mockRuntime.cursor = 0;
   return MerchantJobDetailScreen();
@@ -298,8 +302,8 @@ describe('MerchantJobDetailScreen', () => {
     const header = findElements(tree, 'Screen')[0]?.props.header as { props?: Record<string, unknown> } | undefined;
     expect(header?.props?.subtitle).toContain('Cancelled');
     expect(findElements(tree, 'StatusPill')[0]?.props.status).toBe('cancelled');
-    expect(findElements(tree, 'TextArea')[0]?.props.label).toBe('Chat closed');
-    expect(button(tree, 'Send message')?.props.disabled).toBe(true);
+    expect(findElements(footer(tree), 'TextArea')[0]?.props.label).toBe('Chat closed');
+    expect(button(footer(tree), 'Send message')?.props.disabled).toBe(true);
     expect(button(tree, "Can't attend")).toBeUndefined();
     expect(findElements(tree, 'Text').some(({ props }) => props.children === 'Existing history')).toBe(true);
     cleanup?.();

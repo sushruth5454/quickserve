@@ -97,7 +97,14 @@
           "The stale-load fixture changed route before the capability read completed and the deferred booking read began."
         ]
       },
-      "remediation": "Fixed the header assertion, used the server-party label, let the old authorized read reach its deferred phase before changing route, and added actual-provider capability coverage; rerun Lane CI on the exact pushed remediation head.",
+      "thirdRun": {
+        "runId": 46755211059,
+        "headSha": "fb4094c41cb775c31b8ba61b20450a8b3b4ccee0",
+        "result": "FAILURE",
+        "appSelection": "179 suites selected; 1 target assertion failed, 1253 tests passed, 1 skipped",
+        "cause": "The composer is supplied through the Screen.footer prop, which the tree helper does not traverse."
+      },
+      "remediation": "Read the TextArea and Send button from Screen.footer; rerun Lane CI on the exact pushed remediation head.",
       "zeroTestsSelected": "FAIL"
     },
     "focusedAuthReview": "REQUIRED_ON_EXACT_CODE_GREEN_HEAD; coordinator to arrange"
