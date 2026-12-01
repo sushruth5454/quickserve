@@ -226,6 +226,11 @@ export async function run(context) {
           `stale prepare_payment inserts no new payment attempt: ${stalePreparationDetails}`);
         assert.equal(afterStalePrepare.has_link, false,
           `stale prepare_payment returns no usable checkout link: ${stalePreparationDetails}`);
+        await expiry.query('commit');
+        expiryTransactionOpen = false;
+        await expiry.query('begin');
+        expiryTransactionOpen = true;
+        await expiry.query('select id from bookings where id = $1::uuid for update', [fixture.booking]);
         await attacher.query('begin');
         attachTransactionOpen = true;
         await attacher.query('select id from payments where id = $1::uuid for update', [stalePreparedPaymentId]);
