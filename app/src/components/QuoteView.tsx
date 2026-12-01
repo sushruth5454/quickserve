@@ -50,6 +50,7 @@ interface Props {
   /** [min, max] typical total in rupees for this category. */
   typical?: [number, number] | null;
   title?: string;
+  paymentState?: 'payable' | 'historical';
   settlementPreview?: QuoteSettlementPreview | null;
 }
 
@@ -72,6 +73,7 @@ export function QuoteView({
   coinPaid = 0,
   typical,
   title,
+  paymentState = 'payable',
   settlementPreview,
 }: Props) {
   const t = useTheme();
@@ -80,7 +82,8 @@ export function QuoteView({
   const total = Math.max(0, grossTotal - coinDiscount);
   const cashPaid = Math.max(0, alreadyPaid - coinPaid);
   const due = customerDueNow(total, cashPaid);
-  const open = quote.status === 'sent' || quote.status === 'approved_pending_payment';
+  const open = quote.status === 'sent'
+    || (quote.status === 'approved_pending_payment' && paymentState === 'payable');
   const [label, tone] = statusText[quote.status];
   const aboveTypical = typical ? grossTotal > typical[1] * 100 : false;
   const groups = (Object.keys(groupLabel) as QuoteItemKind[])
@@ -99,7 +102,13 @@ export function QuoteView({
             {quote.quote_items.length} item{quote.quote_items.length === 1 ? '' : 's'}
           </Text>
         </View>
-        {quote.status !== 'sent' ? <Badge label={label} tone={tone} dot /> : null}
+        {quote.status !== 'sent' ? (
+          <Badge
+            label={paymentState === 'historical' && quote.status === 'approved_pending_payment' ? 'Approved · historical' : label}
+            tone={paymentState === 'historical' && quote.status === 'approved_pending_payment' ? 'neutral' : tone}
+            dot
+          />
+        ) : null}
       </View>
 
       <View style={{ gap: t.spacing.lg }}>
@@ -159,6 +168,9 @@ export function QuoteView({
           <Divider dashed />
           <PriceRow label={quote.is_change_order ? 'Extra to pay now' : 'To pay now'} amount={due} emphasis="total" />
         </View>
+      ) : null}
+      {paymentState === 'historical' && quote.status === 'approved_pending_payment' ? (
+        <InlineAlert tone="info" message="This quote is historical and can no longer be paid. Check Payments for the recorded outcome." />
       ) : null}
 
       {settlementPreview === undefined ? (
