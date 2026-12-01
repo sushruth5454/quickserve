@@ -7,7 +7,15 @@ import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useFeatureControlHydrationReady, useFeatureControlState, type FeatureControlFreshness } from '../../branding/FeatureFlagsProvider';
 import { getCataloguePackage, type CataloguePackage } from '../catalogue/api';
 import { getCreatorProposalConfig, sendProposalWithDeadline, type CreatorProposalConfig } from '../proposals/api';
-import { hasProposalDelivery, packageProposalPrefill, parseDeliveryDate, proposalAmountError } from '../proposals/model';
+import {
+  buildProposalSchedule,
+  isProposalRevisionCount,
+  MAX_SAFE_PROPOSAL_REVISIONS,
+  MIN_SAFE_PROPOSAL_REVISIONS,
+  packageProposalPrefill,
+  parseDeliveryDate,
+  proposalAmountError,
+} from '../proposals/model';
 import type { ProposalPackagePrefill } from '../proposals/model';
 import type { ProposalRequest } from '../../lib/types';
 
@@ -25,8 +33,26 @@ export function isProposalComposeReady(input: {
     && input.configResolved;
 }
 
+type ComposeField = 'title' | 'total' | 'advance' | 'revisions' | 'deliveryDate';
+type ComposeFieldErrors = Record<ComposeField, string | undefined>;
+
+const EMPTY_COMPOSE_FIELD_ERRORS: ComposeFieldErrors = {
+  title: undefined,
+  total: undefined,
+  advance: undefined,
+  revisions: undefined,
+  deliveryDate: undefined,
+};
+
 function isValidCreatorProposalConfig(config: CreatorProposalConfig): boolean {
-  return Number.isInteger(config.defaultRevisions) && config.defaultRevisions >= 0 && config.defaultRevisions <= 10
+  return Number.isInteger(config.minRevisions)
+    && config.minRevisions >= MIN_SAFE_PROPOSAL_REVISIONS
+    && Number.isInteger(config.maxRevisions)
+    && config.maxRevisions <= MAX_SAFE_PROPOSAL_REVISIONS
+    && config.minRevisions <= config.maxRevisions
+    && Number.isInteger(config.defaultRevisions)
+    && config.defaultRevisions >= config.minRevisions
+    && config.defaultRevisions <= config.maxRevisions
     && Number.isInteger(config.maxAdvanceBp) && config.maxAdvanceBp >= 0 && config.maxAdvanceBp <= 10000;
 }
 
@@ -42,6 +68,8 @@ export default function ProposalComposeDetailScreen() {
   const [delivery, setDelivery] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [revisions, setRevisions] = useState('1');
+  const [minRevisions, setMinRevisions] = useState(MIN_SAFE_PROPOSAL_REVISIONS);
+  const [maxRevisions, setMaxRevisions] = useState(MAX_SAFE_PROPOSAL_REVISIONS);
   const [maxAdvanceBp, setMaxAdvanceBp] = useState(2500);
   const [configResolved, setConfigResolved] = useState(false);
   const [request, setRequest] = useState<ProposalRequest | null>(null);
@@ -50,6 +78,7 @@ export default function ProposalComposeDetailScreen() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<ComposeFieldErrors>(EMPTY_COMPOSE_FIELD_ERRORS);
   const proposalControlsReady = controlsHydrated && (featureState.freshness === 'cache' || featureState.freshness === 'live');
   const proposalParentReady = proposalControlsReady && flags.archetypes?.proposal === true;
   const deadlineEnabled = proposalParentReady && flags.isOn('creator_delivery_deadline');
@@ -69,6 +98,7 @@ export default function ProposalComposeDetailScreen() {
     setPackageDetails(null);
     setPackagePrefill(null);
     setConfigResolved(false);
+    setFieldErrors(EMPTY_COMPOSE_FIELD_ERRORS);
     void Promise.all([
       api.listProviderServiceRequests(),
       getCreatorProposalConfig(),
@@ -83,13 +113,15 @@ export default function ProposalComposeDetailScreen() {
         : null;
       if (packageId) {
         nextPackage = await getCataloguePackage(packageId);
-        nextPrefill = packageProposalPrefill(nextPackage.package, nextRequest.event_start);
+        nextPrefill = packageProposalPrefill(nextPackage.package, nextRequest.event_start, config);
       }
       if (!active) return;
       setRequest(nextRequest);
       setConfigResolved(true);
       setPackageDetails(nextPackage);
       setPackagePrefill(nextPrefill);
+      setMinRevisions(config.minRevisions);
+      setMaxRevisions(config.maxRevisions);
       setMaxAdvanceBp(config.maxAdvanceBp);
       setAdvance(String(config.maxAdvanceBp / 100));
       setRevisions(String(nextPrefill?.revisions ?? config.defaultRevisions));
@@ -112,42 +144,57 @@ export default function ProposalComposeDetailScreen() {
       setError('Proposal sending is currently unavailable');
       return;
     }
-    setBusy(true); setError(null);
+    setBusy(true); setError(null); setFieldErrors(EMPTY_COMPOSE_FIELD_ERRORS);
     try {
-      if (!requestId || !title.trim()) throw new Error('Add a line item title');
+      if (!requestId) throw new Error('This proposal request is no longer available');
       const totalRupees = Number(total);
       const advancePercent = Number(advance);
       const revisionCount = Number(revisions);
-      const amountError = proposalAmountError(totalRupees, advancePercent, maxAdvanceBp);
-      if (amountError) throw new Error(amountError);
-      if (!Number.isInteger(revisionCount) || revisionCount < 0 || revisionCount > 3) {
-        throw new Error('Revisions included must be between 0 and 3');
-      }
       const amount = rupeesToPaise(totalRupees);
-      const advanceAmount = Math.round(amount * advancePercent / 100);
+      const amountError = proposalAmountError(totalRupees, advancePercent, maxAdvanceBp);
+      const nextFieldErrors: ComposeFieldErrors = { ...EMPTY_COMPOSE_FIELD_ERRORS };
+      if (!title.trim()) nextFieldErrors.title = 'Add a line item title';
+      if (!total.trim() || !Number.isFinite(totalRupees) || amount <= 0) {
+        nextFieldErrors.total = 'Enter a positive fixed total';
+      }
+      if (!advance.trim() || !Number.isFinite(advancePercent) || advancePercent < 0 || advancePercent > 100) {
+        nextFieldErrors.advance = 'Enter an advance between 0% and 100%';
+      } else if (!nextFieldErrors.total && amountError) {
+        nextFieldErrors.advance = amountError;
+      }
+      if (!revisions.trim() || !isProposalRevisionCount(revisionCount, minRevisions, maxRevisions)) {
+        nextFieldErrors.revisions = `Revisions must be between ${minRevisions} and ${maxRevisions}`;
+      }
       let deliveryDueAt: Date | null = null;
       if (deadlineEnabled) {
         deliveryDueAt = parseDeliveryDate(deliveryDate);
-        if (!deliveryDueAt) throw new Error('Add a valid deliver-by date');
-        if (deliveryDueAt.getTime() <= Date.now()) {
-          throw new Error('Deliver-by date must be in the future');
+        if (!deliveryDueAt) {
+          nextFieldErrors.deliveryDate = 'Add a valid deliver-by date';
+        } else if (deliveryDueAt.getTime() <= Date.now()) {
+          nextFieldErrors.deliveryDate = 'Deliver-by date must be in the future';
+        } else {
+          const eventStart = request?.event_start ? new Date(request.event_start) : null;
+          if (eventStart && deliveryDueAt.getTime() > eventStart.getTime() + 365 * 24 * 60 * 60 * 1000) {
+            nextFieldErrors.deliveryDate = 'Deliver-by date cannot be more than 365 days after the event';
+          }
         }
-        const eventStart = request?.event_start ? new Date(request.event_start) : null;
-        if (eventStart && deliveryDueAt.getTime() > eventStart.getTime() + 365 * 24 * 60 * 60 * 1000) {
-          throw new Error('Deliver-by date cannot be more than 365 days after the event');
-        }
+      }
+      if (Object.values(nextFieldErrors).some(Boolean)) {
+        setFieldErrors(nextFieldErrors);
+        return;
       }
       const deliverables = (packagePrefill?.deliverables ?? []).filter((item) => item.type !== 'revisions');
       if (delivery.trim()) deliverables.push({ type: 'final_delivery', qty: 1, spec: delivery.trim() });
-      const hasDelivery = hasProposalDelivery(deliverables);
       deliverables.push({ type: 'revisions', qty: revisionCount, spec: 'Revision rounds' });
+      const schedule = buildProposalSchedule(amount, advancePercent, deliverables);
+      if (schedule.length === 0 || schedule.some((row) => row.amount <= 0)
+        || schedule.reduce((sum, row) => sum + row.amount, 0) !== amount) {
+        throw new Error('The payment plan is unavailable');
+      }
       await sendProposalWithDeadline({
         requestId,
         items: [{ seq: 1, kind: 'package', title: title.trim(), qty: 1, unit: 'job', unit_price: amount, bill_photo_url: null }],
-        schedule: [
-          { label: 'Booking advance', amount: advanceAmount, due_rule: 'at_booking' },
-          { label: hasDelivery ? 'Delivery balance' : 'Final payment', amount: amount - advanceAmount, due_rule: hasDelivery ? 'on_delivery' : 'on_completion' },
-        ],
+        schedule,
         validUntil: new Date(Date.now() + 7 * 86400000),
         note,
         deliverables,
@@ -200,22 +247,62 @@ export default function ProposalComposeDetailScreen() {
             </Section>
           ) : null}
           <Section title="Scope">
-            <Input label="Package / scope" value={title} onChangeText={setTitle} placeholder="Wedding photography · 8 hours" />
-            <Input label="Fixed total (₹)" keyboardType="number-pad" value={total} onChangeText={setTotal} />
+            <Input
+              label="Package / scope"
+              value={title}
+              onChangeText={(value) => {
+                setTitle(value);
+                setFieldErrors((current) => ({ ...current, title: undefined }));
+              }}
+              placeholder="Wedding photography · 8 hours"
+              error={fieldErrors.title}
+            />
+            <Input
+              label="Fixed total (₹)"
+              keyboardType="number-pad"
+              value={total}
+              onChangeText={(value) => {
+                setTotal(value);
+                setFieldErrors((current) => ({ ...current, total: undefined }));
+              }}
+              error={fieldErrors.total}
+            />
             <TextArea label="Terms" value={note} onChangeText={setNote} />
             {deadlineEnabled ? (
-              <Input label="I will deliver by" placeholder="YYYY-MM-DD" value={deliveryDate} onChangeText={setDeliveryDate} />
+              <Input
+                label="I will deliver by"
+                placeholder="YYYY-MM-DD"
+                value={deliveryDate}
+                onChangeText={(value) => {
+                  setDeliveryDate(value);
+                  setFieldErrors((current) => ({ ...current, deliveryDate: undefined }));
+                }}
+                error={fieldErrors.deliveryDate}
+              />
             ) : null}
             <Input
               label="Revisions included"
               keyboardType="number-pad"
               value={revisions}
-              onChangeText={setRevisions}
-              helper="Choose 0 to 3 revision rounds. The agreed count is saved with the booking."
+              onChangeText={(value) => {
+                setRevisions(value);
+                setFieldErrors((current) => ({ ...current, revisions: undefined }));
+              }}
+              error={fieldErrors.revisions}
+              helper={`Choose ${minRevisions} to ${maxRevisions} revision rounds. The agreed count is saved with the booking.`}
             />
           </Section>
           <Section title="Payment plan">
-            <Input label="Advance (%)" keyboardType="number-pad" value={advance} onChangeText={setAdvance} />
+            <Input
+              label="Advance (%)"
+              keyboardType="number-pad"
+              value={advance}
+              onChangeText={(value) => {
+                setAdvance(value);
+                setFieldErrors((current) => ({ ...current, advance: undefined }));
+              }}
+              error={fieldErrors.advance}
+            />
             <Card><Text color="textSecondary">Advance is capped at {maxAdvanceBp / 100}%. Remaining balance is due at completion or delivery. The platform fee is collected separately with the advance.</Text></Card>
           </Section>
           <Section title="Deliverables" subtitle="Optional">

@@ -1,0 +1,53 @@
+{
+  "stageId": "O22-SV17",
+  "frozenPlan": {
+    "requestedSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+    "resolvedSha": "b40e3ac3da80dc7dba677457413180bca6070222"
+  },
+  "base": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+  "dependencies": [
+    "O00",
+    "O21-SV19",
+    "O21-SV20",
+    "O22-DELIVERY"
+  ],
+  "sourceEvidence": [
+    "docs/audit/18-WS3-Services-Creators-Recurring.md#sv-t17",
+    "docs/design/oorva/audit/services.json:SV-T17/SV-F16",
+    "docs/design/oorva/execution-plan.json:O22-SV17"
+  ],
+  "migrationClaim": {
+    "id": "MIG-O22-SV17",
+    "path": "supabase/migrations/0145_o22_sv17_oorva.sql",
+    "function": "public.get_creator_proposal_config"
+  },
+  "implementation": {
+    "config": "The safe creator config response exposes min_revisions=0 and max_revisions=10. The app rejects malformed, unsafe, or unavailable configuration instead of substituting client defaults.",
+    "revisions": "The compose screen uses the returned bounds for package fallback, helper text, and field validation; the server's existing 0..10 accepted range and single revisions term are unchanged.",
+    "advance": "Zero and full advances omit zero-valued schedule rows. Existing paise rounding and server basis-point comparison remain unchanged; positive schedule sums are exact.",
+    "dueRule": "The payment-plan builder uses hasProposalDelivery to select on_delivery versus on_completion.",
+    "offBehavior": "No Oorva flag or new feature flag was added. Existing proposal-parent checks remain in place."
+  },
+  "ownedFiles": [
+    "app/src/features/proposals/api.ts",
+    "app/src/features/proposals/model.ts",
+    "app/src/features/proposals/model.test.ts",
+    "supabase/migrations/0145_o22_sv17_oorva.sql",
+    "supabase/tests/oorva_o22_sv17.test.mjs",
+    "app/src/features/serviceScreens/ProposalComposeDetailScreen.tsx",
+    "docs/design/oorva/evidence/o22-sv17.json"
+  ],
+  "sqlFunctions": [
+    "public.get_creator_proposal_config"
+  ],
+  "validation": {
+    "registration": "PENDING_COORDINATOR; no shared test registration files were changed.",
+    "codespace": "NOT RUN; wait for unique SQL selector and migration parser registration.",
+    "selectors": {
+      "app": "src.features.proposals.model[.]test[.]ts$",
+      "sql": "oorva_o22_sv17",
+      "parser": "0145_o22_sv17_oorva.sql"
+    },
+    "moneyReview": "REQUIRED before CODE_GREEN; implementation checkpoint is not CODE_GREEN."
+  }
+}
