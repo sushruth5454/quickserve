@@ -19,6 +19,8 @@ import {
   OORVA_SELECTED_BRAND_EXPORTS,
 } from '../defaults';
 import {
+  createBrandHeadController,
+  createBrandIdentityState,
   resolveBrandIdentity,
   type BrandContext,
   type BrandIdentityState,
@@ -163,6 +165,45 @@ function validPublished(
   };
 }
 
+function fakeLink(href: string | null) {
+  const attributes = new Map<string, string>([['rel', 'icon']]);
+  if (href !== null) attributes.set('href', href);
+  return {
+    attributes,
+    element: {
+      getAttribute: (name: string) => attributes.get(name) ?? null,
+      hasAttribute: (name: string) => attributes.has(name),
+      setAttribute: (name: string, value: string) => attributes.set(name, value),
+      removeAttribute: (name: string) => {
+        attributes.delete(name);
+      },
+      remove: jest.fn(),
+    } as unknown as HTMLLinkElement,
+  };
+}
+
+function fakeBrandDocument(initialFavicon: string | null = '/quickserve.ico') {
+  const originalIcon = initialFavicon === null ? null : fakeLink(initialFavicon);
+  const createdIcons: ReturnType<typeof fakeLink>[] = [];
+  const appended: HTMLLinkElement[] = [];
+  const documentRef = {
+    title: 'QuickServe',
+    querySelector: jest.fn(() => originalIcon?.element ?? null),
+    createElement: jest.fn(() => {
+      const link = fakeLink(null);
+      createdIcons.push(link);
+      return link.element;
+    }),
+    head: {
+      appendChild: jest.fn((element: HTMLLinkElement) => {
+        appended.push(element);
+        return element;
+      }),
+    },
+  } as unknown as Document;
+  return { documentRef, originalIcon, createdIcons, appended };
+}
+
 describe('contextual brand identity', () => {
   it.each(contexts)('keeps the exact legacy identity for %s when branding is OFF', (context, name) => {
     expect(resolveBrandIdentity(context, state())).toEqual(legacy(name));
@@ -271,6 +312,19 @@ describe('contextual brand identity', () => {
       ...selectedExports,
       source: 'bundled',
     });
+  });
+
+  it('uses bundled identity when oorva_brand is ON and keeps the legacy identity when OFF', () => {
+    const enabled = createBrandIdentityState(true, false, OORVA_BRANDING_CANDIDATE);
+    const disabled = createBrandIdentityState(false, false, OORVA_BRANDING_CANDIDATE);
+
+    expect(resolveBrandIdentity('home', enabled)).toEqual({
+      displayName: OORVA_BRANDING_CANDIDATE.displayName,
+      tagline: OORVA_BRANDING_CANDIDATE.tagline,
+      ...selectedExports,
+      source: 'bundled',
+    });
+    expect(resolveBrandIdentity('home', disabled)).toEqual(legacy('QuickServe'));
   });
 
   it('uses an approved runtime display name and its exact selected assets', () => {
@@ -423,5 +477,61 @@ describe('contextual brand identity', () => {
       accessibilityLabel: 'Oorva',
       testID: 'selected-brand-logo',
     });
+  });
+
+  it.each([
+    ['full', 'light', 'logoLight'],
+    ['full', 'dark', 'logoDark'],
+    ['compact', 'light', 'compactLight'],
+    ['compact', 'dark', 'compactDark'],
+  ] as const)(
+    'selects the %s %s-theme export for an enabled bundled identity',
+    (variant, colorScheme, assetKey) => {
+      const identity = resolveBrandIdentity(
+        'home',
+        createBrandIdentityState(true, false, OORVA_BRANDING_CANDIDATE),
+      );
+      mockUseBrandIdentity.mockReturnValue(identity);
+      const logo = BrandLogo({ context: 'home', variant, colorScheme });
+
+      expect(logo.type).toBe('Image');
+      expect(logo.props.source).toBe(selectedExports[assetKey]);
+    },
+  );
+
+  it('restores the original title and favicon when branding is turned off or unmounted', () => {
+    const { documentRef, originalIcon } = fakeBrandDocument('/quickserve.ico');
+    const controller = createBrandHeadController(documentRef);
+    const identity = resolveBrandIdentity(
+      'home',
+      createBrandIdentityState(true, false, OORVA_BRANDING_CANDIDATE),
+    );
+
+    controller.show(identity, '/oorva.ico');
+    expect(documentRef.title).toBe('Oorva');
+    expect(originalIcon?.attributes.get('href')).toBe('/oorva.ico');
+
+    controller.show(legacy('QuickServe'), null);
+    expect(documentRef.title).toBe('QuickServe');
+    expect(originalIcon?.attributes.get('href')).toBe('/quickserve.ico');
+  });
+
+  it('removes a candidate favicon it created when the original page had no favicon', () => {
+    const { documentRef, createdIcons, appended } = fakeBrandDocument(null);
+    const controller = createBrandHeadController(documentRef);
+    const identity = resolveBrandIdentity(
+      'home',
+      createBrandIdentityState(true, false, OORVA_BRANDING_CANDIDATE),
+    );
+
+    controller.show(identity, '/oorva.ico');
+    expect(appended).toHaveLength(1);
+    const createdIcon = createdIcons[0];
+    if (!createdIcon) throw new Error('expected the candidate favicon to be created');
+    expect(createdIcon.attributes.get('href')).toBe('/oorva.ico');
+
+    controller.restore();
+    expect(documentRef.title).toBe('QuickServe');
+    expect(createdIcon.element.remove).toHaveBeenCalledTimes(1);
   });
 });

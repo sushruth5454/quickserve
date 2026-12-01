@@ -7,6 +7,7 @@ import { isAdminRulesEditorEnabled } from '../../lib/adminFeaturePresentation';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
+import { BrandLogo } from '../../branding/BrandLogo';
 import { useBrandIdentity } from '../../branding/useBrandIdentity';
 
 const compact = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
@@ -14,6 +15,7 @@ const compact = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(
 export default function AdminIndexScreen() {
   const t = useTheme();
   const identity = useBrandIdentity('account');
+  const branded = identity.source === 'bundled';
   const features = useAppFeatureFlags();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { data, error, load } = useAdminIndexController();
@@ -21,7 +23,26 @@ export default function AdminIndexScreen() {
   const backToProfile = () => router.dismissTo(returnTo === 'pro-account' ? '/pro-account' : '/account');
 
   return (
-    <Screen header={<Header title="Admin" subtitle={identity.displayName} onBack={backToProfile} />}>
+    <Screen
+      header={
+        <Header
+          title="Admin"
+          subtitle={branded ? undefined : identity.displayName}
+          right={
+            branded ? (
+              <BrandLogo
+                context="account"
+                variant="compact"
+                colorScheme={t.dark ? 'dark' : 'light'}
+                imageStyle={{ width: 32, height: 32 }}
+                testID="oorva-brand-admin"
+              />
+            ) : undefined
+          }
+          onBack={backToProfile}
+        />
+      }
+    >
       <Text
         variant="caption"
         color="muted"

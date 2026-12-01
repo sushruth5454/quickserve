@@ -24,6 +24,18 @@ import { CatalogueSections } from '../catalogue/CatalogueSections';
 import { groupCatalogueFamilies, type Catalogue } from '../catalogue/model';
 import type { HomeFlagReader } from './homeModel';
 
+function OorvaHomeBrandLogo({ dark }: { dark: boolean }) {
+  const { BrandLogo } = require('../../branding/BrandLogo') as typeof import('../../branding/BrandLogo');
+  return (
+    <BrandLogo
+      context="home"
+      variant="full"
+      colorScheme={dark ? 'dark' : 'light'}
+      testID="oorva-brand-home"
+    />
+  );
+}
+
 export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
   const t = useTheme();
   const translate = useT();
@@ -186,6 +198,7 @@ export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
             badge={bellCount}
           />
         </View>
+        {flags.isOn('oorva_brand') ? <OorvaHomeBrandLogo dark={t.dark} /> : null}
 
         {needsLocationPrompt(location) ? (
           <InlineAlert

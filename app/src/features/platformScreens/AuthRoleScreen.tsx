@@ -13,7 +13,11 @@ import { useTheme } from '../../theme';
 function loadAuthIdentityHook() {
   try {
     return (require('../../branding/useBrandIdentity') as {
-      useBrandIdentity: (context: 'auth') => { displayName: string; tagline: string | null };
+      useBrandIdentity: (context: 'auth') => {
+        displayName: string;
+        tagline: string | null;
+        source: 'legacy' | 'bundled' | 'published';
+      };
     }).useBrandIdentity;
   } catch {
     return null;
@@ -22,7 +26,7 @@ function loadAuthIdentityHook() {
 
 function useAuthIdentity() {
   const hook = loadAuthIdentityHook();
-  return hook ? hook('auth') : { displayName: 'QuickServe', tagline: null };
+  return hook ? hook('auth') : { displayName: 'QuickServe', tagline: null, source: 'legacy' as const };
 }
 
 function loadAuthUxHook() {
@@ -138,6 +142,9 @@ export default function AuthRoleScreen() {
     useAuthRoleController();
   const identity = useAuthIdentity();
   const authUx = useAuthUx();
+  const BrandLogo = identity.source === 'bundled'
+    ? (require('../../branding/BrandLogo') as typeof import('../../branding/BrandLogo')).BrandLogo
+    : null;
 
   return (
     <Screen
@@ -157,6 +164,14 @@ export default function AuthRoleScreen() {
       }
     >
       <View style={{ gap: t.spacing.sm, marginTop: t.spacing.lg }}>
+        {BrandLogo ? (
+          <BrandLogo
+            context="auth"
+            variant="full"
+            colorScheme={t.dark ? 'dark' : 'light'}
+            testID="oorva-brand-welcome"
+          />
+        ) : null}
         {authUx ? (
           <View testID="o13c-auth-ux" style={{ gap: t.spacing.xs }}>
             <Text variant="overline">{identity.displayName}</Text>

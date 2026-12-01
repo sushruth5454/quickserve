@@ -12,6 +12,8 @@ const SUPABASE_URL = process.env.SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY;
 const QA_MARKER = process.env.QA_MARKER ?? `QA-E2E manual-${Date.now()}`;
 const E2E_FLAGS_ON = process.env.E2E_FLAGS === 'on';
+const OORVA_BRAND_ON = process.env.E2E_OORVA_BRAND === 'on';
+const ROLE_WELCOME_TEXT = OORVA_BRAND_ON ? 'Welcome to Oorva' : 'Welcome to QuickServe';
 const CITY = (process.env.EXPO_PUBLIC_DEMO_CITY ?? '').trim() || 'Vijayawada';
 const TOP_RATED_HOME_TITLE = E2E_FLAGS_ON ? `Top rated in ${CITY}` : 'Top rated near you';
 const TOP_RATED_DETAIL_TITLE = `Top rated in ${CITY}`;
@@ -188,6 +190,32 @@ const goOn = async (target, path) => {
   await target.waitForLoadState('networkidle').catch(() => undefined);
 };
 const go = (path) => goOn(page, path);
+async function assertBrandAppearance(screen, target = page) {
+  const logo = target.getByTestId(`oorva-brand-${screen}`);
+  const count = await logo.count();
+  if (!OORVA_BRAND_ON) {
+    if (count) throw new Error(`${screen} unexpectedly mounted the Oorva logo while oorva_brand is OFF`);
+    if (screen === 'welcome') {
+      await target.getByText(ROLE_WELCOME_TEXT, { exact: true }).waitFor({ state: 'visible' });
+    } else if (screen === 'login' || screen === 'admin') {
+      await target.getByText('QuickServe', { exact: true }).waitFor({ state: 'visible' });
+    }
+    return;
+  }
+
+  await logo.waitFor({ state: 'visible' });
+  const image = await logo.evaluate((element) => {
+    const imageElement = element.tagName.toLowerCase() === 'img' ? element : element.querySelector('img');
+    return {
+      tag: imageElement?.tagName.toLowerCase() ?? '',
+      alt: imageElement?.getAttribute('alt') ?? imageElement?.getAttribute('aria-label') ?? '',
+      src: imageElement?.getAttribute('src') ?? '',
+    };
+  });
+  if (image.tag !== 'img' || image.alt !== 'Oorva' || !image.src) {
+    throw new Error(`${screen} did not render the selected Oorva logo image: ${JSON.stringify(image)}`);
+  }
+}
 // Scrolls the screen's main scroll view (react-native-web renders it as an overflow div) and takes an extra shot.
 async function snapScrolled(name, dy = 640) {
   await page.mouse.move(195, 420);
@@ -552,7 +580,9 @@ if (E2E_FLAGS_ON) {
       await sendOtpFromUi(guestPage, guestPhone, 'G-01 guest');
       await guestPage.getByLabel('6-digit verification code').fill(OTP);
       await guestPage.waitForURL((url) => new URL(url).pathname === '/role');
-      await guestPage.getByText('Welcome to QuickServe', { exact: true }).waitFor({ state: 'visible' });
+      await guestPage.getByText(ROLE_WELCOME_TEXT, { exact: true }).waitFor({ state: 'visible' });
+      await assertBrandAppearance('welcome', guestPage);
+      if (OORVA_BRAND_ON) await snap('brand-welcome-role', guestPage);
       await guestPage.getByRole('radio', { name: /^I need a service\./ }).click();
       const venueResponsePromise = guestPage.waitForResponse((response) => {
         if (
@@ -612,6 +642,8 @@ if (E2E_FLAGS_ON) {
 }
 await step('login', async () => {
   await go('/login');
+  await assertBrandAppearance('login');
+  await snap('brand-sign-in');
   const phoneCollisions = phoneRoleCollisions([
     ['E2E_CUSTOMER_PHONE', PHONE],
     ['NEW_PRO_PHONE', NEW_PRO_PHONE],
@@ -756,6 +788,7 @@ if (PRIVATE_LOCAL_E2E) {
 // ---------- Customer ----------
 await step('home', async () => {
   await go('/');
+  await assertBrandAppearance('home');
   if (E2E_FLAGS_ON) {
     await page.getByText(/Search services, shops, venues/).first().waitFor({ state: 'visible' });
     for (const pillar of ['Home services', 'Shops & products', 'Sports & venues', 'Creators & freelancers']) {
@@ -1453,7 +1486,7 @@ await step('proposal-flow-accept-and-checkout', async () => {
   if (!proposalCompared) {
     throw new Error(`proposal was not compared; checkout cannot continue: ${JSON.stringify({ proposalCompared })}`);
   }
-  await page.getByText(/^Accept & reserve · ₹/).first().click();
+  await page.getByText(/^Accept & reserve · Total today ₹/).first().click();
   await visible('Secure checkout');
   await page.getByText(/^Pay ₹/).last().click();
   await page.waitForURL(/\/booking\/[0-9a-f-]{36}$/);
@@ -2993,7 +3026,7 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
         await sendOtpFromUi(o27Page, ownerPhoneInput, 'O27-shop-owner');
         await o27Page.getByLabel('6-digit verification code').fill(OTP);
         await o27Page.waitForURL((url) => new URL(url).pathname === '/role');
-        await o27Page.getByText('Welcome to QuickServe', { exact: true }).waitFor({ state: 'visible' });
+        await o27Page.getByText(ROLE_WELCOME_TEXT, { exact: true }).waitFor({ state: 'visible' });
         await o27Page.getByLabel('Your name').fill(`${QA_MARKER} O27 shop owner`);
         await o27Page.getByRole('radio', { name: /^I need a service\./ }).click();
         await o27Page.getByText('Continue', { exact: true }).last().click();
@@ -3033,8 +3066,10 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
         }
 
         flagSnapshot = await privateFlags();
-        if (flagSnapshot.oorva_brand !== false || flagSnapshot.oorva_merchant_shop_ux !== false) {
-          throw new Error(`O27 local baseline must start with brand and leaf OFF: ${JSON.stringify({ actual: flagSnapshot })}`);
+        if (flagSnapshot.oorva_merchant_shop_ux !== false) {
+          throw new Error(
+            `O27 local baseline must start with the merchant-shop UX leaf OFF: ${JSON.stringify({ actual: flagSnapshot })}`,
+          );
         }
         if (flagSnapshot.products !== true || flagSnapshot.product_enquiries !== true) {
           throw new Error(`O27 local capability flags must be ON for product/inbox fixtures: ${JSON.stringify({ actual: flagSnapshot })}`);
@@ -3505,6 +3540,7 @@ await step('switch-to-provider', async () => {
   await page.getByText('Switch to provider mode', { exact: true }).click();
   await page.waitForURL(/\/dashboard$/);
   await page.getByText(/New requests|Active jobs|Waiting for requests|You're offline/).first().waitFor();
+  await assertBrandAppearance('provider');
 });
 await step('dashboard-next-job', async () => {
   await visible('Next job');
@@ -3707,8 +3743,9 @@ await step('new-pro-login', async () => {
   await page.getByLabel('6-digit verification code').fill(OTP);
   const destination = await Promise.race([
     page.waitForURL((url) => new URL(url).pathname === '/dashboard').then(() => 'dashboard'),
-    visible('Welcome to QuickServe').then(() => 'role'),
+    visible(ROLE_WELCOME_TEXT).then(() => 'role'),
   ]);
+  if (destination === 'role') await assertBrandAppearance('welcome');
   if (destination === 'dashboard') {
     newProReturningProvider = true;
     console.log('  Returning provider detected after login; onboarding form steps will be skipped.');
@@ -3859,6 +3896,8 @@ await step('admin-feature-registry', async () => {
   await go(accountPath);
   await page.getByText('Admin portal', { exact: true }).click();
   await page.waitForURL((u) => new URL(u).pathname === '/admin');
+  await assertBrandAppearance('admin');
+  await snap('admin-brand-header');
   await page.getByLabel('Go back').last().click();
   await page.waitForURL((u) => new URL(u).pathname === accountPath);
   await page.getByRole('button', { name: /Admin portal/ }).last().waitFor({ state: 'visible' });

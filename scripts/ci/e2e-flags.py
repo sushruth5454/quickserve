@@ -22,6 +22,8 @@ REDESIGN_FLAGS = (
     "booking_steps",
     "book_again",
 )
+BRAND_FLAG = "oorva_brand"
+RESTORE_FLAGS = (*REDESIGN_FLAGS, BRAND_FLAG)
 
 
 def query(sql):
@@ -55,16 +57,20 @@ def apply(values):
     )
 
 
-def read_redesign_flags():
-    keys = ", ".join(f"'{key}'" for key in REDESIGN_FLAGS)
-    rows = query(f"select key, enabled from public.feature_flags where key in ({keys})")
+def read_flags(keys):
+    keys_sql = ", ".join(f"'{key}'" for key in keys)
+    rows = query(f"select key, enabled from public.feature_flags where key in ({keys_sql})")
     if not isinstance(rows, list):
         sys.exit("e2e-flags: feature flag query returned an unexpected shape")
     values = {row["key"]: row["enabled"] for row in rows if isinstance(row, dict) and "key" in row}
-    missing = sorted(set(REDESIGN_FLAGS) - set(values))
+    missing = sorted(set(keys) - set(values))
     if missing:
-        sys.exit(f"e2e-flags: required redesign switches missing from this database: {', '.join(missing)}")
+        sys.exit(f"e2e-flags: required feature switches missing from this database: {', '.join(missing)}")
     return values
+
+
+def read_redesign_flags():
+    return read_flags(REDESIGN_FLAGS)
 
 
 def set_redesign_flags(enabled):
@@ -78,6 +84,17 @@ def set_redesign_flags(enabled):
     print(f"e2e-flags: set all six redesign switches {state}")
 
 
+def set_brand_flag(enabled):
+    expected = {BRAND_FLAG: enabled}
+    read_flags((BRAND_FLAG,))
+    apply(expected)
+    actual = read_flags((BRAND_FLAG,))
+    if actual != expected:
+        sys.exit(f"e2e-flags: Oorva brand update did not persist: {json.dumps(actual, sort_keys=True)}")
+    state = "ON" if enabled else "OFF"
+    print(f"e2e-flags: set local Oorva brand {state}")
+
+
 def main(mode):
     if mode == "pin":
         rows = query("select coalesce(json_object_agg(key, enabled), '{}'::json) as flags from public.feature_flags")
@@ -86,9 +103,9 @@ def main(mode):
             json.dump(before, f)
         if not isinstance(before, dict):
             sys.exit("e2e-flags: feature flag snapshot returned an unexpected shape")
-        missing_required = sorted(set(REDESIGN_FLAGS) - set(before))
+        missing_required = sorted(set(RESTORE_FLAGS) - set(before))
         if missing_required:
-            sys.exit(f"e2e-flags: required redesign switches missing from snapshot: {', '.join(missing_required)}")
+            sys.exit(f"e2e-flags: required feature switches missing from snapshot: {', '.join(missing_required)}")
         want = wanted()
         changed = {k: v for k, v in want.items() if k in before and before[k] != v}
         missing = sorted(k for k in want if k not in before)
@@ -98,8 +115,16 @@ def main(mode):
             print(f"e2e-flags: not in this database yet (ignored): {', '.join(missing)}")
     elif mode == "legacy-off":
         set_redesign_flags(False)
+        set_brand_flag(False)
     elif mode == "redesign-on":
         set_redesign_flags(True)
+    elif mode == "oorva-brand-on":
+        if (
+            os.environ.get("SUPABASE_MGMT_URL") != "http://127.0.0.1:54399"
+            or os.environ.get("PROJECT_REF") != "local"
+        ):
+            sys.exit("e2e-flags: oorva-brand-on is restricted to the private local E2E stack")
+        set_brand_flag(True)
     elif mode == "restore":
         if not os.path.exists(STATE):
             sys.exit("e2e-flags: snapshot is missing; cannot restore owner values")
@@ -107,9 +132,9 @@ def main(mode):
             before = json.load(f)
         if not isinstance(before, dict):
             sys.exit("e2e-flags: snapshot has an unexpected shape")
-        missing_required = sorted(set(REDESIGN_FLAGS) - set(before))
+        missing_required = sorted(set(RESTORE_FLAGS) - set(before))
         if missing_required:
-            sys.exit(f"e2e-flags: snapshot is missing required redesign switches: {', '.join(missing_required)}")
+            sys.exit(f"e2e-flags: snapshot is missing required feature switches: {', '.join(missing_required)}")
         # Restore only switches this run pinned, so other switches edited during the run are kept.
         apply({k: before[k] for k in wanted() if k in before})
         print("e2e-flags: restored the previous values")
@@ -120,18 +145,18 @@ def main(mode):
             before = json.load(f)
         if not isinstance(before, dict):
             sys.exit("e2e-flags: snapshot has an unexpected shape")
-        expected = {key: before[key] for key in REDESIGN_FLAGS if key in before}
-        if len(expected) != len(REDESIGN_FLAGS):
-            sys.exit("e2e-flags: snapshot is missing required redesign switches")
-        actual = read_redesign_flags()
+        expected = {key: before[key] for key in RESTORE_FLAGS if key in before}
+        if len(expected) != len(RESTORE_FLAGS):
+            sys.exit("e2e-flags: snapshot is missing required feature switches")
+        actual = read_flags(RESTORE_FLAGS)
         if actual != expected:
             sys.exit(
                 "e2e-flags: restored switch values differ from snapshot: "
                 f"expected={json.dumps(expected, sort_keys=True)} actual={json.dumps(actual, sort_keys=True)}"
             )
-        print("e2e-flags: all six redesign switches match the original snapshot")
+        print("e2e-flags: all redesign switches and oorva_brand match the original snapshot")
     else:
-        sys.exit("usage: e2e-flags.py pin|legacy-off|redesign-on|restore|verify")
+        sys.exit("usage: e2e-flags.py pin|legacy-off|redesign-on|oorva-brand-on|restore|verify")
 
 
 if __name__ == "__main__":

@@ -58,9 +58,23 @@ type ProviderDashboardViewProps = {
   toast: ReturnType<typeof useToast>;
 };
 
+function ProviderBrandLogo({ dark }: { dark: boolean }) {
+  const { BrandLogo } = require('../../branding/BrandLogo') as typeof import('../../branding/BrandLogo');
+  return (
+    <BrandLogo
+      context="account"
+      variant="compact"
+      colorScheme={dark ? 'dark' : 'light'}
+      imageStyle={{ width: 32, height: 32 }}
+      testID="oorva-brand-provider"
+    />
+  );
+}
+
 export function ProviderDashboardView(props: ProviderDashboardViewProps) {
   const { t, insets, gutter, refreshing, setRefreshing, load, provider, online, toggleOnline, goLive, goLiveReadFailed, payoutReadFailed, error, bellCount, stats, today, me, incoming, jobs, photos, now, earningRates, busyId, unread, iconFor, act, primaryAction, next, rest, declining, setDeclining, toast } = props;
   const merchantStaffEnabled = useFeature('merchant_staff');
+  const branded = useFeature('oorva_brand');
   const readinessReadFailed = goLiveReadFailed || !!error;
   const nextCardJob = next && (next.status === 'confirmed' || next.status === 'delivery_pending')
     ? { ...next, archetype: undefined }
@@ -87,6 +101,7 @@ export function ProviderDashboardView(props: ProviderDashboardViewProps) {
               {me ? `Hi ${me}` : 'Your jobs'}
             </Text>
           </View>
+          {branded ? <ProviderBrandLogo dark={t.dark} /> : null}
           <IconButton
             icon="notifications-outline"
             accessibilityLabel={bellCount ? `Notifications, ${bellCount} unread` : 'Notifications'}
