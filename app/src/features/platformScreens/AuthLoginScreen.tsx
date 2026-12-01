@@ -71,7 +71,8 @@ export default function AuthLoginScreen() {
     useAuthLoginController();
   const identity = useBrandIdentity('auth');
   const authUx = useFeature('oorva_auth_ux');
-  const brandHeader = identity.source !== 'legacy' ? (
+  const branded = identity.source === 'bundled';
+  const brandHeader = branded ? (
     <BrandLogo
       context="auth"
       variant="full"

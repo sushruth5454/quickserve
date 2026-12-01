@@ -15,7 +15,7 @@ const compact = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(
 export default function AdminIndexScreen() {
   const t = useTheme();
   const identity = useBrandIdentity('account');
-  const branded = identity.source !== 'legacy';
+  const branded = identity.source === 'bundled';
   const features = useAppFeatureFlags();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { data, error, load } = useAdminIndexController();
