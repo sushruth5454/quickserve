@@ -55,6 +55,12 @@ async function createFixture() {
     values ($1::uuid, $2::text, true, now())
   `, [category, city]);
   await db.query(`
+    insert into public.app_config (key, value)
+    values ('archetype_flags', '{"time_based":true}'::jsonb)
+    on conflict (key) do update
+      set value = public.app_config.value || excluded.value
+  `);
+  await db.query(`
     insert into public.provider_services (id, provider_id, category_id, visit_fee, labour_rate, active)
     values ($1::uuid, $2::uuid, $3::uuid, 0, 10000, true)
   `, [serviceId, provider, category]);
