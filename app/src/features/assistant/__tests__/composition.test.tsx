@@ -26,14 +26,15 @@ const mockRuntime: {
 const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), push: jest.fn(), replace: jest.fn() };
 const mockSendToAssistant = jest.fn();
 const mockListConversations = jest.fn();
+const mockBaseTheme = jest.requireActual<typeof import('../../../theme/ThemeProvider')>(
+  '../../../theme/ThemeProvider',
+).createThemeSnapshot(false, null, false);
 const mockThemeFor = (variant: string) => ({
+  ...mockBaseTheme,
   colors: new Proxy(
-    { onPrimary: `on-primary-${variant}`, primary: `primary-${variant}`, primaryPressed: `primary-pressed-${variant}` },
+    { ...mockBaseTheme.colors, onPrimary: `on-primary-${variant}`, primary: `primary-${variant}`, primaryPressed: `primary-pressed-${variant}` },
     { get: (target, key: PropertyKey) => target[key as keyof typeof target] ?? `color-${String(key)}-${variant}` },
   ),
-  fontFamily: { regular: 'Inter' },
-  radii: { md: 12, pill: 999 },
-  spacing: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 40 },
 });
 let mockTheme = mockThemeFor('light');
 const sameDeps = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined) =>
