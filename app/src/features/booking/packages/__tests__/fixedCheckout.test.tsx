@@ -119,7 +119,20 @@ jest.doMock('react-native', () => {
       onClick: onPress,
     }, children),
     ScrollView: ({ children }: { children: React.ReactNode }) => ReactModule.createElement('div', null, children),
-    View: 'div',
+    View: ({ children, accessibilityRole, accessibilityLabel, accessibilityValue, testID }: {
+      children?: React.ReactNode;
+      accessibilityRole?: string;
+      accessibilityLabel?: string;
+      accessibilityValue?: { min?: number; max?: number; now?: number };
+      testID?: string;
+    }) => ReactModule.createElement('div', {
+      role: accessibilityRole,
+      'aria-label': accessibilityLabel,
+      'aria-valuemin': accessibilityValue?.min,
+      'aria-valuemax': accessibilityValue?.max,
+      'aria-valuenow': accessibilityValue?.now,
+      'data-testid': testID,
+    }, children),
   };
 });
 
@@ -384,6 +397,8 @@ describe('fixed package checkout layout', () => {
     expect(container.textContent).toContain('4:30');
     const stickyFooter = container.querySelector('[data-testid="sticky-footer"]');
     expect(stickyFooter?.textContent).toContain('To pay now');
+    expect(stickyFooter?.textContent).toContain('₹61.25');
+    expect(stickyFooter?.querySelector('button')?.textContent).toBe('Pay & book');
     expect(stickyFooter?.textContent).not.toMatch(/Package:|Platform fee:|Total:/);
 
     await press('Pay & book');
@@ -407,6 +422,21 @@ describe('fixed package checkout layout', () => {
       pathname: '/booking/[id]',
       params: { id: 'booking-1' },
     });
+  });
+
+  it('SV-UI-FIXED-STEPS-01 reports real section completion when booking_steps is on, not a fake current step', async () => {
+    await mount();
+
+    const progress = container.querySelector('[role="progressbar"]');
+    expect(progress?.getAttribute('aria-valuemin')).toBe('0');
+    expect(progress?.getAttribute('aria-valuemax')).toBe('3');
+    expect(progress?.getAttribute('aria-valuenow')).toBe('2');
+    expect(progress?.getAttribute('aria-label')).toBe('2 of 3 checkout sections ready');
+    expect(container.textContent).not.toContain('Step 1');
+
+    mockFlags.booking_steps = false;
+    await rerender();
+    expect(container.querySelector('[role="progressbar"]')).toBeNull();
   });
 
   it('SV-UI-FIXED-02 exposes address repair, preserves valid quantity, and blocks a slot after it becomes stale', async () => {

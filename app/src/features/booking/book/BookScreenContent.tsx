@@ -16,6 +16,7 @@ import { hasSupportedRecurringFrequency } from '../packages/packageModel';
 import { BookAddressPriceSections } from './BookAddressPriceSections';
 import { BookIssueSection } from './BookIssueSection';
 import { BookScheduleSection } from './BookScheduleSection';
+import { getBookingStepKeys } from './model';
 import type { BookScreenController } from './useBookScreenController';
 
 export function BookScreenContent({ controller }: { controller: BookScreenController }) {
@@ -24,6 +25,7 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
     setPriceAttempt, packageId, recurringEnabled, featureFlags, description,
     editorOpen, setEditorOpen, travel, travelChecking, busy, blocker, submit, error, bookingEntry,
   } = controller;
+  const bookingStepKeys = getBookingStepKeys(featureFlags.isOn('booking_steps'), recurringEnabled);
   useEffect(() => {
     if (bookingEntry?.kind === 'proposal-request' && featureFlags.archetypes?.proposal === true) {
       router.replace({ pathname: bookingEntry.pathname, params: bookingEntry.params } as Href);
@@ -86,6 +88,29 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
   const rating = Number(service.providers?.rating_avg ?? 0);
   const ratingCount = service.providers?.rating_count ?? 0;
   const familyEnabled = bookingEntry?.kind === 'inspect' && isServiceBookingEnabled(bookingEntry, featureFlags.archetypes);
+  const selectedTimeReady = controller.mode === 'asap'
+    ? controller.asapOk
+    : controller.hour !== null &&
+      controller.scheduledAt !== undefined &&
+      controller.slotOk(controller.day.date, controller.hour);
+  const bookingStepReadiness = bookingStepKeys?.map((key) => {
+    switch (key) {
+      case 'booking.step.type':
+        return true;
+      case 'booking.step.time':
+        return selectedTimeReady;
+      case 'booking.step.address':
+        return controller.hasAddress;
+      case 'booking.step.review':
+        return !!pricePreview && !priceError;
+    }
+  });
+  const bookingProgress = bookingStepKeys
+    ? {
+        completed: bookingStepReadiness?.filter(Boolean).length ?? 0,
+        total: bookingStepKeys.length,
+      }
+    : null;
   const travelAction = travel?.needs_approval
     ? controller.travelPending
       ? 'Waiting for provider'
@@ -116,6 +141,29 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
   const content = (
     <>
       {!familyEnabled ? <InlineAlert tone="warning" message="Inspect bookings are not currently available. Existing bookings remain accessible from Bookings." /> : null}
+      {bookingProgress ? (
+        <View
+          testID="booking-progress"
+          accessibilityRole="progressbar"
+          accessibilityLabel={`${bookingProgress.completed} of ${bookingProgress.total} checkout sections ready`}
+          accessibilityValue={{ min: 0, max: bookingProgress.total, now: bookingProgress.completed }}
+          style={{ gap: t.spacing.xs }}
+        >
+          <View style={{ height: 4, borderRadius: 2, backgroundColor: t.colors.border, overflow: 'hidden' }}>
+            <View
+              style={{
+                width: `${Math.round((bookingProgress.completed / bookingProgress.total) * 100)}%`,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: t.colors.primary,
+              }}
+            />
+          </View>
+          <Text variant="captionStrong">
+            {bookingProgress.completed} of {bookingProgress.total} checkout sections ready
+          </Text>
+        </View>
+      ) : null}
       {controller.prefill.fromAssistant ? (
         <View
           style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, padding: t.spacing.md, borderRadius: t.radii.md, backgroundColor: t.colors.primarySoft }}

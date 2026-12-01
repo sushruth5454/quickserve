@@ -26,10 +26,26 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: mock
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 jest.doMock('expo-router', () => ({ router: mockRouter }));
-jest.doMock('react-native', () => ({
-  StyleSheet: { hairlineWidth: 1 },
-  View: 'div',
-}));
+jest.doMock('react-native', () => {
+  const ReactModule = require('react') as typeof React;
+  return {
+    StyleSheet: { hairlineWidth: 1 },
+    View: ({ children, accessibilityRole, accessibilityLabel, accessibilityValue, testID }: {
+      children?: React.ReactNode;
+      accessibilityRole?: string;
+      accessibilityLabel?: string;
+      accessibilityValue?: { min?: number; max?: number; now?: number };
+      testID?: string;
+    }) => ReactModule.createElement('div', {
+      role: accessibilityRole,
+      'aria-label': accessibilityLabel,
+      'aria-valuemin': accessibilityValue?.min,
+      'aria-valuemax': accessibilityValue?.max,
+      'aria-valuenow': accessibilityValue?.now,
+      'data-testid': testID,
+    }, children),
+  };
+});
 jest.doMock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.doMock('../../../../components/ui', () => {
   const ReactModule = require('react') as typeof React;
@@ -134,7 +150,6 @@ jest.doMock('../../../../lib/money', () => ({
 }));
 jest.doMock('../../../../lib/pricing', () => ({ typicalRange: () => null }));
 jest.doMock('../../../recurring/customerPresentation', () => ({ getBookingModeOptions: () => [] }));
-jest.doMock('../model', () => ({ getBookingStepKeys: () => ['Details', 'When', 'Review'] }));
 jest.doMock('../BookControls', () => {
   const ReactModule = require('react') as typeof React;
   return {
@@ -222,6 +237,12 @@ function TestCheckout({ initialAddress = false, initialPriceError = false }: {
     travelChecking: false,
     travelPending: false,
     travelApproved: false,
+    mode: 'schedule',
+    asapOk: false,
+    hour: 10,
+    scheduledAt: new Date('2026-12-02T04:30:00.000Z'),
+    day: { date: new Date('2026-12-02T00:00:00.000Z') },
+    slotOk: () => true,
     busy: false,
     blocker: location.addressId && location.line1 ? null : 'Add your full address to continue',
     submit: jest.fn(),
@@ -297,6 +318,7 @@ describe('S36 booking checkout layout', () => {
     expect(container.textContent).not.toContain('Price preview unavailable');
     expect(container.querySelector('[data-testid="legacy-step-layout"]')).toBeNull();
     expect(container.textContent).not.toContain('Step 1');
+    expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('3');
     expect(container.textContent).toContain('Schedule');
     expect(container.textContent).toContain('To pay now: ₹500');
   });

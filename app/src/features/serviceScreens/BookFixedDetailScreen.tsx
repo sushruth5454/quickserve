@@ -17,6 +17,7 @@ import { windowFits } from '../../lib/onboarding/availability';
 import { onboardingApi, type ProviderSchedule } from '../../lib/onboarding';
 import { dayLabel, firstAvailableDay, nextDays, windowAvailable, windowLabel, windowStart, WINDOW_START_HOURS } from '../../lib/schedule';
 import { useTheme } from '../../theme';
+import { getBookingStepKeys } from '../booking/book/model';
 import { hasSupportedRecurringFrequency } from '../booking/packages/packageModel';
 import { getFixedBookingModeOptions } from '../recurring/customerPresentation';
 
@@ -62,6 +63,33 @@ export function BookFixedDetailScreen() {
       note={state.blocker ? { text: state.blocker, tone: 'warningText' } : null}
     />
   );
+  const progressIndicator = state.bookingProgress ? (
+    <View
+      testID="booking-progress"
+      accessibilityRole="progressbar"
+      accessibilityLabel={`${state.bookingProgress.completed} of ${state.bookingProgress.total} checkout sections ready`}
+      accessibilityValue={{
+        min: 0,
+        max: state.bookingProgress.total,
+        now: state.bookingProgress.completed,
+      }}
+      style={{ gap: t.spacing.xs }}
+    >
+      <View style={{ height: 4, borderRadius: 2, backgroundColor: t.colors.border, overflow: 'hidden' }}>
+        <View
+          style={{
+            width: `${Math.round((state.bookingProgress.completed / state.bookingProgress.total) * 100)}%`,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: t.colors.primary,
+          }}
+        />
+      </View>
+      <Text variant="captionStrong">
+        {state.bookingProgress.completed} of {state.bookingProgress.total} checkout sections ready
+      </Text>
+    </View>
+  ) : null;
   const packageChoices = (
     <View style={{ gap: t.spacing.md }}>
       {state.packages.map((item) => (
@@ -251,6 +279,7 @@ export function BookFixedDetailScreen() {
       {!state.familyEnabled ? (
         <InlineAlert tone="warning" message="Fixed-price bookings are not currently available. Existing bookings remain accessible from Bookings." />
       ) : null}
+      {progressIndicator}
       {state.bookingModeOptions.length > 1 ? (
         <SegmentedControl
           options={state.bookingModeOptions.map((value) => ({
@@ -329,6 +358,7 @@ function useBookFixedDetailController() {
   const recurringEnabled = useFeature('recurring_bookings');
   const featureFlags = useAppFeatureFlags();
   const bookingUxEnabled = featureFlags.isOn('oorva_booking_ux');
+  const bookingStepKeys = getBookingStepKeys(featureFlags.isOn('booking_steps'), recurringEnabled);
   const { providerServiceId } = useLocalSearchParams<{ providerServiceId: string }>();
   const { location, setLocation } = useSelectedLocation();
   const now = useMemo(() => new Date(), []);
@@ -417,6 +447,24 @@ function useBookFixedDetailController() {
     recurringEnabled && featureFlags.archetypes?.fixed === true,
     !!recurrenceCategory?.recurrence_allowed && hasSupportedRecurringFrequency(recurrenceCategory.allowed_frequencies),
   );
+  const bookingStepReadiness = bookingStepKeys?.map((key) => {
+    switch (key) {
+      case 'booking.step.type':
+        return true;
+      case 'booking.step.time':
+        return selectedSlotAvailable;
+      case 'booking.step.address':
+        return addressReady;
+      case 'booking.step.review':
+        return !!selected && platformFee !== null;
+    }
+  });
+  const bookingProgress = bookingStepKeys
+    ? {
+        completed: bookingStepReadiness?.filter(Boolean).length ?? 0,
+        total: bookingStepKeys.length,
+      }
+    : null;
   const blocker = !familyEnabled
     ? 'Fixed-price bookings are not currently available'
     : !selected
@@ -523,6 +571,7 @@ function useBookFixedDetailController() {
     bookingModeOptions,
     familyEnabled,
     bookingUxEnabled,
+    bookingProgress,
     busy,
     blocker,
     error,
