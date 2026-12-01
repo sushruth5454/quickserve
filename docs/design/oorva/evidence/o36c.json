@@ -56,7 +56,7 @@
   },
   "implementation": {
     "status": "CODE_GREEN",
-    "sourceCodeHead": "820bf0d8ef264fab47835e3d2f3cd54a82a3df86",
+    "sourceCodeHead": "b42d18e4e24192ef38b6e97740b0f72e518bc052",
     "files": [
       "app\\src\\components\\assistant\\AssistantCards.tsx",
       "app\\src\\components\\assistant\\ChatBits.tsx",
@@ -86,11 +86,11 @@
     "localWindowsTestsOrBuilds": "NOT RUN as directed.",
     "laneCi": {
       "workflow": "Lane CI (tests only)",
-      "runId": 46767175320,
-      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46767175320",
+      "runId": 46768120133,
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46768120133",
       "status": "completed",
       "conclusion": "success",
-      "headSha": "820bf0d8ef264fab47835e3d2f3cd54a82a3df86",
+      "headSha": "b42d18e4e24192ef38b6e97740b0f72e518bc052",
       "jobs": {
         "changes": "success",
         "app": "success",
@@ -126,8 +126,8 @@
     ]
   },
   "notVerified": [
-    "Native/device runtime behavior remains NOT_VERIFIED as a follow-up.",
-    "Combined Batch116 private E2E remains NOT_VERIFIED as a follow-up."
+    "Native/device runtime remains NOT_VERIFIED; owner-declared non-gating follow-up.",
+    "Combined integration Batch116 E2E remains PENDING/NOT_VERIFIED; not PASS."
   ],
   "promotionBlockers": []
 }
