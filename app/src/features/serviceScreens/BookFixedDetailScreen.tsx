@@ -438,10 +438,14 @@ function useBookFixedDetailController() {
   const clearError = () => setError(null);
 
   const submit = async () => {
+    const addressId = location.addressId;
+    const addressLine = location.line1;
     if (
       !familyEnabled ||
       !selected ||
       !addressReady ||
+      !addressId ||
+      !addressLine ||
       !start ||
       !end ||
       blocker
@@ -472,8 +476,8 @@ function useBookFixedDetailController() {
         windowEnd: end,
         location: {
           mode: 'at_customer',
-          addressId: location.addressId,
-          addressLine: location.line1,
+          addressId,
+          addressLine,
           city: location.city,
           lat: location.lat,
           lng: location.lng,

@@ -115,7 +115,18 @@
       "pwsh -NoProfile -File $Helper -Suite jest -Filter 'src.features.booking.packages.__tests__.fixedCheckout[.]test[.]tsx$'"
     ],
     "laneCI": {
-      "status": "pending exact-head push"
+      "status": "rerun pending after fixing first-run validation findings",
+      "priorRun": {
+        "runId": 46754712324,
+        "headSha": "558df08de54eabe3b391343ef24d66855e0ed03a",
+        "conclusion": "failure",
+        "findings": [
+          "BookScreenContent retained a stale steps reference after removing the non-functional step indicator.",
+          "Address readiness guards did not narrow nullable address fields for the package and fixed booking payloads.",
+          "The checkoutLayout test mocked PackageBookingScreen from the wrong relative path."
+        ],
+        "correction": "Use the single-amount sticky footer consistently, explicitly narrow saved address fields before payload construction, and fix the test mock path."
+      }
     },
     "privateE2E": "not required for this UI-only lane; mandatory on integration batch"
   }

@@ -272,7 +272,8 @@ export function PackageBookingScreen({
           : null;
 
   const book = async () => {
-    if (!familyEnabled || feePreviewKey !== payableContextKey || !slotSelectionReady || (pack && !packAvailable) || blocker || !addressReady || !start || !end || !selectedSlotValid) return;
+    const addressId = location.addressId;
+    if (!familyEnabled || feePreviewKey !== payableContextKey || !slotSelectionReady || (pack && !packAvailable) || blocker || !addressReady || !addressId || !start || !end || !selectedSlotValid) return;
     const currentSlotValid = useAsap
       ? flags.isOn('fixed_asap') && item.providerOnline && !item.providerPaused && asapAvailable(sched, new Date())
       : archetype !== 'fixed' || (
@@ -299,7 +300,7 @@ export function PackageBookingScreen({
           quantity,
           startsAt: start,
           endsAt: end,
-          addressId: location.addressId,
+          addressId,
           intake,
         });
         await pay(bookingId);
@@ -311,7 +312,7 @@ export function PackageBookingScreen({
           durationMin: packageDuration(item.package, 1),
           providerServiceId: item.providerServiceId,
           startsAt: start,
-          addressId: location.addressId,
+          addressId,
           addressLine: location.line1 ?? '',
           city: location.city,
           lat: location.lat,

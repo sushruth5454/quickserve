@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { AddressEditorSheet } from '../../../components/AddressEditor';
 import { PriceFooter } from '../../../components/market/PriceFooter';
 import { skillLabel } from '../../../components/ProviderCard';
-import { Avatar, Button, ErrorState, Header, InlineAlert, Screen, SegmentedControl, Skeleton, Text } from '../../../components/ui';
+import { Avatar, ErrorState, Header, InlineAlert, Screen, SegmentedControl, Skeleton, Text } from '../../../components/ui';
 import { fromSavedAddress } from '../../../lib/locationModel';
 import { formatINR } from '../../../lib/money';
 import { typicalRange } from '../../../lib/pricing';
@@ -95,7 +95,7 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
     : `Pay ${formatINR(pricePreview.pay_now)} & book`;
 
   const title = `Book ${service.categories?.name ?? 'service'}`;
-  const footer = !familyEnabled ? null : steps ? (
+  const footer = !familyEnabled ? null : (
     <PriceFooter
       caption="To pay now"
       amountLabel={formatINR(pricePreview.pay_now)}
@@ -112,32 +112,6 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
         tone: blocker ? 'warningText' : 'muted',
       }}
     />
-  ) : (
-    <View style={{ gap: t.spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-        <View>
-          <Text variant="caption" color="muted">
-            To pay now
-          </Text>
-          <Text variant="title2" tabular>
-            {formatINR(pricePreview.pay_now)}
-          </Text>
-        </View>
-        <Button
-          title={travelChecking ? 'Checking travel…' : travelAction}
-          onPress={() => void submit()}
-          loading={busy || travelChecking}
-          disabled={!!blocker || controller.travelPending}
-          size="lg"
-          leftIcon="lock-closed"
-          style={{ flex: 1 }}
-          accessibilityHint={blocker ?? undefined}
-        />
-      </View>
-      <Text variant="caption" color={blocker ? 'warningText' : 'muted'} align="center">
-        {blocker ?? `Free cancellation until ${firstName} accepts · full refund if no one does`}
-      </Text>
-    </View>
   );
   const content = (
     <>

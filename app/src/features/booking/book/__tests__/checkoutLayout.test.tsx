@@ -149,7 +149,7 @@ jest.doMock('../BookIssueSection', () => ({
 jest.doMock('../BookScheduleSection', () => ({
   BookScheduleSection: () => React.createElement('div', { 'data-testid': 'schedule-section' }, 'Schedule'),
 }));
-jest.doMock('../packages/PackageBookingScreen', () => ({ PackageBookingScreen: () => null }));
+jest.doMock('../../packages/PackageBookingScreen', () => ({ PackageBookingScreen: () => null }));
 jest.doMock('../../../../theme', () => ({
   useTheme: () => ({
     spacing: { xs: 4, sm: 8, md: 12, lg: 20, section: 24 },
