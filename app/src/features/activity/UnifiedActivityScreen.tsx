@@ -33,6 +33,7 @@ export default function UnifiedActivityScreen() {
   const flags = useAppFeatureFlags();
   const productsEnabled = flags.isOn('products');
   const sportsEnabled = flags.isOn('sports');
+  const bookingUxEnabled = flags.isOn('oorva_booking_ux');
   const { userId } = useAuth();
   const activityUnread = useActivityUnread();
   const chatUnread = useUnread();
@@ -143,21 +144,21 @@ export default function UnifiedActivityScreen() {
     <Screen
       inTabs
       header={
-        <Header title="My activity" large back={false}>
-          <View style={{ paddingBottom: t.spacing.md }}>
+        <Header title="My activity" large={!bookingUxEnabled} back={false}>
+          <View style={{ paddingBottom: bookingUxEnabled ? t.spacing.xs : t.spacing.md }}>
             <ActivitySegmentControl options={options} value={activeSegment} onChange={setSegment} />
           </View>
         </Header>
       }
       refreshing={refreshing}
       onRefresh={() => void refreshAll()}
-      gap={t.spacing.md}
+      gap={bookingUxEnabled ? t.spacing.sm : t.spacing.md}
     >
       <View testID={`my-activity-panel-${activeSegment}`}>
         {activeSegment === 'services' ? (
-          <ServicesSegment registerRefresh={registerRefresh} markRead={activityUnread.markRead} />
+          <ServicesSegment registerRefresh={registerRefresh} markRead={activityUnread.markRead} bookingUxEnabled={bookingUxEnabled} />
         ) : activeSegment === 'requests' ? (
-          <RequestsSegment registerRefresh={registerRefresh} markRead={activityUnread.markRead} />
+          <RequestsSegment registerRefresh={registerRefresh} markRead={activityUnread.markRead} compact={bookingUxEnabled} />
         ) : activeSegment === 'shop' ? (
           <ShopSegment
             enquiriesEnabled={productsEnabled && flags.isOn('product_enquiries')}

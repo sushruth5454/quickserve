@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "stageId": "O16-SV21",
+  "sourceTaskId": "SV-T21",
+  "findingId": "SV-F18",
+  "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "implementationBaseSha": "586a1b4a2d17357210767e904a537f38d13064cb",
+  "branch": "lane/oorva-o16-sv21",
+  "approvals": {
+    "class": "C",
+    "E0": "APPROVED",
+    "D01": "APPROVED",
+    "scope": "UI only; no SQL functions, SQL objects, migration, or shared registration"
+  },
+  "dependencyInputs": [
+    { "stageId": "O16-SV13", "sha": "586a1b4a2d17357210767e904a537f38d13064cb", "laneCiRunId": 46760552149, "state": "EXACT_BASE_AND_GREEN_RUN_VERIFIED" },
+    { "stageId": "O00", "sha": "f28ac679c0f252a14f34cb25afe071f5deaaf1c", "state": "USER_PROVIDED_DONE_IN_BASE" },
+    { "stageId": "O17-PLAN", "sha": "0521d9934d8dfbe68e58fa6c019f76bd6eabb218", "state": "USER_PROVIDED_DONE_IN_BASE" },
+    { "stageId": "O18-MK04", "sha": "0521d9934d8dfbe68e58fa6c019f76bd6eabb218", "state": "USER_PROVIDED_DONE_IN_BASE" },
+    { "stageId": "O21-SV04", "sha": "0400eff8a8a97dfafdb7a51a279b92c17b5305a1", "state": "USER_PROVIDED_DONE_IN_BASE" },
+    { "stageId": "O16-CAP", "sha": "cac89269cfe82b64766bafdbd5350bf32f667190", "state": "USER_PROVIDED_DONE_IN_BASE" },
+    { "stageId": "O03", "sha": "886be92b1fccf0de3e71b7e21caa7884c6676e0f", "state": "USER_PROVIDED_DONE_IN_BASE" },
+    { "stageId": "O05I", "sha": "914274914f6c7e1ab59d1e5e38088184166bef1d", "state": "USER_PROVIDED_DONE_IN_BASE" },
+    { "stageId": "O06B", "sha": "de989f95e5d57f78540417587023318afef123c6", "state": "USER_PROVIDED_DONE_IN_BASE" },
+    { "stageId": "O08", "sha": "7479864f743024b8e80ac26fea071a8962ed6265", "state": "USER_PROVIDED_DONE_IN_BASE" }
+  ],
+  "sourceDrift": {
+    "comparisonBase": "b40e3ac3da80dc7dba677457413180bca6070222",
+    "implementationBase": "586a1b4a2d17357210767e904a537f38d13064cb",
+    "scopedUpstreamChanges": [
+      { "commit": "f0896365bae28b4dc7f715137176726503e13f0a", "scope": "O16-SV13 review eligibility in ServicesSegment; preserved server capability and review readback contract" },
+      { "commit": "cb75b3529d042f77ffe35f4a85ced36e978397b4", "scope": "O21-SV04 focused service refresh in RequestsSegment; preserved" },
+      { "commit": "0ce7f326e60eff14df874ccfcd67f16a7b378813", "scope": "O18-MK04 validation changes; retained" },
+      { "commit": "5d80afc281c2f62cbd7ebd4e6111fcb32b5f7a79", "scope": "O18-MK04 capability-off history; retained" },
+      { "commit": "0da335de100875a40e423f1342e6c45880e70885", "scope": "O17 recurring plan projection/actions; retained" }
+    ],
+    "unapprovedPaths": [],
+    "unresolvedFileOrFunctionConflicts": []
+  },
+  "implementation": {
+    "status": "worker-files-only",
+    "featureKey": "oorva_booking_ux",
+    "newFeatureKeys": [],
+    "registryEdits": [],
+    "sqlFunctions": [],
+    "sqlObjects": [],
+    "migrationClaims": [],
+    "summary": [
+      "Compact activity title and segment spacing are gated by existing oorva_booking_ux; OFF keeps the prior large header, filter label, request cards, and booking-card layout.",
+      "ServiceBookingCard is a typed presentation component receiving customer actor, booking family, authoritative capability status, and a caller-selected action summary; it does not calculate eligibility or payment state.",
+      "Customer action summaries use get_service_booking_ui_state capabilities, including submitted delivery, approved quote/payment, due payment, provider quote, and completion actions; unavailable state falls back to opening details.",
+      "Review is rendered only from reviewActionFor server capability/readback; book-again eligibility and its second guard, unread context, receipt filtering, and receipt-to-booking fallback remain intact. No Pay action is exposed by activity cards.",
+      "The Plans filter is labeled Plans under the existing layout flag while its history-preserving visibility predicate remains unchanged; requests retain their own identity, detail route, brief, event, expiry, and stale-refresh warning.",
+      "Shop and Sports segment implementations remain separate and untouched."
+    ],
+    "s05Placements": [
+      "Compact title followed by the existing horizontally reachable, distinct domain segments.",
+      "Readable within-Services Plans filter; existing plans and lookup-error retry visibility preserved.",
+      "Booking category/provider/status followed by a capability-derived action summary and unread context.",
+      "Schedule/amount/reference precede subordinate review, receipt, and safe book-again history actions.",
+      "Repeat plans remain in their separate plan route and history-preserving filter.",
+      "Requests show a request-specific outcome summary, the verified intake.brief excerpt, event/location, expiry, and retained stale warning; request taps keep the request ID and detail route.",
+      "Shop/Sports panels, loading/error handling, resource identities, and domain navigation remain independently composed."
+    ]
+  },
+  "workerFiles": [
+    "app\\src\\features\\activity\\UnifiedActivityScreen.tsx",
+    "app\\src\\features\\activity\\ServiceBookingCard.tsx",
+    "app\\src\\features\\activity\\segments\\ServicesSegment.tsx",
+    "app\\src\\features\\activity\\segments\\RequestsSegment.tsx",
+    "app\\src\\features\\activity\\__tests__\\ServiceBookingCard.test.tsx",
+    "app\\src\\features\\activity\\__tests__\\activityModel.test.ts",
+    "docs\\design\\oorva\\evidence\\o16-sv21.json"
+  ],
+  "tests": {
+    "focusedCases": [
+      "SV-CARD-BOOKING-01",
+      "SV-CARD-BOOKING-02",
+      "SV-CARD-BOOKING-03",
+      "SV-CARD-BOOKING-04",
+      "layoutFlagsAndPlansHistory"
+    ],
+    "codespace": { "status": "BLOCKED_HTTP_402", "retried": false },
+    "windowsTestsBuildOrInstall": "NOT_RUN_AS_DIRECTED",
+    "privateE2e": "DEFERRED_TO_COMBINED_BATCH"
+  },
+  "validation": {
+    "gitDiffCheck": "PASS",
+    "laneCi": { "status": "PENDING_EXACT_HEAD_PUSH", "runId": null, "headSha": null },
+    "runtimeNarrowWidthAndLargeText": "NOT_VERIFIED_WITH_DEVICE_RUNTIME"
+  }
+}

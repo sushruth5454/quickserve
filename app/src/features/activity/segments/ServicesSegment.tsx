@@ -1,34 +1,42 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { CategoryIcon, iconForSlug } from '../../../components/CategoryIcon';
-import { activeStatuses, nextStepCopy, StatusPill, statusShort } from '../../../components/status';
-import { ProgressBar } from '../../../components/StatusTimeline';
-import { UnreadMessagesRow } from '../../../components/UnreadChat';
-import { Button, Card, Chip, EmptyState, ErrorState, InlineAlert, SegmentedControl, SkeletonBookingCard, Skeleton, Text, useToast } from '../../../components/ui';
+import { activeStatuses } from '../../../components/status';
+import { Card, Chip, EmptyState, ErrorState, InlineAlert, SegmentedControl, SkeletonBookingCard, Skeleton, Text, useToast } from '../../../components/ui';
 import { getPayments, getProviderService, getReviewForBooking, listMyBookings } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { isDemoMode } from '../../../lib/config';
 import { useT } from '../../../i18n';
 import { useAppFeatureFlags } from '../../../lib/featureFlags';
-import { formatINR } from '../../../lib/money';
-import { bookingRef, scheduleLabel } from '../../../lib/schedule';
 import type { Booking } from '../../../lib/types';
 import { useUnread } from '../../../lib/unreadContext';
 import { useTheme } from '../../../theme';
-import { activityReceiptLabel, shouldShowPaymentReceipt } from '../../receipts/formatReceipt';
+import { shouldShowPaymentReceipt } from '../../receipts/formatReceipt';
 import { listMyRecurringPlans } from '../../recurring/api';
 import { shouldShowRepeatPlansFilter } from '../../recurring/customerPresentation';
 import { getServiceBookingUiState } from '../../merchantStaff/api';
-import { demoBookingUiCapabilities, reviewActionFor, type ReviewAction } from '../../bookingDetail/capabilities';
+import { demoBookingUiCapabilities, reviewActionFor, type BookingUiCapabilities, type ReviewAction } from '../../bookingDetail/capabilities';
+import { ServiceBookingCard } from '../ServiceBookingCard';
 import { nextActivityPlanOccurrence } from '../model';
 import { bookAgainRoute, shouldShowBookAgain } from '../bookAgain';
 import { fmtDate, parseActivityPlans, planFrequencyLabel, type ActivityPlanSummary } from '../model';
 import type { MarkRead, RegisterRefresh } from './types';
 
-export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh: RegisterRefresh; markRead: MarkRead }) {
+function serviceBookingContextSummary(booking: Booking, capabilities: BookingUiCapabilities | undefined): string {
+  if (!capabilities || capabilities.viewer_role !== 'customer') return 'Open booking for the latest update';
+  if (booking.archetype === 'proposal' && (capabilities.can_accept_delivery || capabilities.can_request_revision)) {
+    return 'Review submitted delivery';
+  }
+  if (capabilities.can_pay_pending_quote && capabilities.payable_quote_id) return 'Approved quote ready for payment';
+  if (capabilities.can_pay_due) return booking.archetype === 'time_based' ? 'Session payment due' : 'Payment due';
+  if (capabilities.can_respond_to_quote) return 'Review provider quote';
+  if (capabilities.can_confirm_completion) return 'Confirm completed work';
+  if (capabilities.can_report_no_show) return 'Review appointment status';
+  if (capabilities.status === 'completed' || capabilities.status === 'closed') return 'Review booking history';
+  return 'Open booking details';
+}
+export function ServicesSegment({ registerRefresh, markRead, bookingUxEnabled = false }: { registerRefresh: RegisterRefresh; markRead: MarkRead; bookingUxEnabled?: boolean }) {
   const t = useTheme();
   const { userId } = useAuth();
   const translate = useT();
@@ -40,6 +48,7 @@ export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh
   const unread = useUnread();
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [reviewActions, setReviewActions] = useState<Record<string, ReviewAction>>({});
+  const [bookingUiStates, setBookingUiStates] = useState<Record<string, BookingUiCapabilities>>({});
   const [plans, setPlans] = useState<ActivityPlanSummary[] | null>(null);
   const [tab, setTab] = useState<'active' | 'past' | 'plans'>('active');
   const [error, setError] = useState<string | null>(null);
@@ -58,32 +67,37 @@ export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh
         const bookingRows = bookingResult.value;
         setBookings(bookingRows);
         setReviewActions({});
+        setBookingUiStates({});
         setError(null);
-        const reviewEntries = await Promise.all(
-          bookingRows
-            .filter((booking) => booking.status === 'completed' || booking.status === 'closed')
-            .map(async (booking) => {
-              if (!userId) return [booking.id, null] as const;
-              try {
-                const capabilities = isDemoMode
-                  ? demoBookingUiCapabilities(booking, userId, null)
-                  : await getServiceBookingUiState(booking.id);
-                const review = isDemoMode && capabilities.viewer_role === 'customer'
-                  ? await getReviewForBooking(booking.id).catch(() => null)
-                  : null;
-                return [booking.id, reviewActionFor({
-                  ...capabilities,
-                  review_id: review?.id ?? capabilities.review_id,
-                })] as const;
-              } catch {
-                return [booking.id, null] as const;
-              }
-            }),
+        const capabilityEntries = await Promise.all(
+          bookingRows.map(async (booking) => {
+            if (!userId || (!activeStatuses.includes(booking.status) && booking.status !== 'completed' && booking.status !== 'closed')) return [booking.id, null] as const;
+            try {
+              const capabilities = isDemoMode
+                ? demoBookingUiCapabilities(booking, userId, null)
+                : await getServiceBookingUiState(booking.id);
+              const done = capabilities.status === 'completed' || capabilities.status === 'closed';
+              const review = isDemoMode && done && capabilities.viewer_role === 'customer'
+                ? await getReviewForBooking(booking.id).catch(() => null)
+                : null;
+              const reviewAction = done ? reviewActionFor({
+                ...capabilities,
+                review_id: review?.id ?? capabilities.review_id,
+              }) : null;
+              return [booking.id, { capabilities, reviewAction }] as const;
+            } catch {
+              return [booking.id, null] as const;
+            }
+          }),
         );
+        const nextBookingUiStates: Record<string, BookingUiCapabilities> = {};
         const nextReviewActions: Record<string, ReviewAction> = {};
-        for (const [bookingId, action] of reviewEntries) {
-          if (action) nextReviewActions[bookingId] = action;
+        for (const [bookingId, entry] of capabilityEntries) {
+          if (!entry) continue;
+          nextBookingUiStates[bookingId] = entry.capabilities;
+          if (entry.reviewAction) nextReviewActions[bookingId] = entry.reviewAction;
         }
+        setBookingUiStates(nextBookingUiStates);
         setReviewActions(nextReviewActions);
       } else {
         setError((bookingResult.reason as Error).message);
@@ -101,8 +115,9 @@ export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   useEffect(() => registerRefresh(load), [load, registerRefresh]);
 
-  const active = (bookings ?? []).filter((booking) => activeStatuses.includes(booking.status));
-  const past = (bookings ?? []).filter((booking) => !activeStatuses.includes(booking.status));
+  const statusFor = (booking: Booking) => bookingUiStates[booking.id]?.status ?? booking.status;
+  const active = (bookings ?? []).filter((booking) => activeStatuses.includes(statusFor(booking)));
+  const past = (bookings ?? []).filter((booking) => !activeStatuses.includes(statusFor(booking)));
   const list = tab === 'active' ? active : past;
   const showPlansFilter = shouldShowRepeatPlansFilter(
     recurringEnabled,
@@ -150,11 +165,11 @@ export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh
         options={[
           { value: 'active', label: 'Active', badge: active.length || undefined },
           { value: 'past', label: 'Past' },
-          ...(showPlansFilter ? [{ value: 'plans' as const, label: 'Repeat plans', badge: plans?.length || undefined }] : []),
+          ...(showPlansFilter ? [{ value: 'plans' as const, label: bookingUxEnabled ? 'Plans' : 'Repeat plans', badge: plans?.length || undefined }] : []),
         ]}
         value={tab}
         onChange={setTab}
-        accessibilityLabel="Service activity filter"
+        accessibilityLabel={bookingUxEnabled ? 'Service activity filter. Plans means repeat plans.' : 'Service activity filter'}
       />
       {tab !== 'plans' && error && !!bookings?.length ? (
         <InlineAlert
@@ -215,121 +230,35 @@ export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh
         />
       ) : (
         list.map((booking, index) => {
-          const done = booking.status === 'completed' || booking.status === 'closed';
-          const reviewAction = reviewActions[booking.id];
+          const viewState = bookingUiStates[booking.id];
+          const status = viewState?.status ?? booking.status;
+          const done = status === 'completed' || status === 'closed';
           return (
             <Animated.View key={booking.id} entering={FadeInDown.delay(Math.min(index, 6) * 30).duration(240)}>
-              <Card
-                onPress={() => open(booking)}
-                gap={t.spacing.md}
-                accessibilityLabel={`${booking.categories?.name ?? 'Booking'} with ${booking.providers?.profiles?.full_name ?? 'your pro'}, ${statusShort[booking.status]}`}
-              >
-                <View style={{ flexDirection: 'row', gap: t.spacing.md, alignItems: 'center' }}>
-                  <CategoryIcon icon={iconForSlug(booking.categories?.slug)} size={44} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
-                      <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
-                        {booking.categories?.name ?? 'Booking'}
-                      </Text>
-                      <StatusPill status={booking.status} />
-                    </View>
-                    <Text variant="footnote" color="muted" numberOfLines={1}>
-                      {bookingRef(booking.id)} · {booking.providers?.profiles?.full_name ?? 'Your pro'}
-                    </Text>
-                  </View>
-                </View>
-                {booking.description ? (
-                  <Text variant="footnote" color="textSecondary" numberOfLines={1}>
-                    {booking.description}
-                  </Text>
-                ) : null}
-                <UnreadMessagesRow bookingId={booking.id} count={unread.countFor(booking.id)} />
-                {tab === 'active' ? (
-                  <View style={{ gap: 6 }}>
-                    <ProgressBar status={booking.status} showLabel={false} archetype={booking.archetype} />
-                    {nextStepCopy[booking.status] ? (
-                      <Text variant="footnoteStrong" color="textSecondary" numberOfLines={1}>
-                        {nextStepCopy[booking.status]}
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : null}
-                <AmountRow booking={booking} chevron={tab === 'active'} />
-                {tab === 'active' ? null : (
-                  <View style={{ flexDirection: 'row', gap: t.spacing.sm, marginTop: 2 }}>
-                    {reviewAction ? (
-                      <Button
-                        title={reviewAction === 'leave' ? 'Leave review' : 'View review'}
-                        size="sm"
-                        variant="secondary"
-                        leftIcon={reviewAction === 'leave' ? 'star-outline' : 'eye-outline'}
-                        onPress={() => open(booking)}
-                        style={{ flex: 1 }}
-                      />
-                    ) : null}
-                    {shouldShowBookAgain(booking, bookAgainEnabled) ? (
-                      <Button
-                        title={translate('booking.bookAgain')}
-                        size="sm"
-                        variant="secondary"
-                        onPress={() => void openBookAgain(booking)}
-                        style={{ flex: 1 }}
-                      />
-                    ) : null}
-                    <Button
-                      title={activityReceiptLabel(done, receiptsEnabled)}
-                      size="sm"
-                      variant="outline"
-                      leftIcon={done && receiptsEnabled ? 'receipt-outline' : 'document-text-outline'}
-                      onPress={() => done && receiptsEnabled ? void openReceipt(booking) : open(booking)}
-                      style={{ flex: 1 }}
-                    />
-                  </View>
-                )}
-              </Card>
+              <ServiceBookingCard
+                booking={booking}
+                viewState={{
+                  actor: 'customer',
+                  family: booking.archetype ?? null,
+                  status,
+                  contextSummary: serviceBookingContextSummary(booking, viewState),
+                }}
+                layout={bookingUxEnabled ? 'compact' : 'legacy'}
+                active={tab === 'active'}
+                unreadCount={unread.countFor(booking.id)}
+                reviewAction={reviewActions[booking.id] ?? null}
+                showBookAgain={shouldShowBookAgain(booking, bookAgainEnabled)}
+                receiptsEnabled={receiptsEnabled}
+                bookAgainLabel={translate('booking.bookAgain')}
+                onOpen={() => open(booking)}
+                onReview={() => open(booking)}
+                onReceipt={() => done && receiptsEnabled ? void openReceipt(booking) : open(booking)}
+                onBookAgain={() => void openBookAgain(booking)}
+              />
             </Animated.View>
           );
         })
       )}
     </>
-  );
-}
-
-function AmountRow({ booking: b, chevron }: { booking: Booking; chevron: boolean }) {
-  const t = useTheme();
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: t.spacing.sm,
-        paddingTop: t.spacing.sm,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: t.colors.border,
-      }}
-    >
-      <Text variant="footnote" color="muted">
-        {b.total_amount ? 'Total ' : 'Visit fee '}
-        <Text variant="subheadStrong" color="text" tabular>
-          {formatINR(b.total_amount ?? b.visit_fee)}
-        </Text>
-      </Text>
-      {b.scheduled_at ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
-          <Ionicons name="calendar-outline" size={14} color={t.colors.muted} />
-          <Text variant="footnote" color="muted" numberOfLines={1}>
-            {scheduleLabel(b.scheduled_at)}
-          </Text>
-        </View>
-      ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
-          <Text variant="footnote" color="muted" numberOfLines={1}>
-            {fmtDate(b.created_at)}
-          </Text>
-          {chevron ? <Ionicons name="chevron-forward" size={16} color={t.colors.muted} /> : null}
-        </View>
-      )}
-    </View>
   );
 }
