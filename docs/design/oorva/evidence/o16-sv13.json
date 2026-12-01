@@ -62,7 +62,7 @@
         "otherRole"
       ],
       "status": "PASS",
-      "evidence": "Exact test file selected by Lane CI; 179 suites passed, 1248 tests passed, 1 skipped."
+      "evidence": "Lane CI 46756684742 on 9f7bc6b409d700a6d429fc587d53a1adda1b4bf5 selected the exact test file; 179 suites passed, 1248 tests passed, 1 skipped."
     },
     "sql": {
       "file": "supabase/tests/oorva_o16_sv13.test.mjs",
@@ -74,7 +74,7 @@
         "SV-REVIEW-03"
       ],
       "status": "PASS",
-      "evidence": "Lane CI selected node oorva_o16_sv13.test.mjs and passed in 12.9s."
+      "evidence": "Lane CI 46756684742 on 9f7bc6b409d700a6d429fc587d53a1adda1b4bf5 selected node oorva_o16_sv13.test.mjs and passed in 15.3s; run-all reported 121 parse and 101 test files."
     },
     "firstLaneCiAttempt": {
       "runId": 46754216769,
@@ -93,8 +93,24 @@
   "gates": {
     "E0": "APPROVED",
     "class": "A",
-    "focusedAuthReview": "Coordinator-owned focused AUTH review remains pending at exact code-green head.",
-    "laneCI": "PASS on 5353e17d096cd41204bb7b1a86bf38a2b54dae7a"
+    "focusedAuthReview": {
+      "status": "APPROVED",
+      "reviewer": "Coordinator",
+      "head": "9f7bc6b409d700a6d429fc587d53a1adda1b4bf5",
+      "findings": 0,
+      "scope": "Authenticated safe capability read, customer identity form guard, activity eligibility selection, and unchanged locked submit_review predicate."
+    },
+    "laneCI": {
+      "status": "PASS",
+      "runId": 46756684742,
+      "head": "9f7bc6b409d700a6d429fc587d53a1adda1b4bf5",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46756684742",
+      "jobs": {
+        "app": "PASS; 179 suites, 1248 passed, 1 skipped",
+        "sql": "PASS; 121 parse checks, 101 test files, O16-SV13 selected and passed",
+        "deno": "PASS"
+      }
+    }
   },
   "pause": "CLEARED_AFTER_REGISTRATION"
 }
