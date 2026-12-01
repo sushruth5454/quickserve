@@ -1,6 +1,7 @@
 import * as appApi from '../../lib/api';
 import { isDemoMode } from '../../lib/config';
 import { supabase } from '../../lib/supabase';
+import { MAX_SAFE_PROPOSAL_REVISIONS, MIN_SAFE_PROPOSAL_REVISIONS } from './model';
 import type {
   BookingStatus,
   Proposal,
@@ -13,6 +14,8 @@ import type {
 
 export interface CreatorProposalConfig {
   defaultRevisions: number;
+  minRevisions: number;
+  maxRevisions: number;
   maxAdvanceBp: number;
 }
 
@@ -112,19 +115,41 @@ async function getDemoProposalViewState(proposalId: string): Promise<ProposalVie
 }
 
 export async function getCreatorProposalConfig(): Promise<CreatorProposalConfig> {
-  if (isDemoMode) return { defaultRevisions: 1, maxAdvanceBp: 2500 };
+  if (isDemoMode) {
+    return {
+      defaultRevisions: 1,
+      minRevisions: MIN_SAFE_PROPOSAL_REVISIONS,
+      maxRevisions: MAX_SAFE_PROPOSAL_REVISIONS,
+      maxAdvanceBp: 2500,
+    };
+  }
   const { data, error } = await supabase.rpc('get_creator_proposal_config');
-  if (error || !data || typeof data !== 'object') return { defaultRevisions: 1, maxAdvanceBp: 2500 };
+  if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Proposal settings are unavailable');
+  }
   const config = data as Record<string, unknown>;
-  const defaultRevisions = Number(config.default_revisions);
-  const maxAdvanceBp = Number(config.max_advance_bp);
+  const defaultRevisions = config.default_revisions;
+  const minRevisions = config.min_revisions;
+  const maxRevisions = config.max_revisions;
+  const maxAdvanceBp = config.max_advance_bp;
+  if (!Number.isInteger(defaultRevisions)
+    || !Number.isInteger(minRevisions)
+    || !Number.isInteger(maxRevisions)
+    || !Number.isInteger(maxAdvanceBp)
+    || (minRevisions as number) < MIN_SAFE_PROPOSAL_REVISIONS
+    || (maxRevisions as number) > MAX_SAFE_PROPOSAL_REVISIONS
+    || (minRevisions as number) > (maxRevisions as number)
+    || (defaultRevisions as number) < (minRevisions as number)
+    || (defaultRevisions as number) > (maxRevisions as number)
+    || (maxAdvanceBp as number) < 0
+    || (maxAdvanceBp as number) > 10000) {
+    throw new Error('Proposal settings are unavailable');
+  }
   return {
-    defaultRevisions: Number.isInteger(defaultRevisions) && defaultRevisions >= 0 && defaultRevisions <= 10
-      ? defaultRevisions
-      : 1,
-    maxAdvanceBp: Number.isInteger(maxAdvanceBp) && maxAdvanceBp >= 0 && maxAdvanceBp <= 10000
-      ? maxAdvanceBp
-      : 2500,
+    defaultRevisions: defaultRevisions as number,
+    minRevisions: minRevisions as number,
+    maxRevisions: maxRevisions as number,
+    maxAdvanceBp: maxAdvanceBp as number,
   };
 }
 
