@@ -304,6 +304,112 @@ await h.scenario('O16-ENDED-BALANCE-CAPTURE-02', async () => {
   { result, after });
 });
 
+await h.scenario('O16-PREPARE-STALE-BOUNDARY-04', async () => {
+  const fixture = await makeFixture('prepare-timeout', 'awaiting_payment');
+  await db.query(`
+    update public.app_config
+       set value = '{"stalled_timeout_hours":24,"no_show_grace_minutes":30}'::jsonb
+     where key = 'home_booking_safety'
+  `);
+  const quoteId = (await one(`
+    insert into public.quotes (booking_id, version, status, is_change_order, total)
+    values ($1::uuid, 1::int, 'approved_pending_payment', false, 1000::int)
+    returning id
+  `, [fixture.booking])).id;
+  await db.query('update public.bookings set approved_quote_id = $1::uuid where id = $2::uuid',
+    [quoteId, fixture.booking]);
+
+  await db.exec('begin');
+  try {
+    await db.query(
+      "update public.bookings set updated_at = now() - interval '24 hours' where id = $1::uuid",
+      [fixture.booking],
+    );
+    const exactBoundary = await one(
+      'select * from public.prepare_payment($1::uuid, $2::uuid)',
+      [fixture.booking, fixture.customer],
+    );
+    const exactBoundaryState = await one(`
+      select b.updated_at, now() as server_now,
+             count(p.id)::int as payment_rows,
+             coalesce(bool_or(p.short_url is not null or p.razorpay_link_id is not null), false) as has_link
+        from public.bookings b
+        left join public.payments p on p.booking_id = b.id
+       where b.id = $1::uuid
+       group by b.id
+    `, [fixture.booking]);
+    check(exactBoundary.payment_id != null
+      && exactBoundary.amount === 1000
+      && exactBoundary.purpose === 'balance'
+      && exactBoundary.short_url === null
+      && exactBoundaryState.payment_rows === 1
+      && !exactBoundaryState.has_link
+      && Date.parse(exactBoundaryState.server_now) - Date.parse(exactBoundaryState.updated_at) === 24 * 60 * 60 * 1000,
+    'prepare_payment remains allowed at the exact configured timeout boundary without returning a link',
+    { exactBoundary, exactBoundaryState });
+
+    await db.query(`
+      update public.bookings
+         set updated_at = now() - interval '24 hours' - interval '1 microsecond'
+       where id = $1::uuid
+    `, [fixture.booking]);
+    const beforeStaleAttempt = await one(`
+      select count(*)::int as payment_rows,
+             coalesce(bool_or(short_url is not null or razorpay_link_id is not null), false) as has_link
+        from public.payments where booking_id = $1::uuid
+    `, [fixture.booking]);
+    await db.exec('savepoint stale_prepare');
+    const staleError = await fails(() => db.query(
+      'select * from public.prepare_payment($1::uuid, $2::uuid)',
+      [fixture.booking, fixture.customer],
+    ));
+    await db.exec('rollback to savepoint stale_prepare');
+    await db.exec('release savepoint stale_prepare');
+    const afterStaleAttempt = await one(`
+      select count(*)::int as payment_rows,
+             coalesce(bool_or(short_url is not null or razorpay_link_id is not null), false) as has_link
+        from public.payments where booking_id = $1::uuid
+    `, [fixture.booking]);
+    check(/stalled booking payment window has expired/i.test(staleError ?? '')
+      && afterStaleAttempt.payment_rows === beforeStaleAttempt.payment_rows
+      && afterStaleAttempt.has_link === beforeStaleAttempt.has_link,
+    'stale prepare is rejected before creating a payment row or link',
+    { staleError, beforeStaleAttempt, afterStaleAttempt });
+    await db.exec('commit');
+  } catch (error) {
+    await db.exec('rollback').catch(() => {});
+    throw error;
+  }
+});
+
+await h.scenario('O16-PREPARE-IN-PROGRESS-05', async () => {
+  const staleUpdatedAt = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
+  const fixture = await makeFixture('prepare-active-work', 'in_progress', FIXED_START, staleUpdatedAt);
+  await db.query(`
+    update public.app_config
+       set value = '{"stalled_timeout_hours":24,"no_show_grace_minutes":30}'::jsonb
+     where key = 'home_booking_safety'
+  `);
+  const quoteId = (await one(`
+    insert into public.quotes (booking_id, version, status, is_change_order, total)
+    values ($1::uuid, 1::int, 'approved_pending_payment', false, 1000::int)
+    returning id
+  `, [fixture.booking])).id;
+  await db.query('update public.bookings set approved_quote_id = $1::uuid where id = $2::uuid',
+    [quoteId, fixture.booking]);
+  const prepared = await one(
+    'select * from public.prepare_payment($1::uuid, $2::uuid)',
+    [fixture.booking, fixture.customer],
+  );
+  const rows = await one(
+    'select count(*)::int as count from public.payments where booking_id = $1::uuid',
+    [fixture.booking],
+  );
+  check(prepared.payment_id != null && prepared.amount === 1000 && rows.count === 1,
+    'in-progress booking payment preparation remains available regardless of booking age',
+    { prepared, rows, staleUpdatedAt });
+});
+
 await h.scenario('O16-EXPIRY-EXACT-RECORD-ONLY-03', async () => {
   const expiring = await makeFixture(
     'expiry-current', 'awaiting_payment', '2027-04-17T04:30:00.000Z',

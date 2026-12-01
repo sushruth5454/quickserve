@@ -5,6 +5,13 @@
     "baseSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce"
   },
   "migration": "supabase/migrations/0146_o16_cap_oorva.sql",
+  "approvedExtension": {
+    "claim": "MIG-O16-CAP-PREPARE",
+    "migration": "supabase/migrations/0147_o16_cap_prepare_oorva.sql",
+    "function": "public.prepare_payment(uuid,uuid)",
+    "baseSha": "c756beb96019a90c24eac3ab05d0e55968e2efb7",
+    "ownerApproved": true
+  },
   "sourceEvidence": [
     {
       "path": "docs/audit/18-WS4-Identity-Provider-Workspaces.md",
@@ -35,8 +42,9 @@
   "implementation": {
     "capabilityRead": "Adds one SECURITY DEFINER, read-only get_service_booking_ui_state(uuid) projection. It authorizes the customer, actual provider, current business staff/manager, or admin; action booleans/reasons are family/state/role aware. No OTP, payout, document, gateway, or admin configuration payload is returned.",
     "noShow": "Uses home_no_show_reporting, home_booking_safety.no_show_grace_minutes, actual customer/provider identity, supported home archetypes, accepted/en_route state, and strict server now() > scheduled_at + configured grace. Managers and staff receive false capability.",
-    "endedPaymentSafety": "The generic balance-recorder accepts only awaiting_payment/in_progress bookings and rejects inspect_quote balance captures when updated_at is strictly older than the configured stalled timeout; it records captured value and queues the existing refund without activating the quote. The capability read reports no payable balance action for the same stale state. Stalled expiry NOWAIT-locks exact-booking balance attempts before cleanup. On lock conflict it leaves the booking and quote active with the stale updated_at retry predicate intact; after locks clear it retires links and queues cancellation before closure. No money formula changes.",
-    "outOfScopePreparePaymentBlocker": "public.prepare_payment remains outside this O16 packet's function locks/ownership. While expiry is deferred, that pre-existing RPC may still prepare or return a stale link. O16 does not edit 0029 or claim to prevent link preparation; stale captures fail closed to refund. Preventing stale link creation requires explicit coordinator plan/scope authorization and a prepare_payment lock/migration decision.",
+    "endedPaymentSafety": "The generic balance-recorder rejects inspect_quote balance captures when updated_at is strictly older than configured stalled_timeout_hours; it records captured value and queues the existing refund without activating the quote. The read-only capability and prepare_payment both fail closed for stale inspect_quote/awaiting_payment bookings using that same strict boundary; prepare_payment adds no payment row or link. Stalled expiry NOWAIT-locks exact-booking balance attempts before cleanup. On lock conflict it leaves the booking and quote active with the stale updated_at retry predicate intact; after locks clear it retires links and queues cancellation before closure. In-progress balance payment preparation remains available and no money formula changes.",
+    "preparePaymentSource": "0147 redefines the exact latest public.prepare_payment(uuid,uuid) body from the frozen base's 0029_single_due_payment.sql, adding only the configured stale inspect_quote/awaiting_payment guard after existing customer authorization. Historical 0029 remains unchanged.",
+    "migrationRegistrationRequest": "Coordinator-owned supabase/tests/package.json parser/full-chain registration: add node parse.cjs ../migrations/0147_o16_cap_prepare_oorva.sql. Existing O16 PGlite selector stays node oorva_o16_cap.test.mjs; private PG discovery already selects o16_cap.pg.test.mjs.",
     "historicalData": "No migration-time DML, backfill, sweep, normalization, bulk repair, or live-money operation. Already-ended records are not scanned or repaired.",
     "flags": "No new capability flag. Existing cancellation, payment, refund, settlement, expiry, and in-flight resolution remain ungated."
   },
@@ -53,6 +61,7 @@
     "app/src/components/QuoteView.tsx",
     "app/src/features/bookingDetail/__tests__/model.test.ts",
     "supabase/migrations/0146_o16_cap_oorva.sql",
+    "supabase/migrations/0147_o16_cap_prepare_oorva.sql",
     "supabase/tests-postgres/o16_cap.pg.test.mjs",
     "app/src/features/merchantStaff/__tests__/api.test.ts",
     "app/src/features/bookingDetail/__tests__/DeliverySection.test.tsx",

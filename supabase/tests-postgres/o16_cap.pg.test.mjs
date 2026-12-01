@@ -168,10 +168,56 @@ export async function run(context) {
           24 * 60 * 60 * 1000,
           `fixture is exactly on the configured stale timeout boundary: ${boundaryDetails}`,
         );
+        const exactBoundaryPrepared = await one(expiry,
+          'select * from public.prepare_payment($1::uuid, $2::uuid)',
+          [fixture.booking, fixture.customer]);
+        const exactBoundaryPaymentCount = (await one(expiry,
+          'select count(*)::int as count from payments where booking_id = $1::uuid',
+          [fixture.booking])).count;
+        const exactPreparationDetails = JSON.stringify({
+          exactBoundaryPrepared,
+          exactBoundaryPaymentCount,
+          exactBoundaryState,
+        });
+        assert.ok(exactBoundaryPrepared.payment_id
+          && exactBoundaryPrepared.amount === 1000
+          && exactBoundaryPrepared.purpose === 'balance'
+          && exactBoundaryPrepared.short_url === null
+          && exactBoundaryPaymentCount === 2,
+        `prepare_payment remains allowed at the exact configured timeout boundary: ${exactPreparationDetails}`);
         await expiry.query(
           "update bookings set updated_at = now() - interval '72 hours' where id = $1::uuid",
           [fixture.booking],
         );
+        const beforeStalePrepare = (await one(expiry,
+          'select count(*)::int as count from payments where booking_id = $1::uuid',
+          [fixture.booking])).count;
+        await expiry.query('savepoint stale_prepare');
+        let stalePrepareError = null;
+        try {
+          await expiry.query(
+            'select * from public.prepare_payment($1::uuid, $2::uuid)',
+            [fixture.booking, fixture.customer],
+          );
+        } catch (error) {
+          stalePrepareError = error?.message ?? String(error);
+          await expiry.query('rollback to savepoint stale_prepare');
+        }
+        await expiry.query('release savepoint stale_prepare');
+        const afterStalePrepare = await one(expiry, `
+          select count(*)::int as payment_rows,
+                 coalesce(bool_or(short_url is not null or razorpay_link_id is not null), false) as has_link
+            from payments where booking_id = $1::uuid
+        `, [fixture.booking]);
+        const stalePreparationDetails = JSON.stringify({
+          stalePrepareError, beforeStalePrepare, afterStalePrepare,
+        });
+        assert.match(stalePrepareError ?? '', /stalled booking payment window has expired/i,
+          `stale prepare_payment fails closed while expiry is lock-deferred: ${stalePreparationDetails}`);
+        assert.equal(afterStalePrepare.payment_rows, beforeStalePrepare,
+          `stale prepare_payment inserts no new payment attempt: ${stalePreparationDetails}`);
+        assert.equal(afterStalePrepare.has_link, false,
+          `stale prepare_payment returns no usable checkout link: ${stalePreparationDetails}`);
         const attached = (await attacher.query(`
           update payments
              set razorpay_link_id = $1::text, short_url = $2::text
