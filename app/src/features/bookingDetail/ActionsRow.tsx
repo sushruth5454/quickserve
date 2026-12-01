@@ -8,8 +8,8 @@ import * as api from '../../lib/api';
 import type { Booking } from '../../lib/types';
 import { DEMO_PROVIDER_END_CODE, DEMO_PROVIDER_START_CODE } from '../../lib/demo/seed';
 import { isDemoMode } from '../../lib/config';
-import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useTheme } from '../../theme';
+import type { BookingUiCapabilities } from './capabilities';
 
 type Theme = ReturnType<typeof useTheme>;
 
@@ -19,6 +19,7 @@ export function ActionsRow({
   quoteEditorMode,
   isCustomer,
   isTimeBased,
+  capabilities,
   theme,
   otp,
   otpMsg,
@@ -33,6 +34,7 @@ export function ActionsRow({
   quoteEditorMode?: 'itemized' | 'fixed_addons' | null;
   isCustomer: boolean;
   isTimeBased: boolean;
+  capabilities: BookingUiCapabilities;
   theme: Theme;
   otp: string;
   otpMsg: string | null;
@@ -43,19 +45,18 @@ export function ActionsRow({
   onOpenEditor: (changeOrder: boolean) => void;
 }) {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const flags = useAppFeatureFlags();
   const confirm = useConfirm();
   const toast = useToast();
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const isHomeBooking = archetype === 'inspect_quote' || archetype === 'fixed' || archetype === 'time_based';
-  const providerCanCancel = !isCustomer
-    && isHomeBooking
-    && ['requested', 'accepted', 'confirmed', 'en_route', 'inspecting', 'quote_sent', 'awaiting_payment'].includes(status);
-  const canReportNoShow = !isDemoMode
-    && flags.isOn('home_no_show_reporting')
-    && isHomeBooking
-    && (status === 'accepted' || status === 'en_route');
+  const providerCanCancel = capabilities.can_provider_cancel;
+  const canReportNoShow = !isDemoMode && capabilities.can_report_no_show && capabilities.report_party !== null;
+  const canShowProviderOtp = capabilities.viewer_role === 'provider_owner'
+    && (
+      ((status === 'en_route' || (isTimeBased && status === 'accepted') || (status === 'confirmed' && archetype === 'proposal'))
+        && capabilities.can_verify_start)
+      || (status === 'completion_requested' && capabilities.can_verify_completion)
+    );
   const runSafetyAction = async (action: () => Promise<void>, successMessage: string) => {
     if (!id || actionBusy) return;
     setActionBusy(true);
@@ -72,7 +73,7 @@ export function ActionsRow({
   const cancelBooking = async () => {
     const confirmed = await confirm({
       title: "Can't attend this visit?",
-      message: 'The booking will be cancelled and the customer will be refunded under the cancellation policy.',
+      message: 'The booking will be cancelled and settled under the current cancellation policy. Check Payments for the recorded outcome.',
       confirmLabel: 'Cancel booking',
       cancelLabel: 'Keep booking',
       destructive: true,
@@ -94,7 +95,7 @@ export function ActionsRow({
     });
     if (confirmed) {
       await runSafetyAction(
-        () => api.reportNoShow(id, isCustomer ? 'provider' : 'customer'),
+        () => api.reportNoShow(id, capabilities.report_party!),
         'No-show report sent to support',
       );
     }
@@ -109,7 +110,7 @@ export function ActionsRow({
           message="Your provider has been notified and will respond shortly."
         />
       ) : null}
-      {!isCustomer && (status === 'en_route' || status === 'completion_requested' || (isTimeBased && status === 'accepted') || (status === 'confirmed' && archetype === 'proposal')) ? (
+      {canShowProviderOtp ? (
         <ProviderOtpCard
           status={status}
           archetype={archetype}
@@ -123,10 +124,10 @@ export function ActionsRow({
           onSubmitOtp={onSubmitOtp}
         />
       ) : null}
-      {!isCustomer && quoteEditorMode === 'itemized' && status === 'quote_sent' ? (
+      {capabilities.can_manage_quotes && !isCustomer && quoteEditorMode === 'itemized' && status === 'quote_sent' ? (
         <Button title="Revise quote" leftIcon="create-outline" variant="outline" onPress={() => onOpenEditor(false)} />
       ) : null}
-      {!isCustomer && status === 'in_progress' && (quoteEditorMode === 'itemized' || quoteEditorMode === 'fixed_addons') ? (
+      {capabilities.can_manage_quotes && !isCustomer && status === 'in_progress' && (quoteEditorMode === 'itemized' || quoteEditorMode === 'fixed_addons') ? (
         <Button
           title={quoteEditorMode === 'fixed_addons' ? 'Add package extras' : 'Send change order'}
           variant="outline"
@@ -145,7 +146,7 @@ export function ActionsRow({
       ) : null}
       {canReportNoShow ? (
         <Button
-          title="Report no-show"
+          title="Report a missed visit"
           variant="outline"
           leftIcon="flag-outline"
           loading={actionBusy}

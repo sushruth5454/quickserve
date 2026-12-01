@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button, Card, ListItem, Section, Text } from '../../../components/ui';
 import { DeliverySection } from '../DeliverySection';
+import { selectDeliveryFooterAction, type BookingUiCapabilities } from '../capabilities';
 
 jest.mock('../../../components/ui', () => ({
   BottomSheet: 'BottomSheet',
@@ -14,6 +15,24 @@ jest.mock('../../../components/ui', () => ({
 jest.mock('react-native', () => ({ View: 'View' }));
 
 describe('booking delivery section', () => {
+  it('paidAcceptPrerequisite directs an unpaid submitted delivery to payment', () => {
+    const state = {
+      viewer_role: 'customer',
+      can_accept_delivery: false,
+      can_pay_due: true,
+    } as unknown as BookingUiCapabilities;
+    expect(selectDeliveryFooterAction(state, 2500, false)).toBe('pay');
+  });
+
+  it('readOnlyWrongActor cannot accept or pay for a delivery', () => {
+    const state = {
+      viewer_role: 'staff',
+      can_accept_delivery: true,
+      can_pay_due: true,
+    } as unknown as BookingUiCapabilities;
+    expect(selectDeliveryFooterAction(state, 2500, false)).toBe('none');
+  });
+
   it('renders each delivered link and the submission time', () => {
     const section = DeliverySection({
       placement: 'delivered',

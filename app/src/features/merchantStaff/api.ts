@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase';
 import type { Provider, ProviderJob, Proposal } from '../../lib/types';
+import { parseBookingUiCapabilities, type BookingUiCapabilities } from '../bookingDetail/capabilities';
 
 export type MerchantRole = 'owner' | 'manager' | 'staff';
 
@@ -67,6 +68,12 @@ export async function getMyProviderBusinessContext(providerId?: string): Promise
 export async function listMyBusinessProviderJobs(providerId: string): Promise<ProviderJob[]> {
   const { data, error } = await supabase.rpc('get_my_business_provider_jobs', { p_provider_id: providerId });
   return unwrap(data as ProviderJob[] | null, error);
+}
+
+export async function getServiceBookingUiState(bookingId: string): Promise<BookingUiCapabilities> {
+  const { data, error } = await supabase.rpc('get_service_booking_ui_state', { p_booking_id: bookingId });
+  if (error) throw new Error(error.message);
+  return parseBookingUiCapabilities(data);
 }
 
 export async function listMyBusinessProposals(providerId: string): Promise<Proposal[]> {

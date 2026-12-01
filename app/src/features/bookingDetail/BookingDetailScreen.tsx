@@ -30,7 +30,7 @@ import * as api from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { isDemoMode } from '../../lib/config';
 import { cancellationPreviewCopy } from '../../lib/cancellationCopy';
-import { approveFixedChangeOrder, canManageServiceQuotes, canPayPendingQuoteWithoutSchedule, getQuoteApprovalMode, getQuoteEditorMode } from '../../lib/fixedBooking';
+import { approveFixedChangeOrder, canPayPendingQuoteWithoutSchedule, getQuoteApprovalMode, getQuoteEditorMode } from '../../lib/fixedBooking';
 import { haptics } from '../../lib/haptics';
 import { amountDue, customerDueNow, formatINR, requiredTotal } from '../../lib/money';
 import {
@@ -48,13 +48,19 @@ import { bookingRef, dayLabel, scheduleLabel } from '../../lib/schedule';
 import type { Booking, BookingAddress, BookingEvent, BookingOtps, Payment, PaymentSchedule as PaymentScheduleRow, Quote, Review, ReviewInput } from '../../lib/types';
 import { useUnread } from '../../lib/unreadContext';
 import { useTheme } from '../../theme';
-import { getMyProviderBusinessContext } from '../merchantStaff/api';
+import { getMyProviderBusinessContext, getServiceBookingUiState } from '../merchantStaff/api';
 import { ActionsRow, OtpCard } from './ActionsRow';
 import { CancelSection, type HelpItem } from './CancelSection';
+import {
+  demoBookingUiCapabilities,
+  selectDeliveryFooterAction,
+  unavailableBookingUiCapabilities,
+  type BookingUiCapabilities,
+} from './capabilities';
 import { DeliverySection } from './DeliverySection';
 import { PaymentsSection } from './PaymentsSection';
 import { StatusHeader } from './StatusHeader';
-import { canReportProposalPaymentDefault, fmt, heroCopy } from './model';
+import { fmt, heroCopy } from './model';
 
 interface Data {
   contextKey: string;
@@ -72,6 +78,8 @@ interface Data {
   paymentScheduleError: string | null;
   creatorRevisionsEnabled: boolean;
   businessRole: 'owner' | 'manager' | 'staff' | null;
+  capabilities: BookingUiCapabilities;
+  capabilityReadAvailable: boolean;
 }
 
 type CreatorRevisionBooking = Omit<Booking, 'delivery_status'> & {
@@ -79,13 +87,6 @@ type CreatorRevisionBooking = Omit<Booking, 'delivery_status'> & {
   revisions_allowed?: number;
   revisions_used?: number;
 };
-
-const POLICY_CANCEL_STATUSES = new Set([
-  'pending_payment', 'requested', 'accepted', 'confirmed', 'en_route',
-  'inspecting', 'quote_sent', 'awaiting_payment', 'in_progress', 'completion_requested',
-]);
-const SESSION_CANCEL_STATUSES = new Set(['pending_payment', 'requested', 'accepted']);
-const DEMO_CANCEL_STATUSES = new Set(['pending_payment', 'requested', 'accepted', 'en_route', 'awaiting_payment']);
 
 export default function BookingDetailScreen() {
   const t = useTheme();
@@ -96,6 +97,7 @@ export default function BookingDetailScreen() {
   const { userId } = useAuth();
   const unread = useUnread();
   const [data, setData] = useState<Data | null>(null);
+  const [adminCapabilities, setAdminCapabilities] = useState<{ contextKey: string; value: BookingUiCapabilities } | null>(null);
   const [loadError, setLoadError] = useState<{ contextKey: string; message: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -116,17 +118,39 @@ export default function BookingDetailScreen() {
   const load = useCallback(async (guard: { isCurrent: () => boolean }) => {
     if (!id || !userId || !guard.isCurrent()) return;
     try {
+      let serverCapabilities: BookingUiCapabilities | null = null;
+      let capabilityReadAvailable = isDemoMode;
+      if (!isDemoMode) {
+        try {
+          serverCapabilities = await getServiceBookingUiState(id);
+          capabilityReadAvailable = true;
+        } catch {
+          capabilityReadAvailable = false;
+        }
+      }
+      if (!guard.isCurrent()) return;
+      if (serverCapabilities?.viewer_role === 'admin') {
+        setData(null);
+        setLoadError(null);
+        setAdminCapabilities({ contextKey, value: serverCapabilities });
+        return;
+      }
+      setAdminCapabilities(null);
       const booking = await api.getBooking(id);
       if (!guard.isCurrent()) return;
-      if (booking.customer_id !== userId && booking.provider_id !== userId) {
+      if (serverCapabilities && serverCapabilities.booking_id !== id) {
+        throw new Error('The server returned capability data for a different booking.');
+      }
+      if (!serverCapabilities && booking.customer_id !== userId && booking.provider_id !== userId) {
         setData(null);
         setLoadError({ contextKey, message: 'You do not have permission to view this booking.' });
         return;
       }
       const isCustomer = booking.customer_id === userId;
-      const [quotes, payments, events, otps, address, review, counterpart, photoUrls, scheduleResult, revisionsEnabled, businessContext, demoServices] = await Promise.all([
-        api.getQuotes(id),
-        api.getPayments(id),
+      const readOnlyStaff = serverCapabilities?.viewer_role === 'staff';
+      const [quotes, payments, events, otps, address, review, counterpart, photoUrls, scheduleResult, revisionsEnabled, businessContext] = await Promise.all([
+        readOnlyStaff ? Promise.resolve([] as Quote[]) : api.getQuotes(id),
+        readOnlyStaff ? Promise.resolve([] as Payment[]) : api.getPayments(id),
         api.getEvents(id).catch(() => [] as BookingEvent[]),
         isCustomer ? api.getBookingOtps(id) : Promise.resolve(null),
         api.getBookingAddress(id),
@@ -138,15 +162,23 @@ export default function BookingDetailScreen() {
           (caught: Error) => ({ paymentSchedule: null, error: caught.message }),
         ),
         creatorRevisionsEnabled().catch(() => false),
-        isCustomer || isDemoMode
+        isCustomer || !isDemoMode
           ? Promise.resolve(null)
           : getMyProviderBusinessContext(booking.provider_id).catch(() => null),
-        isCustomer || !isDemoMode ? Promise.resolve([]) : api.listMyServices(true).catch(() => []),
       ]);
       if (!guard.isCurrent()) return;
       const effectiveBooking: Booking = isDemoMode
         ? { ...booking, booking_origin: booking.booking_origin ?? 'marketplace' }
         : booking;
+      const businessRole = isCustomer
+        ? null
+        : isDemoMode
+          ? (businessContext?.business_role ?? null)
+          : serverCapabilities?.viewer_role === 'provider_owner'
+            ? 'owner'
+            : serverCapabilities?.viewer_role === 'manager' || serverCapabilities?.viewer_role === 'staff'
+              ? serverCapabilities.viewer_role
+              : null;
       const effectiveQuotes = isDemoMode
         ? quotes.map((quote) => ({
             ...quote,
@@ -154,6 +186,14 @@ export default function BookingDetailScreen() {
           }))
         : quotes;
       const sentQuote = effectiveQuotes.find((q) => q.status === 'sent') ?? null;
+      const capabilities = serverCapabilities
+          ?? (isDemoMode
+            ? demoBookingUiCapabilities(effectiveBooking, userId, businessRole)
+            : unavailableBookingUiCapabilities(
+                effectiveBooking,
+                userId,
+                !!sentQuote && getQuoteApprovalMode(effectiveBooking, sentQuote) !== null,
+              ));
       const coinPreview = isCustomer && sentQuote && getQuoteApprovalMode(effectiveBooking, sentQuote) === 'itemized'
         ? await api.getCoinRedemptionPreview(id, sentQuote.id).catch(() => null)
         : null;
@@ -173,11 +213,9 @@ export default function BookingDetailScreen() {
         paymentSchedule: scheduleResult.paymentSchedule,
         paymentScheduleError: scheduleResult.error,
         creatorRevisionsEnabled: revisionsEnabled,
-        businessRole: isCustomer
-          ? null
-          : isDemoMode
-            ? (demoServices.some((service) => service.provider_id === booking.provider_id) ? 'owner' : null)
-            : businessContext?.business_role ?? null,
+        businessRole,
+        capabilities,
+        capabilityReadAvailable,
       });
       setLoadError(null);
     } catch (e) {
@@ -193,10 +231,14 @@ export default function BookingDetailScreen() {
     intervalMs: null,
   });
   const visibleData = data?.contextKey === contextKey ? data : null;
+  const currentAdminCapabilities = adminCapabilities?.contextKey === contextKey
+    ? adminCapabilities.value
+    : null;
   const currentError = loadError?.contextKey === contextKey ? loadError.message : null;
 
   useEffect(() => {
     setData(null);
+    setAdminCapabilities(null);
     setLoadError(null);
     setActionError(null);
     setBusy(false);
@@ -212,14 +254,14 @@ export default function BookingDetailScreen() {
   const paymentIdsKey = visibleData?.payments.map((payment) => payment.id).sort().join(',') ?? '';
   const paymentIds = useMemo(() => paymentIdsKey ? paymentIdsKey.split(',') : [], [paymentIdsKey]);
   useEffect(() => {
-    if (!id || !userId) return;
+    if (!id || !userId || currentAdminCapabilities) return;
     const subscribeWithPaymentIds = api.subscribeToBooking as (
       bookingId: string,
       onChange: () => void,
       paymentIds?: string[],
     ) => () => void;
     return subscribeWithPaymentIds(id, () => void refresh(), paymentIds);
-  }, [id, paymentIds, paymentIdsKey, refresh, userId]);
+  }, [currentAdminCapabilities, id, paymentIds, paymentIdsKey, refresh, userId]);
 
   // A live booking is the moment updates matter (acceptance, quotes, chat): ask for notification permission once.
   const liveBooking = !!visibleData && !['pending_payment', 'declined', 'expired', 'cancelled', 'closed', 'refunded'].includes(visibleData.booking.status);
@@ -259,6 +301,49 @@ export default function BookingDetailScreen() {
     [id, run, startPayment, toast],
   );
 
+  if (currentAdminCapabilities) {
+    const state = currentAdminCapabilities;
+    return (
+      <Screen
+        header={<Header title="Booking · read-only" />}
+        refreshing={refreshing}
+        onRefresh={refresh}
+      >
+        <StatusHeader
+          status={state.status}
+          copy={heroCopy({
+            status: state.status,
+            archetype: 'inspect_quote',
+            isCustomer: false,
+            viewerRole: state.viewer_role,
+            first: 'the booking owner',
+            visitFee: 0,
+            startCode: null,
+            endCode: null,
+            changeOrderOpen: false,
+            cancelledReason: null,
+            defaultStatusLabel: statusLabel[state.status],
+            closureReason: state.closure_reason,
+          })}
+          events={[]}
+          archetype="inspect_quote"
+          actionError={null}
+          bookingId={state.booking_id}
+          isCustomer={false}
+          paymentSchedule={[]}
+          scheduleLoading={false}
+          scheduleError={null}
+          onRetry={() => void refresh()}
+          onPayDue={() => undefined}
+          paying={false}
+        />
+        <Text variant="footnote" color="muted">
+          This view contains only the authorized booking status and safe action eligibility. No action is available to administrators here.
+        </Text>
+      </Screen>
+    );
+  }
+
   if (!visibleData || !userId) {
     return (
       <Screen header={<Header title="Booking" />}>
@@ -276,26 +361,25 @@ export default function BookingDetailScreen() {
   }
 
   const { booking, quotes, payments, otps, review } = visibleData;
+  const capabilities = visibleData.capabilities;
   const s = booking.status;
-  const isCustomer = booking.customer_id === userId;
-  const canManageQuotes = canManageServiceQuotes(visibleData.businessRole);
+  const isCustomer = capabilities.viewer_role === 'customer' && booking.customer_id === userId;
+  const isProviderOwner = capabilities.viewer_role === 'provider_owner';
+  const canManageQuotes = capabilities.can_manage_quotes;
   const quoteEditorMode = getQuoteEditorMode(booking, quotes);
   const revisionsAllowed = booking.revisions_allowed ?? 2;
   const revisionsUsed = booking.revisions_used ?? 0;
   const revisionsLeft = Math.max(0, revisionsAllowed - revisionsUsed);
   const deliveryReview = booking.archetype === 'proposal' && booking.delivery_status === 'submitted';
   const canRequestRevision =
-    isCustomer
+    capabilities.can_request_revision
+    && isCustomer
     && visibleData.creatorRevisionsEnabled
     && s === 'completion_requested'
     && booking.archetype === 'proposal'
     && booking.delivery_status === 'submitted'
     && revisionsLeft > 0;
-  const canReportPaymentDefault =
-    !isCustomer
-    && booking.archetype === 'proposal'
-    && (s === 'confirmed' || s === 'in_progress' || s === 'completion_requested')
-    && canReportProposalPaymentDefault(visibleData.paymentSchedule ?? [], s, booking.delivery_status);
+  const canReportPaymentDefault = capabilities.can_report_payment_default;
   const revisionRequestEvent = visibleData.events.slice().reverse().find(
     (event) => event.to_status === 'delivery_pending' && event.note?.startsWith('revision requested: '),
   );
@@ -325,13 +409,23 @@ export default function BookingDetailScreen() {
     : coinPreviewState?.appliedPaise ?? 0;
   const shownQuoteIds = new Set([openQuote?.id, pendingPaymentQuote?.id].filter(Boolean));
   const typical = typicalRange(booking.categories?.slug);
-  const customerRespondsToQuote = isCustomer && !!openQuote && openQuoteMode !== null;
+  const customerRespondsToQuote = isCustomer
+    && capabilities.can_respond_to_quote
+    && !!openQuote
+    && openQuoteMode !== null;
   const dueForPending = pendingPaymentQuote
     ? amountDue({ quoteTotal: pendingPaymentQuote.total, visitFee: booking.visit_fee, platformFee: booking.platform_fee, alreadyPaid: paid })
     : 0;
+  const pendingQuotePayable = !!pendingPaymentQuote
+    && capabilities.payable_quote_id === pendingPaymentQuote.id;
   const canRetryPendingQuotePayment = pendingPaymentQuote
-    ? canPayPendingQuoteWithoutSchedule(booking, pendingPaymentQuote.id, visibleData.paymentSchedule ?? [])
+    ? capabilities.can_pay_pending_quote
+      && pendingQuotePayable
+      && canPayPendingQuoteWithoutSchedule(booking, pendingPaymentQuote.id, visibleData.paymentSchedule ?? [])
     : false;
+  const deliveryFooterAction = deliveryReview
+    ? selectDeliveryFooterAction(capabilities, dueNow, scheduleUnavailable)
+    : 'none';
 
   // ---------- actions ----------
   const submitRevisionRequest = () => {
@@ -431,7 +525,7 @@ export default function BookingDetailScreen() {
   // ---------- sticky footer ----------
   let footer: ReactNode;
   if (isCustomer) {
-    if (customerRespondsToQuote && openQuote) {
+    if (customerRespondsToQuote && capabilities.can_respond_to_quote && openQuote) {
       const previewDiscount = openQuoteMode === 'itemized' && useCoins && coinCanRedeem
         ? visibleData.coinPreview?.maximum_paise ?? 0
         : 0;
@@ -463,32 +557,38 @@ export default function BookingDetailScreen() {
           />
         </AmountFooter>
       );
-    } else if (s === 'pending_payment' && !scheduleUnavailable) {
+    } else if (s === 'pending_payment' && capabilities.can_pay_due && !scheduleUnavailable) {
       footer = (
         <AmountFooter label={scheduled ? 'Due now' : isTimeBased ? 'Session payment' : 'Visit fee'} amount={scheduled ? dueNow : isTimeBased ? booking.total_amount ?? 0 : booking.visit_fee}>
           <Button title={isTimeBased ? 'Pay session' : scheduled ? 'Pay & confirm' : 'Pay & send request'} leftIcon="lock-closed" onPress={() => void pay()} loading={busy} size="lg" style={{ flex: 1 }} />
         </AmountFooter>
       );
     } else if (s === 'completion_requested') {
-      if (booking.archetype === 'proposal' && booking.delivery_status === 'submitted') {
+      if (booking.archetype === 'proposal' && booking.delivery_status === 'submitted' && deliveryFooterAction === 'accept') {
         footer = (
           <Button title="Accept delivery" leftIcon="checkmark-done" size="lg" fullWidth loading={busy}
             onPress={() => void run(() => api.acceptDelivery(booking.id), 'Delivery accepted')} />
         );
-      } else {
-      footer = (
-        <Button
-          title="Confirm job done"
-          leftIcon="checkmark-done"
-          size="lg"
-          fullWidth
-          loading={busy}
-          onPress={() => void run(() => api.confirmCompletion(booking.id), 'Job marked complete')}
-        />
-      );
+      } else if (booking.archetype === 'proposal' && booking.delivery_status === 'submitted' && deliveryFooterAction === 'pay') {
+        footer = (
+          <AmountFooter label="Final milestone due" amount={dueNow}>
+            <Button title="Pay final milestone" leftIcon="lock-closed" onPress={() => void pay()} loading={busy} size="lg" style={{ flex: 1 }} />
+          </AmountFooter>
+        );
+      } else if (booking.archetype !== 'proposal' && capabilities.can_confirm_completion) {
+        footer = (
+          <Button
+            title="Confirm job done"
+            leftIcon="checkmark-done"
+            size="lg"
+            fullWidth
+            loading={busy}
+            onPress={() => void run(() => api.confirmCompletion(booking.id), 'Job marked complete')}
+          />
+        );
       }
     }
-  } else if (s === 'accepted') {
+  } else if (isProviderOwner && s === 'accepted' && capabilities.can_start_trip) {
     footer = (
       <Button
         title={isTimeBased ? 'Verify session start code' : 'Start trip'}
@@ -500,7 +600,7 @@ export default function BookingDetailScreen() {
         onPress={() => isTimeBased ? void submitOtp() : void run(() => api.startTrip(booking.id), 'Customer notified you are on the way')}
       />
     );
-  } else if (s === 'confirmed' && booking.archetype === 'proposal') {
+  } else if (isProviderOwner && s === 'confirmed' && booking.archetype === 'proposal' && capabilities.can_verify_start) {
     footer = (
       <Button
         title="Enter start code"
@@ -512,14 +612,17 @@ export default function BookingDetailScreen() {
         onPress={() => void submitOtp()}
       />
     );
-  } else if (s === 'in_progress' && booking.archetype === 'proposal' && booking.delivery_status === 'pending') {
+  } else if (isProviderOwner && capabilities.can_begin_delivery && s === 'in_progress' && booking.archetype === 'proposal' && booking.delivery_status === 'pending') {
     footer = (
       <Button title="Begin deliverables" size="lg" fullWidth loading={busy}
         onPress={() => void run(() => api.beginDelivery(booking.id), 'Deliverables opened')} />
     );
-  } else if (s === 'delivery_pending' && booking.archetype === 'proposal') {
+  } else if (isProviderOwner && capabilities.can_submit_delivery && s === 'delivery_pending' && booking.archetype === 'proposal') {
     footer = <Button title="Submit delivery" size="lg" fullWidth onPress={() => router.push({ pathname: '/proposal-delivery/[id]', params: { id: booking.id } })} />;
-  } else if (s === 'en_route' || (s === 'completion_requested' && !deliveryReview)) {
+  } else if (isProviderOwner && (
+    (s === 'en_route' && capabilities.can_verify_start)
+    || (s === 'completion_requested' && !deliveryReview && capabilities.can_verify_completion)
+  )) {
     footer = (
       <Button
         title={s === 'en_route' ? 'Verify start code' : 'Verify completion code'}
@@ -530,9 +633,9 @@ export default function BookingDetailScreen() {
         onPress={() => void submitOtp()}
       />
     );
-  } else if (s === 'inspecting' && canManageQuotes && quoteEditorMode === 'itemized') {
+  } else if (canManageQuotes && s === 'inspecting' && quoteEditorMode === 'itemized') {
     footer = <Button title="Create quote" leftIcon="receipt-outline" size="lg" fullWidth onPress={() => openEditor(false)} />;
-  } else if (s === 'in_progress') {
+  } else if (isProviderOwner && s === 'in_progress' && capabilities.can_request_completion) {
     footer = (
       <Button
         title="Request completion"
@@ -547,15 +650,12 @@ export default function BookingDetailScreen() {
   }
 
   // ---------- secondary actions at the bottom (cancel / report) ----------
-  const cancellableStatuses = isDemoMode
-    ? DEMO_CANCEL_STATUSES
-    : isTimeBased
-      ? SESSION_CANCEL_STATUSES
-      : POLICY_CANCEL_STATUSES;
-  const cancelAction = isCustomer && cancellableStatuses.has(s)
+  const cancelAction = isCustomer && capabilities.can_cancel && !capabilities.can_cancel_delivery
     ? s === 'awaiting_payment' ? 'Cancel job' : 'Cancel booking'
     : null;
-  const canReport = isCustomer && (s === 'in_progress' || s === 'completion_requested' || s === 'completed');
+  const canReport = isCustomer
+    && capabilities.can_dispute
+    && !(booking.archetype === 'proposal' && s === 'delivery_pending');
 
   const startCode = otps?.start_otp ?? null;
   const endCode = otps?.end_otp ?? null;
@@ -571,6 +671,13 @@ export default function BookingDetailScreen() {
     cancelledReason: booking.cancelled_reason,
     defaultStatusLabel: statusLabel[s],
     deliveryReview,
+    viewerRole: capabilities.viewer_role,
+    deliveryReviewDeadlineAt: capabilities.delivery_review_deadline_at,
+    closureReason: capabilities.closure_reason,
+    startWindowOpen: capabilities.start_window_open,
+    startWindowReason: capabilities.start_window_reason,
+    startOpensAt: capabilities.start_opens_at,
+    serverNow: capabilities.server_now,
   });
   const pro = booking.providers;
   const helpItems: HelpItem[] = [
@@ -602,6 +709,18 @@ export default function BookingDetailScreen() {
       onRefresh={refresh}
     >
       {currentError ? <ErrorState message={currentError} onRetry={() => void refresh()} /> : null}
+      {!visibleData.capabilityReadAvailable ? (
+        <InlineAlert
+          tone="warning"
+          message="Some booking actions are temporarily unavailable. Refresh to reload current eligibility."
+        />
+      ) : null}
+      {!visibleData.capabilityReadAvailable ? (
+        <InlineAlert
+          tone="warning"
+          message="Action eligibility is temporarily unavailable. This view may be read-only; refresh to retry."
+        />
+      ) : null}
       <StatusHeader
         status={s}
         copy={hero}
@@ -609,7 +728,7 @@ export default function BookingDetailScreen() {
         archetype={booking.archetype}
         actionError={actionError}
         bookingId={booking.id}
-        isCustomer={isCustomer}
+        isCustomer={isCustomer && capabilities.can_pay_due}
         paymentSchedule={visibleData.paymentSchedule}
         scheduleLoading={refreshing}
         scheduleError={visibleData.paymentScheduleError}
@@ -619,7 +738,9 @@ export default function BookingDetailScreen() {
         })}
         paying={busy}
       />
-      {booking.archetype === 'proposal' && (booking.delivery_links?.length ?? 0) > 0 ? (
+      {booking.archetype === 'proposal'
+        && (isCustomer || isProviderOwner)
+        && (booking.delivery_links?.length ?? 0) > 0 ? (
         <DeliverySection
           placement="delivered"
           links={booking.delivery_links ?? []}
@@ -649,7 +770,7 @@ export default function BookingDetailScreen() {
       {isCustomer && s === 'completion_requested' && !deliveryReview ? (
         <OtpCard
           title="Completion code"
-          hint={`Share only if you're happy with the work. Auto-confirms 24 hours after ${first} marked it done.`}
+          hint="Share only if you are happy with the work. The recorded payment and completion status are shown below."
           code={endCode}
           locked={!!otps?.end_locked}
           onRegenerate={() => void run(() => api.regenerateOtp(booking.id, 'end'), 'New code generated')}
@@ -714,10 +835,18 @@ export default function BookingDetailScreen() {
           )}
         </View>
       ) : null}
-      {isCustomer && pendingPaymentQuote && dueForPending > 0 ? (
-        <QuoteView quote={pendingPaymentQuote} visitFee={booking.visit_fee} platformFee={booking.platform_fee} alreadyPaid={paid} counterpartName={visibleData.counterpart} coinPaid={coinPaid} />
+      {isCustomer && pendingPaymentQuote ? (
+        <QuoteView
+          quote={pendingPaymentQuote}
+          visitFee={booking.visit_fee}
+          platformFee={booking.platform_fee}
+          alreadyPaid={paid}
+          counterpartName={visibleData.counterpart}
+          coinPaid={coinPaid}
+          paymentState={pendingQuotePayable ? 'payable' : 'historical'}
+        />
       ) : null}
-      {isCustomer && (s === 'completed' || s === 'closed') && !review ? (
+      {capabilities.can_review && isCustomer && !review ? (
         <ReviewForm name={first} busy={busy} reviewTags={booking.categories?.review_tags ?? []} onSubmit={(r) => void run(() => api.submitReview(booking.id, r), 'Thanks for your review!')} />
       ) : null}
       {isCustomer && (s === 'completed' || s === 'closed') && approvedQuote ? (
@@ -730,7 +859,7 @@ export default function BookingDetailScreen() {
               coinDiscountPaise: booking.coin_discount ?? 0,
               refundPaise: booking.refund_amount,
             }),
-          )} Seva Coins ${s === 'closed' ? 'added to your wallet' : 'will be added after the 24-hour dispute window'}.`}
+          )} Seva Coins ${s === 'closed' ? 'added to your wallet' : 'subject to the final payment and refund outcome'}.`}
         />
       ) : null}
 
@@ -742,6 +871,7 @@ export default function BookingDetailScreen() {
           quoteEditorMode={canManageQuotes ? quoteEditorMode : null}
           isCustomer={isCustomer}
           isTimeBased={isTimeBased}
+          capabilities={capabilities}
           theme={t}
           otp={otp}
           otpMsg={otpMsg}
@@ -764,14 +894,22 @@ export default function BookingDetailScreen() {
           }}
         />
       ) : null}
-      {!isCustomer && s === 'delivery_pending' && booking.archetype === 'proposal' && booking.delivery_status === 'revision_requested' ? (
+      {isProviderOwner && s === 'delivery_pending' && booking.archetype === 'proposal' && booking.delivery_status === 'revision_requested' ? (
         <DeliverySection placement="revision" theme={t} revisionsUsed={revisionsUsed} revisionsAllowed={revisionsAllowed} note={providerRevisionNote} />
       ) : null}
       {openQuote && !customerRespondsToQuote ? (
         <QuoteView quote={openQuote} visitFee={booking.visit_fee} platformFee={booking.platform_fee} alreadyPaid={paid} counterpartName={visibleData.counterpart} coinPaid={coinPaid} />
       ) : null}
       {pendingPaymentQuote && !isCustomer ? (
-        <QuoteView quote={pendingPaymentQuote} visitFee={booking.visit_fee} platformFee={booking.platform_fee} alreadyPaid={paid} counterpartName={visibleData.counterpart} coinPaid={coinPaid} />
+        <QuoteView
+          quote={pendingPaymentQuote}
+          visitFee={booking.visit_fee}
+          platformFee={booking.platform_fee}
+          alreadyPaid={paid}
+          counterpartName={visibleData.counterpart}
+          coinPaid={coinPaid}
+          paymentState={pendingQuotePayable ? 'payable' : 'historical'}
+        />
       ) : null}
 
       {/* ---------- details ---------- */}
@@ -881,7 +1019,13 @@ export default function BookingDetailScreen() {
         </Animated.View>
       ) : null}
 
-      <CancelSection items={helpItems} busy={busy} />
+      <CancelSection
+        items={helpItems}
+        busy={busy}
+        booking={booking}
+        capabilities={capabilities}
+        onRefresh={refresh}
+      />
 
       <DeliverySection
         placement="sheet"
