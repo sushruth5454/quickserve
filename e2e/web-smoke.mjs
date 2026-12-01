@@ -3654,6 +3654,250 @@ await step('dark-quote-editor-seed-all-services', async () => {
   await demoQuotePage.getByText('Add from my rate card', { exact: true }).first().waitFor();
 }, demoQuotePage);
 await demoQuotePage.emulateMedia({ colorScheme: 'light' });
+if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
+  const o25MemberContext = await browser.newContext({
+    ...devices['iPhone 15'],
+    geolocation: { latitude: 16.4995, longitude: 80.656 },
+    permissions: ['geolocation'],
+    timezoneId: 'Asia/Kolkata',
+  });
+  const o25MemberPage = await o25MemberContext.newPage();
+  o25MemberPage.setDefaultTimeout(20000);
+  o25MemberPage.on('pageerror', (e) => pageErrors.push(`[O25 member ${o25MemberPage.url()}] ${e.message}`));
+  o25MemberPage.on('console', (m) => {
+    if (m.type() === 'error') consoleErrors.push(`[O25 member ${o25MemberPage.url()}] ${m.text()}`);
+  });
+  recordHttpFailures('O25 member', o25MemberPage);
+
+  await step('ID-MJOB-WEB-REMOTE-CANCEL-SAME-PK', async () => {
+    if (!demoQuoteProviderReady) throw new Error('O25 browser case requires the seeded Ravi owner login');
+
+    const bookingId = FC6;
+    const ownerId = RAVI;
+    const memberId = '22222222-2222-2222-2222-222222222222';
+    const sqlLiteral = (value) => `'${String(value).replaceAll("'", "''")}'`;
+    const sqlUuid = (value) => `${sqlLiteral(value)}::uuid`;
+    const privateQuery = async (query) => {
+      if (
+        !PRIVATE_LOCAL_E2E
+        || process.env.DEMO_PROJECT !== '1'
+        || process.env.PROJECT_REF !== 'local'
+        || process.env.SUPABASE_MGMT_URL !== 'http://127.0.0.1:54399'
+      ) {
+        throw new Error('O25 fixture management is restricted to the disposable local E2E backend');
+      }
+      const token = process.env.SUPABASE_ACCESS_TOKEN;
+      if (!token) throw new Error('Local Management API token is missing');
+      const response = await fetch('http://127.0.0.1:54399/v1/projects/local/database/query', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          'User-Agent': 'quickserve-oorva-private-e2e',
+        },
+        body: JSON.stringify({ query }),
+      });
+      const responseText = await response.text();
+      if (!response.ok) {
+        throw new Error(`Local database query failed (${response.status}): ${responseText.slice(0, 500)}`);
+      }
+      let result = [];
+      if (responseText.trim()) {
+        try {
+          result = JSON.parse(responseText);
+        } catch {
+          throw new Error('Local Management API returned invalid JSON');
+        }
+      }
+      if (result?.error || (Array.isArray(result) && result.some((row) => row?.error))) {
+        throw new Error(`Local database query returned an error: ${JSON.stringify(result?.error ?? result)}`);
+      }
+      return result;
+    };
+    const accessToken = async (target) => target.evaluate(() => {
+      for (const key of Object.keys(localStorage)) {
+        try {
+          const value = JSON.parse(localStorage.getItem(key) ?? 'null');
+          if (typeof value?.access_token === 'string') return value.access_token;
+        } catch {
+          // Ignore non-JSON local-storage values.
+        }
+      }
+      return null;
+    });
+    const jwtSubject = (token) => {
+      const payload = token.split('.')[1];
+      if (!payload) throw new Error('Authenticated E2E session token has no payload');
+      const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      if (typeof claims.sub !== 'string') throw new Error('Authenticated E2E session has no subject');
+      return claims.sub;
+    };
+
+    let previousMembership = [];
+    let membershipChanged = false;
+    try {
+      const customerToken = await accessToken(page);
+      if (!customerToken) throw new Error('Customer session is missing from the primary E2E page');
+      const customerId = jwtSubject(customerToken);
+      const bookingRows = await privateQuery(
+        `select id::text, customer_id::text, provider_id::text, status::text as status `
+        + `from public.bookings where id = ${sqlUuid(bookingId)}`,
+      );
+      if (
+        !Array.isArray(bookingRows)
+        || bookingRows.length !== 1
+        || bookingRows[0].provider_id !== ownerId
+        || bookingRows[0].customer_id !== customerId
+      ) {
+        throw new Error(`O25 fixture actor/booking mismatch: ${JSON.stringify({ bookingId, customerId, bookingRows })}`);
+      }
+      const flagRows = await privateQuery(
+        "select enabled from public.feature_flags where key = 'merchant_staff'",
+      );
+      if (flagRows.length !== 1 || flagRows[0].enabled !== true) {
+        throw new Error(`merchant_staff must be enabled in the private E2E stack: ${JSON.stringify(flagRows)}`);
+      }
+      previousMembership = await privateQuery(
+        `select role, active from public.business_members `
+        + `where owner_id = ${sqlUuid(ownerId)} and member_id = ${sqlUuid(memberId)}`,
+      );
+      await privateQuery(
+        `update public.bookings set status = 'accepted', scheduled_at = now() + interval '1 day', `
+        + `accepted_at = coalesce(accepted_at, now()), updated_at = now() where id = ${sqlUuid(bookingId)}`,
+      );
+      await privateQuery(
+        `insert into public.business_members (owner_id, member_id, role, active) `
+        + `values (${sqlUuid(ownerId)}, ${sqlUuid(memberId)}, 'staff', true) `
+        + `on conflict (owner_id, member_id) do update set role = 'staff', active = true`,
+      );
+      membershipChanged = true;
+      const preparedRows = await privateQuery(
+        `select status::text as status from public.bookings where id = ${sqlUuid(bookingId)}`,
+      );
+      if (preparedRows.length !== 1 || preparedRows[0].status !== 'accepted') {
+        throw new Error(`O25 booking fixture was not accepted: ${JSON.stringify(preparedRows)}`);
+      }
+
+      await goOn(demoQuotePage, `/merchant-job/${bookingId}`);
+      await demoQuotePage.getByText(/accepted|confirmed/i).first().waitFor({ state: 'visible' });
+      const ownerCancel = demoQuotePage.getByRole('button', { name: /cancel/i }).first();
+      await ownerCancel.waitFor({ state: 'visible' });
+      if (!await ownerCancel.isEnabled()) throw new Error('Provider owner cancellation action was disabled for an accepted booking');
+      await snap('ID-T09-owner-action-before-cancel', demoQuotePage);
+
+      await goOn(o25MemberPage, '/login');
+      await sendOtpFromUi(o25MemberPage, phoneKey('+919000000102'), 'O25 team member');
+      await o25MemberPage.getByLabel('6-digit verification code').fill(OTP);
+      await o25MemberPage.waitForURL((url) => new URL(url).pathname === '/dashboard');
+      const stateRequestPromise = o25MemberPage.waitForRequest((request) =>
+        request.url().includes(bookingId) || (request.postData() ?? '').includes(bookingId),
+      );
+      await goOn(o25MemberPage, `/merchant-job/${bookingId}`);
+      const stateRequest = await stateRequestPromise;
+      if (!o25MemberPage.url().endsWith(`/merchant-job/${bookingId}`)) {
+        throw new Error(`O25 member route changed unexpectedly: ${JSON.stringify({ bookingId, url: o25MemberPage.url() })}`);
+      }
+      if (!stateRequest.url().includes(bookingId) && !(stateRequest.postData() ?? '').includes(bookingId)) {
+        throw new Error(`O25 member booking read did not use the shared booking PK: ${JSON.stringify({
+          bookingId,
+          requestUrl: stateRequest.url(),
+          requestBody: stateRequest.postData(),
+        })}`);
+      }
+      await o25MemberPage.getByText(/accepted|confirmed/i).first().waitFor({ state: 'visible' });
+      await o25MemberPage.getByText(unreadBody, { exact: true }).first().waitFor({ state: 'visible' });
+      const exposedOwnerActions = await o25MemberPage.getByRole('button').evaluateAll((buttons) =>
+        buttons
+          .map((button) => `${button.getAttribute('aria-label') ?? ''} ${button.textContent ?? ''}`.trim())
+          .filter((name) => /cancel|no.?show/i.test(name)),
+      );
+      if (exposedOwnerActions.length) {
+        throw new Error(`Team member was shown owner-only actions: ${JSON.stringify({ bookingId, exposedOwnerActions })}`);
+      }
+      await snap('ID-T09-member-before-cancel', o25MemberPage);
+
+      const memberToken = await accessToken(o25MemberPage);
+      if (!memberToken) throw new Error('Team-member session is missing from the O25 browser context');
+      const deniedResponse = await fetch(`${SUPABASE_URL}/rest/v1/rpc/provider_cancel_booking`, {
+        method: 'POST',
+        headers: { apikey: ANON, Authorization: `Bearer ${memberToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          p_booking_id: bookingId,
+          p_reason: 'provider_cancellation',
+          p_note: null,
+        }),
+      });
+      const deniedBody = await deniedResponse.text();
+      if (deniedResponse.ok) {
+        throw new Error(`Team-member provider cancellation unexpectedly succeeded: ${JSON.stringify({
+          bookingId,
+          status: deniedResponse.status,
+          body: deniedBody.slice(0, 500),
+        })}`);
+      }
+      if (!/only provider|not authorized|unauthorized|permission|forbidden/i.test(deniedBody)) {
+        throw new Error(`Team-member provider cancellation failed for an unexpected reason: ${JSON.stringify({
+          bookingId,
+          status: deniedResponse.status,
+          body: deniedBody.slice(0, 500),
+        })}`);
+      }
+      const afterDeniedRows = await privateQuery(
+        `select status::text as status from public.bookings where id = ${sqlUuid(bookingId)}`,
+      );
+      if (afterDeniedRows.length !== 1 || afterDeniedRows[0].status !== 'accepted') {
+        throw new Error(`Unauthorized member action changed booking state: ${JSON.stringify(afterDeniedRows)}`);
+      }
+
+      await go(`/booking/${bookingId}`);
+      await page.getByText(/accepted|confirmed/i).first().waitFor({ state: 'visible' });
+      const cancelResponsePromise = page.waitForResponse((response) =>
+        response.request().method() === 'POST'
+        && new URL(response.url()).pathname.endsWith('/rest/v1/rpc/cancel_booking'),
+      );
+      await page.getByRole('button', { name: 'Cancel booking', exact: true }).first().click();
+      await visible('Cancel this booking?');
+      await page.getByRole('button', { name: 'Cancel booking', exact: true }).last().click();
+      const cancelResponse = await cancelResponsePromise;
+      if (!cancelResponse.ok()) {
+        throw new Error(`Customer cancellation failed (${cancelResponse.status()}): ${(await cancelResponse.text()).slice(0, 500)}`);
+      }
+
+      await o25MemberPage.getByText(/cancelled/i).first().waitFor({ state: 'visible' });
+      await o25MemberPage.getByText(/chat (?:is )?closed/i).first().waitFor({ state: 'visible' });
+      const composer = o25MemberPage.getByLabel('Message', { exact: true });
+      if (await composer.count() && await composer.isEnabled()) {
+        throw new Error('Team-member message composer remained enabled after cancellation');
+      }
+      const sendButton = o25MemberPage.getByRole('button', { name: /send/i });
+      if (await sendButton.count() && await sendButton.first().isEnabled()) {
+        throw new Error('Team-member Send action remained enabled after cancellation');
+      }
+      await o25MemberPage.getByText(unreadBody, { exact: true }).first().waitFor({ state: 'visible' });
+      await snap('ID-T09-member-after-cancel', o25MemberPage);
+    } finally {
+      try {
+        if (membershipChanged) {
+          if (previousMembership.length) {
+            const previousRole = sqlLiteral(previousMembership[0].role);
+            const previousActive = previousMembership[0].active ? 'true' : 'false';
+            await privateQuery(
+              `update public.business_members set role = ${previousRole}, active = ${previousActive} `
+              + `where owner_id = ${sqlUuid(ownerId)} and member_id = ${sqlUuid(memberId)}`,
+            );
+          } else {
+            await privateQuery(
+              `delete from public.business_members where owner_id = ${sqlUuid(ownerId)} `
+              + `and member_id = ${sqlUuid(memberId)}`,
+            );
+          }
+        }
+      } finally {
+        await o25MemberContext.close();
+      }
+    }
+  }, o25MemberPage);
+}
 await demoQuoteContext.close();
 await step('job-history', async () => {
   await go('/jobs');
