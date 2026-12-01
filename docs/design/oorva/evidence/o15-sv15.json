@@ -115,7 +115,27 @@
       "pwsh -NoProfile -File $Helper -Suite jest -Filter 'src.features.booking.packages.__tests__.fixedCheckout[.]test[.]tsx$'"
     ],
     "laneCI": {
-      "status": "rerun pending after fixing first-run validation findings",
+      "status": "passed on exact code head; this evidence update is documentation-only",
+      "runId": 46755522806,
+      "headSha": "afa41c99164ab090a15b7652aaa5b2ac0fd10e36",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46755522806",
+      "jobs": {
+        "changes": "success",
+        "app": "success",
+        "uiLint": "success",
+        "typecheck": "success",
+        "unitTests": "success",
+        "tooling": "skipped by path filtering",
+        "sql": "skipped by path filtering",
+        "deno": "skipped by path filtering",
+        "privatePostgres": "skipped by path filtering"
+      },
+      "requiredSuites": {
+        "checkoutLayout": "PASS",
+        "fixedCheckout": "PASS",
+        "testSuites": "180 passed",
+        "tests": "1249 passed, 1 skipped"
+      },
       "priorRun": {
         "runId": 46754712324,
         "headSha": "558df08de54eabe3b391343ef24d66855e0ed03a",
