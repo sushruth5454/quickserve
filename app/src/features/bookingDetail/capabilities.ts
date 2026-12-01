@@ -60,6 +60,32 @@ export interface BookingUiCapabilities {
   payable_quote_id: string | null;
 }
 
+export type ReviewAction = 'leave' | 'view';
+
+export function reviewActionFor(
+  capabilities: Pick<BookingUiCapabilities, 'can_review' | 'review_id'>,
+): ReviewAction | null {
+  if (capabilities.review_id) return 'view';
+  return capabilities.can_review ? 'leave' : null;
+}
+
+export function reviewReadOnlyExplanation(reason: string | null): string {
+  switch (reason) {
+    case 'customer_required':
+      return 'Only the booking customer can leave a review.';
+    case 'already_reviewed':
+      return 'A review has already been submitted for this booking.';
+    case 'booking_not_complete':
+      return 'Reviews are available after a booking is completed or closed.';
+    case 'booking_not_paid_in_app':
+      return 'This booking does not currently meet the requirements for an in-app review.';
+    case 'capability_read_unavailable':
+      return 'Review eligibility is temporarily unavailable. Refresh to try again.';
+    default:
+      return 'A review is not available for this booking.';
+  }
+}
+
 const ROLES = new Set<BookingViewerRole>(['customer', 'provider_owner', 'manager', 'staff', 'admin']);
 const STATUSES = new Set<BookingStatus>([
   'pending_payment', 'confirmed', 'requested', 'accepted', 'en_route', 'inspecting',
