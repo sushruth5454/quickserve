@@ -37,7 +37,7 @@ const mockThemeFor = (variant: string) => ({
   ),
 });
 let mockTheme = mockThemeFor('light');
-const sameDeps = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined) =>
+const mockSameDeps = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined) =>
   a === b || (!!a && !!b && a.length === b.length && a.every((value, index) => Object.is(value, b[index])));
 
 jest.mock('react', () => {
@@ -47,7 +47,7 @@ jest.mock('react', () => {
     useCallback: (callback: unknown, deps: readonly unknown[]) => {
       const index = mockRuntime.hookIndex++;
       const previous = mockRuntime.hooks[index];
-      if (previous?.kind === 'memo' && sameDeps(previous.deps, deps)) return previous.value;
+      if (previous?.kind === 'memo' && mockSameDeps(previous.deps, deps)) return previous.value;
       mockRuntime.hooks[index] = { kind: 'memo', value: callback, deps };
       return callback;
     },
@@ -58,18 +58,18 @@ jest.mock('react', () => {
     useMemo: (factory: () => unknown, deps: readonly unknown[]) => {
       const index = mockRuntime.hookIndex++;
       const previous = mockRuntime.hooks[index];
-      if (previous?.kind === 'memo' && sameDeps(previous.deps, deps)) return previous.value;
-      const value = factory();
-      mockRuntime.hooks[index] = { kind: 'memo', value, deps };
-      return value;
+      if (previous?.kind === 'memo' && mockSameDeps(previous.deps, deps)) return previous.value;
+      const mockMemoValue = factory();
+      mockRuntime.hooks[index] = { kind: 'memo', value: mockMemoValue, deps };
+      return mockMemoValue;
     },
     useRef: (initial: unknown) => {
       const index = mockRuntime.hookIndex++;
       const previous = mockRuntime.hooks[index];
       if (previous?.kind === 'ref') return previous.value;
-      const value = { current: initial };
-      mockRuntime.hooks[index] = { kind: 'ref', value };
-      return value;
+      const mockRefValue = { current: initial };
+      mockRuntime.hooks[index] = { kind: 'ref', value: mockRefValue };
+      return mockRefValue;
     },
     useState: (initial: unknown) => {
       const index = mockRuntime.hookIndex++;
@@ -84,7 +84,7 @@ jest.mock('react', () => {
         (mockRuntime.hooks[index] as Extract<Hook, { kind: 'state' }>).value,
         (next: unknown) => {
           const current = mockRuntime.hooks[index] as Extract<Hook, { kind: 'state' }>;
-          current.value = typeof next === 'function' ? (next as (value: unknown) => unknown)(current.value) : next;
+          current.value = typeof next === 'function' ? (next as (mockPrevious: unknown) => unknown)(current.value) : next;
         },
       ];
     },
@@ -107,9 +107,9 @@ jest.mock('react-native-reanimated', () => ({
   cancelAnimation: jest.fn(),
   useAnimatedStyle: (factory: () => unknown) => factory(),
   useReducedMotion: () => false,
-  useSharedValue: (value: unknown) => ({ value }),
-  withRepeat: (value: unknown) => value,
-  withTiming: (value: unknown) => value,
+  useSharedValue: (mockSharedValue: unknown) => ({ value: mockSharedValue }),
+  withRepeat: (mockRepeated: unknown) => mockRepeated,
+  withTiming: (mockTimed: unknown) => mockTimed,
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('expo-image', () => ({ Image: 'Image' }));
