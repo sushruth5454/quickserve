@@ -1486,7 +1486,7 @@ await step('proposal-flow-accept-and-checkout', async () => {
   if (!proposalCompared) {
     throw new Error(`proposal was not compared; checkout cannot continue: ${JSON.stringify({ proposalCompared })}`);
   }
-  await page.getByText(/^Accept & reserve · ₹/).first().click();
+  await page.getByText(/^Accept & reserve · Total today ₹/).first().click();
   await visible('Secure checkout');
   await page.getByText(/^Pay ₹/).last().click();
   await page.waitForURL(/\/booking\/[0-9a-f-]{36}$/);
