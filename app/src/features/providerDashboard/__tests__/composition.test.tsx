@@ -112,6 +112,16 @@ jest.doMock('../../../components/ui', () => {
       children,
       actionLabel ? ReactModule.createElement('button', { type: 'button', onClick: onAction }, actionLabel) : null,
     ),
+    SegmentedControl: ({ options, onChange }: {
+      options: { value: string; label: string }[];
+      onChange: (value: string) => void;
+    }) => ReactModule.createElement('nav', null, ...options.map((option) =>
+      ReactModule.createElement('button', {
+        key: option.value,
+        type: 'button',
+        onClick: () => onChange(option.value),
+      }, option.label),
+    )),
     SkeletonBookingCard: () => ReactModule.createElement('div', null, 'Loading'),
     SkeletonCard: () => ReactModule.createElement('div', null, 'Loading'),
     Text: ({ children }: { children: React.ReactNode }) => ReactModule.createElement('span', null, children),
@@ -172,6 +182,10 @@ jest.doMock('../../merchantStaff/api', () => ({
   listMyBusinessMemberships: (...args: unknown[]) => mockListMyBusinessMemberships(...args),
   listMyBusinessProposals: jest.fn(async () => []),
 }));
+jest.doMock('../../proposals/api', () => ({
+  getProposalViewState: jest.fn(async () => null),
+}));
+jest.doMock('../../proposals/RequestQuestionThread', () => ({ RequestQuestionThread: () => null }));
 jest.doMock('../../recurring/providerApi', () => ({
   listProviderRecurringPlans: jest.fn(async () => []),
   reportProviderAbsence: jest.fn(async () => undefined),
@@ -440,7 +454,7 @@ describe('O25-ID15 provider work composition', () => {
 
     expect(container.textContent).toContain('Northside Repair');
     expect(container.textContent).toContain('Scheduled SCHED 2026-12-03T10:00:00.000Z');
-    expect(container.textContent).toContain('inspecting');
+    expect(container.textContent).toContain('Inspecting');
     expect([...container.querySelectorAll('button')].map((button) => button.textContent)).toEqual(expect.arrayContaining([
       'All assigned business work',
       'Open chat',
@@ -512,8 +526,8 @@ describe('O25-ID15 provider work composition', () => {
       expect(container.querySelector(`[data-section="${flags.title}"]`)).not.toBeNull();
       expect(container.textContent).toContain(flags.identity);
       expect(container.querySelector('[data-testid="next-job-card"]')?.getAttribute('data-step'))
-        .toBe(getNextStep(work[0])?.label);
-      expect(container.textContent).toContain(getNextStep(work[1])?.label);
+        .toBe(getNextStep(work[0]!)?.label);
+      expect(container.textContent).toContain(getNextStep(work[1]!)?.label);
     }
 
     expect(mockIdentityContexts.length).toBe(5);
