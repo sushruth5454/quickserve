@@ -108,6 +108,14 @@ async function readState(userId, bookingId) {
     [bookingId]))[0].state;
 }
 
+async function submitReview(userId, bookingId, rating) {
+  return as(userId, 'authenticated', `
+    select public.submit_review(
+      $1::uuid, $2::int, null::int, null::int, null::int, null::int, null::text, '{}'::text[]
+    ) as review_id
+  `, [bookingId, rating]);
+}
+
 await h.scenario('SV-REVIEW-01 paid completed and closed bookings follow the server predicate', async () => {
   const completed = await makeFixture('completed', 'completed');
   const closed = await makeFixture('closed', 'closed');
@@ -131,12 +139,8 @@ await h.scenario('SV-REVIEW-02 unpaid and null-total bookings remain read-only',
 
   const unpaidState = await readState(unpaid.customer, unpaid.booking);
   const nullTotalState = await readState(nullTotal.customer, nullTotal.booking);
-  const unpaidSubmit = await fails(() => as(unpaid.customer, 'authenticated',
-    'select public.submit_review($1::uuid, 5::int)',
-    [unpaid.booking]));
-  const nullTotalSubmit = await fails(() => as(nullTotal.customer, 'authenticated',
-    'select public.submit_review($1::uuid, 5::int)',
-    [nullTotal.booking]));
+  const unpaidSubmit = await fails(() => submitReview(unpaid.customer, unpaid.booking, 5));
+  const nullTotalSubmit = await fails(() => submitReview(nullTotal.customer, nullTotal.booking, 5));
   const reviewRows = await one(
     'select count(*)::int as count from public.reviews where booking_id = any($1::uuid[])',
     [[unpaid.booking, nullTotal.booking]],
@@ -155,17 +159,11 @@ await h.scenario('SV-REVIEW-02 unpaid and null-total bookings remain read-only',
 await h.scenario('SV-REVIEW-03 existing review and non-customer actors cannot submit duplicates', async () => {
   const fixture = await makeFixture('unique-role', 'completed');
   await addPaidTotal(fixture);
-  const submitted = await as(fixture.customer, 'authenticated',
-    'select public.submit_review($1::uuid, 5::int) as review_id',
-    [fixture.booking]);
+  const submitted = await submitReview(fixture.customer, fixture.booking, 5);
   const customerState = await readState(fixture.customer, fixture.booking);
   const providerState = await readState(fixture.provider, fixture.booking);
-  const duplicateSubmit = await fails(() => as(fixture.customer, 'authenticated',
-    'select public.submit_review($1::uuid, 4::int)',
-    [fixture.booking]));
-  const providerSubmit = await fails(() => as(fixture.provider, 'authenticated',
-    'select public.submit_review($1::uuid, 5::int)',
-    [fixture.booking]));
+  const duplicateSubmit = await fails(() => submitReview(fixture.customer, fixture.booking, 4));
+  const providerSubmit = await fails(() => submitReview(fixture.provider, fixture.booking, 5));
   const reviewRows = await one(
     'select count(*)::int as count from public.reviews where booking_id = $1::uuid',
     [fixture.booking],
