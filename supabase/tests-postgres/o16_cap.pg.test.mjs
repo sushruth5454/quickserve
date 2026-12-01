@@ -249,7 +249,7 @@ export async function run(context) {
           join payments p on p.booking_id = b.id
          where b.id = $1::uuid and p.id = $2::uuid
       `, [fixture.booking, fixture.payment]);
-      const lateCapture = (await client.query(
+      const staleCaptureResult = (await client.query(
         'select public.record_payment_paid($1::text, $2::text, $3::int) as result',
         [fixture.link, fixture.capture, 1000],
       )).rows[0].result;
@@ -282,7 +282,7 @@ export async function run(context) {
       } catch (error) {
         prepareError = error?.message ?? String(error);
       }
-      const lateCapture = (await client.query(
+      const afterClosureCapture = (await client.query(
         'select public.record_payment_paid($1::text, $2::text, $3::int) as result',
         [fixture.link, `o16-late-capture-${randomUUID()}`, 1000],
       )).rows[0].result;
@@ -297,9 +297,10 @@ export async function run(context) {
           join payments captured on captured.id = $3::uuid
           join payments retry on retry.id = $5::uuid
          where b.id = $1::uuid
-      `, [fixture.booking, fixture.quote, fixture.payment, lateCapture.capture_payment_id, retryPayment]);
+      `, [fixture.booking, fixture.quote, fixture.payment, afterClosureCapture.capture_payment_id, retryPayment]);
       return {
-        committedState, lateCapture, staleCaptureState, expiredCount,
+        committedState, staleCaptureResult, staleCaptureState, expiredCount,
+        afterClosureCapture,
         cancellationClaims, prepareError, finalState,
       };
     });
@@ -311,7 +312,7 @@ export async function run(context) {
       && final.committedState.cancel_link_pending === false
       && final.committedState.expiry_retryable,
     `the attachment is committed while the booking is still open and durably retryable: ${details}`);
-    assert.equal(final.lateCapture.refund, true,
+    assert.equal(final.staleCaptureResult.refund, true,
       `stale awaiting-payment capture is not owed and queues a refund: ${details}`);
     assert.equal(final.staleCaptureState.booking_status, 'awaiting_payment',
       `stale capture does not move or reopen the booking: ${details}`);
@@ -341,9 +342,9 @@ export async function run(context) {
     `the existing cancellation worker can claim the stale external link: ${details}`);
     assert.match(final.prepareError ?? '', /nothing to pay in this state/i,
       `the prepare/read path rejects closed booking payment attempts: ${details}`);
-    assert.equal(final.lateCapture.refund, true,
+    assert.equal(final.afterClosureCapture.refund, true,
       `a second late capture is still recorded and refunded after closure: ${details}`);
-    assert.equal(final.lateCapture.duplicate_capture, true,
+    assert.equal(final.afterClosureCapture.duplicate_capture, true,
       `late capture uses the established duplicate/refund branch: ${details}`);
     assert.equal(final.finalState.booking_status, 'closed_no_work',
       `late capture cannot reopen the booking: ${details}`);
