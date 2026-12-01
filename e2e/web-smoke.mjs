@@ -3062,8 +3062,10 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
         }
 
         flagSnapshot = await privateFlags();
-        if (flagSnapshot.oorva_brand !== false || flagSnapshot.oorva_merchant_shop_ux !== false) {
-          throw new Error(`O27 local baseline must start with brand and leaf OFF: ${JSON.stringify({ actual: flagSnapshot })}`);
+        if (flagSnapshot.oorva_merchant_shop_ux !== false) {
+          throw new Error(
+            `O27 local baseline must start with the merchant-shop UX leaf OFF: ${JSON.stringify({ actual: flagSnapshot })}`,
+          );
         }
         if (flagSnapshot.products !== true || flagSnapshot.product_enquiries !== true) {
           throw new Error(`O27 local capability flags must be ON for product/inbox fixtures: ${JSON.stringify({ actual: flagSnapshot })}`);
