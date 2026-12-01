@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { CategoryIcon, iconForCategory } from '../../components/CategoryIcon';
 import { ChipRow } from '../../components/market/ChipRow';
 import { PillarCard } from '../../components/market/PillarCard';
@@ -50,7 +51,8 @@ function OorvaHomeBrandLogo({ dark }: { dark: boolean }) {
 export function HomeV2({ flags }: { flags: HomeFlagReader }) {
   const t = useTheme();
   const translate = useT();
-  const { unifiedSearch } = homeFeatureState(flags);
+  const { unifiedSearch, oorvaHomeUx } = homeFeatureState(flags);
+  const homeIdentity = useBrandIdentity('home');
   const aiEnabled = aiAssistantEnabled && flags.isOn('ai_assistant');
   const unread = useUnread();
   const bellCount = unread.total('customer') + unread.notifications;
@@ -239,6 +241,40 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
       ) : null}
     </View>
   ) : null;
+  const aiEntry = aiEnabled && !noServiceCategories && (!oorvaHomeUx || homePillars.length > 0) ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Ask QuickServe AI"
+      accessibilityHint="Describe the problem by text or voice and get a pre-filled booking"
+      onPress={() => router.push('/assistant')}
+      style={({ pressed }) => [
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: t.spacing.md,
+          padding: t.spacing.md,
+          borderRadius: t.radii.lg,
+          backgroundColor: t.colors.primarySoft,
+          borderWidth: 1,
+          borderColor: t.dark ? t.colors.border : 'transparent',
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}
+    >
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="sparkles" size={22} color={t.colors.onPrimary} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="calloutStrong" color="primaryText">
+          Ask QuickServe AI
+        </Text>
+        <Text variant="footnote" color="textSecondary" numberOfLines={2}>
+          {translate('ai.cardSubtitle')}
+        </Text>
+      </View>
+      <Ionicons name="mic-outline" size={20} color={t.colors.primaryText} />
+    </Pressable>
+  ) : null;
 
   return (
     <Screen inTabs padded={false} refreshing={refreshing} onRefresh={() => void refresh()} gap={t.spacing.section}>
@@ -276,7 +312,16 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
             badge={bellCount}
           />
         </View>
-        {flags.isOn('oorva_brand') ? <OorvaHomeBrandLogo dark={t.dark} /> : null}
+        {oorvaHomeUx && active ? activeCard : null}
+        {oorvaHomeUx && activeError ? (
+          <InlineAlert
+            title="Active booking status unavailable"
+            message={activeError}
+            actionLabel="Retry"
+            onAction={() => void refresh()}
+          />
+        ) : null}
+        {homeIdentity.source !== 'legacy' ? <OorvaHomeBrandLogo dark={t.dark} /> : null}
 
         {needsLocationPrompt(location) ? (
           <InlineAlert
@@ -286,7 +331,18 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
           />
         ) : null}
 
-        {unifiedSearch ? (
+        {oorvaHomeUx ? (
+          <View style={{ gap: t.spacing.md }}>
+            {unifiedSearch ? (
+              <SearchField
+                mode="entry"
+                placeholder={translate('home.searchPlaceholder')}
+                onPress={() => router.push('/search')}
+              />
+            ) : renderInlineSearch}
+            {aiEntry}
+          </View>
+        ) : unifiedSearch ? (
           <SearchField
             mode="entry"
             placeholder={translate('home.searchPlaceholder')}
@@ -297,8 +353,8 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
 
       {catalogueError && !categories ? <ErrorState message={catalogueError} onRetry={() => void refresh()} /> : null}
 
-      {active ? <View style={gutter}>{activeCard}</View> : null}
-      {activeError ? (
+      {!oorvaHomeUx && active ? <View style={gutter}>{activeCard}</View> : null}
+      {!oorvaHomeUx && activeError ? (
         <View style={gutter}>
           <InlineAlert
             title="Active booking status unavailable"
@@ -398,42 +454,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
         </View>
       )}
 
-      {aiEnabled && !noServiceCategories ? (
-        <View style={gutter}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Ask QuickServe AI"
-            accessibilityHint="Describe the problem by text or voice and get a pre-filled booking"
-            onPress={() => router.push('/assistant')}
-            style={({ pressed }) => [
-              {
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: t.spacing.md,
-                padding: t.spacing.md,
-                borderRadius: t.radii.lg,
-                backgroundColor: t.colors.primarySoft,
-                borderWidth: 1,
-                borderColor: t.dark ? t.colors.border : 'transparent',
-                opacity: pressed ? 0.85 : 1,
-              },
-            ]}
-          >
-            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="sparkles" size={22} color={t.colors.onPrimary} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="calloutStrong" color="primaryText">
-                Ask QuickServe AI
-              </Text>
-              <Text variant="footnote" color="textSecondary" numberOfLines={2}>
-                {translate('ai.cardSubtitle')}
-              </Text>
-            </View>
-            <Ionicons name="mic-outline" size={20} color={t.colors.primaryText} />
-          </Pressable>
-        </View>
-      ) : null}
+      {!oorvaHomeUx && aiEntry ? <View style={gutter}>{aiEntry}</View> : null}
 
       {!unserved && !noServiceCategories && !selectedFamily && !query.trim() && (!categories || topRated.length > 0 || !!topRatedError) ? (
         <View style={{ gap: t.spacing.md }}>

@@ -4,10 +4,15 @@ export interface HomeFlagReader {
   isOn(key: string): boolean;
 }
 
-export function homeFeatureState(flags: HomeFlagReader): { homeV2: boolean; unifiedSearch: boolean } {
+export function homeFeatureState(flags: HomeFlagReader): {
+  homeV2: boolean;
+  unifiedSearch: boolean;
+  oorvaHomeUx: boolean;
+} {
   return {
     homeV2: flags.isOn('home_v2'),
     unifiedSearch: flags.isOn('unified_search'),
+    oorvaHomeUx: flags.isOn('oorva_brand') && flags.isOn('oorva_home_ux'),
   };
 }
 
