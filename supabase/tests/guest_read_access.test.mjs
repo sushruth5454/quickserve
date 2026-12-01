@@ -1,4 +1,4 @@
-// Fixed fixtures keep the public-read checks independent of run time and one another.
+// Fixed identity fixtures plus a future-relative Tuesday keep public-read checks repeatable.
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import fs from 'node:fs';
@@ -10,7 +10,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(here, '..', 'migrations');
 const { ok, scenario, finish } = createHarness();
 const fixedCreatedAt = '2026-01-15T12:00:00.000Z';
-const sportsDate = '2026-12-01';
 const guestFlags = [
   ['home_v2', 'New home screen'],
   ['unified_search', 'Search everything'],
@@ -144,6 +143,13 @@ for (const file of numberedMigrations) {
   }
 }
 await db.exec("set timezone = 'UTC'");
+const [{ sports_date: sportsDate }] = (await db.query(`
+  select to_char(
+    (now() at time zone 'Asia/Kolkata')::date
+      + (((2 - extract(dow from (now() at time zone 'Asia/Kolkata'))::int + 7) % 7) + 7),
+    'YYYY-MM-DD'
+  ) as sports_date
+`)).rows;
 
 function uuid(value) {
   return `10000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
