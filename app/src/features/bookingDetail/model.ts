@@ -38,10 +38,13 @@ export function paymentRefundPresentation(payment: Payment): {
   status: string;
   at: string | null;
 }[] {
+  const processedAmountPaise = (payment.refunds ?? [])
+    .filter((refund) => refund.status === 'refunded')
+    .reduce((sum, refund) => sum + refund.amount, 0);
   const statusLabels = {
-    pending: 'pending',
+    pending: 'queued',
     processing: 'processing',
-    refunded: 'refunded',
+    refunded: processedAmountPaise >= payment.amount ? 'fully processed' : 'partially processed',
     failed: 'failed',
   } as const;
   return (payment.refunds ?? []).map((refund) => ({
@@ -136,7 +139,7 @@ export function heroCopy(p: {
       case 'disputed':
         return { title: 'Support is reviewing your report', subtitle: 'Payment to the pro is paused until it is resolved.' };
       case 'refunded':
-        return { title: 'Refunded', subtitle: 'Your payment has been refunded.' };
+        return { title: 'Refund arranged', subtitle: 'Check Payments below for the refund status.' };
     }
   }
 
@@ -202,6 +205,8 @@ export function heroCopy(p: {
       return { title: 'Job complete', subtitle: 'Check Payments below for the current payment and payout status.' };
     case 'disputed':
       return { title: 'Customer raised a dispute', subtitle: 'Your payout is on hold until support resolves it.' };
+    case 'refunded':
+      return { title: 'Refund arranged', subtitle: 'Check Payments below for the refund status.' };
     case 'cancelled':
       return { title: 'Booking cancelled', subtitle: p.cancelledReason ?? undefined };
     case 'closed_no_work':

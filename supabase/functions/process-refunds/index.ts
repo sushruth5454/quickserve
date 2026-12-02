@@ -9,16 +9,18 @@ import {
 } from "../_shared/razorpay.ts";
 import {
   isDemoRefund,
+  recordRefundSubmission,
   reconcileStaleRefund,
   refundRequest,
   type StaleRefund,
-  type StaleRefundResult,
+  type RefundResolution,
+  type RazorpayRefund,
 } from "./logic.ts";
 
 type DueRefund = StaleRefund;
 
 interface RazorpayRefundList {
-  items?: { id: string; notes?: Record<string, string> }[];
+  items?: RazorpayRefund[];
 }
 
 // Cron entry point: see README "Scheduled jobs".
@@ -38,10 +40,24 @@ Deno.serve(async (req) => {
     { p_older_than: "30 minutes" },
   );
   if (staleError) return json({ error: staleError.message }, 500);
-  const staleResults: StaleRefundResult[] = [];
+  const staleResults: RefundResolution[] = [];
   for (const r of (stale ?? []) as DueRefund[]) {
+    const { data: submissionState, error: submissionStateError } = await admin
+      .from("refunds")
+      .select("razorpay_refund_id, gateway_retry_key")
+      .eq("id", r.refund_id)
+      .maybeSingle();
+    if (submissionStateError || !submissionState) {
+      staleResults.push({
+        refund_id: r.refund_id,
+        ok: false,
+        action: "deferred",
+        error: submissionStateError?.message ?? "refund submission state unavailable",
+      });
+      continue;
+    }
     const result = await reconcileStaleRefund(
-      r,
+      { ...r, ...submissionState },
       async (paymentId) => {
         const page = await razorpayRequest<RazorpayRefundList>(
           "GET",
@@ -49,55 +65,98 @@ Deno.serve(async (req) => {
         );
         return page.items ?? [];
       },
-      async (refundId, gatewayRefundId) =>
-        await admin.rpc("complete_refund", {
-          p_refund_id: refundId,
+      async (refundId, gatewayRefundId, status) =>
+        await admin.rpc("record_refund_status", {
           p_razorpay_refund_id: gatewayRefundId,
+          p_status: status,
+          p_refund_id: refundId,
         }),
       async (refundId) =>
         await admin.rpc("requeue_stale_processing_refund", { p_refund_id: refundId }),
     );
-    if (!result.ok) console.error("stale refund reconciliation deferred", result.refund_id, result.error);
+    if (!result.ok) {
+      console.error(
+        "stale refund reconciliation deferred",
+        result.refund_id,
+        result.gateway_status ?? result.error ?? "gateway status is not terminal",
+      );
+    }
     staleResults.push(result);
   }
 
   const { data: due, error } = await admin.rpc("claim_due_refunds", { p_limit: 50 });
   if (error) return json({ error: error.message }, 500);
 
-  const results: { refund_id: string; ok: boolean; error?: string }[] = [];
+  const results: RefundResolution[] = [];
   for (const r of (due ?? []) as DueRefund[]) {
-    let razorpayRefundId: string;
     if (isDemoRefund(r)) {
       // Demo-settled payments (demo_settle_payment) moved no money, so there is nothing to refund at Razorpay.
-      const done = await admin.rpc("complete_refund", { p_refund_id: r.refund_id, p_razorpay_refund_id: `rfnd_demo_${r.refund_id.slice(0, 20)}` });
-      if (done.error) console.error("complete_refund (demo)", r.refund_id, done.error);
-      results.push({ refund_id: r.refund_id, ok: !done.error });
+      const result = await recordRefundSubmission(
+        r.refund_id,
+        `rfnd_demo_${r.refund_id.slice(0, 20)}`,
+        "processed",
+        async (refundId, gatewayRefundId, status) =>
+          await admin.rpc("record_refund_submission", {
+            p_refund_id: refundId,
+            p_razorpay_refund_id: gatewayRefundId,
+            p_status: status,
+          }),
+      );
+      if (!result.ok) console.error("demo refund completion deferred", r.refund_id, result.error);
+      results.push(result);
       continue;
     }
+    const { data: submissionState, error: submissionStateError } = await admin
+      .from("refunds")
+      .select("razorpay_refund_id, gateway_retry_key")
+      .eq("id", r.refund_id)
+      .maybeSingle();
+    if (submissionStateError || !submissionState) {
+      results.push({
+        refund_id: r.refund_id,
+        ok: false,
+        action: "deferred",
+        error: submissionStateError?.message ?? "refund submission state unavailable",
+      });
+      continue;
+    }
+    let response: { id: string; status?: string };
     try {
-      // X-Refund-Idempotency makes retries of the same refund row safe even after an ambiguous failure.
-      const request = refundRequest(r);
-      const res = await razorpay<{ id: string }>(
+      // The key changes only after an explicit terminal failure; ambiguous retries reuse it.
+      const request = refundRequest({ ...r, ...submissionState });
+      response = await razorpay<{ id: string; status?: string }>(
         request.path,
         request.body,
         request.headers,
       );
-      razorpayRefundId = res.id;
-      if (!razorpayRefundId) throw new Error("no refund id in response");
+      if (!response.id) throw new Error("no refund id in response");
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       console.error("refund attempt failed", r.refund_id, message);
       const failed = await admin.rpc("fail_refund", { p_refund_id: r.refund_id, p_error: message });
       if (failed.error) console.error("fail_refund", failed.error);
-      results.push({ refund_id: r.refund_id, ok: false, error: message });
+      results.push({ refund_id: r.refund_id, ok: false, action: "deferred", error: message });
       continue;
     }
-    const done = await admin.rpc("complete_refund", {
-      p_refund_id: r.refund_id,
-      p_razorpay_refund_id: razorpayRefundId,
-    });
-    if (done.error) console.error("complete_refund failed; needs reconciliation", r.refund_id, razorpayRefundId, done.error);
-    results.push({ refund_id: r.refund_id, ok: !done.error });
+    const result = await recordRefundSubmission(
+      r.refund_id,
+      response.id,
+      response.status,
+      async (refundId, gatewayRefundId, status) =>
+        await admin.rpc("record_refund_submission", {
+          p_refund_id: refundId,
+          p_razorpay_refund_id: gatewayRefundId,
+          p_status: status,
+        }),
+    );
+    if (!result.ok) {
+      console.error(
+        "refund submission deferred",
+        r.refund_id,
+        result.gateway_status ?? result.error ?? "gateway status is not terminal",
+      );
+    }
+    results.push(result);
   }
 
   return json({
