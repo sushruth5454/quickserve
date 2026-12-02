@@ -1,77 +1,29 @@
 import { router } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { Button, Card, EmptyState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
 import { getPlatformFees, setPlatformFees, type AdminPlatformFees } from '../../lib/adminApi';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useAuth } from '../../lib/auth';
-import { parseRupees } from '../../lib/onboarding/validation';
 import { useTheme } from '../../theme';
+import {
+  diffAdminMoneyConfig,
+  feesConfigToDraft,
+  parseFeesDraft,
+  type FeesDraft,
+} from '../money/adminMoneyConfig';
 import { formatMoneyReadAt, reconcileMoneyDraft } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
-
-interface FeeDraft {
-  inspectQuote: string;
-  timeBasedSession: string;
-  pack: string;
-  proposalPercent: string;
-  proposalMinimum: string;
-  proposalMaximum: string;
-}
-
-function toDraft(fees: AdminPlatformFees): FeeDraft {
-  return {
-    inspectQuote: (fees.inspect_quote / 100).toFixed(2),
-    timeBasedSession: (fees.time_based_session / 100).toFixed(2),
-    pack: (fees.pack / 100).toFixed(2),
-    proposalPercent: (fees.proposal.bp / 100).toFixed(2),
-    proposalMinimum: (fees.proposal.min / 100).toFixed(2),
-    proposalMaximum: (fees.proposal.max / 100).toFixed(2),
-  };
-}
-
-function amountPaise(value: string, label: string): number {
-  const parsed = parseRupees(value);
-  if (parsed == null || !Number.isSafeInteger(parsed) || parsed > 100000000) {
-    throw new Error(`${label} must be a non-negative rupee amount within the supported range.`);
-  }
-  return parsed;
-}
-
-function percentBp(value: string): number {
-  if (!/^(0|[1-9]\d*)(\.\d{1,2})?$/.test(value.trim())) {
-    throw new Error('Proposal percentage must be a number from 0 to 100 with at most two decimals.');
-  }
-  const bp = Math.round(Number(value) * 100);
-  if (!Number.isSafeInteger(bp) || bp > 10000) {
-    throw new Error('Proposal percentage must be between 0 and 100.');
-  }
-  return bp;
-}
-
-function parseDraft(draft: FeeDraft): AdminPlatformFees {
-  const config = {
-    inspect_quote: amountPaise(draft.inspectQuote, 'Inspect booking fee'),
-    time_based_session: amountPaise(draft.timeBasedSession, 'Session fee'),
-    pack: amountPaise(draft.pack, 'Pack fee'),
-    proposal: {
-      bp: percentBp(draft.proposalPercent),
-      min: amountPaise(draft.proposalMinimum, 'Proposal minimum'),
-      max: amountPaise(draft.proposalMaximum, 'Proposal maximum'),
-    },
-  };
-  if (config.proposal.min > config.proposal.max) {
-    throw new Error('Proposal minimum cannot exceed its maximum.');
-  }
-  return config;
-}
 
 export default function AdminFeesScreen() {
   const t = useTheme();
   const toast = useToast();
-  const feeSettingsEnabled = useAppFeatureFlags().isOn('platform_fee_settings');
+  const featureFlags = useAppFeatureFlags();
+  const feeSettingsEnabled = featureFlags.isOn('platform_fee_settings');
+  const moneyLayoutEnabled = featureFlags.isOn('oorva_admin_money_ux');
   const { userId, activeRole } = useAuth();
   const [config, setConfig] = useState<AdminPlatformFees | null>(null);
-  const [draft, setDraft] = useState<FeeDraft | null>(null);
+  const [draft, setDraft] = useState<ReturnType<typeof feesConfigToDraft> | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [draftDirty, setDraftDirty] = useState(false);
@@ -102,19 +54,19 @@ export default function AdminFeesScreen() {
     const serverConfig = readback.data;
     if (!serverConfig) return;
     setConfig(serverConfig);
-    setDraft((current) => reconcileMoneyDraft(current, toDraft(serverConfig), draftDirtyRef.current));
+    setDraft((current) => reconcileMoneyDraft(current, feesConfigToDraft(serverConfig), draftDirtyRef.current));
   }, [readback.data]);
 
   const discardDraft = () => {
     if (!config) return;
     draftDirtyRef.current = false;
     setDraftDirty(false);
-    setDraft(toDraft(config));
+    setDraft(feesConfigToDraft(config));
     setFormError(null);
     void load();
   };
 
-  const set = (key: keyof FeeDraft, value: string) => {
+  const set = (key: keyof FeesDraft, value: string) => {
     draftDirtyRef.current = true;
     setDraftDirty(true);
     setSavedNotice(false);
@@ -126,7 +78,7 @@ export default function AdminFeesScreen() {
     if (!draft) return;
     let next: AdminPlatformFees;
     try {
-      next = parseDraft(draft);
+      next = parseFeesDraft(draft);
     } catch (error) {
       setFormError((error as Error).message);
       return;
@@ -135,7 +87,7 @@ export default function AdminFeesScreen() {
     try {
       const saved = await setPlatformFees(next);
       setConfig(saved);
-      setDraft(toDraft(saved));
+      setDraft(feesConfigToDraft(saved));
       draftDirtyRef.current = false;
       setDraftDirty(false);
       setSavedNotice(true);
@@ -147,6 +99,30 @@ export default function AdminFeesScreen() {
       setSaving(false);
     }
   };
+
+  let configDiff: ReturnType<typeof diffAdminMoneyConfig> | null = null;
+  if (moneyLayoutEnabled && config && draft) {
+    try {
+      configDiff = diffAdminMoneyConfig(config, parseFeesDraft(draft));
+    } catch {
+      configDiff = null;
+    }
+  }
+
+  const fixedFeeFields = (
+    <>
+      <Input label="Inspect booking platform fee (₹)" value={draft?.inspectQuote ?? ''} onChangeText={(value) => set('inspectQuote', value)} keyboardType="decimal-pad" />
+      <Input label="Time-based session fee (₹)" value={draft?.timeBasedSession ?? ''} onChangeText={(value) => set('timeBasedSession', value)} keyboardType="decimal-pad" />
+      <Input label="Session pack fee (₹)" value={draft?.pack ?? ''} onChangeText={(value) => set('pack', value)} keyboardType="decimal-pad" />
+    </>
+  );
+  const proposalFeeFields = (
+    <>
+      <Input label="Proposal fee rate (%)" value={draft?.proposalPercent ?? ''} onChangeText={(value) => set('proposalPercent', value)} keyboardType="decimal-pad" />
+      <Input label="Proposal fee minimum (₹)" value={draft?.proposalMinimum ?? ''} onChangeText={(value) => set('proposalMinimum', value)} keyboardType="decimal-pad" />
+      <Input label="Proposal fee maximum (₹)" value={draft?.proposalMaximum ?? ''} onChangeText={(value) => set('proposalMaximum', value)} keyboardType="decimal-pad" />
+    </>
+  );
 
   return (
     <Screen
@@ -182,19 +158,45 @@ export default function AdminFeesScreen() {
               <Button title="Discard draft and reload server settings" size="sm" variant="outline" onPress={discardDraft} />
             </Card>
           ) : null}
-          <Card gap={t.spacing.md}>
-            <Text variant="callout" color="textSecondary">
-              Changes apply to new bookings only. Existing bookings keep their saved fee.
-            </Text>
-            <Input label="Inspect booking platform fee (₹)" value={draft.inspectQuote} onChangeText={(value) => set('inspectQuote', value)} keyboardType="decimal-pad" />
-            <Input label="Time-based session fee (₹)" value={draft.timeBasedSession} onChangeText={(value) => set('timeBasedSession', value)} keyboardType="decimal-pad" />
-            <Input label="Session pack fee (₹)" value={draft.pack} onChangeText={(value) => set('pack', value)} keyboardType="decimal-pad" />
-            <Input label="Proposal fee rate (%)" value={draft.proposalPercent} onChangeText={(value) => set('proposalPercent', value)} keyboardType="decimal-pad" />
-            <Input label="Proposal fee minimum (₹)" value={draft.proposalMinimum} onChangeText={(value) => set('proposalMinimum', value)} keyboardType="decimal-pad" />
-            <Input label="Proposal fee maximum (₹)" value={draft.proposalMaximum} onChangeText={(value) => set('proposalMaximum', value)} keyboardType="decimal-pad" />
-            <InlineAlert message={formError} />
-            <Button title="Save fee settings" onPress={() => void save()} loading={saving} />
-          </Card>
+          {moneyLayoutEnabled ? (
+            <>
+              <Card gap={t.spacing.md}>
+                <Text variant="title3">Fixed platform fees</Text>
+                <Text variant="callout" color="textSecondary">Changes apply to new bookings only. Existing bookings keep their saved fee.</Text>
+                {fixedFeeFields}
+              </Card>
+              <Card gap={t.spacing.md}>
+                <Text variant="title3">Proposal fee terms</Text>
+                <Text variant="footnote" color="muted">Rates are percentages; minimum and maximum are rupee amounts. The server validates and applies the fee.</Text>
+                {proposalFeeFields}
+                <InlineAlert message={formError} />
+                <Button title="Save fee settings" onPress={() => void save()} loading={saving} />
+              </Card>
+              <Card gap={t.spacing.sm}>
+                <Text variant="title3">Current → draft · review only</Text>
+                {configDiff == null ? (
+                  <Text variant="footnote" color="muted">Enter valid values to preview the differences. No client-side fee calculation is performed.</Text>
+                ) : configDiff.length === 0 ? (
+                  <Text variant="footnote" color="muted">No configuration changes.</Text>
+                ) : configDiff.map((item) => (
+                  <View key={item.path} style={{ gap: t.spacing.xs }}>
+                    <Text variant="calloutStrong">{item.label}</Text>
+                    <Text variant="footnote" color="muted">Current: {item.current} · Draft: {item.draft}</Text>
+                  </View>
+                ))}
+              </Card>
+            </>
+          ) : (
+            <Card gap={t.spacing.md}>
+              <Text variant="callout" color="textSecondary">
+                Changes apply to new bookings only. Existing bookings keep their saved fee.
+              </Text>
+              {fixedFeeFields}
+              {proposalFeeFields}
+              <InlineAlert message={formError} />
+              <Button title="Save fee settings" onPress={() => void save()} loading={saving} />
+            </Card>
+          )}
         </>
       )}
     </Screen>

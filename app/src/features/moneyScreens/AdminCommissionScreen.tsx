@@ -9,74 +9,26 @@ import {
   type AdminCommissionCategory,
   type AdminCommissionConfig,
 } from '../../lib/adminApi';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useAuth } from '../../lib/auth';
 import { useTheme } from '../../theme';
+import {
+  commissionConfigToDraft,
+  diffAdminMoneyConfig,
+  parseCategoryCommission,
+  parseCommissionDraft,
+} from '../money/adminMoneyConfig';
 import { formatMoneyReadAt, reconcileMoneyDraft } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
 
-interface CommissionDraft {
-  foundingDays: string;
-  tiers: { id: string; minJobs: string; bp: string }[];
-  timeBasedOneOffBp: string;
-  timeBasedRecurringBp: string;
-  repeatDiscountBp: string;
-  repeatFloorBp: string;
-}
-
 let nextTierId = 0;
-
-function toDraft(config: AdminCommissionConfig): CommissionDraft {
-  return {
-    foundingDays: String(config.founding_days),
-    tiers: [...config.tiers]
-      .sort((a, b) => b.min_jobs - a.min_jobs)
-      .map((tier, index) => ({ id: `saved-${index}`, minJobs: String(tier.min_jobs), bp: String(tier.bp) })),
-    timeBasedOneOffBp: String(config.time_based.one_off_bp),
-    timeBasedRecurringBp: String(config.time_based.recurring_bp),
-    repeatDiscountBp: String(config.repeat_discount_bp),
-    repeatFloorBp: String(config.repeat_floor_bp),
-  };
-}
-
-function wholeNumber(value: string, label: string, min = 0, max = Number.MAX_SAFE_INTEGER): number {
-  if (!/^\d+$/.test(value.trim())) throw new Error(`${label} must be a whole number.`);
-  const parsed = Number(value);
-  if (parsed < min || parsed > max) throw new Error(`${label} must be between ${min} and ${max}.`);
-  return parsed;
-}
-
-function parseDraft(draft: CommissionDraft): AdminCommissionConfig {
-  const founding_days = wholeNumber(draft.foundingDays, 'Founding days', 0, 365);
-  const tiers = draft.tiers.map((tier) => ({
-    min_jobs: wholeNumber(tier.minJobs, 'Tier job threshold'),
-    bp: wholeNumber(tier.bp, 'Tier rate', 0, 3000),
-  }));
-  if (tiers.length === 0) throw new Error('Add at least one commission tier.');
-  if (new Set(tiers.map((tier) => tier.min_jobs)).size !== tiers.length) throw new Error('Tier job thresholds must be unique.');
-  tiers.sort((a, b) => b.min_jobs - a.min_jobs);
-  if (tiers.at(-1)?.min_jobs !== 0) throw new Error('Include a base tier starting at 0 jobs.');
-  return {
-    founding_days,
-    tiers,
-    time_based: {
-      one_off_bp: wholeNumber(draft.timeBasedOneOffBp, 'One-off session rate', 0, 3000),
-      recurring_bp: wholeNumber(draft.timeBasedRecurringBp, 'Recurring session rate', 0, 3000),
-    },
-    repeat_discount_bp: wholeNumber(draft.repeatDiscountBp, 'Repeat discount', 0, 3000),
-    repeat_floor_bp: wholeNumber(draft.repeatFloorBp, 'Repeat floor', 0, 3000),
-  };
-}
-
-function categoryValue(value: string): number | null {
-  if (!value.trim()) return null;
-  return wholeNumber(value, 'Category commission', 0, 3000);
-}
 
 export default function AdminCommissionScreen() {
   const t = useTheme();
   const toast = useToast();
+  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
   const { userId, activeRole } = useAuth();
-  const [draft, setDraft] = useState<CommissionDraft | null>(null);
+  const [draft, setDraft] = useState<ReturnType<typeof commissionConfigToDraft> | null>(null);
   const [categories, setCategories] = useState<AdminCommissionCategory[] | null>(null);
   const [categoryValues, setCategoryValues] = useState<Record<string, string>>({});
   const [serverConfig, setServerConfig] = useState<AdminCommissionConfig | null>(null);
@@ -120,7 +72,7 @@ export default function AdminCommissionScreen() {
     const data = readback.data;
     if (!data) return;
     setServerConfig(data.config);
-    setDraft((current) => reconcileMoneyDraft(current, toDraft(data.config), draftDirtyRef.current));
+    setDraft((current) => reconcileMoneyDraft(current, commissionConfigToDraft(data.config), draftDirtyRef.current));
     setCategories(data.rows);
     const serverValues = Object.fromEntries(data.rows.map((row) => [
       row.id,
@@ -136,7 +88,7 @@ export default function AdminCommissionScreen() {
   }, [readback.data]);
 
   const discardDraft = () => {
-    if (serverConfig) setDraft(toDraft(serverConfig));
+    if (serverConfig) setDraft(commissionConfigToDraft(serverConfig));
     if (categories) {
       setCategoryValues(Object.fromEntries(categories.map((row) => [
         row.id,
@@ -162,7 +114,7 @@ export default function AdminCommissionScreen() {
     let config: AdminCommissionConfig;
     try {
       if (!draft) return;
-      config = parseDraft(draft);
+      config = parseCommissionDraft(draft, { includeExtensions: moneyLayoutEnabled });
     } catch (e) {
       setFormError((e as Error).message);
       return;
@@ -171,7 +123,7 @@ export default function AdminCommissionScreen() {
     try {
       const saved = await setCommissionConfig(config);
       setServerConfig(saved);
-      setDraft(toDraft(saved));
+      setDraft(commissionConfigToDraft(saved));
       draftDirtyRef.current = false;
       setDraftDirty(categoryDirtyRef.current.size > 0);
       setSavedNotice('Commission policy saved.');
@@ -188,7 +140,7 @@ export default function AdminCommissionScreen() {
     setCategoryError(null);
     let bp: number | null;
     try {
-      bp = categoryValue(categoryValues[category.id] ?? '');
+      bp = parseCategoryCommission(categoryValues[category.id] ?? '');
     } catch (e) {
       setCategoryError(`${category.name}: ${(e as Error).message}`);
       return;
@@ -209,6 +161,19 @@ export default function AdminCommissionScreen() {
       setSavingCategory(null);
     }
   };
+
+  let configDiff: ReturnType<typeof diffAdminMoneyConfig> | null = null;
+  if (moneyLayoutEnabled && serverConfig && draft) {
+    try {
+      configDiff = diffAdminMoneyConfig(
+        serverConfig,
+        parseCommissionDraft(draft, { includeExtensions: true }),
+      );
+    } catch {
+      configDiff = null;
+    }
+  }
+  const fixedTiers = draft?.fixed?.tiers ?? [];
 
   return (
     <Screen
@@ -344,9 +309,136 @@ export default function AdminCommissionScreen() {
                 setDraft((current) => current ? { ...current, repeatFloorBp } : current);
               }}
             />
+            {moneyLayoutEnabled ? (
+              <View style={{ gap: t.spacing.md }}>
+                <View style={{ gap: t.spacing.sm }}>
+                  <Text variant="subheadStrong">Fixed-price commission tiers</Text>
+                  {draft.fixed ? (
+                    <>
+                      {fixedTiers.map((tier) => (
+                        <View key={tier.id} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.spacing.sm }}>
+                          <Input
+                            label="Minimum jobs"
+                            keyboardType="number-pad"
+                            value={tier.minJobs}
+                            containerStyle={{ flex: 1 }}
+                            onChangeText={(minJobs) => {
+                              markDraftDirty();
+                              setDraft((current) => current?.fixed ? {
+                                ...current,
+                                fixed: {
+                                  tiers: current.fixed.tiers.map((item) => item.id === tier.id ? { ...item, minJobs } : item),
+                                },
+                              } : current);
+                            }}
+                          />
+                          <Input
+                            label="Rate (bp)"
+                            keyboardType="number-pad"
+                            value={tier.bp}
+                            containerStyle={{ flex: 1 }}
+                            onChangeText={(bp) => {
+                              markDraftDirty();
+                              setDraft((current) => current?.fixed ? {
+                                ...current,
+                                fixed: {
+                                  tiers: current.fixed.tiers.map((item) => item.id === tier.id ? { ...item, bp } : item),
+                                },
+                              } : current);
+                            }}
+                          />
+                          <Button
+                            title="Remove"
+                            variant="ghost"
+                            size="sm"
+                            disabled={fixedTiers.length === 1}
+                            onPress={() => {
+                              markDraftDirty();
+                              setDraft((current) => current?.fixed ? {
+                                ...current,
+                                fixed: { tiers: current.fixed.tiers.filter((item) => item.id !== tier.id) },
+                              } : current);
+                            }}
+                          />
+                        </View>
+                      ))}
+                      <Button
+                        title="Add fixed tier"
+                        variant="outline"
+                        size="sm"
+                        disabled={fixedTiers.length >= 10}
+                        onPress={() => {
+                          markDraftDirty();
+                          setDraft((current) => current?.fixed ? {
+                            ...current,
+                            fixed: {
+                              tiers: [...current.fixed.tiers, {
+                                id: `fixed-new-${++nextTierId}`,
+                                minJobs: '',
+                                bp: '',
+                              }],
+                            },
+                          } : current);
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <Text variant="footnote" color="muted">No stored fixed-tier subtree was returned; this editor will not invent one.</Text>
+                  )}
+                </View>
+                <View style={{ gap: t.spacing.sm }}>
+                  <Text variant="subheadStrong">Proposal commission</Text>
+                  {draft.proposal ? (
+                    <>
+                      <Input
+                        label="Proposal commission rate (bp)"
+                        keyboardType="number-pad"
+                        value={draft.proposal.bp}
+                        onChangeText={(bp) => {
+                          markDraftDirty();
+                          setDraft((current) => current?.proposal ? {
+                            ...current,
+                            proposal: { ...current.proposal, bp },
+                          } : current);
+                        }}
+                      />
+                      <Input
+                        label="Proposal commission cap (paise)"
+                        keyboardType="number-pad"
+                        value={draft.proposal.capPaise}
+                        onChangeText={(capPaise) => {
+                          markDraftDirty();
+                          setDraft((current) => current?.proposal ? {
+                            ...current,
+                            proposal: { ...current.proposal, capPaise },
+                          } : current);
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <Text variant="footnote" color="muted">No stored proposal subtree was returned; this editor will not invent one.</Text>
+                  )}
+                </View>
+              </View>
+            ) : null}
             <InlineAlert message={formError} />
             <Button title="Save commission policy" loading={savingConfig} onPress={() => void saveConfig()} />
           </Card>
+          {moneyLayoutEnabled ? (
+            <Card gap={t.spacing.sm}>
+              <Text variant="title3">Current → draft · review only</Text>
+              {configDiff == null ? (
+                <Text variant="footnote" color="muted">Enter valid values to preview the differences. No commission or payout calculation is performed here.</Text>
+              ) : configDiff.length === 0 ? (
+                <Text variant="footnote" color="muted">No configuration changes.</Text>
+              ) : configDiff.map((item) => (
+                <View key={item.path} style={{ gap: t.spacing.xs }}>
+                  <Text variant="calloutStrong">{item.label}</Text>
+                  <Text variant="footnote" color="muted">Current: {item.current} · Draft: {item.draft}</Text>
+                </View>
+              ))}
+            </Card>
+          ) : null}
 
           <Card gap={t.spacing.md}>
             <Text variant="title3">Category overrides</Text>

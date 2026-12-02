@@ -8,6 +8,8 @@ export interface AdminCommissionConfig {
   repeat_discount_bp: number;
   repeat_floor_bp: number;
   time_based: TimeBasedCommissionRates;
+  fixed?: { tiers: CommissionTier[] };
+  proposal?: { bp: number; cap_paise: number };
 }
 
 export interface AdminPlatformFees {
