@@ -1460,7 +1460,7 @@ await step('proposal-flow-customer-sends-brief', async () => {
   await page.getByText('Request proposal', { exact: true }).first().click();
   await page.waitForURL(/\/request\/new/);
   await page.getByText(/^Request a proposal from /).first().waitFor();
-  await page.getByLabel('What do you need?').first().fill(`${QA_MARKER} 30-second launch reel for my cafe, vertical, 2 revisions`);
+  await page.getByRole('textbox', { name: 'What do you need?' }).first().fill(`${QA_MARKER} 30-second launch reel for my cafe, vertical, 2 revisions`);
   await page.getByLabel('Number of deliverables').first().fill('2');
   await page.getByText('9:16', { exact: true }).first().click();
   await page.getByLabel('Deliver by', { exact: true }).first().fill(iso(proposalDay).slice(0, 10));
