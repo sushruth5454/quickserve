@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, Switch, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { QuoteView } from '../../components/QuoteView';
@@ -204,13 +204,18 @@ export function BookingDetailSections({
   order: BookingDetailSection[];
   sections: Partial<Record<BookingDetailSection, ReactNode>>;
 }) {
-  return (
-    <>
-      {order.map((key) => (
-        <Fragment key={key}>{sections[key] ?? null}</Fragment>
-      ))}
-    </>
-  );
+  return <>{bookingDetailSectionNodes(order, sections)}</>;
+}
+
+export function bookingDetailSectionNodes(
+  order: BookingDetailSection[],
+  sections: Partial<Record<BookingDetailSection, ReactNode>>,
+): ReactNode[] {
+  return order.flatMap((key) => {
+    const section = sections[key];
+    if (section == null || typeof section === 'boolean') return [];
+    return isValidElement(section) ? [cloneElement(section, { key })] : [section];
+  });
 }
 
 export default function BookingDetailScreen() {
@@ -1244,7 +1249,7 @@ export default function BookingDetailScreen() {
       refreshing={refreshing}
       onRefresh={refresh}
     >
-      <BookingDetailSections order={sectionOrder} sections={sectionContent} />
+      {bookingDetailSectionNodes(sectionOrder, sectionContent)}
     </Screen>
   );
 }
