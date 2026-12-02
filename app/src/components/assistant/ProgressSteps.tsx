@@ -67,7 +67,7 @@ export function ProgressSteps({
       {rows.map((r) => {
         const label = stageLabel(r.key, lang, r.serverLabel);
         return (
-          <View key={r.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }} accessible accessibilityLabel={`${label}: ${r.status === 'active' ? 'in progress' : r.status === 'done' ? 'done' : 'skipped'}`}>
+          <View key={r.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }} accessible accessibilityLabel={`${label}: ${r.status === 'active' ? 'in progress' : r.status === 'done' ? 'done' : 'failed'}`}>
             <StepIcon status={r.status} />
             {r.status === 'active' ? (
               <Pulse>

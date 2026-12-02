@@ -27,6 +27,7 @@ import {
 import { listConversations, loadConversation, photoUrl, setFeedback, type FeedbackReason, type StoredTurn } from '../../lib/assistant/history';
 import { friendlyError } from '../../lib/errors';
 import { visualPiiRedactionReady } from '../../features/ai/imagePrivacy';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import type { AssistantErrorKind } from '../../lib/assistant/parse';
 import { isServiceBookingEnabled, resolveServiceBookingEntry } from '../../lib/assistant/prefill';
 import { applyStage, uiLanguage, type ProgressRow } from '../../lib/assistant/progress';
@@ -105,8 +106,15 @@ function turnsToMessages(turns: StoredTurn[]): Msg[] {
 export default function AssistantScreen() {
   const t = useTheme();
   const translate = useT();
+  const identity = useBrandIdentity('assistant');
+  const assistantName = `${identity.displayName} AI`;
   const flags = useAppFeatureFlags();
   const aiOn = aiAssistantEnabled && flags.isOn('ai_assistant');
+  const compositionOn = aiOn && flags.isOn('oorva_ai_ux');
+  const assistantSubtitle = compositionOn
+    ? identity.tagline ?? "Describe the problem. I'll find the right pro."
+    : "Describe the problem. I'll find the right pro.";
+  const historyLabel = identity.source === 'legacy' ? 'Past conversations' : `Past conversations with ${assistantName}`;
   const aiCapabilityRef = useRef(aiOn);
   aiCapabilityRef.current = aiOn;
   const toast = useToast();
@@ -601,12 +609,12 @@ export default function AssistantScreen() {
       <Screen
         header={
           <Header
-            title="QuickServe AI"
-            right={!isDemoMode ? <IconButton icon="time-outline" accessibilityLabel="Past conversations" onPress={() => router.push('/assistant-history')} /> : undefined}
+            title={assistantName}
+            right={!isDemoMode ? <IconButton icon="time-outline" accessibilityLabel={historyLabel} onPress={() => router.push('/assistant-history')} /> : undefined}
           />
         }
       >
-        <EmptyState icon="sparkles-outline" title="QuickServe AI is not available" message="You can still find a pro and book from the service list." actionLabel="Browse services" onAction={() => router.replace('/')} />
+        <EmptyState icon="sparkles-outline" title={`${assistantName} is not available`} message="You can still find a pro and book from the service list." actionLabel="Browse services" onAction={() => router.replace('/')} />
       </Screen>
     );
   }
@@ -628,8 +636,8 @@ export default function AssistantScreen() {
     <Screen
       header={
         <Header
-          title="QuickServe AI"
-          subtitle="Describe the problem. I'll find the right pro."
+          title={assistantName}
+          subtitle={assistantSubtitle}
           right={
             <View style={{ flexDirection: 'row' }}>
               {Platform.OS !== 'web' ? (
@@ -640,7 +648,7 @@ export default function AssistantScreen() {
                   onPress={toggleReadAloud}
                 />
               ) : null}
-              {!isDemoMode ? <IconButton icon="time-outline" accessibilityLabel="Past conversations" onPress={() => router.push('/assistant-history')} /> : null}
+              {!isDemoMode ? <IconButton icon="time-outline" accessibilityLabel={historyLabel} onPress={() => router.push('/assistant-history')} /> : null}
               {messages.length || conversationId || params.conversation ? <IconButton icon="create-outline" accessibilityLabel="New chat" onPress={newChat} /> : null}
             </View>
           }
@@ -652,7 +660,7 @@ export default function AssistantScreen() {
       footer={
         <View style={{ gap: t.spacing.sm }}>
           {!aiOn ? (
-            <InlineAlert message="QuickServe AI is unavailable. You can review this conversation, but new AI requests are disabled." tone="warning" />
+            <InlineAlert message={`${assistantName} is unavailable. You can review this conversation, but new AI requests are disabled.`} tone="warning" />
           ) : !canStartAiWork ? (
             <InlineAlert message="This conversation is read-only until it loads. Retry loading it or start a new chat to send a request." tone="warning" />
           ) : (
@@ -669,7 +677,7 @@ export default function AssistantScreen() {
             >
               <Ionicons name={permIssue === 'mic' ? 'mic-off-outline' : 'camera-outline'} size={18} color={t.colors.warningText} />
               <Text variant="caption" color="warningText" style={{ flex: 1 }}>
-                {permIssue === 'mic' ? 'Microphone access is off. Allow it in Settings to talk to QuickServe AI, or type instead.' : 'Camera access is off. Allow it in Settings, or choose a photo from your gallery.'}
+                {permIssue === 'mic' ? `Microphone access is off. Allow it in Settings to talk to ${assistantName}, or type instead.` : 'Camera access is off. Allow it in Settings, or choose a photo from your gallery.'}
               </Text>
               <Button title="Open Settings" size="sm" variant="outline" onPress={() => void Linking.openSettings()} />
               <IconButton icon="close" accessibilityLabel="Dismiss" onPress={() => setPermIssue(null)} />
@@ -721,6 +729,7 @@ export default function AssistantScreen() {
               onStop={() => {
                 if (conversationGeneration.isCurrent(screenGeneration)) stop();
               }}
+              assistantName={assistantName}
               attach={attachButton}
               canSendEmpty={!!photo && visualPiiRedactionReady}
             />
@@ -736,6 +745,8 @@ export default function AssistantScreen() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Service location: ${locationTitle(location)}. Tap to change.`}
+        accessibilityHint={compositionOn ? `Changes the location used by this ${assistantName} conversation.` : undefined}
+        testID={compositionOn ? 'o36c-assistant-composition' : undefined}
         onPress={() => router.push('/location')}
         style={({ pressed }) => ({
           flexDirection: 'row',
@@ -745,7 +756,9 @@ export default function AssistantScreen() {
           paddingHorizontal: t.spacing.md,
           minHeight: 36,
           borderRadius: t.radii.pill,
-          backgroundColor: t.colors.surfaceAlt,
+          borderWidth: compositionOn ? 1 : 0,
+          borderColor: t.colors.border,
+          backgroundColor: compositionOn ? t.colors.surface : t.colors.surfaceAlt,
           opacity: pressed ? 0.7 : 1,
         })}
       >

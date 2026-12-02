@@ -64,8 +64,8 @@ export function UserBubble({
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
-            {voice ? <Ionicons name="mic" size={14} color="#FFFFFF" style={{ marginTop: 3 }} /> : null}
-            <Text variant="callout" style={{ color: '#FFFFFF', flexShrink: 1 }}>
+            {voice ? <Ionicons name="mic" size={14} color={t.colors.onPrimary} style={{ marginTop: 3 }} /> : null}
+            <Text variant="callout" style={{ color: t.colors.onPrimary, flexShrink: 1 }}>
               {text}
             </Text>
           </View>

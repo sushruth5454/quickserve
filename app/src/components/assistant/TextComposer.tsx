@@ -16,6 +16,8 @@ export interface ComposerProps {
   attach?: ReactNode;
   /** A photo is attached, so an empty text can still be sent. */
   canSendEmpty?: boolean;
+  /** Resolved identity for the accessibility label; defaults to the legacy assistant name. */
+  assistantName?: string;
 }
 
 export const MAX_MESSAGE = 1000;
@@ -28,7 +30,8 @@ export function TextComposer({
   onStop,
   attach,
   canSendEmpty,
-}: Pick<ComposerProps, 'busy' | 'onSend' | 'onStop' | 'attach' | 'canSendEmpty'> & { mic?: ReactNode }) {
+  assistantName = 'QuickServe AI',
+}: Pick<ComposerProps, 'busy' | 'onSend' | 'onStop' | 'attach' | 'canSendEmpty' | 'assistantName'> & { mic?: ReactNode }) {
   const t = useTheme();
   const [text, setText] = useState('');
   const canSend = (!!text.trim() || !!canSendEmpty) && !busy;
@@ -58,7 +61,7 @@ export function TextComposer({
           onChangeText={setText}
           placeholder="Describe the problem…"
           placeholderTextColor={t.colors.muted}
-          accessibilityLabel="Message QuickServe AI"
+          accessibilityLabel={`Message ${assistantName}`}
           maxLength={MAX_MESSAGE}
           multiline
           numberOfLines={Platform.OS === 'web' ? 1 : undefined}
@@ -116,7 +119,7 @@ export function TextComposer({
             backgroundColor: canSend ? (pressed ? t.colors.primaryPressed : t.colors.primary) : t.colors.surfaceAlt,
           })}
         >
-          <Ionicons name="arrow-up" size={20} color={canSend ? '#FFFFFF' : t.colors.subtle} />
+          <Ionicons name="arrow-up" size={20} color={canSend ? t.colors.onPrimary : t.colors.subtle} />
         </Pressable>
       )}
     </View>

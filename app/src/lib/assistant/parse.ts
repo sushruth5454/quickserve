@@ -110,6 +110,7 @@ function parsePick(p: unknown): ProviderPick | null {
     is_online: p.is_online === true,
     previously_booked: p.previously_booked === true,
     reason: str(p.reason, 120),
+    evidence_quotes: strList(p.evidence_quotes, 2, 240),
   };
 }
 
