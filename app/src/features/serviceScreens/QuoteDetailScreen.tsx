@@ -94,9 +94,19 @@ const newAddon = (): AddonLine => ({ key: `a${++seq}`, title: '', qty: 1, unitPr
 /** PRD: parts above ₹500 need a bill photo. */
 const BILL_PHOTO_MIN_PAISE = 50000;
 
+function useWorkflowLayoutEnabled(): boolean {
+  try {
+    const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
+    return useAppFeatureFlags().isOn('oorva_creators_ux');
+  } catch {
+    return false;
+  }
+}
+
 export default function QuoteDetailScreen() {
   const t = useTheme();
   const toast = useToast();
+  const workflowLayoutEnabled = useWorkflowLayoutEnabled();
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const { userId } = useAuth();
   const [booking, setBooking] = useState<Booking | null>(null);
@@ -218,6 +228,7 @@ export default function QuoteDetailScreen() {
     const unitPrice = rupeesToPaise(Number(addon.unitPrice));
     return sum + (Number.isFinite(unitPrice) && addon.qty > 0 ? Math.round(addon.qty * unitPrice) : 0);
   }, 0);
+  const readyQuoteAmount = quoteMode === 'fixed_addons' ? addonTotal : displaySubtotals.total;
 
   const update = (key: string, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const updateAddon = (key: string, patch: Partial<AddonLine>) => setAddons((items) => items.map((item) => (item.key === key ? { ...item, ...patch } : item)));
@@ -332,33 +343,46 @@ export default function QuoteDetailScreen() {
     <Screen
       header={<Header title={title} subtitle={`${booking.categories?.name ?? 'Job'} · ${bookingRef(booking.id)}`} />}
       footer={
-        <View style={{ gap: t.spacing.md }}>
-          <View style={{ gap: 4 }}>
-            <SummaryLine
-              label={quoteMode === 'fixed_addons' ? 'Add-on total' : 'Quote total'}
-              value={formatINR(quoteMode === 'fixed_addons' ? addonTotal : displaySubtotals.total)}
-            />
-            <SummaryLine label="Server settlement preview" value="After quote is sent" muted />
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-            <View>
-              <Text variant="caption" color="muted">
-                You receive
-              </Text>
-              <Text variant="title2" color="successText" tabular>
-                After sending
-              </Text>
+        workflowLayoutEnabled ? (
+          <Button
+            title={readyQuoteAmount > 0
+              ? `${quoteMode === 'fixed_addons' ? 'Send add-ons' : isChangeOrder ? 'Send change order' : 'Send quote'} · ${formatINR(readyQuoteAmount)}`
+              : quoteMode === 'fixed_addons' ? 'Send add-ons' : isChangeOrder ? 'Send change order' : 'Send quote'}
+            size="lg"
+            fullWidth
+            onPress={() => void submit()}
+            loading={submitting}
+            disabled={submitting}
+          />
+        ) : (
+          <View style={{ gap: t.spacing.md }}>
+            <View style={{ gap: 4 }}>
+              <SummaryLine
+                label={quoteMode === 'fixed_addons' ? 'Add-on total' : 'Quote total'}
+                value={formatINR(quoteMode === 'fixed_addons' ? addonTotal : displaySubtotals.total)}
+              />
+              <SummaryLine label="Server settlement preview" value="After quote is sent" muted />
             </View>
-            <Button
-              title={quoteMode === 'fixed_addons' ? 'Send add-ons' : isChangeOrder ? 'Send change order' : 'Send to customer'}
-              size="lg"
-              onPress={() => void submit()}
-              loading={submitting}
-              disabled={submitting}
-              style={{ flex: 1 }}
-            />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
+              <View>
+                <Text variant="caption" color="muted">
+                  You receive
+                </Text>
+                <Text variant="title2" color="successText" tabular>
+                  After sending
+                </Text>
+              </View>
+              <Button
+                title={quoteMode === 'fixed_addons' ? 'Send add-ons' : isChangeOrder ? 'Send change order' : 'Send to customer'}
+                size="lg"
+                onPress={() => void submit()}
+                loading={submitting}
+                disabled={submitting}
+                style={{ flex: 1 }}
+              />
+            </View>
           </View>
-        </View>
+        )
       }
     >
       {quoteMode === 'fixed_addons' ? (
@@ -372,7 +396,9 @@ export default function QuoteDetailScreen() {
           message={`Travel fee ${formatINR(booking.travel_requests.quoted_fee)} is attached automatically and commission applies to it. The customer sees it as a separate line.`}
         />
       ) : null}
-      <InlineAlert tone="info" message="The server calculates commission, GST, and your payout. The settlement breakdown appears after the quote is sent." />
+      {!workflowLayoutEnabled ? (
+        <InlineAlert tone="info" message="The server calculates commission, GST, and your payout. The settlement breakdown appears after the quote is sent." />
+      ) : null}
 
       {quoteMode === 'fixed_addons' && approvedPackage ? (
         <QuoteView
@@ -600,7 +626,9 @@ export default function QuoteDetailScreen() {
           Breakdown
         </Text>
         {quoteMode === 'fixed_addons' ? (
-          <PriceRow label="Add-ons only" amount={addonTotal} hint="The approved package remains unchanged" />
+          workflowLayoutEnabled ? (
+            <Text variant="footnote" color="muted">The add-on amount is shown on the send action.</Text>
+          ) : <PriceRow label="Add-ons only" amount={addonTotal} hint="The approved package remains unchanged" />
         ) : (
           <>
             <PriceRow label="Labour" amount={displaySubtotals.labour} />
@@ -608,10 +636,16 @@ export default function QuoteDetailScreen() {
             {displaySubtotals.other > 0 ? <PriceRow label="Other, including travel" amount={displaySubtotals.other} hint={booking.travel_requests ? 'Travel is included' : 'No commission · passed through at cost'} /> : null}
           </>
         )}
-        <Divider style={{ marginVertical: 2 }} />
-        <PriceRow label={quoteMode === 'fixed_addons' ? 'Add-on total' : 'Quote total'} amount={quoteMode === 'fixed_addons' ? addonTotal : displaySubtotals.total} />
+        {!workflowLayoutEnabled ? (
+          <>
+            <Divider style={{ marginVertical: 2 }} />
+            <PriceRow label={quoteMode === 'fixed_addons' ? 'Add-on total' : 'Quote total'} amount={quoteMode === 'fixed_addons' ? addonTotal : displaySubtotals.total} />
+          </>
+        ) : null}
         <Text variant="footnote" color="muted">
-          Commission, GST, and provider payout are calculated by the server and shown on the booking after the quote is sent.
+          {workflowLayoutEnabled
+            ? 'Commission, GST, and provider payout are calculated by the server and shown on the booking.'
+            : 'Commission, GST, and provider payout are calculated by the server and shown on the booking after the quote is sent.'}
         </Text>
       </Card>
       <InlineAlert message={error} />
