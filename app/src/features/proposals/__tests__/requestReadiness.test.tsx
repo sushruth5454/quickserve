@@ -103,6 +103,9 @@ describe('new proposal readiness', () => {
     expect(briefInput?.props).toMatchObject({
       label: 'What do you need?',
       accessibilityLabel: 'What do you need?',
+      'aria-label': 'What do you need?',
+      role: 'textbox',
+      accessible: true,
     });
   });
 

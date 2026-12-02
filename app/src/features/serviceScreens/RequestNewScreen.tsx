@@ -230,6 +230,9 @@ export function RequestNewView({ controller }: { controller: ReturnType<typeof u
                   <TextArea
                     label="What do you need?"
                     accessibilityLabel="What do you need?"
+                    aria-label="What do you need?"
+                    role="textbox"
+                    accessible
                     placeholder="Tell providers about the event, style and deliverables…"
                     value={brief}
                     onChangeText={setBrief}
