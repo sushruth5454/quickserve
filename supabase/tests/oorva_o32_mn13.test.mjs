@@ -76,8 +76,8 @@ async function createFeeSnapshot(fixture) {
       total_amount, archetype, exclusive, session_duration_min
     ) values (
       $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid,
-      'MN13 fee snapshot', '2032-02-03T10:00:00Z'::timestamptz,
-      tstzrange('2032-02-03T10:00:00Z'::timestamptz, '2032-02-03T11:00:00Z'::timestamptz, '[)'),
+      'MN13 fee snapshot', now() + interval '30 days',
+      tstzrange(now() + interval '30 days', now() + interval '31 days', '[)'),
       'requested', 19900, 2900, 22800, 'inspect_quote', true, 60
     ) returning id
   `, [

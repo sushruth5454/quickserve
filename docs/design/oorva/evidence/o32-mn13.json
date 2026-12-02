@@ -43,7 +43,7 @@
     "switchesAndSaveState": "Coin earning/redemption switches remain immediate and separate from configuration Save. Existing pending, dirty, saved, error, and readback-warning behavior is retained; saved notice is set after successful write before summary reread.",
     "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
     "database": "No SQL function, schema, or migration edits; migrationClaims is empty.",
-    "ciFollowUp": "Post-registration Lane CI exposed an app narrowing error and MN-COIN-FEES-AUTH-OFF fixture/assertion issues. App typecheck now passes; the SQL test uses a stored-snapshot fixture, with existing F7 tests covering new-booking fee application. A new exact-head run is pending."
+    "ciFollowUp": "Post-registration Lane CI exposed an app narrowing error and MN-COIN-FEES-AUTH-OFF fixture/assertion issues. App typecheck now passes; the stored-snapshot fixture uses a rolling 30-day window to remain within the server's bookable horizon. Existing F7 tests cover new-booking fee application. A new exact-head run is pending."
   },
   "tests": {
     "appFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
@@ -93,7 +93,7 @@
         "runId": "46866673601",
         "headSha": "bab758954cfe248553196648a99f61f02a563bb1",
         "result": "FAILURE",
-        "sqlSelection": "FAILED: category_not_bookable from the booking-writer fixture; replaced with a stored fee-snapshot fixture",
+        "sqlSelection": "FAILED: category_not_bookable because a static 2032 snapshot date exceeded the category horizon; changed to a rolling 30-day window",
         "appSelection": "PASS",
         "appUnitTests": "PASS",
         "uiLint": "PASS",
