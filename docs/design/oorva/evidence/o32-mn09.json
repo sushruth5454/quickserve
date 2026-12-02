@@ -110,6 +110,23 @@
         "testsTotal": 1292
       }
     },
+    "currentLaneCiExecution": {
+      "result": "PASS",
+      "runId": "46811482981",
+      "codeHeadSha": "1c5956140263b6ceaa6ccafa886682b4630e8986",
+      "selectedFile": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+      "requiredCasesPassed": 7,
+      "uiLint": "PASS",
+      "typecheck": "PASS",
+      "unitTests": "PASS",
+      "appUnitTests": {
+        "suitesPassed": 186,
+        "suitesTotal": 186,
+        "testsPassed": 1293,
+        "testsSkipped": 1,
+        "testsTotal": 1294
+      }
+    },
     "localExecution": "NOT_RUN_PER_INSTRUCTION",
     "selection": "Lane CI app job runs Jest; seven required cases are now selected in the reserved money readback test file."
   },
@@ -120,7 +137,9 @@
     "reviewRequired": [
       "auth"
     ],
-    "authReview": "PENDING_COORDINATOR",
+    "authReview": "AUTH_PASS",
+    "authReviewId": "3be7317a-a437-4b6e-a263-cb4a12807c97",
+    "authReviewHeadSha": "1c5956140263b6ceaa6ccafa886682b4630e8986",
     "codeGreen": "NOT_MARKED",
     "migrationClaims": []
   },
@@ -130,9 +149,9 @@
     "laneCi": {
       "workflowId": "422887280",
       "workflow": "Lane CI (tests only)",
-      "status": "PENDING",
-      "runId": null,
-      "headSha": null,
+      "status": "SUCCESS",
+      "runId": "46811482981",
+      "headSha": "1c5956140263b6ceaa6ccafa886682b4630e8986",
       "previousSuccessfulRun": {
         "runId": "46809394391",
         "headSha": "46e84a1a30f80569975d08c7da2748fe8b18a1af",
