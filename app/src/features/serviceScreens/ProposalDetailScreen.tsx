@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Button, Card, ErrorState, Header, InlineAlert, Screen, Section, Skeleton, Text } from '../../components/ui';
 import * as api from '../../lib/api';
@@ -21,9 +21,27 @@ import { RequestQuestionThread } from '../proposals/RequestQuestionThread';
 import { proposalFeeChanged, proposalFeeLabel } from '../proposals/model';
 import { useFocusedServiceRefresh } from '../serviceLifecycle/useFocusedServiceRefresh';
 
+export type ProposalLayoutSection = 'state' | 'scope' | 'revisions' | 'work' | 'deliverables' | 'milestones' | 'money';
+
+export function getProposalLayoutOrder(layoutEnabled: boolean): ProposalLayoutSection[] {
+  return layoutEnabled
+    ? ['state', 'scope', 'revisions', 'work', 'deliverables', 'milestones', 'money']
+    : ['state', 'money', 'revisions', 'work', 'milestones', 'deliverables'];
+}
+
+function useWorkflowLayoutEnabled(): boolean {
+  try {
+    const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
+    return useAppFeatureFlags().isOn('oorva_creators_ux');
+  } catch {
+    return false;
+  }
+}
+
 export default function ProposalDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useAuth();
+  const workflowLayoutEnabled = useWorkflowLayoutEnabled();
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [viewState, setViewState] = useState<ProposalViewState | null>(null);
   const [feePreview, setFeePreview] = useState<ProposalFeePreview | null>(null);
@@ -140,6 +158,110 @@ export default function ProposalDetailScreen() {
   const revisionsTerm = deliverables.find((item) => item.type === 'revisions');
   const visibleDeliverables = deliverables.filter((item) => item.type !== 'revisions');
   const currentBookingId = viewState?.current_booking_id;
+  const layoutSections: Record<ProposalLayoutSection, ReactNode> | null = proposal && viewState ? {
+    state: (
+      <>
+        {error ? <InlineAlert title="Proposal could not be refreshed" message={error} /> : null}
+        {acceptError ? <InlineAlert title="Could not continue yet" message={acceptError} /> : null}
+        {feePreviewError && viewState?.can_accept
+          ? <InlineAlert title="Fee preview unavailable" message={feePreviewError} />
+          : null}
+        {providerView && proposal.status === 'accepted' ? (
+          <InlineAlert
+            title={status?.label}
+            message={status?.label.includes('pending')
+              ? 'The customer approved your quote. The booking becomes confirmed only after the advance and platform fee are paid.'
+              : undefined}
+          />
+        ) : null}
+        {viewState.viewer_role === 'customer' && viewState.can_accept && (!workflowLayoutEnabled || !currentBookingId) ? (
+          <InlineAlert title="30-minute payment hold" message="Accepting reserves the provider for 30 minutes. Pay the advance and platform fee in that window to confirm." />
+        ) : null}
+        {currentBookingId && viewState.viewer_role !== 'admin' ? (
+          <Card>
+            <Text variant="bodyStrong">
+              {workflowLayoutEnabled
+                ? `Booking status: ${viewState.current_booking_status?.replaceAll('_', ' ') ?? 'Unavailable'}`
+                : status?.label}
+            </Text>
+            {viewState.can_accept && workflowLayoutEnabled ? null : (
+              <Button
+                title="View current booking"
+                variant="outline"
+                onPress={() => router.push({ pathname: '/booking/[id]', params: { id: currentBookingId } })}
+              />
+            )}
+          </Card>
+        ) : null}
+      </>
+    ),
+    scope: workflowLayoutEnabled ? (
+      <Card>
+        <Text variant="caption" color="muted">{proposal.providers?.profiles?.full_name ?? 'Verified provider'}</Text>
+        <Text variant="caption" color="muted">Scope and terms</Text>
+        {proposal.note ? <Text color="textSecondary">{proposal.note}</Text> : <Text color="muted">No additional terms were added.</Text>}
+        {proposalTerms?.delivery_due_at ? (
+          <Text variant="footnoteStrong">Delivery by {new Date(proposalTerms.delivery_due_at).toLocaleDateString('en-IN')}</Text>
+        ) : null}
+      </Card>
+    ) : null,
+    revisions: revisionsTerm || proposal.status === 'sent' ? (
+      <Card>
+        <Text variant="bodyStrong">Revisions included: {revisionsTerm?.qty ?? defaultRevisions}</Text>
+      </Card>
+    ) : null,
+    work: (
+      <Section title="Included work">
+        {proposal.proposal_items.map((item) => (
+          <Card key={`${proposal.id}-${item.seq}`}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+              <View style={{ flex: 1 }}><Text variant="calloutStrong">{item.title}</Text><Text variant="caption" color="muted">{item.qty} {item.unit ?? ''}</Text></View>
+              <Text variant="calloutStrong" tabular>{formatINR(Math.round(item.qty * item.unit_price))}</Text>
+            </View>
+          </Card>
+        ))}
+      </Section>
+    ),
+    deliverables: (
+      <Section title="Deliverables">
+        {visibleDeliverables.length ? visibleDeliverables.map((item, index) =>
+          <Text key={index}>• {deliverableLabel(item.type ?? 'delivery')}{item.spec ? ` — ${item.spec}` : ''}</Text>)
+          : <Text color="muted">No separate post-service deliverables.</Text>}
+      </Section>
+    ),
+    milestones: (
+      <Section title="Payment milestones">
+        {proposal.proposal_schedule.map((row) => (
+          <Card key={row.id}>
+            <Text variant="bodyStrong">{row.label}</Text>
+            <Text>{formatINR(row.amount)}</Text>
+            <Text variant="caption" color="muted">{dueRuleLabel(row.due_rule)}</Text>
+          </Card>
+        ))}
+      </Section>
+    ),
+    money: workflowLayoutEnabled ? (
+      <Card>
+        <Text variant="caption" color="muted">Service total</Text>
+        <Text variant="title2">{formatINR(proposal.total)}</Text>
+        {feePreview && proposal.status === 'sent' && viewState.can_accept ? (
+          <Text variant="footnoteStrong">Platform fee {formatINR(feePreview.platform_fee)}</Text>
+        ) : null}
+      </Card>
+    ) : (
+      <Card>
+        <Text variant="caption" color="muted">Service total</Text>
+        <Text variant="title2">{formatINR(proposal.total)}</Text>
+        {proposal.note ? <Text color="textSecondary">{proposal.note}</Text> : null}
+        {proposalTerms?.delivery_due_at ? (
+          <Text variant="footnoteStrong">Delivery by {new Date(proposalTerms.delivery_due_at).toLocaleDateString('en-IN')}</Text>
+        ) : null}
+        {feePreview && proposal.status === 'sent' && viewState.can_accept ? (
+          <Text variant="footnoteStrong">{proposalFeeLabel(feePreview)}</Text>
+        ) : null}
+      </Card>
+    ),
+  } : null;
 
   return (
     <Screen
@@ -159,72 +281,11 @@ export default function ProposalDetailScreen() {
         error ? <ErrorState message={error} onRetry={() => void refresh()} /> : <Skeleton height={260} />
       ) : (
         <>
-          {error ? <InlineAlert title="Proposal could not be refreshed" message={error} /> : null}
-          {acceptError ? <InlineAlert title="Could not continue yet" message={acceptError} /> : null}
-          {feePreviewError && viewState.can_accept
-            ? <InlineAlert title="Fee preview unavailable" message={feePreviewError} />
+          {layoutSections
+            ? getProposalLayoutOrder(workflowLayoutEnabled).map((section) => (
+                <Fragment key={section}>{layoutSections[section]}</Fragment>
+              ))
             : null}
-          {providerView && proposal.status === 'accepted' ? (
-            <InlineAlert
-              title={status?.label}
-              message={status?.label.includes('pending')
-                ? 'The customer approved your quote. The booking becomes confirmed only after the advance and platform fee are paid.'
-                : undefined}
-            />
-          ) : null}
-          {viewState.viewer_role === 'customer' && viewState.can_accept ? (
-            <InlineAlert title="30-minute payment hold" message="Accepting reserves the provider for 30 minutes. Pay the advance and platform fee in that window to confirm." />
-          ) : null}
-          {currentBookingId && viewState.viewer_role !== 'admin' ? (
-            <Card>
-              <Text variant="bodyStrong">{status?.label}</Text>
-              <Button
-                title="View current booking"
-                variant="outline"
-                onPress={() => router.push({ pathname: '/booking/[id]', params: { id: currentBookingId } })}
-              />
-            </Card>
-          ) : null}
-          <Card>
-            <Text variant="caption" color="muted">Service total</Text>
-            <Text variant="title2">{formatINR(proposal.total)}</Text>
-            {proposal.note ? <Text color="textSecondary">{proposal.note}</Text> : null}
-            {proposalTerms?.delivery_due_at ? (
-              <Text variant="footnoteStrong">Delivery by {new Date(proposalTerms.delivery_due_at).toLocaleDateString('en-IN')}</Text>
-            ) : null}
-            {feePreview && proposal.status === 'sent' && viewState.can_accept ? (
-              <Text variant="footnoteStrong">{proposalFeeLabel(feePreview)}</Text>
-            ) : null}
-          </Card>
-          {revisionsTerm || proposal.status === 'sent' ? (
-            <Card>
-              <Text variant="bodyStrong">Revisions included: {revisionsTerm?.qty ?? defaultRevisions}</Text>
-            </Card>
-          ) : null}
-          <Section title="Included work">
-            {proposal.proposal_items.map((item) => (
-              <Card key={`${proposal.id}-${item.seq}`}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-                  <View style={{ flex: 1 }}><Text variant="calloutStrong">{item.title}</Text><Text variant="caption" color="muted">{item.qty} {item.unit ?? ''}</Text></View>
-                  <Text variant="calloutStrong" tabular>{formatINR(Math.round(item.qty * item.unit_price))}</Text>
-                </View>
-              </Card>
-            ))}
-          </Section>
-          <Section title="Payment milestones">
-            {proposal.proposal_schedule.map((row) => (
-              <Card key={row.id}>
-                <Text variant="bodyStrong">{row.label}</Text>
-                <Text>{formatINR(row.amount)}</Text>
-                <Text variant="caption" color="muted">{dueRuleLabel(row.due_rule)}</Text>
-              </Card>
-            ))}
-          </Section>
-          <Section title="Deliverables">
-            {visibleDeliverables.length ? visibleDeliverables.map((item, index) =>
-              <Text key={index}>• {deliverableLabel(item.type ?? 'delivery')}{item.spec ? ` — ${item.spec}` : ''}</Text>)
-              : <Text color="muted">No separate post-service deliverables.</Text>}
-          </Section>
           {viewState.can_withdraw ? <Button title="Withdraw proposal" variant="destructiveGhost" loading={busy} onPress={() => void withdraw()} /> : null}
           {viewState.can_send_new ? (
             <Button title="Send a new proposal" onPress={() => router.push({ pathname: '/proposal/compose/[requestId]', params: { requestId: proposal.request_id } })} />

@@ -1,3 +1,5 @@
+import React from 'react';
+
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({}) }));
 jest.mock('react-native', () => ({ View: 'View', Switch: 'Switch' }));
 jest.mock('../../../components/ui', () => ({
@@ -21,7 +23,12 @@ jest.mock('../../catalogue/SchemaForm', () => ({ SchemaForm: 'SchemaForm' }));
 jest.mock('../api', () => ({ getCreatorProposalConfig: jest.fn(), sendProposalWithDeadline: jest.fn(), getRequestRecipientCount: jest.fn() }));
 
 import { isProposalComposeReady } from '../../serviceScreens/ProposalComposeDetailScreen';
-import { isProposalRequestReady } from '../../serviceScreens/RequestNewScreen';
+import {
+  isProposalRequestReady,
+  maximumOnlyBudget,
+  requestDateLabel,
+  RequestNewView,
+} from '../../serviceScreens/RequestNewScreen';
 
 const composeBase = {
   controlsHydrated: true,
@@ -46,7 +53,71 @@ function assertReadiness(actual: boolean, expected: boolean, input: unknown): vo
   }
 }
 
+function findElements(node: React.ReactNode, type: string, found: React.ReactElement[] = []): React.ReactElement[] {
+  React.Children.forEach(node, (child) => {
+    if (!React.isValidElement(child)) return;
+    if (child.type === type) found.push(child);
+    findElements((child.props as { children?: React.ReactNode }).children, type, found);
+  });
+  return found;
+}
+
 describe('new proposal readiness', () => {
+  it('briefFieldHasExplicitAccessibleName', () => {
+    const controller = {
+      name: 'service',
+      providerName: undefined,
+      category: { name: 'Photography', intake_schema: null },
+      packageDetails: null,
+      schemaValues: {},
+      setSchemaValues: jest.fn(),
+      location: { city: 'Pune' },
+      flags: { isOn: () => true },
+      remoteOnly: false,
+      when: 'date',
+      setWhen: jest.fn(),
+      urgentOptions: [],
+      urgentAt: null,
+      setUrgentAt: jest.fn(),
+      eventDate: '2027-01-01',
+      setEventDate: jest.fn(),
+      venue: '',
+      setVenue: jest.fn(),
+      budget: '',
+      setBudget: jest.fn(),
+      brief: '',
+      setBrief: jest.fn(),
+      error: null,
+      catalogueError: null,
+      controlsReady: true,
+      parentEnabled: true,
+      catalogueResolved: true,
+      proposalReady: true,
+      busy: false,
+      submit: jest.fn(),
+    } as unknown as Parameters<typeof RequestNewView>[0]['controller'];
+    const screen = RequestNewView({ controller });
+    const briefInput = findElements(screen, 'TextArea')
+      .find((element) => (element.props as { label?: string }).label === 'What do you need?');
+
+    expect(briefInput?.props).toMatchObject({
+      label: 'What do you need?',
+      accessibilityLabel: 'What do you need?',
+      'aria-label': 'What do you need?',
+      accessible: true,
+    });
+  });
+
+  it('maximumBudgetOnly', () => {
+    expect(maximumOnlyBudget(250000)).toEqual({ budgetMin: null, budgetMax: 250000 });
+    expect(maximumOnlyBudget(null)).toEqual({ budgetMin: null, budgetMax: null });
+  });
+
+  it('eventVersusRemoteDeadline', () => {
+    expect(requestDateLabel(false)).toBe('Event date');
+    expect(requestDateLabel(true)).toBe('Deliver by');
+  });
+
   it('resolvedConfigRequired', () => {
     const input = { ...composeBase, configResolved: false };
     assertReadiness(isProposalComposeReady(input), false, input);
