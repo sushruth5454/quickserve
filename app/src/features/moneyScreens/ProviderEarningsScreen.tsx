@@ -206,7 +206,7 @@ export default function Earnings() {
                       height: h,
                       borderRadius: 6,
                       backgroundColor:
-                        b.value === 0 ? t.colors.border : isSel ? t.colors.primary : t.dark ? '#24407F' : '#C7D7FE',
+                        b.value === 0 ? t.colors.border : isSel ? t.colors.primary : t.colors.primarySoft,
                     }}
                   />
                 </Pressable>

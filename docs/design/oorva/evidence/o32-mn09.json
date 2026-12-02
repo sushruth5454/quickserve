@@ -107,7 +107,17 @@
       "workflow": "Lane CI (tests only)",
       "status": "PENDING",
       "runId": null,
-      "headSha": null
+      "headSha": null,
+      "priorAttempts": [
+        {
+          "runId": "46808843645",
+          "headSha": "d098849c9f5991d5bfabfc573d6f29b2afee9583",
+          "result": "FAILURE",
+          "failedStep": "app / UI lint",
+          "finding": "A pre-existing chart hex color in the extracted ProviderEarningsScreen was rejected by the lane lint.",
+          "fix": "Replaced the literal with the verified theme primarySoft token."
+        }
+      ]
     },
     "evidenceJsonParse": "PASS"
   },
