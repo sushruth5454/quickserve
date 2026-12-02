@@ -1,0 +1,187 @@
+{
+  "stageId": "O15-SV15",
+  "wp": "O15",
+  "sourceTask": "SV-T15",
+  "sourceFindings": [
+    "SV-F14",
+    "SV-F18"
+  ],
+  "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "base": {
+    "branch": "lane/oorva-o15-sv15",
+    "commit": "cac89269cfe82b64766bafdbd5350bf32f667190",
+    "wasCleanBeforeWork": true
+  },
+  "dependencies": {
+    "integrationShas": [
+      "ec6cc74983c3441d115e2f0d548e2dc7e13f0259",
+      "19970058253143a5f82f68b2c97b725ed8b1529d",
+      "cac89269cfe82b64766bafdbd5350bf32f667190",
+      "d05ee6f4a2996dd3c2f51610676862c4eb9c7eb8",
+      "914274914f6c7e1ab59d1e5e38088184166bef1d",
+      "de989f95e5d57f78540417587023318afef123c6",
+      "7479864f743024b8e80ac26fea071a8962ed6265"
+    ],
+    "allAncestorsOfBase": true
+  },
+  "approvals": {
+    "E0": "approved"
+  },
+  "sourceDrift": {
+    "auditedSourceSha": "2f1e4638b145185b9e58c4c62e58f5c6dd491fa1",
+    "chosenBase": "cac89269cfe82b64766bafdbd5350bf32f667190",
+    "comparedStageSources": [
+      {
+        "path": "app/app/book-fixed/[providerServiceId].tsx",
+        "result": "unchanged since audited source; extracted into the assigned feature host"
+      },
+      {
+        "path": "app/src/features/booking/book/BookScreenContent.tsx",
+        "result": "changed since audited source by O15-SV10 family routing and family-off guard; those changes remain"
+      },
+      {
+        "path": "app/src/features/booking/packages/PackageBookingScreen.tsx",
+        "result": "current base contains O15-SV10 routing/slot/quantity safeguards and O32-SV11 fee refresh; retained"
+      },
+      {
+        "path": "app/src/features/activity/UnifiedActivityScreen.tsx",
+        "result": "changed since audited source; not modified by this stage"
+      },
+      {
+        "path": "app/app/recurring/new/[providerServiceId].tsx",
+        "result": "changed since audited source; not modified by this stage"
+      },
+      {
+        "path": "app/app/request/[id].tsx",
+        "result": "changed since audited source; not modified by this stage"
+      },
+      {
+        "path": "app/app/quote/[bookingId].tsx",
+        "result": "changed since audited source; not modified by this stage"
+      }
+    ]
+  },
+  "implementation": {
+    "status": "implemented",
+    "files": [
+      "app/app/book-fixed/[providerServiceId].tsx",
+      "app/src/features/booking/book/BookScreenContent.tsx",
+      "app/src/features/booking/book/BookAddressPriceSections.tsx",
+      "app/src/features/booking/packages/PackageBookingScreen.tsx",
+      "app/src/features/booking/packages/PackageCard.tsx",
+      "app/src/features/booking/book/__tests__/checkoutLayout.test.tsx",
+      "app/src/features/booking/packages/__tests__/fixedCheckout.test.tsx",
+      "app/src/features/serviceScreens/BookFixedDetailScreen.tsx",
+      "docs/design/oorva/evidence/o15-sv15.json"
+    ],
+    "behavior": [
+      "Moved the fixed-booking route body into BookFixedDetailScreen.tsx with one useBookFixedDetailController; the Expo route is a default-export shim preserving its URL.",
+      "Fixed checkout now requires an explicitly selected available slot and a full saved address; chosen interval and address are shown before submit.",
+      "Package scope, exclusions, bounded quantity, server fee/total, and a single-amount sticky action are visible; stale slots and fee changes block submission pending review.",
+      "The oorva_booking_ux OFF path preserves the prior fixed-checkout hierarchy while the fixed archetype switch continues to block new creation.",
+      "One-page checkouts no longer display an all-sections/current-step-zero progress indicator; the existing booking_steps model and registration are unchanged."
+    ],
+    "registration": {
+      "featureKeys": [
+        "oorva_booking_ux"
+      ],
+      "addedFeatureFlags": [],
+      "migrations": 0,
+      "sqlFunctions": 0,
+      "sqlObjects": 0,
+      "migrationClaims": 0
+    },
+    "requiredTests": [
+      "SV-UI-CHECKOUT-01",
+      "SV-UI-CHECKOUT-02",
+      "SV-UI-FIXED-01",
+      "SV-UI-FIXED-02",
+      "SV-UI-FIXED-OFF-03",
+      "SV-UI-FIXED-STEPS-01"
+    ]
+  },
+  "verification": {
+    "gitDiffCheck": "PASS",
+    "codespace": {
+      "status": "NOT_RUN",
+      "reason": "Codespace returned HTTP 402; task directs use of Lane CI fallback and prohibits local app tests/builds."
+    },
+    "windowsAppTestsBuildOrInstall": "NOT_RUN_PER_PACKET",
+    "exactCodespaceSelectors": [
+      "src.features.booking.book.__tests__.checkoutLayout[.]test[.]tsx$",
+      "src.features.booking.packages.__tests__.fixedCheckout[.]test[.]tsx$"
+    ],
+    "exactCodespaceCommands": [
+      "pwsh -NoProfile -File $Helper -Suite app -Filter 'src.features.booking.book.__tests__.checkoutLayout[.]test[.]tsx$'",
+      "pwsh -NoProfile -File $Helper -Suite jest -Filter 'src.features.booking.packages.__tests__.fixedCheckout[.]test[.]tsx$'"
+    ],
+    "laneCI": {
+      "status": "passed on exact head",
+      "runId": 46770938013,
+      "headSha": "eac6f94145dadc4c923f7f97d5c123e98698ce56",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46770938013",
+      "jobs": {
+        "changes": "success",
+        "app": "success",
+        "uiLint": "success",
+        "typecheck": "success",
+        "unitTests": "success",
+        "tooling": "skipped by path filtering",
+        "sql": "skipped by path filtering",
+        "deno": "skipped by path filtering",
+        "privatePostgres": "skipped by path filtering"
+      },
+      "requiredSuites": {
+        "checkoutLayout": "PASS",
+        "fixedCheckout": "PASS",
+        "testSuites": "180 passed",
+        "tests": "1250 passed, 1 skipped"
+      },
+      "previousExactHeadRun": {
+        "runId": 46757201799,
+        "headSha": "813b12c85589d814a25f389be08753b743c945ec",
+        "conclusion": "success",
+        "testSuites": "180 passed",
+        "tests": "1249 passed, 1 skipped"
+      },
+      "priorSuccessfulRun": {
+        "runId": 46755522806,
+        "headSha": "afa41c99164ab090a15b7652aaa5b2ac0fd10e36",
+        "conclusion": "success"
+      },
+      "priorRun": {
+        "runId": 46754712324,
+        "headSha": "558df08de54eabe3b391343ef24d66855e0ed03a",
+        "conclusion": "failure",
+        "findings": [
+          "BookScreenContent.tsx:98 retained a stale steps reference.",
+          "PackageBookingScreen.tsx:302,314 passed nullable address IDs where string was required.",
+          "BookFixedDetailScreen.tsx:476 passed a nullable address line where string or undefined was required.",
+          "checkoutLayout.test.tsx:152 mocked PackageBookingScreen from an unresolvable relative path."
+        ],
+        "correction": "Use the single-amount sticky footer consistently, explicitly narrow saved address fields before payload construction, and fix the test mock path."
+      }
+    },
+    "privateE2E": {
+      "batch": "Batch116",
+      "runId": 46764857936,
+      "status": "PENDING_COORDINATOR_FOLLOW_UP",
+      "coordinatorOwned": true,
+      "o15Observations": [
+        {
+          "case": "booking-steps-flag",
+          "result": "Source corrected: booking_steps now exposes accessible completion progress based on ready sections; it does not claim current step zero."
+        },
+        {
+          "case": "archetype-fixed-package-book-mocked-payment",
+          "result": "PriceFooter contract verified: review shows Package ₹999, Platform fee ₹29, Total ₹1,028; sticky footer shows To pay now ₹1,028.00 separately from the Pay & book action. Shared smoke assertion alignment is coordinator-owned."
+        }
+      ],
+      "otherCoordinatorFailure": {
+        "case": "ID-MJOB-WEB-REMOTE-CANCEL-SAME-PK",
+        "result": "Coordinator-owned selector mismatch; not modified by O15-SV15."
+      },
+      "sharedE2EFilesModified": []
+    }
+  }
+}

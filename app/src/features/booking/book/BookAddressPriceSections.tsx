@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Divider, PriceRow, Text } from '../../../components/ui';
+import { Button, Card, Divider, InlineAlert, PriceRow, Text } from '../../../components/ui';
 import { addressIcon } from '../../../components/AddressEditor';
 import { formatINR } from '../../../lib/money';
 import type { BookingPricePreview } from './model';
@@ -20,6 +20,7 @@ export function BookAddressPriceSections({
   pricePreview: BookingPricePreview;
 }) {
   const { t, location, hasAddress, setEditorOpen, service } = controller;
+  const bookingUxEnabled = controller.featureFlags.isOn('oorva_booking_ux');
   return (
     <>
       <Block title="Address">
@@ -30,21 +31,35 @@ export function BookAddressPriceSections({
             <Ionicons name={addressIcon(location.label)} size={20} color={t.colors.textSecondary} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="calloutStrong">{location.label ?? location.area}</Text>
+            <Text variant="calloutStrong">
+              {location.label ?? (bookingUxEnabled && hasAddress ? 'Saved address' : location.area)}
+            </Text>
             <Text variant="footnote" color="textSecondary">
               {location.line1 ? `${location.line1}, ${location.city}` : `${location.area}, ${location.city} · house / flat no. needed`}
             </Text>
           </View>
-          <Button title="Change" variant="ghost" size="sm" onPress={() => router.push('/location')} />
+          <Button
+            title="Change"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push('/location')}
+            accessibilityHint="Choose a different saved service address"
+          />
         </Card>
         {!hasAddress ? (
-          <Button
-            title="Add house / flat number"
-            variant="outline"
-            leftIcon="add"
-            onPress={() => setEditorOpen(true)}
-            fullWidth
-          />
+          <>
+            {bookingUxEnabled ? (
+              <InlineAlert tone="warning" title="Saved address needed" message="Add a house or flat number before booking." />
+            ) : null}
+            <Button
+              title="Add house / flat number"
+              variant="outline"
+              leftIcon="add"
+              onPress={() => setEditorOpen(true)}
+              fullWidth
+              accessibilityHint="Save your full service address to enable booking"
+            />
+          </>
         ) : null}
       </Block>
 
