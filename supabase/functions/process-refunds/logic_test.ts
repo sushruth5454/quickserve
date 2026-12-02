@@ -156,6 +156,30 @@ Deno.test("stale reconciliation ignores a prior failed submission after the retr
   assertEquals(requeued, ["refund-1"]);
 });
 
+Deno.test("stale admin retry can replay a prior failed gateway entry after clearing its retry key", async () => {
+  const recorded: [string, string, string][] = [];
+  const result = await reconcileStaleRefund(
+    row({ gateway_retry_key: null, razorpay_refund_id: null }),
+    async () => [{
+      id: "rfnd-fifth-attempt",
+      status: "failed",
+      notes: { refund_id: "refund-1", refund_submission_key: "prior-retry-key" },
+    }],
+    async (refundId, gatewayId, status) => {
+      recorded.push([refundId, gatewayId, status]);
+      return { error: null };
+    },
+    async () => ({ error: null }),
+  );
+  assertEquals(result, {
+    refund_id: "refund-1",
+    ok: true,
+    action: "failed",
+    gateway_status: "failed",
+  });
+  assertEquals(recorded, [["refund-1", "rfnd-fifth-attempt", "failed"]]);
+});
+
 Deno.test("stale reconciliation prefers the currently recorded gateway refund id", async () => {
   let statusCalls: [string, string, string][] = [];
   const result = await reconcileStaleRefund(

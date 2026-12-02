@@ -314,6 +314,181 @@ await scenario('MN01-FAILED-RETRY-ROTATES-KEY-AND-PROCESSES-ONCE', async () => {
   );
 });
 
+await scenario('MN01-ADMIN-RETRY-AFTER-FIFTH-FAILURE-RECONCILES-STALE-REPLAY', async () => {
+  const fixture = await createFixture();
+  const paymentId = await createPayment(fixture.booking, 20000, 'refund_processing');
+  const refundId = await createRefund(paymentId, 20000);
+  const failedGatewayIds = [];
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (attempt > 0) {
+      await db.query(`update public.refunds set next_attempt_at = now() where id = $1::uuid`, [refundId]);
+      const claimed = await service(
+        `select refund_id from public.claim_due_refunds(50) where refund_id = $1::uuid`,
+        [refundId],
+      );
+      check(claimed.length === 1, `gateway failure attempt ${attempt + 1} is claimed`, claimed);
+    }
+    const gatewayId = `rfnd_mn01_fifth_${attempt}_${randomUUID().replaceAll('-', '')}`;
+    failedGatewayIds.push(gatewayId);
+    await recordSubmission(refundId, gatewayId, 'failed');
+  }
+
+  const fifthFailure = await one(`
+    select status::text as status, attempts, razorpay_refund_id, gateway_retry_key
+      from public.refunds where id = $1::uuid
+  `, [refundId]);
+  check(
+    fifthFailure.status === 'failed'
+      && fifthFailure.attempts === 5
+      && fifthFailure.razorpay_refund_id === failedGatewayIds[4]
+      && fifthFailure.gateway_retry_key !== null,
+    'fifth terminal failure retains its gateway diagnostics before admin retry',
+    fifthFailure,
+  );
+
+  const adminRetry = await as(
+    fixture.admin,
+    'authenticated',
+    `select public.admin_retry_refund($1::uuid) as result`,
+    [refundId],
+  );
+  const reset = await one(`
+    select status::text as status, attempts, razorpay_refund_id, gateway_retry_key
+      from public.refunds where id = $1::uuid
+  `, [refundId]);
+  check(
+    adminRetry[0].result.status === 'pending'
+      && reset.status === 'pending'
+      && reset.attempts === 0
+      && reset.razorpay_refund_id === null
+      && reset.gateway_retry_key === null,
+    'admin retry clears prior gateway identity and idempotency key',
+    { adminRetry: adminRetry[0], reset },
+  );
+
+  const claimed = await service(
+    `select refund_id from public.claim_due_refunds(50) where refund_id = $1::uuid`,
+    [refundId],
+  );
+  check(claimed.length === 1, 'admin retry is claimed for processing', claimed);
+  await db.query(
+    `update public.refunds set processing_started_at = now() - interval '31 minutes' where id = $1::uuid`,
+    [refundId],
+  );
+  const stale = await service(
+    `select refund_id from public.claim_stale_processing_refunds(interval '30 minutes') where refund_id = $1::uuid`,
+    [refundId],
+  );
+  check(stale.length === 1, 'admin retry can be claimed by stale reconciliation', stale);
+
+  await service(
+    `select public.record_refund_status($1::text, 'failed', $2::uuid)`,
+    [failedGatewayIds[4], refundId],
+  );
+  const afterReplay = await one(`
+    select r.status::text as status, r.attempts, r.razorpay_refund_id,
+           r.gateway_retry_key, r.processing_started_at,
+           p.status::text as payment_status
+      from public.refunds r
+      join public.payments p on p.id = r.payment_id
+     where r.id = $1::uuid
+  `, [refundId]);
+  check(
+    afterReplay.status === 'pending'
+      && afterReplay.attempts === 0
+      && afterReplay.razorpay_refund_id === null
+      && afterReplay.gateway_retry_key !== null
+      && afterReplay.processing_started_at === null
+      && afterReplay.payment_status === 'refund_pending',
+    'replayed fifth-failure event requeues admin retry without counting a sixth failure',
+    afterReplay,
+  );
+
+  await db.query(`update public.refunds set next_attempt_at = now() where id = $1::uuid`, [refundId]);
+  const finalClaim = await service(
+    `select refund_id from public.claim_due_refunds(50) where refund_id = $1::uuid`,
+    [refundId],
+  );
+  check(finalClaim.length === 1, 'admin retry remains claimable after stale replay recovery', finalClaim);
+  const processedGatewayId = `rfnd_mn01_admin_retry_${randomUUID().replaceAll('-', '')}`;
+  await recordSubmission(refundId, processedGatewayId, 'processed');
+  const finalState = await one(`
+    select r.status::text as refund_status, r.attempts, r.razorpay_refund_id,
+           p.status::text as payment_status,
+           (select count(*)::int from public.refund_gateway_status_events e
+             where e.refund_id = r.id and e.status = 'failed') as failed_events,
+           (select count(*)::int from public.financial_events e
+             where e.refund_id = r.id and e.kind = 'refund_failed') as failed_financial_events,
+           (select count(*)::int from public.financial_events e
+             where e.refund_id = r.id and e.kind = 'refund_processed') as processed_events,
+           (select count(*)::int from public.notifications n
+             where n.collapse_key = 'refund-completed:' || r.id::text) as completion_notifications,
+           (select count(*)::int from public.claim_due_refunds(50) c
+             where c.refund_id = r.id) as eligible_for_resubmission
+      from public.refunds r
+      join public.payments p on p.id = r.payment_id
+     where r.id = $1::uuid
+  `, [refundId]);
+  check(
+    finalState.refund_status === 'refunded'
+      && finalState.attempts === 0
+      && finalState.razorpay_refund_id === processedGatewayId
+      && finalState.payment_status === 'refunded'
+      && finalState.failed_events === 5
+      && finalState.failed_financial_events === 5
+      && finalState.processed_events === 1
+      && finalState.completion_notifications === 1
+      && finalState.eligible_for_resubmission === 0,
+    'fifth failure followed by admin retry and stale replay reaches one processed refund',
+    finalState,
+  );
+});
+
+await scenario('MN01-LATE-PROCESSED-PROOF-AFTER-FAILED-IS-NOT-SKIPPED', async () => {
+  const fixture = await createFixture();
+  const paymentId = await createPayment(fixture.booking, 20000, 'refund_processing');
+  const refundId = await createRefund(paymentId, 20000);
+  const gatewayRefundId = `rfnd_mn01_late_processed_${randomUUID().replaceAll('-', '')}`;
+
+  await recordSubmission(refundId, gatewayRefundId, 'failed');
+  await db.query(`update public.refunds set next_attempt_at = now() where id = $1::uuid`, [refundId]);
+  const claimed = await service(
+    `select refund_id from public.claim_due_refunds(50) where refund_id = $1::uuid`,
+    [refundId],
+  );
+  check(claimed.length === 1, 'refund is claimed after its first failed proof', claimed);
+  await recordSubmission(refundId, gatewayRefundId, 'processed');
+
+  const actual = await one(`
+    select r.status::text as refund_status, r.razorpay_refund_id,
+           p.status::text as payment_status,
+           (select count(*)::int from public.refund_gateway_status_events e
+             where e.refund_id = r.id and e.razorpay_refund_id = $2::text
+               and e.status = 'processed') as processed_status_events,
+           (select count(*)::int from public.financial_events e
+             where e.refund_id = r.id and e.kind = 'refund_processed') as processed_events,
+           (select count(*)::int from public.notifications n
+             where n.collapse_key = 'refund-completed:' || r.id::text) as completion_notifications,
+           (select count(*)::int from public.claim_due_refunds(50) c
+             where c.refund_id = r.id) as eligible_for_resubmission
+      from public.refunds r
+      join public.payments p on p.id = r.payment_id
+     where r.id = $1::uuid
+  `, [refundId, gatewayRefundId]);
+  check(
+    actual.refund_status === 'refunded'
+      && actual.razorpay_refund_id === gatewayRefundId
+      && actual.payment_status === 'refunded'
+      && actual.processed_status_events === 1
+      && actual.processed_events === 1
+      && actual.completion_notifications === 1
+      && actual.eligible_for_resubmission === 0,
+    'processed proof for the same gateway ID is recorded despite a prior failed event',
+    actual,
+  );
+});
+
 await scenario('MN01-FAILED-STATUS-IS-NOT-COMPLETION', async () => {
   const fixture = await createFixture();
   const paymentId = await createPayment(fixture.booking, 20000, 'refund_processing');

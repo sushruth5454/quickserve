@@ -144,8 +144,8 @@ export async function reconcileStaleRefund(
     ? refunds.find((candidate) => candidate.id === refund.razorpay_refund_id)
     : refunds.find((candidate) =>
       candidate.notes?.refund_id === refund.refund_id
-      && (candidate.notes?.refund_submission_key === (refund.gateway_retry_key ?? refund.refund_id)
-        || (!refund.gateway_retry_key && !candidate.notes?.refund_submission_key))
+      && (!refund.gateway_retry_key
+        || candidate.notes?.refund_submission_key === refund.gateway_retry_key)
     );
   if (match) {
     const action = terminalAction(match.status);

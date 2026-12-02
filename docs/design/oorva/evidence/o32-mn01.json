@@ -28,7 +28,9 @@
       "Retain processing for missing, pending, processing, or unknown gateway status.",
       "Pass only explicit processed or failed status through record_refund_status.",
       "Rotate gateway_retry_key only after explicit failed proof; ambiguous transport/timeouts retain the current idempotency key.",
-      "Keep prior failed refund IDs in refund_gateway_status_events, release them from the active child slot, and safely requeue a duplicate failed replay."
+      "Keep prior failed refund IDs in refund_gateway_status_events, release them from the active child slot, and safely requeue a duplicate failed replay.",
+      "Admin retry clears the previous failed gateway ID and retry key; stale reconciliation can still route a historical failed entry to the idempotent requeue path.",
+      "A later processed proof for the same gateway ID is routed rather than short-circuited."
     ],
     "completionEvidence": [
       "The process-refunds worker routes only explicit processed gateway proof to the refund_processed event and refund_completed notification; submission alone leaves the refund processing.",
@@ -61,7 +63,12 @@
       "app/src/features/bookingDetail/__tests__/model.test.ts",
       "supabase/tests/oorva_o32_mn01.test.mjs"
     ],
-    "retryContractTest": "MN01-FAILED-RETRY-ROTATES-KEY-AND-PROCESSES-ONCE verifies timeout key stability, terminal-failure key rotation, duplicate failed replay recovery, and a single processed event/notification."
+    "retryContractTests": [
+      "MN01-FAILED-RETRY-ROTATES-KEY-AND-PROCESSES-ONCE verifies timeout key stability, terminal-failure key rotation, duplicate failed replay recovery, and a single processed event/notification.",
+      "MN01-ADMIN-RETRY-AFTER-FIFTH-FAILURE-RECONCILES-STALE-REPLAY verifies fifth failure, admin retry, stale failed-event replay, and eventual processing without recounting attempts.",
+      "MN01-LATE-PROCESSED-PROOF-AFTER-FAILED-IS-NOT-SKIPPED verifies processed proof for the same gateway ID is recorded after an earlier failed event.",
+      "Deno stale-reconciliation coverage verifies a historical attempt-key note remains discoverable after admin retry clears the current key."
+    ]
   },
   "registration": {
     "status": "coordinator registration commit merged fast-forward",
@@ -112,7 +119,7 @@
       ],
       "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
     },
-    "checkpoint": "registration complete; retry correction validated; follow-up MONEY review pending",
+    "checkpoint": "registration complete; admin-retry and late-proof correction pending author validation and follow-up MONEY review",
     "push": "feature lane only; no main push or deploy"
   }
 }

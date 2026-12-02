@@ -183,7 +183,7 @@ begin
    where x.id = p_refund_id
    for update;
   perform public._assert(found, 'refund not found');
-  if exists (
+  if coalesce(p_status, '') <> 'processed' and exists (
     select 1
       from public.refund_gateway_status_events e
      where e.refund_id = r.id
@@ -220,6 +220,33 @@ begin
   if p_status in ('processed', 'failed') then
     perform public.record_refund_status(p_razorpay_refund_id, p_status, p_refund_id);
   end if;
+end;
+$$;
+
+create or replace function public.admin_retry_refund(p_refund_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := public._require_uid();
+  r public.refunds;
+begin
+  perform public._assert(public._is_admin(), 'admin only');
+  select * into r from public.refunds where id = p_refund_id for update;
+  perform public._assert(found and r.status = 'failed', 'only a failed refund can be retried');
+  update public.refunds
+     set status = 'pending', attempts = 0, next_attempt_at = null,
+         processing_started_at = null, last_error = null,
+         razorpay_refund_id = null, gateway_retry_key = null
+   where id = r.id;
+  insert into public.admin_audit_log (admin_id, action, target_id, details)
+  values (
+    v_uid, 'admin_retry_refund', r.id,
+    jsonb_build_object('payment_id', r.payment_id, 'amount_paise', r.amount)
+  );
+  return jsonb_build_object('refund_id', r.id, 'status', 'pending', 'attempts', 0);
 end;
 $$;
 
