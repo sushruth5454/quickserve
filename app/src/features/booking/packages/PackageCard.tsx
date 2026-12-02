@@ -62,6 +62,12 @@ export function PackageCard({
           {(servicePackage.inclusions ?? []).map((item) => <Text key={item} variant="footnote" color="textSecondary">• {item}</Text>)}
         </View>
       ) : null}
+      {(servicePackage.exclusions ?? []).length ? (
+        <View style={{ gap: 4 }}>
+          <Text variant="footnoteStrong" color="muted">Not included</Text>
+          {(servicePackage.exclusions ?? []).map((item) => <Text key={item} variant="footnote" color="textSecondary">• {item}</Text>)}
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xs }}>
         {servicePackage.duration_min != null ? <Chip label={`${servicePackage.duration_min} min`} selected={false} check={false} /> : null}
         {servicePackage.turnaround_days != null ? <Chip label={`${servicePackage.turnaround_days} day delivery`} selected={false} check={false} /> : null}
