@@ -79,7 +79,26 @@
     ]
   },
   "review": {
-    "money": "Initial MONEY review found a retry defect; this correction awaits follow-up MONEY review and is not approved.",
+    "money": {
+      "result": "PASS",
+      "reviewer": "Coordinator",
+      "codeHead": "fefc103d4d98d1287089b170732f5027d1e36f61",
+      "laneCiRun": "46779795864",
+      "scope": [
+        "Failed-status retries rotate the gateway key; ambiguous retries retain the current key.",
+        "Duplicate failed replays requeue without incrementing attempts.",
+        "Fifth failure plus admin_retry_refund clears the prior gateway ID/key while preserving O32-MN04 capacity, locking, admin authorization and audit behavior.",
+        "Stale failed replay can proceed to one processed refund.",
+        "Processed proof after a prior failed event is not short-circuited.",
+        "Refund amount, child row, parent payment status and notification dedupe remain correct.",
+        "Worker RPC grants remain service-role-only."
+      ],
+      "boundaries": [
+        "No live-money operation.",
+        "No main push or deployment.",
+        "This review does not claim or authorize main promotion."
+      ]
+    },
     "auth": "covered by SQL permission assertions for service_role and authenticated caller sessions."
   },
   "validation": {
@@ -136,7 +155,22 @@
       ],
       "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
     },
-    "checkpoint": "registration complete; author validation passed; follow-up MONEY review pending and not approved",
+    "moneyReviewedCodeHeadLaneCi": {
+      "runId": "46779795864",
+      "headSha": "fefc103d4d98d1287089b170732f5027d1e36f61",
+      "result": "SUCCESS",
+      "selectedAndPassed": [
+        "sql",
+        "app",
+        "deno"
+      ],
+      "sqlEvidence": [
+        "o3_admin_money.test.mjs passed",
+        "oorva_o32_mn01.test.mjs passed",
+        "0149_o32_mn01_oorva.sql parser passed"
+      ]
+    },
+    "checkpoint": "MONEY review passed for code head fefc103d; no main promotion is claimed or authorized here.",
     "push": "feature lane only; no main push or deploy"
   }
 }
