@@ -1,0 +1,88 @@
+{
+  "stage": "O16-MN14",
+  "sourceTask": "MN-T14",
+  "finding": "MN-F13",
+  "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "branch": "lane/oorva-o16-mn14",
+  "implementationBase": "af798f3a70b0cda2a25c1f572cf8bc23c0150413",
+  "auditedSourceSha256": "4BA69DB3B5F42B3D0E8CB3AA744B10BA7E22DC20B2A674186EA3AF258AADF674",
+  "dependencyHeads": {
+    "O00": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+    "O05I": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+    "O16-MN06": "221718742de4f5535c00d64824ed14b136978697",
+    "O32-MN09": {
+      "integratedAt": "af798f3a70b0cda2a25c1f572cf8bc23c0150413",
+      "sourceLaneHead": "f2fd0a5b8d5eb822ed463c3704a20d4542b011cb"
+    }
+  },
+  "workerFiles": [
+    "app\\src\\features\\receipts\\formatReceipt.ts",
+    "app\\src\\features\\receipts\\__tests__\\formatReceipt.test.ts",
+    "app\\src\\features\\moneyScreens\\ReceiptDetailScreen.tsx",
+    "docs\\design\\oorva\\evidence\\o16-mn14.json"
+  ],
+  "implementation": {
+    "status": "LANE_CI_PASS; SCREEN_EVIDENCE_NOT_VERIFIED",
+    "displayBrand": "ReceiptDetailScreen consumes the existing useBrandIdentity('home') result; no receipt-specific branding loader or shared identity changes.",
+    "brandOnOff": "The resolved approved identity is shown in receipt chrome when non-legacy; legacy identity resolves to the existing Nearo receipt chrome.",
+    "historicalEvidence": "Receipt number, issue time, parties, snapshot values, gateway references, original amounts and tax/non-tax disclosures remain unchanged.",
+    "refundTruth": "Issue-time snapshot refunds/balance remain separate from current payment/refund readback under both brand states.",
+    "access": "No route, authorization, readback, or receipt-capability behavior changed."
+  },
+  "tests": {
+    "file": "app\\src\\features\\receipts\\__tests__\\formatReceipt.test.ts",
+    "requiredCases": [
+      "MN-RECEIPT-BRAND-ISSUER",
+      "MN-RECEIPT-POST-ISSUE-REFUND"
+    ],
+    "localExecution": "NOT_RUN_PER_INSTRUCTION"
+  },
+  "gates": {
+    "E0": "APPROVED",
+    "D01": "APPROVED",
+    "E1": "LATER_TESTED_BATCH_MAIN_PROMOTION_ONLY",
+    "reviewRequired": "NONE",
+    "migrationClaims": []
+  },
+  "validation": {
+    "codespace": "UNAVAILABLE_HTTP_402",
+    "windowsLocalAppBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
+    "laneCi": {
+      "workflowId": "422887280",
+      "workflow": "Lane CI (tests only)",
+      "status": "SUCCESS",
+      "runId": "46859951322",
+      "codeHeadSha": "540dc5ab6d3e9a21fe9a8325b5fb238a0e655512",
+      "evidenceHeadSha": "540dc5ab6d3e9a21fe9a8325b5fb238a0e655512",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46859951322",
+      "uiLint": "PASS",
+      "typecheck": "PASS",
+      "unitTests": "PASS",
+      "appUnitTests": {
+        "suitesPassed": 187,
+        "suitesTotal": 187,
+        "testsPassed": 1300,
+        "testsSkipped": 1,
+        "testsTotal": 1301
+      },
+      "selectedFile": "app\\src\\features\\receipts\\__tests__\\formatReceipt.test.ts",
+      "requiredCasesPassed": [
+        "MN-RECEIPT-BRAND-ISSUER",
+        "MN-RECEIPT-POST-ISSUE-REFUND"
+      ],
+      "selection": "The app job ran npx jest --watchAll=false without a test-name filter; Jest reported PASS for the receipt formatter suite, executing its active cases."
+    },
+    "screenRendering": "NOT_VERIFIED",
+    "deviceInteraction": "NOT_VERIFIED",
+    "integrationPrivateE2eLocalWorkflow": {
+      "workflowId": "424250315",
+      "status": "LATER_BATCH_GATE"
+    }
+  },
+  "productionFeatureActivation": "NONE",
+  "nativeRelease": "NONE",
+  "manualMoneyActions": "NONE",
+  "historicalDataChanges": "NONE",
+  "schemaChanges": "NONE",
+  "deployment": "NOT_RUN"
+}
