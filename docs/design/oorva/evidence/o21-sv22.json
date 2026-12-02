@@ -50,7 +50,7 @@
     "proposal": "Feature-on proposal details place provider/status, scope, delivery, revisions, included work and deliverables before milestones and service total. The existing accept path remains authoritative, routes to booking, and shows the server fee preview's total_today once in the ready-state action.",
     "compose": "Feature-on composition places scope, terms, deadline, revisions and deliverables before the fixed total/advance. Payment milestones preview through the existing buildProposalSchedule helper; the send action carries the entered fixed total when valid. Provider-visible configured answers omit address/contact/location fields, while field validation/proposal RPCs remain unchanged.",
     "request": "Feature-on request details show the actual brief and configured answers, suppress address/contact/location answer keys, label remote deadlines separately from event dates when category metadata resolves, show only the maximum budget, and retain one comparison/current-booking path.",
-    "requestCreation": "Request creation uses a maximum-only budget payload (budget_min is null because no minimum input exists), the existing remote-versus-event date label, and an explicitly accessible brief textbox with the name What do you need?.",
+    "requestCreation": "Request creation uses a maximum-only budget payload (budget_min is null because no minimum input exists), the existing remote-versus-event date label, and a web-native textarea with role textbox and aria-label What do you need?; native uses the existing TextArea with accessibilityLabel.",
     "delivery": "Feature-on delivery submission adds read-only booking status and the server-provided delivery_review_deadline_at only for a currently authorized can_submit_delivery capability; the existing link submission path is unchanged.",
     "quote": "The existing family-specific editor, bill-photo proof, and managed travel remain. Feature-on sticky action shows one quote/add-on amount and removes repeated after-sending settlement emphasis.",
     "bookingDetail": "Feature-on booking detail places the existing promised delivery/revision and help section before payment history; feature-off retains its prior placement."
@@ -77,11 +77,12 @@
   "validation": {
     "gitDiffCheck": "PASS",
     "windowsBuildOrTests": "NOT_RUN_BY_INSTRUCTION",
-    "exactHeadLaneCi": "PASS: Lane CI 46886415444 SUCCESS @ 167eaf2f4a903ae08d2b57e5690742beb4f52362; UI lint and typecheck passed; 188/188 Jest suites, 1,309 passed, 1 skipped; workflowLayout, DeliverySection, requestReadiness selectors each passed with nonzero selection.",
+    "exactHeadLaneCi": "PASS: Lane CI 46895777142 SUCCESS @ e67cb4f15f762ad6571424e16130c40a3cb3bc0c; UI lint and typecheck passed; 188/188 Jest suites, 1,309 passed, 1 skipped; workflowLayout, DeliverySection, requestReadiness selectors each passed with nonzero selection.",
     "earlierLaneAttempts": [
       "46861882728 @ 401441e89227f3cf01e4b1126ce0bad1083534d2: failed with RequestDetail openProposal declaration errors and test import mocks; fixed.",
       "46862629968 @ 045ce043aa0e6e821ce7bba0dc2813a05ef9d01c: typecheck passed; one DeliverySection fmt mock test failed; fixed.",
-      "46885447299 @ 61280fbee3f81e6eaabec6b04b7a10831309936f: typecheck rejected role='textbox'; replaced with supported accessibility props and verified in a follow-up."
+      "46885447299 @ 61280fbee3f81e6eaabec6b04b7a10831309936f: typecheck rejected role='textbox'; replaced by a web-native textarea and native accessibility props.",
+      "46895225839 @ ee1aae673d6aac3411ac9890b7e0aff9379beda6: requestReadiness setup lacked a mocked theme provider after the local web textarea was introduced; fixed."
     ],
     "codespace": "BLOCKED_HTTP_402",
     "runtimeDeviceEvidence": "NOT_VERIFIED",
