@@ -29,7 +29,7 @@
       "Pass only explicit processed or failed status through record_refund_status.",
       "Rotate gateway_retry_key only after explicit failed proof; ambiguous transport/timeouts retain the current idempotency key.",
       "Keep prior failed refund IDs in refund_gateway_status_events, release them from the active child slot, and safely requeue a duplicate failed replay.",
-      "Admin retry clears the previous failed gateway ID and retry key; stale reconciliation can still route a historical failed entry to the idempotent requeue path.",
+      "Admin retry preserves O32-MN04 capacity, locking, authorization and audit guards while clearing the previous failed gateway ID and retry key; stale reconciliation can route a historical failed entry to the idempotent requeue path.",
       "A later processed proof for the same gateway ID is routed rather than short-circuited."
     ],
     "completionEvidence": [
@@ -108,6 +108,12 @@
       "result": "FAIL",
       "finding": "Deno rejected an inferred refund-list test fixture union; the fixture callback now declares RazorpayRefund[] explicitly. SQL and app jobs passed."
     },
+    "adminRetryFirstLaneCi": {
+      "runId": "46777581002",
+      "headSha": "a36bd9347fa22a5fef51fba3f2be4aa743fb0c23",
+      "result": "FAIL",
+      "finding": "The admin_retry_refund override omitted O32-MN04's capacity guard. The follow-up preserves that function's lock/capacity/audit behavior and only adds gateway identity reset."
+    },
     "passingRetryCorrectionLaneCi": {
       "runId": "46774705326",
       "headSha": "75e739ad16391d5f3b24eecfac1a94890ee31640",
@@ -119,7 +125,7 @@
       ],
       "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
     },
-    "checkpoint": "registration complete; admin-retry and late-proof correction pending author validation and follow-up MONEY review",
+    "checkpoint": "registration complete; admin-retry capacity-preserving correction pending author validation and follow-up MONEY review",
     "push": "feature lane only; no main push or deploy"
   }
 }
