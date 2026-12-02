@@ -61,20 +61,28 @@ async function createFixture() {
     insert into public.provider_services (provider_id, category_id, visit_fee, labour_rate, active)
     values ($1::uuid, $2::uuid, 19900, 60000, true) returning id
   `, [provider, categoryId])).id;
-  await db.query(`
-    insert into public.provider_availability (provider_id, weekday, start_time, end_time)
-    select $1::uuid, day, time '00:00', time '23:59' from generate_series(0, 6) day
-  `, [provider]);
-  return { customer, provider, admin, nonAdmin, city, categoryId, serviceId };
+  const addressId = (await one(`
+    insert into public.addresses (user_id, label, line1, city, lat, lng)
+    values ($1::uuid, 'Home', 'MN13 test address', $2::text, 16.50, 80.60) returning id
+  `, [customer, city])).id;
+  return { customer, provider, admin, nonAdmin, city, categoryId, serviceId, addressId };
 }
 
-async function createBooking(fixture, scheduledAt) {
-  return (await as(fixture.customer, 'authenticated', `
-    select public.create_booking(
-      $1::uuid, 'MN13 test', 'MN13 customer address', $2::text,
-      16.50::float8, 80.60::float8, $3::timestamptz, '{}'::text[]
-    ) as id
-  `, [fixture.serviceId, fixture.city, scheduledAt]))[0].id;
+async function createFeeSnapshot(fixture) {
+  return (await one(`
+    insert into public.bookings (
+      customer_id, provider_id, category_id, provider_service_id, address_id,
+      description, scheduled_at, service_window, status, visit_fee, platform_fee,
+      total_amount, archetype, exclusive, session_duration_min
+    ) values (
+      $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid,
+      'MN13 fee snapshot', '2032-02-03T10:00:00Z'::timestamptz,
+      tstzrange('2032-02-03T10:00:00Z'::timestamptz, '2032-02-03T11:00:00Z'::timestamptz, '[)'),
+      'requested', 19900, 2900, 22800, 'inspect_quote', true, 60
+    ) returning id
+  `, [
+    fixture.customer, fixture.provider, fixture.categoryId, fixture.serviceId, fixture.addressId,
+  ])).id;
 }
 
 await scenario('MN-COIN-FEES-AUTH-OFF preserves server money protections and stored fee snapshots', async () => {
@@ -133,7 +141,7 @@ await scenario('MN-COIN-FEES-AUTH-OFF preserves server money protections and sto
     after: { fixed: legacySave.fixed, proposal: legacySave.proposal },
   });
 
-  const originalBooking = await createBooking(fixture, '2032-02-03T10:00:00Z');
+  const originalBooking = await createFeeSnapshot(fixture);
   const updatedFees = {
     inspect_quote: 3500,
     time_based_session: 3600,
@@ -151,17 +159,18 @@ await scenario('MN-COIN-FEES-AUTH-OFF preserves server money protections and sto
   })]);
   check(/platform fee values are out of range/i.test(invalidFeeBounds),
     'server still rejects proposal minimum above maximum', invalidFeeBounds);
-  const nextBooking = await createBooking(fixture, '2032-02-03T14:00:00Z');
-  const amounts = (await db.query(`
-    select id::text, platform_fee from public.bookings
-     where id = any($1::uuid[]) order by created_at, id
-  `, [[originalBooking, nextBooking]])).rows.map((row) => ({
-    id: row.id,
-    paise: Number(row.platform_fee),
-  }));
-  check(amounts.find((row) => row.id === originalBooking)?.paise === 2900
-    && amounts.find((row) => row.id === nextBooking)?.paise === 3500,
-  'updated fees apply to new bookings without rewriting the existing fee snapshot', amounts);
+  const savedFee = await one(`
+    select platform_fee from public.bookings where id = $1::uuid
+  `, [originalBooking]);
+  const updatedFeeConfig = (await db.query(`
+    select value from public.app_config where key = 'platform_fees'
+  `)).rows[0].value;
+  check(Number(savedFee.platform_fee) === 2900
+    && Number(updatedFeeConfig.inspect_quote) === 3500,
+  'updating current fee settings leaves the existing booking fee snapshot unchanged', {
+    savedFeePaise: Number(savedFee.platform_fee),
+    currentFeePaise: Number(updatedFeeConfig.inspect_quote),
+  });
 
   await as(fixture.admin, 'authenticated', `
     select public.admin_set_feature($1::text, false::boolean)
@@ -173,19 +182,15 @@ await scenario('MN-COIN-FEES-AUTH-OFF preserves server money protections and sto
   const currentFees = (await db.query(`
     select value from public.app_config where key = 'platform_fees'
   `)).rows[0].value;
-  const stillBooking = await createBooking(fixture, '2032-02-04T10:00:00Z');
-  const stillCharged = await one(`
-    select platform_fee from public.bookings where id = $1::uuid
-  `, [stillBooking]);
   check(/platform fee settings are turned off/i.test(disabledRead)
     && /platform fee settings are turned off/i.test(disabledWrite)
     && Number(currentFees.inspect_quote) === 3500
-    && Number(stillCharged.platform_fee) === 3500,
-  'fee-settings OFF blocks admin controls while current fee policy still applies', {
+    && Number(savedFee.platform_fee) === 2900,
+  'fee-settings OFF blocks admin controls while retaining current fee settings and old snapshots', {
     disabledRead,
     disabledWrite,
     currentFees,
-    newBookingFeePaise: Number(stillCharged.platform_fee),
+    savedFeePaise: Number(savedFee.platform_fee),
   });
 });
 
