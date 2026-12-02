@@ -9,6 +9,7 @@ import {
   visibleActivitySegments,
   visibleActivityUnreadCounts,
 } from '../model';
+import { shouldShowRepeatPlansFilter } from '../../recurring/customerPresentation';
 
 jest.doMock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
 jest.doMock('react-native', () => ({
@@ -152,5 +153,17 @@ describe('customer activity model', () => {
     expect(requestRefreshErrorState('The request list could not be refreshed.', [])).toBe('stale-warning');
     expect(requestRefreshErrorState('The request list could not be refreshed.', null)).toBe('initial-error');
     expect(requestRefreshErrorState(null, [])).toBeNull();
+  });
+
+  it('layoutFlagsAndPlansHistory preserves the existing plans and domain-history rules', () => {
+    expect(shouldShowRepeatPlansFilter(false, 1)).toBe(true);
+    expect(shouldShowRepeatPlansFilter(false, 0, true)).toBe(true);
+    expect(shouldShowRepeatPlansFilter(false, 0)).toBe(false);
+    expect(visibleActivitySegments({
+      products: false,
+      sports: false,
+      hasShopHistory: true,
+      hasSportsBookings: true,
+    })).toEqual(['services', 'requests', 'shop', 'sports']);
   });
 });
