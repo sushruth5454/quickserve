@@ -91,10 +91,25 @@ type CreatorRevisionBooking = Omit<Booking, 'delivery_status'> & {
   revisions_used?: number;
 };
 
+export function bookingTermsPlacement(layoutEnabled: boolean): 'before-history' | 'after-history' {
+  return layoutEnabled ? 'before-history' : 'after-history';
+}
+
+function useWorkflowLayoutEnabled(): boolean {
+  try {
+    const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
+    return useAppFeatureFlags().isOn('oorva_creators_ux');
+  } catch {
+    return false;
+  }
+}
+
 export default function BookingDetailScreen() {
   const t = useTheme();
   const toast = useToast();
   const confirm = useConfirm();
+  const workflowLayoutEnabled = useWorkflowLayoutEnabled();
+  const termsBeforeHistory = bookingTermsPlacement(workflowLayoutEnabled) === 'before-history';
   const startPayment = usePayment();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId, activeRole } = useAuth();
@@ -715,6 +730,15 @@ export default function BookingDetailScreen() {
     });
   }
   if (cancelAction) helpItems.push({ key: 'cancel', title: cancelAction, icon: 'close-circle-outline', destructive: true, onPress: () => void cancel() });
+  const cancelSection = (
+    <CancelSection
+      items={helpItems}
+      busy={busy}
+      booking={booking}
+      capabilities={capabilities}
+      onRefresh={refresh}
+    />
+  );
 
   return (
     <Screen
@@ -1025,6 +1049,7 @@ export default function BookingDetailScreen() {
       ) : null}
 
 
+      {termsBeforeHistory ? cancelSection : null}
       <PaymentsSection payments={payments} schedules={visibleData.paymentSchedule ?? []} theme={t} />
 
       {canReport && disputeOpen ? (
@@ -1052,13 +1077,7 @@ export default function BookingDetailScreen() {
         </Animated.View>
       ) : null}
 
-      <CancelSection
-        items={helpItems}
-        busy={busy}
-        booking={booking}
-        capabilities={capabilities}
-        onRefresh={refresh}
-      />
+      {!termsBeforeHistory ? cancelSection : null}
 
       <DeliverySection
         placement="sheet"

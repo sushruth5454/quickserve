@@ -30,6 +30,14 @@ export function isProposalRequestReady(input: {
     && input.packageResolved;
 }
 
+export function maximumOnlyBudget(budgetMax: number | null): { budgetMin: null; budgetMax: number | null } {
+  return { budgetMin: null, budgetMax };
+}
+
+export function requestDateLabel(remoteOnly: boolean): 'Deliver by' | 'Event date' {
+  return remoteOnly ? 'Deliver by' : 'Event date';
+}
+
 export default function RequestNewScreen() {
   const controller = useRequestNewController();
   return <RequestNewView controller={controller} />;
@@ -139,6 +147,7 @@ function useRequestNewController() {
         ...(packageId ? { package_id: packageId } : {}),
         ...(!urgent && eventDate ? { deliver_by: eventDate } : {}),
       };
+      const requestBudget = maximumOnlyBudget(budget ? rupeesToPaise(Number(budget)) : null);
       const id = await api.createServiceRequest({
         categoryId,
         city,
@@ -146,8 +155,8 @@ function useRequestNewController() {
         eventStart: start,
         eventEnd: end,
         intake,
-        budgetMin: budget ? rupeesToPaise(Number(budget) * 0.8) : null,
-        budgetMax: budget ? rupeesToPaise(Number(budget)) : null,
+        budgetMin: requestBudget.budgetMin,
+        budgetMax: requestBudget.budgetMax,
         addressId: location.addressId ?? null,
         venueText: venue.trim() || location.area,
         providerId: providerId || null,
@@ -192,7 +201,7 @@ function useRequestNewController() {
   };
 }
 
-function RequestNewView({ controller }: { controller: ReturnType<typeof useRequestNewController> }) {
+export function RequestNewView({ controller }: { controller: ReturnType<typeof useRequestNewController> }) {
   const {
     name, providerName, category, packageDetails, schemaValues, setSchemaValues, location, flags,
     remoteOnly, when, setWhen, urgentOptions, urgentAt, setUrgentAt, eventDate, setEventDate,
@@ -218,7 +227,13 @@ function RequestNewView({ controller }: { controller: ReturnType<typeof useReque
                   title="Your brief"
                   subtitle={`${providerName ? `Only ${providerName} sees this` : 'Providers see this'} before they quote. Never add phone numbers or payment details.`}
                 >
-                  <TextArea label="What do you need?" placeholder="Tell providers about the event, style and deliverables…" value={brief} onChangeText={setBrief} />
+                  <TextArea
+                    label="What do you need?"
+                    accessibilityLabel="What do you need?"
+                    placeholder="Tell providers about the event, style and deliverables…"
+                    value={brief}
+                    onChangeText={setBrief}
+                  />
                 </Section>
                 {packageDetails ? (
                   <Section title="Selected package">
@@ -282,12 +297,12 @@ function RequestNewView({ controller }: { controller: ReturnType<typeof useReque
                       )}
                     </View>
                   ) : (
-                    <Input label={remoteOnly ? 'Deliver by' : 'Event date'} placeholder="YYYY-MM-DD" value={eventDate} onChangeText={setEventDate} />
+                    <Input label={requestDateLabel(remoteOnly)} placeholder="YYYY-MM-DD" value={eventDate} onChangeText={setEventDate} />
                   )}
                   <Input label="Venue / area" placeholder="Venue name and area" value={venue} onChangeText={setVenue} />
                 </Section>
                 <Section title="Budget">
-                  <Input label="Approximate maximum (₹)" keyboardType="number-pad" value={budget} onChangeText={setBudget} />
+                  <Input label="Maximum budget only (₹)" keyboardType="number-pad" value={budget} onChangeText={setBudget} />
                   <Text variant="caption" color="muted">Providers quote a fixed proposal with line items. You never pay a range.</Text>
                 </Section>
               </>
