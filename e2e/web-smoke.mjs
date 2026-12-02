@@ -1828,7 +1828,7 @@ await step('my-activity-shop-segment', async () => {
 });
 if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
   await step('MK-OFF-same-entity-history-cancel-private-backend', async () => {
-    const featureKeys = ['products', 'product_enquiries', 'product_rfq'];
+    const featureKeys = ['products', 'product_enquiries', 'product_rfq', 'oorva_brand', 'oorva_shops_ux'];
     const featureOn = { products: true, product_enquiries: true, product_rfq: true };
     const featureOff = { products: false, product_enquiries: true, product_rfq: true };
     const sqlLiteral = (value) => `'${String(value).replaceAll("'", "''")}'`;
@@ -1872,7 +1872,7 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
     };
     const readFlags = async () => {
       const rows = await privateQuery(
-        "select key, enabled from public.feature_flags where key in ('products', 'product_enquiries', 'product_rfq')",
+        "select key, enabled from public.feature_flags where key in ('products', 'product_enquiries', 'product_rfq', 'oorva_brand', 'oorva_shops_ux')",
       );
       if (!Array.isArray(rows)) throw new Error(`Feature flag query returned an unexpected shape: ${JSON.stringify(rows)}`);
       return Object.fromEntries(rows.map((row) => [row.key, row.enabled]));
@@ -1994,9 +1994,13 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
       const missingFlags = featureKeys.filter((key) => typeof initialFlags[key] !== 'boolean');
       if (missingFlags.length) throw new Error(`Required local feature flags are missing: ${JSON.stringify({ missingFlags, actual: initialFlags })}`);
       snapshot = Object.fromEntries(featureKeys.map((key) => [key, initialFlags[key]]));
-      if (JSON.stringify(snapshot) !== JSON.stringify(featureOn)) {
-        throw new Error(`Pass B did not start with the expected product capabilities ON: ${JSON.stringify({ actual: snapshot, expected: featureOn })}`);
+      const initialProductFlags = Object.fromEntries(featureKeys.slice(0, 3).map((key) => [key, initialFlags[key]]));
+      if (JSON.stringify(initialProductFlags) !== JSON.stringify(featureOn)) {
+        throw new Error(`Pass B did not start with the expected product capabilities ON: ${JSON.stringify({ actual: initialProductFlags, expected: featureOn })}`);
       }
+      const shopUxOn = { oorva_brand: true, oorva_shops_ux: true };
+      await applyFlags(shopUxOn);
+      await refreshFeatureState(shopUxOn);
 
       const customerPhone = phoneE164(PHONE);
       const ownerPhone = getAdminPhone();
@@ -2086,6 +2090,39 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
         await rpc(ownerToken, 'send_enquiry_message', { p_enquiry_id: enquiryId, p_body: ownerReplyText }),
       );
 
+      const longDescriptionPrefix = `${QA_MARKER} O18 MK23 long product details`;
+      const longProductDescription = `${longDescriptionPrefix} ${'Long description remains below Ask shop. '.repeat(30)}`;
+      const productSpecs = { size: '10x10', finish: 'matte', material: 'ceramic', thickness: '8mm' };
+      await privateQuery(
+        "update public.products set description = "
+        + `${sqlLiteral(longProductDescription)}, specs = ${sqlLiteral(JSON.stringify(productSpecs))}::jsonb, `
+        + `unit = 'box', indicative_price_paise = 12500, in_stock = false where id = ${sqlUuid(productId)}`,
+      );
+      for (let index = 2; index <= 6; index++) {
+        const additionalProductId = randomUUID();
+        const additionalProductName = `${QA_MARKER} O18 history product ${index}`;
+        await privateQuery(
+          'insert into public.products (id, shop_id, category_id, name, brand, model, description, specs, unit) '
+          + `values (${sqlUuid(additionalProductId)}, ${sqlUuid(shopId)}, ${sqlUuid(categoryRows[0].id)}, `
+          + `${sqlLiteral(additionalProductName)}, 'O18', 'History', `
+          + `${sqlLiteral(`${QA_MARKER} private E2E history item`)}, '{"size":"10x10"}'::jsonb, 'box')`,
+        );
+        const additionalEnquiryData = requireRpcSuccess(
+          `start_product_enquiry history item ${index}`,
+          await rpc(customerToken, 'start_product_enquiry', {
+            p_shop_id: shopId,
+            p_product_id: additionalProductId,
+            p_body: `${QA_MARKER} additional enquiry ${index} ${randomUUID()}`,
+          }),
+        );
+        const additionalEnquiryId = Array.isArray(additionalEnquiryData)
+          ? additionalEnquiryData[0]?.id
+          : additionalEnquiryData?.id ?? additionalEnquiryData;
+        if (typeof additionalEnquiryId !== 'string' || !additionalEnquiryId) {
+          throw new Error(`Additional start_product_enquiry returned no ID: ${JSON.stringify(additionalEnquiryData)}`);
+        }
+      }
+
       const neededBy = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       const createRfq = async (title) => {
         const data = requireRpcSuccess('create_rfq', await rpc(customerToken, 'create_rfq', {
@@ -2134,8 +2171,83 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
         throw new Error(`Initial same-entity state is not open/sent: ${JSON.stringify({ actual: initialState, expected: { rfq_status: 'open', quote_status: 'sent' } })}`);
       }
 
+      await step('MK-SHOPS-detail-before-after', async () => {
+        await go(`/shop/${shopId}`);
+        await visible('Catalogue');
+        const askThisShop = page.getByRole('button', { name: 'Ask this shop', exact: true });
+        await askThisShop.waitFor({ state: 'visible' });
+        const cataloguePrecedesAsk = await page.evaluate(() => {
+          const catalogue = Array.from(document.querySelectorAll('body *'))
+            .find((element) => element.children.length === 0 && (element.textContent ?? '').trim() === 'Catalogue');
+          const ask = document.querySelector('[aria-label="Ask this shop"]');
+          return Boolean(catalogue && ask && (catalogue.compareDocumentPosition(ask) & 4));
+        });
+        if (!cataloguePrecedesAsk) throw new Error('Shop Catalogue did not precede Ask this shop.');
+        if (await page.getByLabel('Message', { exact: true }).count()) {
+          throw new Error('Shop enquiry composer was expanded before Ask this shop.');
+        }
+        await askThisShop.click();
+        await page.getByLabel('Message', { exact: true }).waitFor({ state: 'visible' });
+
+        await go(`/product/${productId}`);
+        await page.getByRole('button', { name: 'Ask shop', exact: true }).waitFor({ state: 'visible' });
+        await visible('₹125 / box');
+        await visible('Currently unavailable');
+        const productActionPrecedesDetails = await page.evaluate((marker) => {
+          const ask = document.querySelector('[data-testid="shops-product-ask"]');
+          const description = Array.from(document.querySelectorAll('body *'))
+            .find((element) => element.children.length === 0 && (element.textContent ?? '').includes(marker));
+          const specsToggle = document.querySelector('[data-testid="shops-product-specs-toggle"]');
+          return Boolean(
+            ask && description && specsToggle
+            && (ask.compareDocumentPosition(description) & 4)
+            && (ask.compareDocumentPosition(specsToggle) & 4),
+          );
+        }, longDescriptionPrefix);
+        if (!productActionPrecedesDetails) throw new Error('Ask shop was not before the long product details.');
+
+        await page.getByRole('button', { name: 'Show all specifications', exact: true }).click();
+        await visible('material: ceramic');
+        await visible('thickness: 8mm');
+        await page.getByRole('button', { name: 'Ask shop', exact: true }).click();
+        await page.getByLabel('Message', { exact: true }).waitFor({ state: 'visible' });
+        await go('/bookings');
+      });
+
       await applyFlags(featureOff);
       await refreshFeatureState(featureOff);
+
+      await step('MK-SHOPS-sixth-enquiry-view-all', async () => {
+        const historyReadOnly = { products: true, product_enquiries: false, product_rfq: true };
+        try {
+          await applyFlags(historyReadOnly);
+          await refreshFeatureState(historyReadOnly);
+
+          await go('/shop');
+          const viewAll = page.getByTestId('shops-enquiries-view-all');
+          await viewAll.waitFor({ state: 'visible' });
+          if (await page.getByText(productName, { exact: true }).count()) {
+            throw new Error('The sixth enquiry appeared in the five-item Shop preview.');
+          }
+
+          await viewAll.click();
+          await page.waitForURL((url) =>
+            new URL(url).pathname === '/bookings'
+            && new URL(url).searchParams.get('segment') === 'shop',
+          );
+          const panel = page.getByTestId('my-activity-panel-shop');
+          await panel.waitFor({ state: 'visible' });
+          await panel.getByText(productName, { exact: true }).waitFor({ state: 'visible' });
+          await panel.getByText('Existing history is read-only while new enquiries are turned off.', { exact: true })
+            .waitFor({ state: 'visible' });
+          if (await page.getByLabel('Message', { exact: true }).count()) {
+            throw new Error('Shop activity exposed a composer while product enquiries were OFF.');
+          }
+        } finally {
+          await applyFlags(featureOff);
+          await refreshFeatureState(featureOff);
+        }
+      });
 
       const ownerEnquiryRows = requireRpcSuccess(
         'get_product_enquiry owner same-ID read',
@@ -2514,9 +2626,17 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
         if (shopId) await privateQuery(`delete from public.shops where id = ${sqlUuid(shopId)}`);
         const remaining = await privateQuery(
           `select (select count(*)::int from public.shops where id = ${shopId ? sqlUuid(shopId) : 'null::uuid'}) as shops, `
-          + ` (select count(*)::int from public.rfqs where id in (${rfqIds.length ? rfqIds.map(sqlUuid).join(', ') : 'null::uuid'})) as rfqs`,
+          + `(select count(*)::int from public.products where shop_id = ${shopId ? sqlUuid(shopId) : 'null::uuid'}) as products, `
+          + `(select count(*)::int from public.product_enquiries where shop_id = ${shopId ? sqlUuid(shopId) : 'null::uuid'}) as enquiries, `
+          + `(select count(*)::int from public.rfqs where id in (${rfqIds.length ? rfqIds.map(sqlUuid).join(', ') : 'null::uuid'})) as rfqs`,
         );
-        if (!Array.isArray(remaining) || remaining[0]?.shops !== 0 || remaining[0]?.rfqs !== 0) {
+        if (
+          !Array.isArray(remaining)
+          || remaining[0]?.shops !== 0
+          || remaining[0]?.products !== 0
+          || remaining[0]?.enquiries !== 0
+          || remaining[0]?.rfqs !== 0
+        ) {
           throw new Error(`O18 fixture cleanup readback failed: ${JSON.stringify(remaining)}`);
         }
       } catch (error) {
