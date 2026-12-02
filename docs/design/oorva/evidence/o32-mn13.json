@@ -43,7 +43,7 @@
     "switchesAndSaveState": "Coin earning/redemption switches remain immediate and separate from configuration Save. Existing pending, dirty, saved, error, and readback-warning behavior is retained; saved notice is set after successful write before summary reread.",
     "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
     "database": "No SQL function, schema, or migration edits; migrationClaims is empty.",
-    "ciFollowUp": "Post-registration Lane CI exposed an app narrowing error and MN-COIN-FEES-AUTH-OFF fixture/assertion issues. App typecheck now passes; the stored-snapshot fixture uses a rolling 30-day window and omits time-session fields for inspect_quote. Existing F7 tests cover new-booking fee application. A new exact-head run is pending."
+    "ciFollowUp": "Corrected the nullable fixed-tier TypeScript narrowing and the SQL test fixture; the registered PGlite suite confirms existing fee snapshots remain unchanged. The successful exact-head Lane CI is recorded below. Existing F7 tests cover new-booking fee application."
   },
   "tests": {
     "appFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
@@ -78,7 +78,29 @@
     "laneCi": {
       "workflowId": "422887280",
       "workflow": "Lane CI (tests only)",
-      "status": "RERUN_PENDING",
+      "status": "SUCCESS",
+      "currentRunId": "46870515177",
+      "headSha": "367b1dfe8978f3af17dbba81038150b839be0207",
+      "selectedJobs": {
+        "sql": {
+          "status": "PASS",
+          "checksPassed": 225,
+          "checksTotal": 225,
+          "registeredCommand": "node oorva_o32_mn13.test.mjs",
+          "requiredCaseId": "MN-COIN-FEES-AUTH-OFF"
+        },
+        "app": {
+          "status": "PASS",
+          "uiLint": "PASS",
+          "typecheck": "PASS",
+          "unitTestSuitesPassed": 188,
+          "unitTestSuitesTotal": 188,
+          "testsPassed": 1303,
+          "testsSkipped": 1,
+          "testsTotal": 1304
+        },
+        "deno": "PASS"
+      },
       "previousAttempt": {
         "runId": "46865360851",
         "headSha": "a3a394f76e071f735ae4521c0ca1d05bec1519b5",
@@ -89,7 +111,7 @@
         "uiLint": "PASS",
         "deno": "PASS"
       },
-      "lastAttempt": {
+      "intermediateAttempt": {
         "runId": "46869282080",
         "headSha": "306f6f9ba6abf4cbaee8509b6596111c6e6f9005",
         "result": "FAILURE",
