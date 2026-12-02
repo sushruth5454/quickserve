@@ -4,7 +4,7 @@
   "sourceTaskId": "SV-T21",
   "findingId": "SV-F18",
   "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
-  "implementationBaseSha": "586a1b4a2d17357210767e904a537f38d13064cb",
+  "implementationBaseSha": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
   "branch": "lane/oorva-o16-sv21",
   "approvals": {
     "class": "C",
@@ -17,57 +17,67 @@
       "stageId": "O16-SV13",
       "sha": "586a1b4a2d17357210767e904a537f38d13064cb",
       "laneCiRunId": 46760552149,
-      "state": "EXACT_BASE_AND_GREEN_RUN_VERIFIED"
+      "state": "VERIFIED_ANCESTOR_OF_CURRENT_MAIN",
+      "verifiedAtMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a"
     },
     {
       "stageId": "O00",
       "sha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
-      "state": "USER_PROVIDED_DONE_IN_BASE"
+      "state": "VERIFIED_ANCESTOR_OF_CURRENT_MAIN",
+      "verifiedAtMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a"
     },
     {
       "stageId": "O17-PLAN",
       "sha": "0521d9934d8dfbe68e58fa6c019f76bd6eabb218",
-      "state": "USER_PROVIDED_DONE_IN_BASE"
+      "state": "VERIFIED_ANCESTOR_OF_CURRENT_MAIN",
+      "verifiedAtMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a"
     },
     {
       "stageId": "O18-MK04",
       "sha": "0521d9934d8dfbe68e58fa6c019f76bd6eabb218",
-      "state": "USER_PROVIDED_DONE_IN_BASE"
+      "state": "VERIFIED_ANCESTOR_OF_CURRENT_MAIN",
+      "verifiedAtMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a"
     },
     {
       "stageId": "O21-SV04",
       "sha": "0400eff8a8a97dfafdb7a51a279b92c17b5305a1",
-      "state": "USER_PROVIDED_DONE_IN_BASE"
+      "state": "VERIFIED_ANCESTOR_OF_CURRENT_MAIN",
+      "verifiedAtMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a"
     },
     {
       "stageId": "O16-CAP",
       "sha": "cac89269cfe82b64766bafdbd5350bf32f667190",
-      "state": "USER_PROVIDED_DONE_IN_BASE"
+      "state": "VERIFIED_ANCESTOR_OF_CURRENT_MAIN",
+      "verifiedAtMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a"
     },
     {
       "stageId": "O03",
       "sha": "886be92b1fccf0de3e71b7e21caa7884c6676e0f",
-      "state": "USER_PROVIDED_DONE_IN_BASE"
+      "state": "VERIFIED_ANCESTOR_OF_CURRENT_MAIN",
+      "verifiedAtMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a"
     },
     {
       "stageId": "O05I",
       "sha": "914274914f6c7e1ab59d1e5e38088184166bef1d",
-      "state": "USER_PROVIDED_DONE_IN_BASE"
+      "state": "VERIFIED_ANCESTOR_OF_CURRENT_MAIN",
+      "verifiedAtMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a"
     },
     {
       "stageId": "O06B",
       "sha": "de989f95e5d57f78540417587023318afef123c6",
-      "state": "USER_PROVIDED_DONE_IN_BASE"
+      "state": "VERIFIED_ANCESTOR_OF_CURRENT_MAIN",
+      "verifiedAtMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a"
     },
     {
       "stageId": "O08",
       "sha": "7479864f743024b8e80ac26fea071a8962ed6265",
-      "state": "USER_PROVIDED_DONE_IN_BASE"
+      "state": "VERIFIED_ANCESTOR_OF_CURRENT_MAIN",
+      "verifiedAtMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a"
     }
   ],
   "sourceDrift": {
     "comparisonBase": "b40e3ac3da80dc7dba677457413180bca6070222",
-    "implementationBase": "586a1b4a2d17357210767e904a537f38d13064cb",
+    "implementationBase": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
     "scopedUpstreamChanges": [
       {
         "commit": "f0896365bae28b4dc7f715137176726503e13f0a",
@@ -174,6 +184,15 @@
     "gitDiffCheck": "PASS",
     "laneCi": {
       "workflow": "Lane CI (tests only)",
+      "status": "PENDING_REBASE_HEAD_CI",
+      "runId": null,
+      "headSha": null,
+      "branch": "lane/oorva-o16-sv21",
+      "url": null
+    },
+    "runtimeNarrowWidthAndLargeText": "NOT_VERIFIED_WITH_DEVICE_RUNTIME",
+    "priorLaneCi": {
+      "workflow": "Lane CI (tests only)",
       "status": "PASS",
       "runId": 46768014532,
       "headSha": "4308030be658e2713e0cee08040ff3e89370401b",
@@ -187,8 +206,23 @@
         "tooling": "SKIPPED",
         "privatePostgres": "SKIPPED"
       }
-    },
-    "runtimeNarrowWidthAndLargeText": "NOT_VERIFIED_WITH_DEVICE_RUNTIME"
+    }
   },
-  "implementationCommit": "4308030be658e2713e0cee08040ff3e89370401b"
+  "implementationCommit": "7d2ee99db6d8b51755968a69d2e6e50b00f42b84",
+  "dependencyVerificationHead": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
+  "rebase": {
+    "targetMainSha": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
+    "servicesSegment": {
+      "originMainBlob": "e921b7355c7e6029f9ead1fee2d6716ca03cbf8f",
+      "rebasedLaneBlob": "ca0b2bd18d8e2e892f520f76b6e772bab6ec60a1",
+      "result": "Origin/main matched the previous base for this path; the lane patch replayed unchanged without a conflict or ours/theirs selection.",
+      "path": "app/src/features/activity/segments/ServicesSegment.tsx",
+      "previousBaseBlob": "e921b7355c7e6029f9ead1fee2d6716ca03cbf8f"
+    },
+    "fromImplementationBase": "586a1b4a2d17357210767e904a537f38d13064cb",
+    "originMainChangedOwnedFiles": [],
+    "originalLaneHead": "aa3533c23509397ae11fff9aa39892756d2be343",
+    "rebasedImplementationCommit": "7d2ee99db6d8b51755968a69d2e6e50b00f42b84",
+    "replayStatus": "CLEAN_REBASE_RANGE_DIFF_3_OF_3"
+  }
 }
