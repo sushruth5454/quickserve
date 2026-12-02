@@ -185,16 +185,27 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
       if (!slotCount) throw new Error(`no visible slots: ${JSON.stringify({ dayIndex, slotCount })}`);
       const slotIndex = attempt % slotCount;
       await slots.nth(slotIndex).click();
-      const footerButton = page.locator('text=/^Pay ₹/ >> visible=true').last();
-      const footerText = await footerButton.innerText();
+      await page.getByText('To pay now', { exact: true }).last().waitFor({ state: 'visible' });
+      const footerButton = page.getByRole('button', { name: 'Pay & book', exact: true }).last();
+      await footerButton.waitFor({ state: 'visible' });
+      const footerAmountText = await page
+        .locator('text=/^₹[\\d,]+(?:\\.\\d{2})?$/ >> visible=true')
+        .last()
+        .innerText();
       const packagePaise = await priceRowPaise('Package');
       const platformFeePaise = await priceRowPaise('Platform fee');
       const totalPaise = await priceRowPaise('Total');
-      const footerPaise = amountInPaise(footerText);
-      const breakdown = { packagePaise, platformFeePaise, totalPaise, footerText, footerPaise };
+      const footerPaise = amountInPaise(footerAmountText);
+      const breakdown = {
+        packagePaise,
+        platformFeePaise,
+        totalPaise,
+        footerAmountText,
+        footerPaise,
+      };
       if (packagePaise !== 99900 || platformFeePaise !== 2900 || totalPaise !== 102800
-        || footerText !== 'Pay ₹1,028.00' || footerPaise !== 102800) {
-        throw new Error(`fixed package Pay label does not match the ₹999 + ₹29 sample: ${JSON.stringify(breakdown)}`);
+        || footerAmountText !== '₹1,028.00' || footerPaise !== 102800) {
+        throw new Error(`fixed package footer does not match the ₹999 + ₹29 sample: ${JSON.stringify(breakdown)}`);
       }
       if (packagePaise + platformFeePaise !== totalPaise || totalPaise !== footerPaise) {
         throw new Error(`fixed package footer does not match the displayed price breakdown: ${JSON.stringify(breakdown)}`);
