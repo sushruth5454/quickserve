@@ -9,6 +9,7 @@ import { formatReceipt } from '../receipts/formatReceipt';
 import { useTheme } from '../../theme';
 import { formatMoneyReadAt } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 
 function ReceiptRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -28,13 +29,14 @@ export default function ReceiptDetailScreen() {
   const { paymentId } = useLocalSearchParams<{ paymentId: string }>();
   const { userId, activeRole } = useAuth();
   const receiptsEnabled = useAppFeatureFlags().isOn('payment_receipts');
+  const displayIdentity = useBrandIdentity('home');
   const readback = useMoneyReadback<PaymentReceipt | null>({
     key: `receipt:${userId ?? 'signed-out'}:${activeRole}:${paymentId ?? ''}`,
     enabled: receiptsEnabled && Boolean(paymentId && userId),
     read: () => getReceipt(paymentId!),
   });
   const receipt = readback.data ?? null;
-  const formatted = receipt ? formatReceipt(receipt) : null;
+  const formatted = receipt ? formatReceipt(receipt, displayIdentity) : null;
 
   return (
     <Screen
@@ -79,7 +81,7 @@ export default function ReceiptDetailScreen() {
           </Card>
           <Card variant="elevated" gap={t.spacing.md}>
             <View style={{ gap: 4 }}>
-              <Text variant="title3">Nearo — Payment receipt</Text>
+              <Text variant="title3">{formatted.displayBrandName} — Payment receipt</Text>
               <Text variant="footnote" color="muted">Receipt no: {formatted.receiptNumber}</Text>
               <Text variant="footnote" color="muted">
                 {formatted.issuedAt ? `Date & time: ${formatted.issuedAt}` : 'Date & time unavailable'}
@@ -116,7 +118,10 @@ export default function ReceiptDetailScreen() {
               <ReceiptRow key={`${line.label}-${index}`} label={line.label} value={line.amount} />
             ))}
             {receipt.snapshot.coins_discount > 0 ? (
-              <ReceiptRow label="Seva Coins (funded by Nearo)" value={formatted.coinsDiscount} />
+              <ReceiptRow
+                label={`Seva Coins (funded by ${formatted.displayBrandName})`}
+                value={formatted.coinsDiscount}
+              />
             ) : null}
             <ReceiptRow label="Total" value={formatted.total} strong />
           </View>
