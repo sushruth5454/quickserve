@@ -1,5 +1,16 @@
 import { activityReceiptLabel, formatReceipt, shouldShowPaymentReceipt } from '../formatReceipt';
 import type { PaymentReceipt } from '../../../lib/apiTypes';
+import type { ResolvedBrandIdentity } from '../../../branding/identity';
+
+const brandOnIdentity = {
+  displayName: 'Oorva',
+  source: 'bundled',
+} satisfies Pick<ResolvedBrandIdentity, 'displayName' | 'source'>;
+
+const brandOffIdentity = {
+  displayName: 'QuickServe',
+  source: 'legacy',
+} satisfies Pick<ResolvedBrandIdentity, 'displayName' | 'source'>;
 
 const receipt: PaymentReceipt = {
   id: 'receipt-id',
@@ -62,6 +73,47 @@ describe('customer non-tax payment receipt formatting', () => {
     );
   });
 
+  it('MN-RECEIPT-BRAND-ISSUER changes approved display chrome only and preserves original evidence', () => {
+    const originalSnapshot = JSON.stringify(receipt.snapshot);
+    const branded = formatReceipt(receipt, brandOnIdentity);
+    const legacy = formatReceipt(receipt, brandOffIdentity);
+
+    check(
+      branded.displayBrandName === 'Oorva'
+        && legacy.displayBrandName === 'Nearo'
+        && branded.receiptNumber === legacy.receiptNumber
+        && branded.receiptNumber === 'NR-2026-000456'
+        && branded.issuedAt === legacy.issuedAt
+        && branded.issuedAt !== null
+        && branded.bookingRef === legacy.bookingRef
+        && branded.bookingRef === 'QS-1A2B3C4D'
+        && branded.providerDisplayName === legacy.providerDisplayName
+        && branded.providerDisplayName === 'Ravi K.'
+        && branded.customerName === legacy.customerName
+        && branded.customerName === 'Customer'
+        && branded.customerLocality === 'Pune'
+        && branded.total === legacy.total
+        && branded.total === '₹2,129'
+        && branded.paidNow === legacy.paidNow
+        && branded.paidNow === '₹1,930'
+        && branded.items[0]?.amount === legacy.items[0]?.amount
+        && branded.items[0]?.amount === '₹2,150'
+        && branded.priorPayments[0]?.amount === legacy.priorPayments[0]?.amount
+        && branded.priorPayments[0]?.amount === '₹199'
+        && branded.priorPayments[0]?.gatewayRef === 'pay_prior'
+        && branded.priorPayments[0]?.gatewayRef === legacy.priorPayments[0]?.gatewayRef
+        && branded.paidNowGatewayRef === legacy.paidNowGatewayRef
+        && branded.paidNowGatewayRef === 'pay_current'
+        && branded.taxLines.length === 0
+        && branded.taxInvoiceLabel === 'Not issued'
+        && branded.taxInvoiceUrl === null
+        && !('issuer' in branded)
+        && JSON.stringify(receipt.snapshot) === originalSnapshot,
+      'uses the approved brand only in chrome without changing historical receipt or issuer evidence',
+      { branded, legacy, originalSnapshot, receipt },
+    );
+  });
+
   it('MN-RECEIPT-REFUNDED-LINK keeps captured refund states but hides non-captured, coin and OFF links', () => {
     const capturedStates = ['paid', 'refund_pending', 'refund_processing', 'refunded'] as const;
     const capturedResults = capturedStates.map((status) =>
@@ -104,24 +156,33 @@ describe('customer non-tax payment receipt formatting', () => {
       current_payment_is_demo: true,
       read_at: '2026-11-20T11:05:00.000Z',
     };
-    const formatted = formatReceipt(refundedReceipt);
+    const formatted = formatReceipt(refundedReceipt, brandOnIdentity);
+    const legacyFormatted = formatReceipt(refundedReceipt, brandOffIdentity);
 
     check(
       JSON.stringify(refundedReceipt.snapshot) === originalSnapshot
+        && formatted.displayBrandName === 'Oorva'
+        && legacyFormatted.displayBrandName === 'Nearo'
         && formatted.receiptNumber === 'NR-2026-000456'
+        && formatted.issuedAt === legacyFormatted.issuedAt
+        && formatted.statusAtIssue === 'Paid'
+        && formatted.refundsAtIssue.length === 0
+        && formatted.paidNowGatewayRef === legacyFormatted.paidNowGatewayRef
         && formatted.balanceDueAtIssue === '₹0',
       'keeps receipt identity and balance explicitly historical after a later refund',
-      { originalSnapshot, receipt: refundedReceipt, formatted },
+      { originalSnapshot, receipt: refundedReceipt, formatted, legacyFormatted },
     );
     check(
       formatted.currentPaymentStatus === 'Refund pending'
         && formatted.currentRefunds.length === 1
         && formatted.currentRefunds[0]?.amount === '₹25'
         && formatted.currentRefunds[0]?.status === 'pending'
+        && legacyFormatted.currentPaymentStatus === formatted.currentPaymentStatus
+        && JSON.stringify(legacyFormatted.currentRefunds) === JSON.stringify(formatted.currentRefunds)
         && formatted.isDemoPayment
         && formatted.readAt !== null,
       'formats the current refund overlay and actual demo provenance separately',
-      { formatted },
+      { formatted, legacyFormatted },
     );
   });
 });

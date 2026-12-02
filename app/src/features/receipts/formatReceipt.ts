@@ -1,6 +1,7 @@
 import type { PaymentReceipt } from '../../lib/apiTypes';
 import type { Payment } from '../../lib/types';
 import { formatINR } from '../../lib/money';
+import type { ResolvedBrandIdentity } from '../../branding/identity';
 
 function formatReceiptDate(value: string | null): string | null {
   if (!value) return null;
@@ -57,9 +58,15 @@ export function activityReceiptLabel(isDone: boolean, receiptsEnabled: boolean):
   return isDone && receiptsEnabled ? 'Receipt' : 'Details';
 }
 
-export function formatReceipt(receipt: PaymentReceipt) {
+export function formatReceipt(
+  receipt: PaymentReceipt,
+  displayIdentity?: Pick<ResolvedBrandIdentity, 'displayName' | 'source'>,
+) {
   const snapshot = receipt.snapshot;
   return {
+    displayBrandName: displayIdentity && displayIdentity.source !== 'legacy'
+      ? displayIdentity.displayName
+      : 'Nearo',
     receiptNumber: receipt.receipt_no,
     issuedAt: formatReceiptDate(snapshot.issued_at),
     statusAtIssue: snapshot.status,
