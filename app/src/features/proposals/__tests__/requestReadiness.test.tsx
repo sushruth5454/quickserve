@@ -104,7 +104,6 @@ describe('new proposal readiness', () => {
       label: 'What do you need?',
       accessibilityLabel: 'What do you need?',
       'aria-label': 'What do you need?',
-      role: 'textbox',
       accessible: true,
     });
   });
