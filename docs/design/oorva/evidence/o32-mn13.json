@@ -68,7 +68,7 @@
     "D01": "APPROVED",
     "E1": "LATER_TESTED_BATCH_MAIN_PROMOTION_ONLY",
     "reviewRequired": ["MONEY"],
-    "moneyReview": "PENDING_AFTER_LANE_CI",
+    "moneyReview": "PENDING",
     "codeGreen": "NOT_MARKED",
     "migrationClaims": []
   },
@@ -79,8 +79,8 @@
       "workflowId": "422887280",
       "workflow": "Lane CI (tests only)",
       "status": "SUCCESS",
-      "currentRunId": "46870515177",
-      "headSha": "367b1dfe8978f3af17dbba81038150b839be0207",
+      "currentRunId": "46871720749",
+      "headSha": "d08d7a6ed6ae70db232692d8ec42f485231beb2c",
       "selectedJobs": {
         "sql": {
           "status": "PASS",
@@ -100,6 +100,13 @@
           "testsTotal": 1304
         },
         "deno": "PASS"
+      },
+      "screenEvidence": {
+        "keyboard": "NOT_VERIFIED",
+        "textScale": "NOT_VERIFIED",
+        "deviceCapture": "NOT_VERIFIED",
+        "gate": "NON_GATE",
+        "ownerDecision": "Not required for O32-MN13 completion"
       },
       "previousAttempt": {
         "runId": "46865360851",
