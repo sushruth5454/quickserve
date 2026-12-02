@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { Header, Screen } from '../../components/ui';
 import { listMyCustomerSportsBookings } from '../sports/api';
@@ -28,8 +28,21 @@ const LABELS: Record<ActivitySegment, string> = {
 
 const NO_REFRESH = async () => {};
 
+export function resolveActivitySegmentParam(
+  value: unknown,
+  visibleSegments: ActivitySegment[],
+): ActivitySegment | null {
+  if (value === undefined) return null;
+  if (typeof value !== 'string') return 'services';
+  if (!['services', 'requests', 'shop', 'sports'].includes(value)) return 'services';
+  const requested = value as ActivitySegment;
+  if (visibleSegments.includes(requested)) return requested;
+  return requested === 'shop' ? null : 'services';
+}
+
 export default function UnifiedActivityScreen() {
   const t = useTheme();
+  const { segment: segmentParam } = useLocalSearchParams<{ segment?: string | string[] }>();
   const flags = useAppFeatureFlags();
   const productsEnabled = flags.isOn('products');
   const sportsEnabled = flags.isOn('sports');
@@ -97,9 +110,14 @@ export default function UnifiedActivityScreen() {
     }),
     [productsEnabled, sportsEnabled, hasShopHistory, shopUnreadCount, hasSportsBookings, activityUnread.counts.sports],
   );
+  const requestedSegment = resolveActivitySegmentParam(segmentParam, segments);
   const [segment, setSegment] = useState<ActivitySegment>('services');
   const [refreshing, setRefreshing] = useState(false);
   const refreshCurrent = useRef<() => Promise<void>>(NO_REFRESH);
+
+  useEffect(() => {
+    if (requestedSegment !== null) setSegment(requestedSegment);
+  }, [requestedSegment]);
 
   useEffect(() => {
     if (!segments.includes(segment)) setSegment('services');

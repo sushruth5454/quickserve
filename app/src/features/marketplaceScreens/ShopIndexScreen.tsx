@@ -103,6 +103,14 @@ export default function ShopMarketplaceScreen() {
               onPress={() => router.push(`/enquiry/${enquiry.id}`)}
             />
           )) : enquiriesRead && !enquiries.length ? <Text variant="footnote" color="muted">Your shop conversations will appear here.</Text> : null}
+          {enquiriesRead && enquiries.length > 5 ? (
+            <Button
+              title="View all"
+              variant="outline"
+              testID="shops-enquiries-view-all"
+              onPress={() => router.push('/bookings?segment=shop')}
+            />
+          ) : null}
           {!features.enquiries ? <Text variant="caption" color="muted">Existing product enquiry history is read-only while enquiries are turned off.</Text> : null}
       </View>
 
