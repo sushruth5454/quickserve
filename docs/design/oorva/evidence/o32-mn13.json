@@ -1,0 +1,85 @@
+{
+  "stageId": "O32-MN13",
+  "sourceTaskId": "MN-T13",
+  "sourceFindingId": "MN-F12",
+  "implementationBaseSha": "af798f3a70b0cda2a25c1f572cf8bc23c0150413",
+  "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "branch": "lane/oorva-o32-mn13",
+  "sourceEvidence": {
+    "report": "docs/audit/18-WS6-Money-Receipts.md",
+    "publishedJson": "docs/design/oorva/audit/money.json",
+    "publishedJsonSha256": "4BA69DB3B5F42B3D0E8CB3AA744B10BA7E22DC20B2A674186EA3AF258AADF674",
+    "classification": "FROZEN_SOURCE_TASK"
+  },
+  "dependencies": [
+    { "stageId": "O00", "headSha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c", "status": "PROMOTED_IN_BASE" },
+    { "stageId": "O03", "headSha": "886be92b1fccf0de3e71b7e21caa7884c6676e0f", "status": "PROMOTED_IN_BASE" },
+    { "stageId": "O05I", "headSha": "914274914f6c7e1ab59d1e5e38088184166bef1d", "status": "PROMOTED_IN_BASE" },
+    { "stageId": "O06B", "headSha": "de989f95e5d57f78540417587023318afef123c6", "status": "PROMOTED_IN_BASE" },
+    { "stageId": "O08", "headSha": "7479864f743024b8e80ac26fea071a8962ed6265", "status": "PROMOTED_IN_BASE" },
+    {
+      "stageId": "O32-MN09",
+      "headSha": "af798f3a70b0cda2a25c1f572cf8bc23c0150413",
+      "sourceLaneHeadSha": "f2fd0a5b8d5eb822ed463c3704a20d4542b011cb",
+      "status": "PROMOTED_IN_BASE"
+    },
+    { "stageId": "O38-ID01", "headSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce", "status": "PROMOTED_IN_BASE" }
+  ],
+  "workerFiles": [
+    "app/src/lib/adminApi.ts",
+    "app/src/features/money/adminMoneyConfig.ts",
+    "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+    "supabase/tests/oorva_o32_mn13.test.mjs",
+    "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
+    "app/src/features/moneyScreens/AdminCommissionScreen.tsx",
+    "app/src/features/moneyScreens/AdminFeesScreen.tsx",
+    "docs/design/oorva/evidence/o32-mn13.json"
+  ],
+  "implementation": {
+    "status": "PAUSED_FOR_REGISTRATION",
+    "adminMoneyConfig": "Centralized draft conversion, parsing, server-compatible bounds, nullable cap/budget handling, and a read-only unit-aware current-to-draft diff. Rupee input 29.99 maps to 2999 paise; 1.25 percent maps to 125 bp; proposal minimum above maximum rejects before RPC.",
+    "commissionExtensions": "Typed fixed.tiers and proposal.bp/cap_paise. Grouped layout roundtrips existing values and validates the server bounds. Legacy layout omits fixed/proposal so the existing server preserve-on-omission behavior retains stored subtrees.",
+    "composition": "Grouped money view and diff use the existing oorva_admin_money_ux leaf under oorva_brand; its existing registry entry is default OFF. Existing legacy screens remain available when the composition is OFF.",
+    "switchesAndSaveState": "Coin earning/redemption switches remain immediate and separate from configuration Save. Existing pending, dirty, saved, error, and readback-warning behavior is retained; saved notice is set after successful write before summary reread.",
+    "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
+    "database": "No SQL function, schema, or migration edits; migrationClaims is empty."
+  },
+  "tests": {
+    "appFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+    "appRequiredCases": [
+      "MN-EDITORS-PAISE-UNITS",
+      "MN-COMMISSION-PRESERVE-EXTENSIONS",
+      "MN-EDITORS-FAIL-DIRTY",
+      "MN-CLASS-C-PARENTS"
+    ],
+    "supabaseFile": "supabase/tests/oorva_o32_mn13.test.mjs",
+    "supabaseRequiredCases": ["MN-COIN-FEES-AUTH-OFF"],
+    "registration": "PENDING_COORDINATOR_SHA_AND_SELECTION_PASS",
+    "localExecution": "NOT_RUN_PER_INSTRUCTION"
+  },
+  "gates": {
+    "E0": "APPROVED",
+    "D01": "APPROVED",
+    "E1": "LATER_TESTED_BATCH_MAIN_PROMOTION_ONLY",
+    "reviewRequired": ["MONEY"],
+    "moneyReview": "PENDING_AFTER_LANE_CI",
+    "codeGreen": "NOT_MARKED",
+    "migrationClaims": []
+  },
+  "validation": {
+    "authorValidation": "NOT_RUN_PENDING_COORDINATOR_REGISTRATION",
+    "codespace": "UNAVAILABLE_HTTP_402",
+    "laneCi": {
+      "workflowId": "422887280",
+      "workflow": "Lane CI (tests only)",
+      "status": "NOT_RUN_PENDING_REGISTRATION"
+    },
+    "e2eLocalWorkflowId": "424250315",
+    "windowsTestsBuildsOrPackages": "NOT_RUN_PER_INSTRUCTION",
+    "deployment": "NOT_RUN"
+  },
+  "productionFeatureActivation": "NONE",
+  "liveMoneyActions": "NONE",
+  "historicalDataChanges": "NONE",
+  "schemaChanges": "NONE"
+}
