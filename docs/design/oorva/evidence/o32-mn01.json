@@ -1,0 +1,176 @@
+{
+  "stageId": "O32-MN01",
+  "sourceTaskId": "MN-T01",
+  "sourceFindingId": "MN-F01",
+  "baseSha": "586a1b4a2d17357210767e904a537f38d13064cb",
+  "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "branch": "lane/oorva-o32-mn01",
+  "stackDependencies": {
+    "O16-SV13": {
+      "codeGreen": "586a1b4a2d17357210767e904a537f38d13064cb",
+      "laneCi": "46760552149"
+    },
+    "O00": "f28ac679c0f252a14f34cb25afe071f5deaaf1c",
+    "O16-CAP": "cac89269cfe82b64766bafdbd5350bf32f667190"
+  },
+  "migration": {
+    "claim": "MIG-O32-MN01",
+    "filename": "supabase/migrations/0149_o32_mn01_oorva.sql"
+  },
+  "functions": [
+    "public.record_refund_submission(uuid,text,text)",
+    "public.record_refund_status(text,text,uuid)",
+    "public.complete_refund(uuid,text)"
+  ],
+  "implementation": {
+    "gatewaySubmission": [
+      "Persist the active gateway ID under a row lock; reject mismatches, while explicit failed terminal proof releases the old ID for a safe retry.",
+      "Retain processing for missing, pending, processing, or unknown gateway status.",
+      "Pass only explicit processed or failed status through record_refund_status.",
+      "Rotate gateway_retry_key only after explicit failed proof; ambiguous transport/timeouts retain the current idempotency key.",
+      "Keep prior failed refund IDs in refund_gateway_status_events, release them from the active child slot, and safely requeue a duplicate failed replay.",
+      "Admin retry preserves O32-MN04 capacity, locking, authorization and audit guards while clearing the previous failed gateway ID and retry key; stale reconciliation can route a historical failed entry to the idempotent requeue path.",
+      "A later processed proof for the same gateway ID is routed rather than short-circuited."
+    ],
+    "completionEvidence": [
+      "The process-refunds worker routes only explicit processed gateway proof to the refund_processed event and refund_completed notification; submission alone leaves the refund processing.",
+      "The notification collapse key remains refund-completed:<refund UUID>; status-event and notification dedupe prevent duplicates.",
+      "Partial processed refunds do not change the payment parent to refunded until processed child amounts cover the payment."
+    ],
+    "worker": [
+      "Fresh POST responses and stale refund-list entries carry gateway status.",
+      "Stale matching entries without terminal status are deferred; lookup failures are deferred.",
+      "The pay_demo_ path remains synthetic and makes no live gateway request."
+    ],
+    "bookingDetail": [
+      "A refunded booking parent says Refund arranged and directs the viewer to Payments without claiming the money has returned.",
+      "Refund children distinguish queued, processing, partially processed, fully processed, and failed states."
+    ],
+    "sportsPresentationContract": {
+      "aggregateField": "public.sports_bookings.refund_paise",
+      "aggregateMeaning": "Queued/requested refund amount, not processed money. The cancellation path increments this field from the amount returned by _queue_sports_refund before a terminal gateway refund status is available.",
+      "currentPresentation": "SportsBookingCard displays a positive aggregate as Refund requested · <amount>.",
+      "processedEvidence": "A terminal processed child is represented by refunds.status = refunded and refund_gateway_status_events.status = processed.",
+      "ownerNote": "Do not describe the aggregate refund_paise value as money returned. Use processed refund-child evidence for that claim; no sports-stage files are changed here.",
+      "sources": [
+        "supabase/migrations/0058_sports_payments.sql",
+        "app/src/features/sports/SportsBookingCard.tsx",
+        "supabase/migrations/0078_f6_reconciliation_chargebacks.sql"
+      ]
+    },
+    "testsAdded": [
+      "supabase/functions/process-refunds/logic_test.ts",
+      "app/src/features/bookingDetail/__tests__/model.test.ts",
+      "supabase/tests/oorva_o32_mn01.test.mjs"
+    ],
+    "retryContractTests": [
+      "MN01-FAILED-RETRY-ROTATES-KEY-AND-PROCESSES-ONCE verifies timeout key stability, terminal-failure key rotation, duplicate failed replay recovery, and a single processed event/notification.",
+      "MN01-ADMIN-RETRY-AFTER-FIFTH-FAILURE-RECONCILES-STALE-REPLAY verifies fifth failure, admin retry, stale failed-event replay, and eventual processing without recounting attempts.",
+      "MN01-LATE-PROCESSED-PROOF-AFTER-FAILED-IS-NOT-SKIPPED verifies processed proof for the same gateway ID is recorded after an earlier failed event.",
+      "Deno stale-reconciliation coverage verifies a historical attempt-key note remains discoverable after admin retry clears the current key."
+    ]
+  },
+  "registration": {
+    "status": "coordinator registration commit merged fast-forward",
+    "commit": "51beb2e78a0adb1dfb8807db6a69b8c1f32ad0e6",
+    "requiredEntries": [
+      "node oorva_o32_mn01.test.mjs in scripts.test",
+      "node parse.cjs ../migrations/0149_o32_mn01_oorva.sql in scripts.pretest/full-chain in numeric order"
+    ]
+  },
+  "review": {
+    "money": {
+      "result": "PASS",
+      "reviewer": "Coordinator",
+      "codeHead": "fefc103d4d98d1287089b170732f5027d1e36f61",
+      "laneCiRun": "46779795864",
+      "scope": [
+        "Failed-status retries rotate the gateway key; ambiguous retries retain the current key.",
+        "Duplicate failed replays requeue without incrementing attempts.",
+        "Fifth failure plus admin_retry_refund clears the prior gateway ID/key while preserving O32-MN04 capacity, locking, admin authorization and audit behavior.",
+        "Stale failed replay can proceed to one processed refund.",
+        "Processed proof after a prior failed event is not short-circuited.",
+        "Refund amount, child row, parent payment status and notification dedupe remain correct.",
+        "Worker RPC grants remain service-role-only."
+      ],
+      "boundaries": [
+        "No live-money operation.",
+        "No main push or deployment.",
+        "This review does not claim or authorize main promotion."
+      ]
+    },
+    "auth": "covered by SQL permission assertions for service_role and authenticated caller sessions."
+  },
+  "validation": {
+    "windowsTestsBuildInstall": "not run by instruction",
+    "priorLaneCi": {
+      "runId": "46766505448",
+      "headSha": "51beb2e78a0adb1dfb8807db6a69b8c1f32ad0e6",
+      "result": "FAIL",
+      "finding": "The SQL fixture booking was outside the category max_lead_days window; fixture corrected to schedule 60 days ahead."
+    },
+    "passingLaneCi": {
+      "runId": "46768819075",
+      "headSha": "e1088c38255339df8aea99aa2515a977276faa00",
+      "result": "SUCCESS",
+      "scope": "pre-retry-correction baseline",
+      "selectedAndPassed": [
+        "sql",
+        "app",
+        "deno"
+      ],
+      "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
+    },
+    "retryCorrectionFirstLaneCi": {
+      "runId": "46773584348",
+      "headSha": "b4c4c4f1e09a8c134bcf48a95768fce101fe1287",
+      "result": "FAIL",
+      "finding": "Deno rejected an inferred refund-list test fixture union; the fixture callback now declares RazorpayRefund[] explicitly. SQL and app jobs passed."
+    },
+    "adminRetryFirstLaneCi": {
+      "runId": "46777581002",
+      "headSha": "a36bd9347fa22a5fef51fba3f2be4aa743fb0c23",
+      "result": "FAIL",
+      "finding": "The admin_retry_refund override omitted O32-MN04's capacity guard. The follow-up preserves that function's lock/capacity/audit behavior and only adds gateway identity reset."
+    },
+    "passingRetryCorrectionLaneCi": {
+      "runId": "46774705326",
+      "headSha": "75e739ad16391d5f3b24eecfac1a94890ee31640",
+      "result": "SUCCESS",
+      "selectedAndPassed": [
+        "sql",
+        "app",
+        "deno"
+      ],
+      "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
+    },
+    "passingAdminRetryLaneCi": {
+      "runId": "46778749819",
+      "headSha": "7c5ffe3a99c2d3f064e5f539a6cc7df2e5562831",
+      "result": "SUCCESS",
+      "selectedAndPassed": [
+        "sql",
+        "app",
+        "deno"
+      ],
+      "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
+    },
+    "moneyReviewedCodeHeadLaneCi": {
+      "runId": "46779795864",
+      "headSha": "fefc103d4d98d1287089b170732f5027d1e36f61",
+      "result": "SUCCESS",
+      "selectedAndPassed": [
+        "sql",
+        "app",
+        "deno"
+      ],
+      "sqlEvidence": [
+        "o3_admin_money.test.mjs passed",
+        "oorva_o32_mn01.test.mjs passed",
+        "0149_o32_mn01_oorva.sql parser passed"
+      ]
+    },
+    "checkpoint": "MONEY review passed for code head fefc103d; no main promotion is claimed or authorized here.",
+    "push": "feature lane only; no main push or deploy"
+  }
+}

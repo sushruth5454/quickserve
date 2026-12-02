@@ -6,10 +6,13 @@ export interface StaleRefund {
   amount: number;
   is_full: boolean;
   attempts: number;
+  razorpay_refund_id?: string | null;
+  gateway_retry_key?: string | null;
 }
 
 export interface RazorpayRefund {
   id: string;
+  status?: string;
   notes?: Record<string, string>;
 }
 
@@ -17,18 +20,22 @@ export interface RefundRpcResult {
   error: { message: string } | null;
 }
 
-export type StaleRefundResult = {
+export type RefundResolution = {
   refund_id: string;
   ok: boolean;
-  action: "completed" | "requeued" | "deferred";
+  action: "completed" | "failed" | "requeued" | "deferred";
+  gateway_status?: string;
   error?: string;
 };
+
+export type StaleRefundResult = RefundResolution;
 
 export function isDemoRefund(refund: Pick<StaleRefund, "razorpay_payment_id">): boolean {
   return refund.razorpay_payment_id.startsWith("pay_demo_");
 }
 
 export function refundRequest(refund: StaleRefund) {
+  const submissionKey = refund.gateway_retry_key ?? refund.refund_id;
   return {
     path: `/payments/${refund.razorpay_payment_id}/refund`,
     body: {
@@ -39,43 +46,85 @@ export function refundRequest(refund: StaleRefund) {
         refund_id: refund.refund_id,
         payment_id: refund.payment_id,
         booking_id: refund.booking_id,
+        ...(refund.gateway_retry_key ? { refund_submission_key: submissionKey } : {}),
       },
     },
-    headers: { "X-Refund-Idempotency": refund.refund_id },
+    headers: { "X-Refund-Idempotency": submissionKey },
   };
+}
+
+function terminalAction(status: string | null | undefined): "completed" | "failed" | "deferred" {
+  return status === "processed" ? "completed" : status === "failed" ? "failed" : "deferred";
 }
 
 async function applyRpc(
   refundId: string,
-  action: "completed" | "requeued",
+  action: RefundResolution["action"],
   invoke: () => Promise<RefundRpcResult>,
-): Promise<StaleRefundResult> {
+  gatewayStatus?: string | null,
+): Promise<RefundResolution> {
+  const statusFields = gatewayStatus ? { gateway_status: gatewayStatus } : {};
   try {
     const result = await invoke();
     return result.error
-      ? { refund_id: refundId, ok: false, action: "deferred", error: result.error.message }
-      : { refund_id: refundId, ok: true, action };
+      ? {
+        refund_id: refundId,
+        ok: false,
+        action: "deferred",
+        ...statusFields,
+        error: result.error.message,
+      }
+      : { refund_id: refundId, ok: action !== "deferred", action, ...statusFields };
   } catch (error) {
     return {
       refund_id: refundId,
       ok: false,
       action: "deferred",
+      ...statusFields,
       error: error instanceof Error ? error.message : String(error),
     };
   }
 }
 
+export async function recordRefundSubmission(
+  refundId: string,
+  gatewayRefundId: string,
+  gatewayStatus: string | null | undefined,
+  recordSubmission: (
+    refundId: string,
+    gatewayRefundId: string,
+    gatewayStatus: string | null,
+  ) => Promise<RefundRpcResult>,
+): Promise<RefundResolution> {
+  const status = gatewayStatus ?? null;
+  return await applyRpc(
+    refundId,
+    terminalAction(status),
+    () => recordSubmission(refundId, gatewayRefundId, status),
+    status,
+  );
+}
+
 export async function reconcileStaleRefund(
   refund: StaleRefund,
   getRefunds: (paymentId: string) => Promise<RazorpayRefund[]>,
-  complete: (refundId: string, gatewayRefundId: string) => Promise<RefundRpcResult>,
+  recordStatus: (
+    refundId: string,
+    gatewayRefundId: string,
+    status: "processed" | "failed",
+  ) => Promise<RefundRpcResult>,
   requeue: (refundId: string) => Promise<RefundRpcResult>,
 ): Promise<StaleRefundResult> {
   if (isDemoRefund(refund)) {
     return await applyRpc(
       refund.refund_id,
       "completed",
-      () => complete(refund.refund_id, `rfnd_demo_${refund.refund_id.slice(0, 20)}`),
+      () => recordStatus(
+        refund.refund_id,
+        `rfnd_demo_${refund.refund_id.slice(0, 20)}`,
+        "processed",
+      ),
+      "processed",
     );
   }
 
@@ -91,12 +140,28 @@ export async function reconcileStaleRefund(
     };
   }
 
-  const match = refunds.find((candidate) => candidate.notes?.refund_id === refund.refund_id);
+  const match = refund.razorpay_refund_id
+    ? refunds.find((candidate) => candidate.id === refund.razorpay_refund_id)
+    : refunds.find((candidate) =>
+      candidate.notes?.refund_id === refund.refund_id
+      && (!refund.gateway_retry_key
+        || candidate.notes?.refund_submission_key === refund.gateway_retry_key)
+    );
   if (match) {
+    const action = terminalAction(match.status);
+    if (action === "deferred") {
+      return {
+        refund_id: refund.refund_id,
+        ok: false,
+        action: "deferred",
+        ...(match.status ? { gateway_status: match.status } : {}),
+      };
+    }
     return await applyRpc(
       refund.refund_id,
-      "completed",
-      () => complete(refund.refund_id, match.id),
+      action,
+      () => recordStatus(refund.refund_id, match.id, match.status as "processed" | "failed"),
+      match.status,
     );
   }
 
