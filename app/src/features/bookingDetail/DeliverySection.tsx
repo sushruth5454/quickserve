@@ -8,6 +8,13 @@ type Theme = ReturnType<typeof useTheme>;
 
 type DeliverySectionPlacement =
   | {
+      placement: 'current';
+      theme: Theme;
+      deliveryDueAt: string | null;
+      revisionsAllowed: number;
+      revisionsUsed: number;
+    }
+  | {
       placement: 'request';
       theme: Theme;
       revisionsLeft: number;
@@ -47,6 +54,21 @@ type DeliverySectionPlacement =
 type DeliverySectionProps = DeliverySectionPlacement;
 
 export function DeliverySection(props: DeliverySectionProps) {
+  if (props.placement === 'current') {
+    const t = props.theme;
+    return (
+      <Section title="Delivery">
+        <Card gap={t.spacing.sm}>
+          {props.deliveryDueAt ? (
+            <Text variant="bodyStrong">Delivery by {new Date(props.deliveryDueAt).toLocaleDateString('en-IN')}</Text>
+          ) : null}
+          <Text variant="bodyStrong">Revisions included: {props.revisionsAllowed}</Text>
+          <Text variant="footnote" color="muted">Revisions used: {props.revisionsUsed}</Text>
+        </Card>
+      </Section>
+    );
+  }
+
   if (props.placement === 'request') {
     return (
       <Button

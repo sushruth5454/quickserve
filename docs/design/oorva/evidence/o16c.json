@@ -1,0 +1,197 @@
+{
+  "stageId": "O16C",
+  "workPackage": "O16",
+  "title": "Flagged booking-detail hierarchy after all safety/readback repairs",
+  "planningBase": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "implementationBase": "90d315351beb45cace7458372d4bbb068f1d86ea",
+  "gate": {
+    "E0": "APPROVED",
+    "D01": "Explicit user approval at planning base P"
+  },
+  "applicableClauses": [
+    {
+      "document": "docs/18-Oorva-Transformation-Implementation-Plan.md",
+      "section": "O16C",
+      "lines": "1113-1127",
+      "application": "Exact stage scope, hierarchy, existing parent read, reduced motion, identity contexts, and acceptance"
+    },
+    {
+      "document": "docs/18-Oorva-Transformation-Implementation-Plan.md",
+      "section": "Appendix A",
+      "lines": "A.1.5; motion contract; S38",
+      "application": "Class-C feature-off boundary, reduced-motion requirement, and booking detail order"
+    },
+    {
+      "document": "docs/18-Oorva-Transformation-Implementation-Plan.md",
+      "section": "Appendix E.1",
+      "lines": "Original requirements table",
+      "application": "Booking app hierarchy remains owned by O16C; device evidence is not inferred"
+    },
+    {
+      "document": "docs/18-Oorva-Transformation-Implementation-Plan.md",
+      "section": "Appendix G",
+      "lines": "DUCK-S1; serviceBooking/serviceQuote/review/payment entity rows; booking card contract",
+      "application": "Keep brand contexts distinct, preserve canonical booking identity and actor/status/payment truth"
+    }
+  ],
+  "driftReview": {
+    "range": "planningBase..implementationBase",
+    "scope": "Only the exact O16C-owned files and affected functions",
+    "files": [
+      {
+        "path": "app/src/features/bookingDetail/BookingDetailScreen.tsx",
+        "planningBlob": "d8db9f2bed1f41f7e0ef5095ca982750b075b900",
+        "implementationBaseBlob": "3361a89b3c16b17b4335c0a80cb4777008ed6754",
+        "changedAtBase": true,
+        "affectedScope": "Screen load/readback, state/action/footer, review and booking section composition; retain current base repairs"
+      },
+      {
+        "path": "app/src/features/bookingDetail/StatusHeader.tsx",
+        "planningBlob": "3645e793e2e8df0bcf8b6d1e2c87f73c68b10325",
+        "implementationBaseBlob": "7302b6e1f3215eaf2fe2500a81eae17186f19b11",
+        "changedAtBase": true,
+        "affectedScope": "StatusHeader payment schedule inputs and rendering"
+      },
+      {
+        "path": "app/src/features/bookingDetail/ActionsRow.tsx",
+        "planningBlob": "453f094bd150a6b151a1adc8d322767d5d32829a",
+        "implementationBaseBlob": "ff0c25c6c33d790fc2af29bce844c2208340fbc7",
+        "changedAtBase": true,
+        "affectedScope": "ActionsRow capability guards and provider OTP card"
+      },
+      {
+        "path": "app/src/features/bookingDetail/CancelSection.tsx",
+        "planningBlob": "546874f189bdd274eb5292ad9b065a532689f185",
+        "implementationBaseBlob": "3c1b497d06a7795b5eb3779389ce7f442ac31101",
+        "changedAtBase": true,
+        "affectedScope": "CancelSection actor, delivery deadline, dispute and help behavior"
+      },
+      {
+        "path": "app/src/features/bookingDetail/DeliverySection.tsx",
+        "planningBlob": "59240509ed24e4dc3e24116213e44bfee26df8ea",
+        "implementationBaseBlob": "59240509ed24e4dc3e24116213e44bfee26df8ea",
+        "changedAtBase": false,
+        "affectedScope": "No P-to-base drift"
+      },
+      {
+        "path": "app/src/features/bookingDetail/PaymentsSection.tsx",
+        "planningBlob": "0ec1b2f078d670b5bcea240b7cd3b30802d31ca9",
+        "implementationBaseBlob": "e6724a81511662bde907e58e7dd1017a321b7f09",
+        "changedAtBase": true,
+        "affectedScope": "PaymentsSection row presentation"
+      },
+      {
+        "path": "app/src/features/bookingDetail/__tests__/composition.test.tsx",
+        "planningBlob": null,
+        "implementationBaseBlob": null,
+        "changedAtBase": false,
+        "affectedScope": "Absent at both P and implementation base; created for O16C"
+      },
+      {
+        "path": "app/src/lib/payments.tsx",
+        "planningBlob": "7482dc32d7903f34b969c65826b8d73492a60c02",
+        "implementationBaseBlob": "7482dc32d7903f34b969c65826b8d73492a60c02",
+        "changedAtBase": false,
+        "affectedScope": "No P-to-base drift"
+      },
+      {
+        "path": "app/src/components/StatusTimeline.tsx",
+        "planningBlob": "43b48640b621014317b28e44ed9c8d142899ddc0",
+        "implementationBaseBlob": "a1c6d01d263a34fbce0441fa142eaa5114a5376d",
+        "changedAtBase": true,
+        "affectedScope": "Flow hints, end-state hints, StatusTimeline and ProgressBar"
+      },
+      {
+        "path": "app/src/components/QuoteView.tsx",
+        "planningBlob": "7febc24062bd3e9725b5d6a6f8e9cc9c9ed94b19",
+        "implementationBaseBlob": "52aa28eaea89d4b62b0fa293fa2a9ded53f46acf",
+        "changedAtBase": true,
+        "affectedScope": "QuoteView settlement preview and display props"
+      },
+      {
+        "path": "docs/design/oorva/evidence/o16c.json",
+        "planningBlob": null,
+        "implementationBaseBlob": null,
+        "changedAtBase": false,
+        "affectedScope": "Absent at both P and implementation base; created for O16C"
+      }
+    ]
+  },
+  "implementation": {
+    "featureKey": "oorva_booking_ux",
+    "flagClass": "C",
+    "layout": "Under the effective booking leaf: status/next action, current due/delivery, current code, booking details and quote, payment/refund/history/help",
+    "parentRead": "Retained BookingDetailScreen load, capability/readback guards and existing payment schedule",
+    "state": "No new controller or local payable/verified/completed state; stable keyed sections preserve in-progress child drafts while order changes",
+    "safety": "Provider OTP actor/family/time guards, review eligibility, dispute visibility, payment calculations and same-booking read path remain authoritative and unchanged",
+    "motion": "Actual entering transitions in the owned booking-detail surfaces are omitted when reduced motion is enabled",
+    "identityContexts": {
+      "paymentOverlay": "useBrandIdentity('paymentOverlay')",
+      "statusTimeline": "useBrandIdentity('statusTimeline')",
+      "quoteFunding": "useBrandIdentity('quoteFunding')"
+    },
+    "sqlEdits": [],
+    "migrationEdits": [],
+    "productionFlagsChanged": false
+  },
+  "sourceBlobsAfterImplementationBase": [
+    {
+      "path": "app/src/features/bookingDetail/BookingDetailScreen.tsx",
+      "gitBlob": "81bc07bfbe1e99a7b257234649fd0540d2d5af7b"
+    },
+    {
+      "path": "app/src/features/bookingDetail/StatusHeader.tsx",
+      "gitBlob": "7302b6e1f3215eaf2fe2500a81eae17186f19b11"
+    },
+    {
+      "path": "app/src/features/bookingDetail/ActionsRow.tsx",
+      "gitBlob": "3cf085941be50f8e3e77cd96545db505d1b734bf"
+    },
+    {
+      "path": "app/src/features/bookingDetail/CancelSection.tsx",
+      "gitBlob": "91ee8dde1cf0b448505d0a23accba276d485ea8d"
+    },
+    {
+      "path": "app/src/features/bookingDetail/DeliverySection.tsx",
+      "gitBlob": "0aeab578c5e6db9433365ba135a6d22962cc12c4"
+    },
+    {
+      "path": "app/src/features/bookingDetail/PaymentsSection.tsx",
+      "gitBlob": "e6724a81511662bde907e58e7dd1017a321b7f09"
+    },
+    {
+      "path": "app/src/features/bookingDetail/__tests__/composition.test.tsx",
+      "gitBlob": "6a32225816e6242e6e0abad8231607d82957204e"
+    },
+    {
+      "path": "app/src/lib/payments.tsx",
+      "gitBlob": "54b7468b76769bf2646725933020802aa292dc14"
+    },
+    {
+      "path": "app/src/components/StatusTimeline.tsx",
+      "gitBlob": "9bbdfbf51c886385fff431e60d492d6a4affcf05"
+    },
+    {
+      "path": "app/src/components/QuoteView.tsx",
+      "gitBlob": "67ec33b6e669e0cc81b7c947e4bece6c047b4132"
+    }
+  ],
+  "compositionTests": {
+    "path": "app/src/features/bookingDetail/__tests__/composition.test.tsx",
+    "selector": "src.features.bookingDetail.__tests__.composition[.]test[.]tsx$",
+    "cases": [
+      "inspect_quote",
+      "fixed",
+      "time_based",
+      "proposal",
+      "delivery",
+      "next-action order",
+      "oorva_brand/oorva_booking_ux OFF and ON combinations",
+      "dirty draft preservation during keyed reordering",
+      "reduced-motion entering transitions"
+    ],
+    "definedCaseCount": 13,
+    "execution": "No Windows app tests/builds or Codespaces run; exact-head Lane CI outcome is reported in task completion"
+  },
+  "runtimeDeviceEvidence": "NOT_VERIFIED"
+}

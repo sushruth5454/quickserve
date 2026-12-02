@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { customerDueNow, formatINR, requiredTotal } from '../lib/money';
 import { isDemoMode } from '../lib/config';
 import type { Quote, QuoteItemKind, QuoteStatus } from '../lib/types';
+import { useBrandIdentity } from '../branding/useBrandIdentity';
 import { useTheme } from '../theme';
 import { Badge, Card, Divider, InlineAlert, PriceRow, Text, type Tone } from './ui';
 
@@ -77,6 +78,7 @@ export function QuoteView({
   settlementPreview,
 }: Props) {
   const t = useTheme();
+  const fundingIdentity = useBrandIdentity('quoteFunding');
   const coinDiscount = (quote.coin_discount ?? 0) > 0 ? quote.coin_discount! : coinDiscountPreview;
   const grossTotal = requiredTotal(quote.total, visitFee, platformFee);
   const total = Math.max(0, grossTotal - coinDiscount);
@@ -157,7 +159,7 @@ export function QuoteView({
         <PriceRow label="Subtotal" amount={quote.total} />
         <PriceRow label="Platform fee" amount={platformFee} />
         {visitFee > quote.total ? <PriceRow label="Minimum visit charge" amount={visitFee - quote.total} emphasis="muted" /> : null}
-        {coinDiscount > 0 ? <PriceRow label="Seva Coins" amount={-coinDiscount} hint="Funded by QuickServe" emphasis="credit" /> : null}
+        {coinDiscount > 0 ? <PriceRow label="Seva Coins" amount={-coinDiscount} hint={`Funded by ${fundingIdentity.displayName}`} emphasis="credit" /> : null}
         <PriceRow label={coinDiscount > 0 ? 'Total after coins' : 'Total'} amount={total} />
         {cashPaid > 0 ? (
           <PriceRow label="Paid so far (incl. visit fee)" amount={-Math.min(cashPaid, total)} emphasis="credit" />
