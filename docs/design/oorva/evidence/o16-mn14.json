@@ -22,7 +22,7 @@
     "docs\\design\\oorva\\evidence\\o16-mn14.json"
   ],
   "implementation": {
-    "status": "CANDIDATE",
+    "status": "LANE_CI_PASS; SCREEN_EVIDENCE_NOT_VERIFIED",
     "displayBrand": "ReceiptDetailScreen consumes the existing useBrandIdentity('home') result; no receipt-specific branding loader or shared identity changes.",
     "brandOnOff": "The resolved approved identity is shown in receipt chrome when non-legacy; legacy identity resolves to the existing Nearo receipt chrome.",
     "historicalEvidence": "Receipt number, issue time, parties, snapshot values, gateway references, original amounts and tax/non-tax disclosures remain unchanged.",
@@ -50,9 +50,26 @@
     "laneCi": {
       "workflowId": "422887280",
       "workflow": "Lane CI (tests only)",
-      "status": "PENDING_ON_EXACT_PUSHED_HEAD",
-      "expectedTestJob": "app",
-      "testSelection": "The workflow's app job runs the Jest suite; verify the named receipt suite and required cases in its result."
+      "status": "SUCCESS",
+      "runId": "46859409958",
+      "codeHeadSha": "02c6cc5541ad34e347610d1c5bb8340f16f4e597",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46859409958",
+      "uiLint": "PASS",
+      "typecheck": "PASS",
+      "unitTests": "PASS",
+      "appUnitTests": {
+        "suitesPassed": 187,
+        "suitesTotal": 187,
+        "testsPassed": 1300,
+        "testsSkipped": 1,
+        "testsTotal": 1301
+      },
+      "selectedFile": "app\\src\\features\\receipts\\__tests__\\formatReceipt.test.ts",
+      "requiredCasesPassed": [
+        "MN-RECEIPT-BRAND-ISSUER",
+        "MN-RECEIPT-POST-ISSUE-REFUND"
+      ],
+      "selection": "The app job ran npx jest --watchAll=false without a test-name filter; Jest reported PASS for the receipt formatter suite, executing its active cases."
     },
     "screenRendering": "NOT_VERIFIED",
     "deviceInteraction": "NOT_VERIFIED",
