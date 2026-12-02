@@ -5,7 +5,7 @@ import * as api from '../../lib/api';
 import { formatINR, rupeesToPaise } from '../../lib/money';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useFeatureControlHydrationReady, useFeatureControlState, type FeatureControlFreshness } from '../../branding/FeatureFlagsProvider';
-import { getCataloguePackage, type CataloguePackage } from '../catalogue/api';
+import { getCatalogueCategoryById, getCataloguePackage, type CataloguePackage } from '../catalogue/api';
 import { getCreatorProposalConfig, sendProposalWithDeadline, type CreatorProposalConfig } from '../proposals/api';
 import {
   buildProposalSchedule,
@@ -36,6 +36,10 @@ export function isProposalComposeReady(input: {
 type ComposeField = 'title' | 'total' | 'advance' | 'revisions' | 'deliveryDate';
 type ComposeFieldErrors = Record<ComposeField, string | undefined>;
 
+export function composeFieldErrors(errors: ComposeFieldErrors): string[] {
+  return Object.values(errors).filter((message): message is string => Boolean(message));
+}
+
 const EMPTY_COMPOSE_FIELD_ERRORS: ComposeFieldErrors = {
   title: undefined,
   total: undefined,
@@ -56,6 +60,39 @@ function isValidCreatorProposalConfig(config: CreatorProposalConfig): boolean {
     && Number.isInteger(config.maxAdvanceBp) && config.maxAdvanceBp >= 0 && config.maxAdvanceBp <= 10000;
 }
 
+function isPrivateRequestAnswerKey(key: string): boolean {
+  return /(address|location|latitude|longitude|coordinates?|phone|email|contact|venue|(^|_)lat($|_)|(^|_)lng($|_))/i.test(key);
+}
+
+function formatPublicRequestAnswer(value: unknown): string | null {
+  if (value == null) return null;
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    return value.map(formatPublicRequestAnswer).filter((item): item is string => item !== null).join(', ') || null;
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([key]) => !isPrivateRequestAnswerKey(key))
+      .map(([key, nested]) => {
+        const formatted = formatPublicRequestAnswer(nested);
+        return formatted ? `${key.replaceAll('_', ' ')}: ${formatted}` : null;
+      })
+      .filter((item): item is string => item !== null);
+    return entries.length ? entries.join('; ') : null;
+  }
+  return null;
+}
+
+export function composeRequestAnswers(intake: Record<string, unknown> | null | undefined) {
+  return Object.entries(intake ?? {})
+    .filter(([key]) => !['brief', 'package_id', 'deliver_by'].includes(key) && !isPrivateRequestAnswerKey(key))
+    .map(([key, value]) => {
+      const formatted = formatPublicRequestAnswer(value);
+      return formatted ? { label: key.replaceAll('_', ' '), value: formatted } : null;
+    })
+    .filter((answer): answer is { label: string; value: string } => answer !== null);
+}
+
 export default function ProposalComposeDetailScreen() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
   const toast = useToast();
@@ -73,6 +110,7 @@ export default function ProposalComposeDetailScreen() {
   const [maxAdvanceBp, setMaxAdvanceBp] = useState(2500);
   const [configResolved, setConfigResolved] = useState(false);
   const [request, setRequest] = useState<ProposalRequest | null>(null);
+  const [requestLocationMode, setRequestLocationMode] = useState<'remote' | 'event' | 'unknown'>('unknown');
   const [packageDetails, setPackageDetails] = useState<CataloguePackage | null>(null);
   const [packagePrefill, setPackagePrefill] = useState<ProposalPackagePrefill | null>(null);
   const [note, setNote] = useState('');
@@ -81,6 +119,7 @@ export default function ProposalComposeDetailScreen() {
   const [fieldErrors, setFieldErrors] = useState<ComposeFieldErrors>(EMPTY_COMPOSE_FIELD_ERRORS);
   const proposalControlsReady = controlsHydrated && (featureState.freshness === 'cache' || featureState.freshness === 'live');
   const proposalParentReady = proposalControlsReady && flags.archetypes?.proposal === true;
+  const workflowLayoutEnabled = flags.isOn('oorva_creators_ux');
   const deadlineEnabled = proposalParentReady && flags.isOn('creator_delivery_deadline');
   const canSend = isProposalComposeReady({
     controlsHydrated,
@@ -89,11 +128,24 @@ export default function ProposalComposeDetailScreen() {
     requestResolved: !!request && !error,
     configResolved,
   });
+  const sendTotalPaise = rupeesToPaise(Number(total));
+  const sendActionTitle = workflowLayoutEnabled && Number.isFinite(Number(total)) && Number(total) > 0
+    ? `Send proposal · ${formatINR(sendTotalPaise)}`
+    : 'Send fixed proposal';
+  const milestoneDeliverables = [
+    ...(packagePrefill?.deliverables ?? []).filter((item) => item.type !== 'revisions'),
+    ...(delivery.trim() ? [{ type: 'final_delivery' }] : []),
+    { type: 'revisions' },
+  ];
+  const paymentMilestones = workflowLayoutEnabled && !proposalAmountError(Number(total), Number(advance), maxAdvanceBp)
+    ? buildProposalSchedule(sendTotalPaise, Number(advance), milestoneDeliverables)
+    : [];
 
   useEffect(() => {
     let active = true;
     if (!requestId) return () => { active = false; };
     setRequest(null);
+    setRequestLocationMode('unknown');
     setError(null);
     setPackageDetails(null);
     setPackagePrefill(null);
@@ -106,6 +158,9 @@ export default function ProposalComposeDetailScreen() {
       if (!isValidCreatorProposalConfig(config)) throw new Error('Proposal settings are unavailable');
       const nextRequest = requests.find((row) => row.id === requestId) ?? null;
       if (!nextRequest) throw new Error('This proposal request is no longer available');
+      const requestCategory = workflowLayoutEnabled
+        ? await Promise.resolve(getCatalogueCategoryById(nextRequest.category_id, nextRequest.city)).catch(() => null)
+        : null;
       let nextPackage: CataloguePackage | null = null;
       let nextPrefill: ProposalPackagePrefill | null = null;
       const packageId = typeof nextRequest.intake?.package_id === 'string'
@@ -117,6 +172,11 @@ export default function ProposalComposeDetailScreen() {
       }
       if (!active) return;
       setRequest(nextRequest);
+      setRequestLocationMode(requestCategory
+        ? requestCategory.location_modes?.length === 1 && requestCategory.location_modes[0] === 'remote'
+          ? 'remote'
+          : 'event'
+        : 'unknown');
       setConfigResolved(true);
       setPackageDetails(nextPackage);
       setPackagePrefill(nextPrefill);
@@ -136,7 +196,7 @@ export default function ProposalComposeDetailScreen() {
       if (active) setError(caught.message);
     });
     return () => { active = false; };
-  }, [requestId]);
+  }, [requestId, workflowLayoutEnabled]);
 
   const send = async () => {
     if (!request || error || busy) return;
@@ -179,7 +239,7 @@ export default function ProposalComposeDetailScreen() {
           }
         }
       }
-      if (Object.values(nextFieldErrors).some(Boolean)) {
+      if (composeFieldErrors(nextFieldErrors).length > 0) {
         setFieldErrors(nextFieldErrors);
         return;
       }
@@ -213,7 +273,7 @@ export default function ProposalComposeDetailScreen() {
     <Screen
       header={<Header title="Send proposal" />}
       footer={canSend
-        ? <Button title="Send fixed proposal" size="lg" fullWidth loading={busy} disabled={busy} onPress={() => void send()} />
+        ? <Button title={sendActionTitle} size="lg" fullWidth loading={busy} disabled={busy} onPress={() => void send()} />
         : undefined}
     >
       {error ? <InlineAlert message={error} /> : !request ? <Skeleton height={220} /> : (
@@ -226,15 +286,37 @@ export default function ProposalComposeDetailScreen() {
           <Section title="Customer brief">
             <Card>
               <Text>{String(request.intake?.brief ?? 'No free-text brief provided.')}</Text>
-              {request.budget_max != null ? <Text color="textSecondary">Budget maximum: {formatINR(request.budget_max)}</Text> : null}
-              <Text variant="caption" color="muted">
-                {request.intake?.deliver_by
-                  ? `Customer requested delivery by ${String(request.intake.deliver_by)}`
-                  : `Event date: ${new Date(request.event_start).toLocaleDateString('en-IN')}`}
-              </Text>
-              {Object.entries(request.intake ?? {})
-                .filter(([key]) => !['brief', 'package_id', 'deliver_by'].includes(key))
-                .map(([key, value]) => <Text key={key} variant="footnote" color="textSecondary">{`${key.replaceAll('_', ' ')}: ${String(value)}`}</Text>)}
+              {request.budget_max != null ? (
+                <Text color="textSecondary">
+                  {workflowLayoutEnabled ? 'Maximum budget' : 'Budget maximum'}: {formatINR(request.budget_max)}
+                </Text>
+              ) : null}
+              {!workflowLayoutEnabled ? (
+                <Text variant="caption" color="muted">
+                  {request.intake?.deliver_by
+                    ? `Customer requested delivery by ${String(request.intake.deliver_by)}`
+                    : `Event date: ${new Date(request.event_start).toLocaleDateString('en-IN')}`}
+                </Text>
+              ) : requestLocationMode === 'remote' ? (
+                <Text variant="caption" color="muted">
+                  Remote delivery deadline: {new Date(typeof request.intake?.deliver_by === 'string' ? request.intake.deliver_by : request.event_start).toLocaleDateString('en-IN')}
+                </Text>
+              ) : requestLocationMode === 'event' ? (
+                <Text variant="caption" color="muted">
+                  Event date: {new Date(request.event_start).toLocaleDateString('en-IN')}
+                </Text>
+              ) : (
+                <Text variant="caption" color="muted">
+                  Scheduled date: {new Date(request.event_start).toLocaleDateString('en-IN')}
+                </Text>
+              )}
+              {requestLocationMode !== 'remote' && typeof request.intake?.deliver_by === 'string'
+                && request.intake.deliver_by.slice(0, 10) !== request.event_start.slice(0, 10)
+                ? <Text variant="caption" color="muted">Customer requested delivery by {new Date(request.intake.deliver_by).toLocaleDateString('en-IN')}</Text>
+                : null}
+              {composeRequestAnswers(request.intake).map((answer) => (
+                <Text key={answer.label} variant="footnote" color="textSecondary">{`${answer.label}: ${answer.value}`}</Text>
+              ))}
             </Card>
           </Section>
           {packageDetails ? (
@@ -257,16 +339,18 @@ export default function ProposalComposeDetailScreen() {
               placeholder="Wedding photography · 8 hours"
               error={fieldErrors.title}
             />
-            <Input
-              label="Fixed total (₹)"
-              keyboardType="number-pad"
-              value={total}
-              onChangeText={(value) => {
-                setTotal(value);
-                setFieldErrors((current) => ({ ...current, total: undefined }));
-              }}
-              error={fieldErrors.total}
-            />
+            {!workflowLayoutEnabled ? (
+              <Input
+                label="Fixed total (₹)"
+                keyboardType="number-pad"
+                value={total}
+                onChangeText={(value) => {
+                  setTotal(value);
+                  setFieldErrors((current) => ({ ...current, total: undefined }));
+                }}
+                error={fieldErrors.total}
+              />
+            ) : null}
             <TextArea label="Terms" value={note} onChangeText={setNote} />
             {deadlineEnabled ? (
               <Input
@@ -292,7 +376,24 @@ export default function ProposalComposeDetailScreen() {
               helper={`Choose ${minRevisions} to ${maxRevisions} revision rounds. The agreed count is saved with the booking.`}
             />
           </Section>
+          {workflowLayoutEnabled ? (
+            <Section title="Deliverables" subtitle="Optional">
+              <TextArea label="What will be delivered?" value={delivery} onChangeText={setDelivery} placeholder="Edited gallery, album, turnaround…" />
+            </Section>
+          ) : null}
           <Section title="Payment plan">
+            {workflowLayoutEnabled ? (
+              <Input
+                label="Fixed total (₹)"
+                keyboardType="number-pad"
+                value={total}
+                onChangeText={(value) => {
+                  setTotal(value);
+                  setFieldErrors((current) => ({ ...current, total: undefined }));
+                }}
+                error={fieldErrors.total}
+              />
+            ) : null}
             <Input
               label="Advance (%)"
               keyboardType="number-pad"
@@ -305,9 +406,24 @@ export default function ProposalComposeDetailScreen() {
             />
             <Card><Text color="textSecondary">Advance is capped at {maxAdvanceBp / 100}%. Remaining balance is due at completion or delivery. The platform fee is collected separately with the advance.</Text></Card>
           </Section>
-          <Section title="Deliverables" subtitle="Optional">
-            <TextArea label="What will be delivered?" value={delivery} onChangeText={setDelivery} placeholder="Edited gallery, album, turnaround…" />
-          </Section>
+          {workflowLayoutEnabled ? (
+            <Section title="Payment milestones">
+              {paymentMilestones.length
+                ? paymentMilestones.map((milestone, index) => (
+                    <Card key={`${milestone.due_rule}-${index}`}>
+                      <Text variant="bodyStrong">{milestone.label}</Text>
+                      <Text>{formatINR(milestone.amount)}</Text>
+                      <Text variant="caption" color="muted">{milestone.due_rule.replaceAll('_', ' ')}</Text>
+                    </Card>
+                  ))
+                : <Text variant="footnote" color="muted">Enter a valid fixed total and advance to preview payment milestones.</Text>}
+            </Section>
+          ) : null}
+          {!workflowLayoutEnabled ? (
+            <Section title="Deliverables" subtitle="Optional">
+              <TextArea label="What will be delivered?" value={delivery} onChangeText={setDelivery} placeholder="Edited gallery, album, turnaround…" />
+            </Section>
+          ) : null}
         </>
       )}
     </Screen>
