@@ -211,11 +211,13 @@ export function bookingDetailSectionNodes(
   order: BookingDetailSection[],
   sections: Partial<Record<BookingDetailSection, ReactNode>>,
 ): ReactNode[] {
-  return order.flatMap((key) => {
+  const nodes: ReactNode[] = [];
+  for (const key of order) {
     const section = sections[key];
-    if (section == null || typeof section === 'boolean') return [];
-    return isValidElement(section) ? [cloneElement(section, { key })] : [section];
-  });
+    if (section == null || typeof section === 'boolean') continue;
+    nodes.push(isValidElement(section) ? cloneElement(section, { key }) : section);
+  }
+  return nodes;
 }
 
 export default function BookingDetailScreen() {
