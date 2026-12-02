@@ -1,7 +1,7 @@
 import React from 'react';
 
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({}) }));
-jest.mock('react-native', () => ({ View: 'View', Switch: 'Switch' }));
+jest.mock('react-native', () => ({ View: 'View', Switch: 'Switch', Platform: { OS: 'web' } }));
 jest.mock('../../../components/ui', () => ({
   Button: 'Button', Card: 'Card', Chip: 'Chip', Header: 'Header', InlineAlert: 'InlineAlert',
   Input: 'Input', Screen: 'Screen', Section: 'Section', SegmentedControl: 'SegmentedControl',
@@ -68,6 +68,12 @@ describe('new proposal readiness', () => {
       name: 'service',
       providerName: undefined,
       category: { name: 'Photography', intake_schema: null },
+      theme: {
+        typography: { body: {} },
+        radii: { md: 8 },
+        spacing: { md: 16 },
+        colors: { primary: 'primary', outline: 'outline', surface: 'surface', text: 'text', primarySoft: 'primarySoft' },
+      },
       packageDetails: null,
       schemaValues: {},
       setSchemaValues: jest.fn(),
@@ -87,6 +93,8 @@ describe('new proposal readiness', () => {
       setBudget: jest.fn(),
       brief: '',
       setBrief: jest.fn(),
+      briefFocused: false,
+      setBriefFocused: jest.fn(),
       error: null,
       catalogueError: null,
       controlsReady: true,
@@ -97,14 +105,14 @@ describe('new proposal readiness', () => {
       submit: jest.fn(),
     } as unknown as Parameters<typeof RequestNewView>[0]['controller'];
     const screen = RequestNewView({ controller });
-    const briefInput = findElements(screen, 'TextArea')
-      .find((element) => (element.props as { label?: string }).label === 'What do you need?');
+    const briefInput = findElements(screen, 'textarea')
+      .find((element) => (element.props as { 'aria-label'?: string })['aria-label'] === 'What do you need?');
 
     expect(briefInput?.props).toMatchObject({
-      label: 'What do you need?',
-      accessibilityLabel: 'What do you need?',
       'aria-label': 'What do you need?',
-      accessible: true,
+      role: 'textbox',
+      value: '',
+      placeholder: 'Tell providers about the event, style and deliverables…',
     });
   });
 
