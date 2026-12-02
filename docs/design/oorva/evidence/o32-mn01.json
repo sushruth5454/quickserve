@@ -125,7 +125,18 @@
       ],
       "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
     },
-    "checkpoint": "registration complete; admin-retry capacity-preserving correction pending author validation and follow-up MONEY review",
+    "passingAdminRetryLaneCi": {
+      "runId": "46778749819",
+      "headSha": "7c5ffe3a99c2d3f064e5f539a6cc7df2e5562831",
+      "result": "SUCCESS",
+      "selectedAndPassed": [
+        "sql",
+        "app",
+        "deno"
+      ],
+      "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
+    },
+    "checkpoint": "registration complete; author validation passed; follow-up MONEY review pending and not approved",
     "push": "feature lane only; no main push or deploy"
   }
 }
