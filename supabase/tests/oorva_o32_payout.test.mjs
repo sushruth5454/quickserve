@@ -130,11 +130,11 @@ async function createPayoutFixture(seed, {
       razorpay_transfer_id, transferred_at, release_after
     ) values (
       $1::uuid, $2::uuid, $3::uuid, 8820, $4::public.transfer_status,
-      'route', $5::text, 'trf-o32-fixture',
+      'route', $5::text, $8::text,
       case when $4::public.transfer_status = 'transferred' then $6::timestamptz else null end,
       $7::timestamptz
     )
-  `, [transfer, payout, payment, transferStatus, gatewayStatus, slot, releaseAfter]);
+  `, [transfer, payout, payment, transferStatus, gatewayStatus, slot, releaseAfter, `trf-o32-fixture-${seed}`]);
 
   return { ...actors, booking, payment, payout, transfer };
 }
