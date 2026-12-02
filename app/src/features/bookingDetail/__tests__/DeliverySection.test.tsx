@@ -44,7 +44,6 @@ jest.mock('../ActionsRow', () => ({ ActionsRow: 'ActionsRow', OtpCard: 'OtpCard'
 jest.mock('../CancelSection', () => ({ CancelSection: 'CancelSection' }));
 jest.mock('../PaymentsSection', () => ({ PaymentsSection: 'PaymentsSection' }));
 jest.mock('../StatusHeader', () => ({ StatusHeader: 'StatusHeader' }));
-jest.mock('../model', () => ({}));
 jest.mock('../../../components/QuoteView', () => ({ QuoteView: 'QuoteView' }));
 jest.mock('../../../components/status', () => ({ statusLabel: {} }));
 jest.mock('../../../components/UnreadChat', () => ({ ChatButton: 'ChatButton' }));
