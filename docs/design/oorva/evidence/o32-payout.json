@@ -40,7 +40,7 @@
     "classification": "CODE_AUDITED",
     "frozenAudit": "docs/audit/18-WS6-Money-Receipts.md",
     "sourceJson": "docs/design/oorva/audit/money.json",
-    "runtime": "NOT_RUN",
+    "runtime": "LANE_CI_PASS; NO_PRODUCTION_RUNTIME",
     "scope": "MN-T03, MN-T10, MN-T11 and MN-T15 only"
   },
   "workerFiles": [
@@ -56,7 +56,7 @@
     "docs/design/oorva/evidence/o32-payout.json"
   ],
   "implementation": {
-    "status": "worker-files-only",
+    "status": "LANE_CI_PASS; E2E_LOCAL_PENDING",
     "transferTruth": "Transferred means transfer recorded/offset; bank confirmation is explicitly unavailable. Historical timestamps are labeled according to the current payout status.",
     "verification": "Payout verification copy maps each KYC state independently; null or unknown is unavailable and account linkage is not used to infer readiness.",
     "statementAmounts": "Stored payout.amount is shown as current; reversal history is positive, separate and non-additive. No second deduction or gross-based reconstruction.",
@@ -81,13 +81,31 @@
       "parser": "node parse.cjs ../migrations/0150_o32_payout_oorva.sql"
     },
     "execution": {
-      "status": "NOT_RUN_PENDING_REGISTRATION",
-      "reason": "Coordinator registration and selector proof must precede author validation."
+      "status": "PASS",
+      "registrationSha": "d93a3788c733ce314a416ec6862f82864ef9fb4e",
+      "laneCiRunId": "46862442777",
+      "laneCiHeadSha": "2001935f68f0d7181b6ab427e0fa8a83862d3833",
+      "sqlSelection": {
+        "migrationParsers": 123,
+        "testFiles": 103,
+        "checksPassed": 226,
+        "checksTotal": 226
+      },
+      "otherJobs": {
+        "uiLint": "PASS",
+        "typecheck": "PASS",
+        "jest": "PASS",
+        "deno": "PASS",
+        "privatePostgres": "SKIPPED_BY_PATH_FILTER",
+        "tooling": "SKIPPED_BY_PATH_FILTER"
+      }
     },
     "registration": {
-      "status": "PENDING_COORDINATOR",
+      "status": "COMPLETE",
       "coordinatorOwned": true,
-      "packageJson": "NOT_EDITED",
+      "sha": "d93a3788c733ce314a416ec6862f82864ef9fb4e",
+      "selectionProof": "Both registered selectors are present once and reference files existed at the worker checkpoint.",
+      "packageJson": "REGISTERED_BY_COORDINATOR",
       "deployWorkflow": "NOT_EDITED"
     }
   },
@@ -95,15 +113,36 @@
     "E0": "APPROVED",
     "D01": "APPROVED",
     "E1": "PENDING_TESTED_INTEGRATION_OR_MAIN_PROMOTION_ONLY",
-    "moneyReview": "REQUIRED_BEFORE_CODE_GREEN; PENDING",
-    "laneCi": "PENDING_REGISTRATION",
-    "e2eLocal": "PENDING_COMBINED_BATCH_GATE"
+    "moneyReview": {
+      "reviewerResult": "MONEY_BLOCKED",
+      "moneyLogicFindings": "NONE",
+      "soleBlocker": "No runtime/device evidence for the 320 CSS px / 200% rendered-layout criterion.",
+      "ownerApprovedException": "130%/200% text-scale and device/keyboard captures are NOT_VERIFIED follow-ups, not promotion gates, for future stages.",
+      "promotionCriteria": [
+        "Web Pass A/B",
+        "Green exact-head Lane CI",
+        "e2e-local"
+      ]
+    },
+    "textScaleRuntime": {
+      "status": "NOT_VERIFIED",
+      "followUp": "Capture rendered 130%/200% text scale and device/keyboard behavior; this is a non-promotion follow-up under the owner-approved exception."
+    },
+    "laneCi": {
+      "status": "SUCCESS",
+      "runId": "46862442777",
+      "headSha": "2001935f68f0d7181b6ab427e0fa8a83862d3833",
+      "sqlSelection": "123 parsers; 103 test files; 226/226 checks passed",
+      "appAndDeno": "UI lint, typecheck, Jest and Deno passed"
+    },
+    "e2eLocal": "PENDING_COMBINED_BATCH_GATE",
+    "webPassA_B": "REQUIRED_FOR_PROMOTION; RESULT_NOT_RECORDED_HERE"
   },
-  "checkpoint": "PAUSED_FOR_REGISTRATION",
+  "checkpoint": "LANE_CI_VALIDATED; WAITING_FOR_WEB_PASS_A_B_AND_E2E_LOCAL",
   "productionActions": "none",
   "featureActivation": "none",
   "paymentRefundOrPayoutOperations": "none",
   "historicalDataChanges": "none",
   "deployment": "NOT_RUN",
-  "push": "NOT_RUN"
+  "push": "PUSHED"
 }
