@@ -1,0 +1,92 @@
+{
+  "stageId": "O21-SV22",
+  "sourceTaskIds": [
+    "SV-T22"
+  ],
+  "sourceFindingIds": [
+    "SV-F18"
+  ],
+  "planBaseSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "implementationBaseSha": "af798f3a70b0cda2a25c1f572cf8bc23c0150413",
+  "doneDependencies": {
+    "O00": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+    "O03": "886be92b1fccf0de3e71b7e21caa7884c6676e0f",
+    "O05I": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+    "O06B": "de989f95e5d57f78540417587023318afef123c6",
+    "O08": "7479864f743024b8e80ac26fea071a8962ed6265",
+    "O16-CAP": "cac89269cfe82b64766bafdbd5350bf32f667190",
+    "O21-READ": "508dbdadb799b8ae4c1677dcd2c1cfac659b3bda",
+    "O21-SV04": "0400eff8a8a97dfafdb7a51a279b92c17b5305a1",
+    "O21-SV06": "80d0c286f60ecacf3ef49eb719d25d337fd8d03b",
+    "O21-SV16": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+    "O21-SV19": "aafebf72e39e3189533b46b0eefdb61ddef4c814",
+    "O21-SV20": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+    "O22-DELIVERY": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+    "O22-SV02": "aafebf72e39e3189533b46b0eefdb61ddef4c814",
+    "O22-SV17": "5f4c6bb35063e08e7cea48e0ac92c9b3fdb383a3",
+    "O32-MN09": "af798f3a70b0cda2a25c1f572cf8bc23c0150413",
+    "O32-SV11": "cac89269e39e3189533b46b0eefdb61ddef4c814"
+  },
+  "featureKeys": [
+    "oorva_creators_ux"
+  ],
+  "registryChanges": [],
+  "migrationClaims": [],
+  "routeChanges": [],
+  "ownedFiles": [
+    "app\\src\\features\\bookingDetail\\BookingDetailScreen.tsx",
+    "app\\src\\features\\proposals\\__tests__\\workflowLayout.test.tsx",
+    "app\\src\\features\\bookingDetail\\__tests__\\DeliverySection.test.tsx",
+    "app\\src\\features\\proposals\\__tests__\\requestReadiness.test.tsx",
+    "app\\src\\features\\serviceScreens\\ProposalDetailScreen.tsx",
+    "app\\src\\features\\serviceScreens\\ProposalComposeDetailScreen.tsx",
+    "app\\src\\features\\serviceScreens\\ProposalDeliveryDetailScreen.tsx",
+    "app\\src\\features\\serviceScreens\\QuoteDetailScreen.tsx",
+    "app\\src\\features\\serviceScreens\\RequestDetailScreen.tsx",
+    "app\\src\\features\\serviceScreens\\RequestNewScreen.tsx",
+    "docs\\design\\oorva\\evidence\\o21-sv22.json"
+  ],
+  "implementation": {
+    "proposal": "Feature-on proposal details place provider/status, scope, delivery, revisions, included work and deliverables before milestones and service total. The existing accept path remains authoritative, routes to booking, and shows the server fee preview's total_today once in the ready-state action.",
+    "compose": "Feature-on composition places scope, terms, deadline, revisions and deliverables before the fixed total/advance. Payment milestones preview through the existing buildProposalSchedule helper; the send action carries the entered fixed total when valid. Provider-visible configured answers omit address/contact/location fields, while field validation/proposal RPCs remain unchanged.",
+    "request": "Feature-on request details show the actual brief and configured answers, suppress address/contact/location answer keys, label remote deadlines separately from event dates when category metadata resolves, show only the maximum budget, and retain one comparison/current-booking path.",
+    "requestCreation": "Request creation uses a maximum-only budget payload (budget_min is null because no minimum input exists), the existing remote-versus-event date label, and a directly rendered multiline React Native TextInput with accessibilityLabel and aria-label What do you need? in both workflow states.",
+    "delivery": "Feature-on delivery submission adds read-only booking status and the server-provided delivery_review_deadline_at only for a currently authorized can_submit_delivery capability; the existing link submission path is unchanged.",
+    "quote": "The existing family-specific editor, bill-photo proof, and managed travel remain. Feature-on sticky action shows one quote/add-on amount and removes repeated after-sending settlement emphasis.",
+    "bookingDetail": "Feature-on booking detail places the existing promised delivery/revision and help section before payment history; feature-off retains its prior placement."
+  },
+  "featureOffBehavior": "The named workflow hosts retain their prior composition when oorva_creators_ux or its parent resolves off. No feature registry or migration is introduced; existing action, state, cancellation, role, and money-source code paths are reused.",
+  "tests": {
+    "appSelector": [
+      "src.features.proposals.__tests__.workflowLayout[.]test[.]tsx$",
+      "src.features.bookingDetail.__tests__.DeliverySection[.]test[.]tsx$",
+      "src.features.proposals.__tests__.requestReadiness[.]test[.]tsx$"
+    ],
+    "cases": [
+      "proposalTermsOrder",
+      "featureOffAndParentOffRetainLegacyComposition",
+      "requestBriefAndSingleComparison",
+      "composeFieldErrors",
+      "deliveryReadOnlyContext",
+      "termsBeforeHistory",
+      "briefFieldHasExplicitAccessibleName",
+      "maximumBudgetOnly",
+      "eventVersusRemoteDeadline"
+    ]
+  },
+  "validation": {
+    "gitDiffCheck": "PASS",
+    "windowsBuildOrTests": "NOT_RUN_BY_INSTRUCTION",
+    "exactHeadLaneCi": "PASS: Lane CI 46910577190 SUCCESS @ a40a28f864b648273441fa92986ed94c7e1d3fbe; UI lint and typecheck passed; 188/188 Jest suites, 1,309 passed, 1 skipped; workflowLayout, DeliverySection, requestReadiness selectors each passed with nonzero selection.",
+    "earlierLaneAttempts": [
+      "46861882728 @ 401441e89227f3cf01e4b1126ce0bad1083534d2: failed with RequestDetail openProposal declaration errors and test import mocks; fixed.",
+      "46862629968 @ 045ce043aa0e6e821ce7bba0dc2813a05ef9d01c: typecheck passed; one DeliverySection fmt mock test failed; fixed.",
+      "46885447299 @ 61280fbee3f81e6eaabec6b04b7a10831309936f: typecheck rejected role='textbox'; replaced by a web-native textarea and native accessibility props.",
+      "46895225839 @ ee1aae673d6aac3411ac9890b7e0aff9379beda6: requestReadiness setup lacked a mocked theme provider after the local web textarea was introduced; fixed.",
+      "46910039484 @ 4c4e03d46e74992e82cb8dfd99995ecd64acd8e6: typecheck found the test fixture omitted archetypes from the feature-flags shape; fixed."
+    ],
+    "codespace": "BLOCKED_HTTP_402",
+    "runtimeDeviceEvidence": "NOT_VERIFIED",
+    "nativeKeyboardLargeTextEvidence": "NOT_VERIFIED"
+  }
+}
