@@ -1,11 +1,14 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
 import { listStuckMoney, type AdminStuckMoney } from '../../lib/adminApi';
+import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
 import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
+import { formatMoneyReadAt, reconcileMoneyDraft } from '../money/moneyReadback';
+import { useMoneyReadback } from '../money/useMoneyReadback';
 
 const STALE_TRANSFER_MS = 30 * 60 * 1000;
 
@@ -47,26 +50,62 @@ function useAdminRefundsController() {
   const t = useTheme();
   const router = useRouter();
   const toast = useToast();
-  const [money, setMoney] = useState<AdminStuckMoney | null>(null);
+  const { userId, activeRole } = useAuth();
   const [days, setDays] = useState('');
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [serverRules, setServerRules] = useState<DisputeRules | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [refundActionErrors, setRefundActionErrors] = useState<Record<string, string>>({});
   const [savingRules, setSavingRules] = useState(false);
   const [retrying, setRetrying] = useState<string | null>(null);
+  const [daysDirty, setDaysDirty] = useState(false);
+  const daysDirtyRef = useRef(false);
+  const scopeKey = `admin-refunds:${userId ?? 'signed-out'}:admin:${activeRole}:stuck-money-dispute-rules`;
+  const editorScopeRef = useRef(scopeKey);
 
-  const load = useCallback(() => {
-    setLoadError(null);
-    setMoney(null);
-    void Promise.all([
-      listStuckMoney(),
-      rpc<DisputeRules>('admin_get_dispute_rules'),
-    ]).then(([nextMoney, rules]) => {
-      setMoney(nextMoney);
-      setDays(rules.max_days_after_close == null ? '' : String(rules.max_days_after_close));
-    }).catch((error: Error) => setLoadError(error.message));
-  }, []);
-  useFocusEffect(load);
+  const readback = useMoneyReadback({
+    key: scopeKey,
+    enabled: Boolean(userId),
+    read: async () => {
+      const [money, rules] = await Promise.all([
+        listStuckMoney(),
+        rpc<DisputeRules>('admin_get_dispute_rules'),
+      ]);
+      return { money, rules };
+    },
+  });
+  const money: AdminStuckMoney | null = readback.data?.money ?? null;
+  const load = readback.reload;
+
+  useLayoutEffect(() => {
+    if (editorScopeRef.current === scopeKey) return;
+    editorScopeRef.current = scopeKey;
+    daysDirtyRef.current = false;
+    setDays('');
+    setServerRules(null);
+    setDaysDirty(false);
+    setActionError(null);
+    setRefundActionErrors({});
+  }, [scopeKey]);
+
+  useEffect(() => {
+    const data = readback.data;
+    if (!data) return;
+    setServerRules(data.rules);
+    setDays((current) => reconcileMoneyDraft(
+      current,
+      data.rules.max_days_after_close == null ? '' : String(data.rules.max_days_after_close),
+      daysDirtyRef.current,
+    ));
+  }, [readback.data]);
+
+  const discardDaysDraft = () => {
+    if (!serverRules) return;
+    daysDirtyRef.current = false;
+    setDaysDirty(false);
+    setDays(serverRules.max_days_after_close == null ? '' : String(serverRules.max_days_after_close));
+    setActionError(null);
+    void load();
+  };
 
   const saveRules = async () => {
     setActionError(null);
@@ -85,8 +124,12 @@ function useAdminRefundsController() {
         'admin_set_dispute_rules',
         { p_max_days_after_close: value },
       );
+      setServerRules(saved);
       setDays(String(saved.max_days_after_close));
+      daysDirtyRef.current = false;
+      setDaysDirty(false);
       toast({ message: 'Dispute window saved', tone: 'success' });
+      await load();
     } catch (error) {
       setActionError((error as Error).message);
     } finally {
@@ -105,13 +148,13 @@ function useAdminRefundsController() {
     try {
       await rpc('admin_retry_refund', { p_refund_id: refundId });
       toast({ message: 'Refund queued for retry', tone: 'success' });
-      load();
+      await load();
     } catch (error) {
       setRefundActionErrors((current) => ({
         ...current,
         [refundId]: (error as Error).message,
       }));
-      load();
+      await load();
     } finally {
       setRetrying(null);
     }
@@ -123,11 +166,13 @@ function useAdminRefundsController() {
     money,
     days,
     setDays,
-    loadError,
     actionError,
     refundActionErrors,
     savingRules,
     retrying,
+    daysDirty,
+    discardDaysDraft,
+    readback,
     load,
     saveRules,
     retry,
@@ -141,21 +186,27 @@ export default function AdminRefundsScreen() {
     money,
     days,
     setDays,
-    loadError,
     actionError,
     refundActionErrors,
     savingRules,
     retrying,
+    daysDirty,
+    discardDaysDraft,
+    readback,
     load,
     saveRules,
     retry,
   } = useAdminRefundsController();
 
   return (
-    <Screen header={<Header title="Refunds" subtitle="Stuck refunds and dispute window" />}>
-      {loadError ? (
+    <Screen
+      header={<Header title="Refunds" subtitle="Stuck refunds and dispute window" />}
+      refreshing={readback.refreshing}
+      onRefresh={load}
+    >
+      {readback.error && !readback.hasData ? (
         <>
-          <ErrorState title="Refund operations unavailable" message={loadError} onRetry={load} />
+          <ErrorState title="Refund operations unavailable" message={readback.error} onRetry={load} />
           {Object.entries(refundActionErrors).map(([refundId, message]) => (
             <Card key={refundId} gap={t.spacing.sm}>
               <Text variant="caption" color="muted">Refund {refundId.slice(0, 8)} retry result</Text>
@@ -163,10 +214,17 @@ export default function AdminRefundsScreen() {
             </Card>
           ))}
         </>
-      ) : !money ? (
+      ) : !readback.hasData || !money ? (
         <Skeleton height={420} radius={t.radii.lg} />
       ) : (
         <>
+          {readback.lastSuccessfulAt != null ? (
+            <Card gap={t.spacing.xs}>
+              {readback.error ? <InlineAlert message={`Refresh failed; showing the last successful refund and transfer reads. ${readback.error}`} /> : null}
+              <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(readback.lastSuccessfulAt)}</Text>
+              {readback.error ? <Button title="Retry refund refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
+            </Card>
+          ) : null}
           <Card gap={t.spacing.md}>
             <Text variant="title3">Closed-booking dispute window</Text>
             <Text variant="footnote" color="muted">
@@ -176,9 +234,19 @@ export default function AdminRefundsScreen() {
               label="Maximum days after close"
               keyboardType="number-pad"
               value={days}
-              onChangeText={setDays}
+              onChangeText={(value) => {
+                daysDirtyRef.current = true;
+                setDaysDirty(true);
+                setDays(value);
+              }}
               helper="Enter 1–3650 days."
             />
+            {daysDirty ? (
+              <>
+                <InlineAlert message="Unsaved dispute-window edits are preserved while server settings refresh." />
+                <Button title="Discard draft and reload server setting" size="sm" variant="outline" onPress={discardDaysDraft} />
+              </>
+            ) : null}
             <InlineAlert message={actionError} />
             <Button
               title="Save dispute window"

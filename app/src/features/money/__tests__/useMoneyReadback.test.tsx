@@ -1,0 +1,236 @@
+import React from 'react';
+
+const mockDom = new (require('jsdom').JSDOM)('<!doctype html><html><body></body></html>');
+Object.defineProperty(globalThis, 'window', { configurable: true, value: mockDom.window });
+Object.defineProperty(globalThis, 'document', { configurable: true, value: mockDom.window.document });
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: mockDom.window.navigator });
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mockFocusManager = {
+  focused: false,
+  entries: new Set<{ focus: () => void; blur: () => void }>(),
+  setFocused(next: boolean) {
+    if (this.focused === next) return;
+    this.focused = next;
+    for (const entry of [...this.entries]) next ? entry.focus() : entry.blur();
+  },
+};
+const mockAppState = {
+  currentState: 'active',
+  listeners: new Set<(state: string) => void>(),
+  addEventListener: (_event: string, listener: (state: string) => void) => {
+    mockAppState.listeners.add(listener);
+    return { remove: () => mockAppState.listeners.delete(listener) };
+  },
+};
+
+jest.doMock('expo-router', () => {
+  const ReactModule = require('react') as typeof React;
+  return {
+    useFocusEffect(callback: () => void | (() => void)) {
+      const callbackRef = ReactModule.useRef(callback);
+      callbackRef.current = callback;
+      ReactModule.useEffect(() => {
+        let cleanup: (() => void) | undefined;
+        const entry = {
+          focus: () => {
+            cleanup?.();
+            const result = callbackRef.current();
+            cleanup = typeof result === 'function' ? result : undefined;
+          },
+          blur: () => {
+            cleanup?.();
+            cleanup = undefined;
+          },
+        };
+        mockFocusManager.entries.add(entry);
+        if (mockFocusManager.focused) entry.focus();
+        return () => {
+          entry.blur();
+          mockFocusManager.entries.delete(entry);
+        };
+      }, [callback]);
+    },
+  };
+});
+jest.doMock('react-native', () => ({ AppState: mockAppState }));
+
+const { MoneyReadbackController, reconcileMoneyDraft } =
+  require('../moneyReadback') as typeof import('../moneyReadback');
+const { useMoneyReadback } =
+  require('../useMoneyReadback') as typeof import('../useMoneyReadback');
+const { createRoot } = require('react-dom/client') as {
+  createRoot: (container: Element) => { render: (node: React.ReactElement) => void; unmount: () => void };
+};
+const testAct = require('react').act as (callback: () => void | Promise<void>) => Promise<void>;
+
+type Props = { keyValue: string; enabled: boolean; read: () => Promise<string> };
+let result: ReturnType<typeof useMoneyReadback<string>> | undefined;
+let root: ReturnType<typeof createRoot> | undefined;
+
+function Harness({ keyValue, enabled, read }: Props) {
+  result = useMoneyReadback({ key: keyValue, enabled, read });
+  return null;
+}
+
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
+async function flush() {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+async function mount(props: Props) {
+  await testAct(async () => {
+    root = createRoot(document.createElement('div'));
+    root.render(React.createElement(Harness, props));
+    await flush();
+  });
+}
+
+async function render(props: Props) {
+  await testAct(async () => {
+    root!.render(React.createElement(Harness, props));
+    await flush();
+  });
+}
+
+async function focus(next: boolean) {
+  await testAct(async () => {
+    mockFocusManager.setFocused(next);
+    await flush();
+  });
+}
+
+beforeEach(() => {
+  mockFocusManager.focused = false;
+  mockFocusManager.entries.clear();
+  mockAppState.currentState = 'active';
+  mockAppState.listeners.clear();
+  result = undefined;
+  root = undefined;
+});
+
+afterEach(async () => {
+  if (root) await testAct(async () => {
+    root!.unmount();
+    await flush();
+  });
+  root = undefined;
+  mockFocusManager.setFocused(false);
+  mockAppState.listeners.clear();
+});
+
+afterAll(() => mockDom.window.close());
+
+describe('money readback', () => {
+  it('MN-READBACK-LATEST-KEY keeps December data when the November request finishes late', async () => {
+    const december = deferred<string>();
+    const november = deferred<string>();
+    const newCaller = deferred<string>();
+    const read = jest.fn()
+      .mockReturnValueOnce(november.promise)
+      .mockReturnValueOnce(december.promise)
+      .mockReturnValueOnce(newCaller.promise);
+    await mount({ keyValue: 'provider:user-a:provider:2026-11', enabled: true, read });
+    await focus(true);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    await render({ keyValue: 'provider:user-a:provider:2026-12', enabled: true, read });
+    expect(read).toHaveBeenCalledTimes(2);
+    await testAct(async () => {
+      december.resolve('December statement');
+      await flush();
+    });
+    expect(result?.data).toBe('December statement');
+
+    await render({ keyValue: 'provider:user-b:provider:2026-12', enabled: true, read });
+    expect(result?.hasData).toBe(false);
+    await testAct(async () => {
+      november.resolve('November statement');
+      await flush();
+    });
+    expect(result?.hasData).toBe(false);
+    expect(result?.data).toBeNull();
+    await testAct(async () => {
+      newCaller.resolve('Caller B statement');
+      await flush();
+    });
+    expect(result?.data).toBe('Caller B statement');
+  });
+
+  it('MN-READBACK-FOCUS-OFF does not fetch while the read capability is disabled', async () => {
+    const read = jest.fn().mockResolvedValue('receipt');
+    await mount({ keyValue: 'receipt:user-a:customer:payment-a', enabled: false, read });
+    await focus(true);
+    expect(read).not.toHaveBeenCalled();
+
+    await render({ keyValue: 'receipt:user-a:customer:payment-a', enabled: true, read });
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(result?.data).toBe('receipt');
+    await testAct(async () => {
+      mockAppState.currentState = 'background';
+      for (const listener of [...mockAppState.listeners]) listener('background');
+      await flush();
+      mockAppState.currentState = 'active';
+      for (const listener of [...mockAppState.listeners]) listener('active');
+      await flush();
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('MN-READBACK-EARNINGS-ERROR retains same-key data and exposes the failed refresh', async () => {
+    const controller = new MoneyReadbackController<string[]>('earnings:user-a:provider', true);
+    await controller.reload(async () => ['payout']);
+    const lastSuccessfulAt = controller.getSnapshot().lastSuccessfulAt;
+    await controller.reload(async () => { throw new Error('network unavailable'); });
+
+    expect(controller.getSnapshot()).toMatchObject({
+      data: ['payout'],
+      hasData: true,
+      loading: false,
+      refreshing: false,
+      error: 'network unavailable',
+      lastSuccessfulAt,
+    });
+  });
+
+  it('MN-EDITORS-FAIL-DIRTY keeps the dirty draft when the server refresh fails', async () => {
+    const controller = new MoneyReadbackController<{ fee: number }>('fees:admin-a:provider', true);
+    await controller.reload(async () => ({ fee: 100 }));
+    const dirtyDraft = { fee: 125 };
+    await controller.reload(async () => { throw new Error('summary read failed'); });
+
+    expect(reconcileMoneyDraft(dirtyDraft, { fee: 100 }, true)).toEqual({ fee: 125 });
+    expect(controller.getSnapshot()).toMatchObject({
+      data: { fee: 100 },
+      error: 'summary read failed',
+    });
+  });
+
+  it('MN-RECEIPT-READBACK-ERROR distinguishes a transport error from a successful empty receipt', async () => {
+    const controller = new MoneyReadbackController<string | null>('receipt:user-a:customer:payment-a', true);
+    await controller.reload(async () => { throw new Error('receipt read failed'); });
+    expect(controller.getSnapshot()).toMatchObject({
+      data: null,
+      hasData: false,
+      error: 'receipt read failed',
+    });
+
+    await controller.reload(async () => null);
+    expect(controller.getSnapshot()).toMatchObject({
+      data: null,
+      hasData: true,
+      error: null,
+    });
+  });
+});

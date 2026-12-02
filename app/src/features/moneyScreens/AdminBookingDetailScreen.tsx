@@ -1,11 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, Input, PriceRow, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { getBooking, resolveDispute, type AdminBookingDetail } from '../../lib/adminApi';
+import { useAuth } from '../../lib/auth';
 import { parsePartialRefundRupees, partialRefundLimitPaise } from '../../lib/adminMoney';
 import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
+import { formatMoneyReadAt } from '../money/moneyReadback';
+import { useMoneyReadback } from '../money/useMoneyReadback';
 
 const CAPTURED_PAYMENT_STATUSES = new Set(['paid', 'refund_pending', 'refund_processing', 'refunded']);
 
@@ -26,27 +29,23 @@ function paymentFundingLabel(payment: AdminBookingDetail['payments'][number]) {
 
 export default function AdminBookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { userId, activeRole } = useAuth();
   const t = useTheme();
   const toast = useToast();
   const confirm = useConfirm();
-  const [data, setData] = useState<AdminBookingDetail | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [refundRupees, setRefundRupees] = useState('');
   const [refundNote, setRefundNote] = useState('');
   const [refundError, setRefundError] = useState<string | null>(null);
   const resolveLock = useRef(false);
-  const load = () => {
-    if (!id) return;
-    setLoadError(null);
-    setData(null);
-    void getBooking(id)
-      .then(setData)
-      .catch((error: Error) => setLoadError(error.message))
-      .finally(() => setBusy(null));
-  };
-  useEffect(load, [id]);
-  if (loadError) return <Screen header={<Header title="Booking" />}><ErrorState title="Booking unavailable" message={loadError} onRetry={load} /></Screen>;
+  const readback = useMoneyReadback<AdminBookingDetail>({
+    key: `admin-booking:${userId ?? 'signed-out'}:admin:${activeRole}:${id ?? ''}`,
+    enabled: Boolean(id && userId),
+    read: () => getBooking(id!),
+  });
+  const data = readback.data;
+  const load = readback.reload;
+  if (readback.error && !readback.hasData) return <Screen header={<Header title="Booking" />}><ErrorState title="Booking unavailable" message={readback.error} onRetry={load} /></Screen>;
   if (!data) return <Screen header={<Header title="Booking" />}><Skeleton height={450} radius={t.radii.lg} /></Screen>;
   const b = data.booking;
   const disputed = b.status === 'disputed';
@@ -114,7 +113,18 @@ export default function AdminBookingDetailScreen() {
     }
   };
   return (
-    <Screen header={<Header title={data.category} subtitle={id?.replaceAll('-', '').slice(0, 8).toUpperCase()} />}>
+    <Screen
+      header={<Header title={data.category} subtitle={id?.replaceAll('-', '').slice(0, 8).toUpperCase()} />}
+      refreshing={readback.refreshing}
+      onRefresh={load}
+    >
+      {readback.hasData && readback.lastSuccessfulAt != null ? (
+        <Card gap={t.spacing.xs}>
+          {readback.error ? <Text variant="footnote" color="dangerText">Refresh failed; showing the last successful booking read. {readback.error}</Text> : null}
+          <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(readback.lastSuccessfulAt)}</Text>
+          {readback.error ? <Button title="Retry booking refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
+        </Card>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
         <Button title="Payout problems" variant="outline" onPress={() => router.push('/admin/payouts')} />
         <Button

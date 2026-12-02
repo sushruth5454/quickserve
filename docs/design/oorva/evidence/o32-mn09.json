@@ -1,0 +1,119 @@
+{
+  "stageId": "O32-MN09",
+  "sourceTaskId": "MN-T09",
+  "sourceFindingId": "MN-F09",
+  "implementationBaseSha": "33104682a5041d8fe28ae6b128ff5214d0a62382",
+  "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "branch": "lane/oorva-o32-mn09",
+  "sourceEvidence": {
+    "report": "docs/audit/18-WS6-Money-Receipts.md",
+    "publishedJson": "docs/design/oorva/audit/money.json",
+    "publishedJsonSha256": "4BA69DB3B5F42B3D0E8CB3AA744B10BA7E22DC20B2A674186EA3AF258AADF674",
+    "classification": "FROZEN_SOURCE_TASK"
+  },
+  "dependencies": [
+    {
+      "stageId": "O00",
+      "headSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+      "status": "DONE"
+    },
+    {
+      "stageId": "O16-MN06",
+      "headSha": "221718742de4f5535c00d64824ed14b136978697",
+      "status": "DONE"
+    },
+    {
+      "stageId": "O32-MN01",
+      "headSha": "33104682a5041d8fe28ae6b128ff5214d0a62382",
+      "status": "PROMOTED_IN_BASE"
+    },
+    {
+      "stageId": "O32-MN08",
+      "headSha": "794c078af5efa8cc087f1ccc51193042fca034c9",
+      "status": "PROMOTED_IN_BASE"
+    },
+    {
+      "stageId": "O38R",
+      "headSha": "25e88c290a0d37b8f7b09943b50d80ab547376d7",
+      "status": "DONE"
+    }
+  ],
+  "workerFiles": [
+    "app/src/features/money/moneyReadback.ts",
+    "app/src/features/money/useMoneyReadback.ts",
+    "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+    "app/app/(provider)/earnings.tsx",
+    "app/app/earnings-statement.tsx",
+    "app/app/admin/audit.tsx",
+    "app/app/admin/coins.tsx",
+    "app/app/admin/commission.tsx",
+    "app/app/admin/fees.tsx",
+    "app/src/features/bookingDetail/BookingDetailScreen.tsx",
+    "app/src/features/moneyScreens/ProviderEarningsScreen.tsx",
+    "app/src/features/moneyScreens/AdminAuditScreen.tsx",
+    "app/src/features/moneyScreens/AdminBookingDetailScreen.tsx",
+    "app/src/features/moneyScreens/AdminBookingsScreen.tsx",
+    "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
+    "app/src/features/moneyScreens/AdminCommissionScreen.tsx",
+    "app/src/features/moneyScreens/AdminFeesScreen.tsx",
+    "app/src/features/moneyScreens/AdminPayoutsScreen.tsx",
+    "app/src/features/moneyScreens/AdminRefundsScreen.tsx",
+    "app/src/features/moneyScreens/EarningsStatementScreen.tsx",
+    "app/src/features/moneyScreens/ReceiptDetailScreen.tsx",
+    "docs/design/oorva/evidence/o32-mn09.json"
+  ],
+  "implementation": {
+    "status": "CANDIDATE",
+    "readbackController": "Monotonic request generations; keyed reset; disabled reads fail closed; same-key errors retain data, last-success time and retry state.",
+    "lifecycle": "Money screens reread on route focus and AppState activation with no production polling; party booking retains its existing guarded entity-refresh lifecycle.",
+    "keys": "Caller user ID and active role plus relevant payment/booking entity, statement date range, audit filter, or booking-list filter/search.",
+    "settings": "Server configuration and dirty drafts remain separate; focus refresh preserves dirty edits and exposes discard/reload controls.",
+    "writeOutcomes": "Successful settings saves and queued payout/refund retries remain successful when subsequent readback fails; refresh warnings are separate.",
+    "emptyVersusError": "Controller hasData distinguishes successful empty results from read errors; receipt transport failures are retryable.",
+    "routes": "Six legacy routes remain URL-compatible thin exports to their extracted feature screens.",
+    "screenEvidence": {
+      "receiptRendering": "NOT_VERIFIED",
+      "deviceInteraction": "NOT_VERIFIED"
+    }
+  },
+  "tests": {
+    "file": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+    "requiredCases": [
+      "MN-READBACK-LATEST-KEY",
+      "MN-READBACK-FOCUS-OFF",
+      "MN-READBACK-EARNINGS-ERROR",
+      "MN-EDITORS-FAIL-DIRTY",
+      "MN-RECEIPT-READBACK-ERROR"
+    ],
+    "localExecution": "NOT_RUN_PER_INSTRUCTION",
+    "selection": "Lane CI app job runs the Jest suite; the required test file contains five selected test cases."
+  },
+  "gates": {
+    "E0": "APPROVED",
+    "D01": "APPROVED",
+    "E1": "LATER_TESTED_BATCH_PROMOTION_ONLY",
+    "reviewRequired": [
+      "auth"
+    ],
+    "authReview": "PENDING_COORDINATOR",
+    "codeGreen": "NOT_MARKED",
+    "migrationClaims": []
+  },
+  "validation": {
+    "codespace": "UNAVAILABLE_HTTP_402",
+    "localAppBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
+    "laneCi": {
+      "workflowId": "422887280",
+      "workflow": "Lane CI (tests only)",
+      "status": "PENDING",
+      "runId": null,
+      "headSha": null
+    },
+    "evidenceJsonParse": "PASS"
+  },
+  "productionFeatureActivation": "NONE",
+  "liveMoneyActions": "NONE",
+  "historicalDataChanges": "NONE",
+  "schemaChanges": "NONE",
+  "deployment": "NOT_RUN"
+}

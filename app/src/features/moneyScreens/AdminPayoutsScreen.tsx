@@ -1,10 +1,13 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, EmptyState, ErrorState, Header, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
+import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
 import { listProblemPayouts, retryPayout, type AdminProblemPayout } from '../../lib/adminApi';
+import { useAuth } from '../../lib/auth';
 import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
+import { formatMoneyReadAt } from '../money/moneyReadback';
+import { useMoneyReadback } from '../money/useMoneyReadback';
 
 const STALE_TRANSFER_MS = 30 * 60 * 1000;
 
@@ -28,51 +31,61 @@ function useAdminPayoutsController() {
   const t = useTheme();
   const toast = useToast();
   const router = useRouter();
-  const [payouts, setPayouts] = useState<AdminProblemPayout[] | null>(null);
+  const { userId, activeRole } = useAuth();
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    setError(null);
-    setPayouts(null);
-    void listProblemPayouts()
-      .then((result) => setPayouts(result.payouts))
-      .catch((cause: Error) => setError(cause.message));
-  }, []);
-  useFocusEffect(load);
+  const readback = useMoneyReadback<AdminProblemPayout[]>({
+    key: `admin-payouts:${userId ?? 'signed-out'}:admin:${activeRole}:problem-payouts`,
+    enabled: Boolean(userId),
+    read: async () => (await listProblemPayouts()).payouts,
+  });
+  const payouts = readback.data ?? null;
+  const load = readback.reload;
 
   const retry = async (payout: AdminProblemPayout) => {
     const note = (notes[payout.id] ?? '').trim();
     if (!note) {
-      setError('A note is required for every payout retry.');
+      setActionError('A note is required for every payout retry.');
       return;
     }
     setRetrying(payout.id);
-    setError(null);
+    setActionError(null);
     try {
       await retryPayout(payout.id, note);
       setNotes((current) => ({ ...current, [payout.id]: '' }));
       toast({ message: 'Payout retry queued', tone: 'success' });
-      load();
+      await load();
     } catch (cause) {
-      setError((cause as Error).message);
+      setActionError((cause as Error).message);
     } finally {
       setRetrying(null);
     }
   };
 
-  return { t, router, payouts, notes, setNotes, error, retrying, load, retry };
+  return { t, router, payouts, notes, setNotes, actionError, readback, retrying, load, retry };
 }
 
 export default function AdminPayoutsScreen() {
-  const { t, router, payouts, notes, setNotes, error, retrying, load, retry } = useAdminPayoutsController();
+  const { t, router, payouts, notes, setNotes, actionError, readback, retrying, load, retry } = useAdminPayoutsController();
 
   return (
-    <Screen header={<Header title="Payout problems" subtitle="Failed payouts, transfer errors and stale transfers" />}>
+    <Screen
+      header={<Header title="Payout problems" subtitle="Failed payouts, transfer errors and stale transfers" />}
+      refreshing={readback.refreshing}
+      onRefresh={load}
+    >
       <Button title="Audit log" variant="outline" onPress={() => router.push('/admin/audit')} />
-      {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!payouts && !error ? <Skeleton height={420} radius={t.radii.lg} /> : null}
+      {actionError ? <InlineAlert message={actionError} /> : null}
+      {readback.error && !readback.hasData ? <ErrorState message={readback.error} onRetry={load} /> : null}
+      {!readback.hasData && !readback.error ? <Skeleton height={420} radius={t.radii.lg} /> : null}
+      {readback.hasData && readback.lastSuccessfulAt != null ? (
+        <Card gap={t.spacing.xs}>
+          {readback.error ? <InlineAlert message={`Refresh failed; showing the last successful payout list. ${readback.error}`} /> : null}
+          <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(readback.lastSuccessfulAt)}</Text>
+          {readback.error ? <Button title="Retry payout refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
+        </Card>
+      ) : null}
       {payouts?.length === 0 ? (
         <EmptyState compact title="No payout problems" message="Failed payouts, transfer errors and stale processing transfers will appear here." />
       ) : null}
