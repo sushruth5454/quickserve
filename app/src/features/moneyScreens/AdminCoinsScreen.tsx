@@ -11,59 +11,16 @@ import {
 import type { CoinsConfig } from '../../lib/coins';
 import { useAuth } from '../../lib/auth';
 import { formatINR } from '../../lib/money';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useTheme } from '../../theme';
+import {
+  coinsConfigToDraft,
+  diffAdminMoneyConfig,
+  parseCoinsDraft,
+  type CoinsDraft,
+} from '../money/adminMoneyConfig';
 import { formatMoneyReadAt, reconcileMoneyDraft } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
-
-interface CoinsDraft {
-  coinPaise: string;
-  earnRateBp: string;
-  perTxnCapPaise: string;
-  firstTxnBonusPaise: string;
-  monthlyCapPaise: string;
-  redeemCapBp: string;
-  expiryMonths: string;
-  pilotBudgetPaise: string;
-}
-
-function toDraft(config: CoinsConfig): CoinsDraft {
-  return {
-    coinPaise: String(config.coin_paise),
-    earnRateBp: String(config.earn_rate_bp),
-    perTxnCapPaise: config.per_txn_cap_paise == null ? '' : String(config.per_txn_cap_paise),
-    firstTxnBonusPaise: String(config.first_txn_bonus_paise),
-    monthlyCapPaise: String(config.monthly_cap_paise),
-    redeemCapBp: String(config.redeem_cap_bp),
-    expiryMonths: String(config.expiry_months),
-    pilotBudgetPaise: config.pilot_budget_paise == null ? '' : String(config.pilot_budget_paise),
-  };
-}
-
-function wholeNumber(value: string, label: string, max = 2147483647): number {
-  if (!/^\d+$/.test(value.trim())) throw new Error(`${label} must be a non-negative whole number.`);
-  const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed > max) throw new Error(`${label} is out of range.`);
-  return parsed;
-}
-
-function optionalWholeNumber(value: string, label: string): number | null {
-  return value.trim() ? wholeNumber(value, label) : null;
-}
-
-function parseDraft(draft: CoinsDraft): CoinsConfig {
-  const config: CoinsConfig = {
-    coin_paise: wholeNumber(draft.coinPaise, 'Coin denomination'),
-    earn_rate_bp: wholeNumber(draft.earnRateBp, 'Earn rate', 10000),
-    per_txn_cap_paise: optionalWholeNumber(draft.perTxnCapPaise, 'Per-booking cap'),
-    first_txn_bonus_paise: wholeNumber(draft.firstTxnBonusPaise, 'First-booking bonus'),
-    monthly_cap_paise: wholeNumber(draft.monthlyCapPaise, 'Monthly cap'),
-    redeem_cap_bp: wholeNumber(draft.redeemCapBp, 'Redemption cap', 10000),
-    expiry_months: wholeNumber(draft.expiryMonths, 'Expiry months'),
-    pilot_budget_paise: optionalWholeNumber(draft.pilotBudgetPaise, 'Pilot budget'),
-  };
-  if (![1, 10, 100].includes(config.coin_paise)) throw new Error('Coin denomination must be 1, 10, or 100 paise.');
-  return config;
-}
 
 function SummaryLine({ label, value }: { label: string; value: string }) {
   const t = useTheme();
@@ -79,8 +36,9 @@ export default function AdminCoinsScreen() {
   const t = useTheme();
   const toast = useToast();
   const { userId, activeRole } = useAuth();
+  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
   const [config, setConfig] = useState<CoinsConfig | null>(null);
-  const [draft, setDraft] = useState<CoinsDraft | null>(null);
+  const [draft, setDraft] = useState<ReturnType<typeof coinsConfigToDraft> | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
   const [savingFeature, setSavingFeature] = useState<'coins_earning' | 'coins_redemption' | null>(null);
@@ -116,7 +74,7 @@ export default function AdminCoinsScreen() {
     const serverConfig = readback.data?.config;
     if (!serverConfig) return;
     setConfig(serverConfig);
-    setDraft((current) => reconcileMoneyDraft(current, toDraft(serverConfig), draftDirtyRef.current));
+    setDraft((current) => reconcileMoneyDraft(current, coinsConfigToDraft(serverConfig), draftDirtyRef.current));
   }, [readback.data]);
 
   const updateDraft = (key: keyof CoinsDraft, value: string) => {
@@ -130,7 +88,7 @@ export default function AdminCoinsScreen() {
     if (!config) return;
     draftDirtyRef.current = false;
     setDraftDirty(false);
-    setDraft(toDraft(config));
+    setDraft(coinsConfigToDraft(config));
     setFormError(null);
     void load();
   };
@@ -140,7 +98,7 @@ export default function AdminCoinsScreen() {
     let nextConfig: CoinsConfig;
     try {
       if (!draft) return;
-      nextConfig = parseDraft(draft);
+      nextConfig = parseCoinsDraft(draft);
     } catch (e) {
       setFormError((e as Error).message);
       return;
@@ -149,7 +107,7 @@ export default function AdminCoinsScreen() {
     try {
       const saved = await setAdminCoinsConfig(nextConfig);
       setConfig(saved);
-      setDraft(toDraft(saved));
+      setDraft(coinsConfigToDraft(saved));
       draftDirtyRef.current = false;
       setDraftDirty(false);
       setSavedNotice(true);
@@ -180,6 +138,18 @@ export default function AdminCoinsScreen() {
       setSavingFeature(null);
     }
   };
+
+  let configDiff: ReturnType<typeof diffAdminMoneyConfig> | null = null;
+  if (moneyLayoutEnabled && config && draft) {
+    try {
+      configDiff = diffAdminMoneyConfig(
+        parseCoinsDraft(coinsConfigToDraft(config)),
+        parseCoinsDraft(draft),
+      );
+    } catch {
+      configDiff = null;
+    }
+  }
 
   return (
     <Screen
@@ -219,30 +189,54 @@ export default function AdminCoinsScreen() {
             />
           </Card>
 
-          <Card gap={t.spacing.md}>
-            <Text variant="title3">Feature switches</Text>
-            <Text variant="footnote" color="muted">Switches take effect on the server immediately. Existing wallet balances are retained.</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md }}>
-              <Text variant="calloutStrong" style={{ flex: 1 }}>Earning</Text>
-              <Switch
-                value={!!config.coins_earning_enabled}
-                disabled={savingFeature != null}
-                onValueChange={(enabled) => void setFeature('coins_earning', enabled)}
-              />
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md }}>
-              <Text variant="calloutStrong" style={{ flex: 1 }}>Redemption</Text>
-              <Switch
-                value={!!config.coins_redemption_enabled}
-                disabled={savingFeature != null}
-                onValueChange={(enabled) => void setFeature('coins_redemption', enabled)}
-              />
-            </View>
-          </Card>
+          {!moneyLayoutEnabled ? (
+            <Card gap={t.spacing.md}>
+              <Text variant="title3">Feature switches</Text>
+              <Text variant="footnote" color="muted">Switches take effect on the server immediately. Existing wallet balances are retained.</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md }}>
+                <Text variant="calloutStrong" style={{ flex: 1 }}>Earning</Text>
+                <Switch
+                  value={!!config.coins_earning_enabled}
+                  disabled={savingFeature != null}
+                  onValueChange={(enabled) => void setFeature('coins_earning', enabled)}
+                />
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md }}>
+                <Text variant="calloutStrong" style={{ flex: 1 }}>Redemption</Text>
+                <Switch
+                  value={!!config.coins_redemption_enabled}
+                  disabled={savingFeature != null}
+                  onValueChange={(enabled) => void setFeature('coins_redemption', enabled)}
+                />
+              </View>
+            </Card>
+          ) : null}
 
           <Card gap={t.spacing.md}>
-            <Text variant="title3">Earning, redemption and expiry</Text>
+            <Text variant="title3">{moneyLayoutEnabled ? 'Coin program settings' : 'Earning, redemption and expiry'}</Text>
             <Text variant="footnote" color="muted">Amounts are integer paise; 100 basis points = 1%. Blank per-booking cap or budget means uncapped. The server validates and enforces every money decision.</Text>
+            {moneyLayoutEnabled ? (
+              <View style={{ gap: t.spacing.sm }}>
+                <Text variant="subheadStrong">Feature switches · take effect immediately</Text>
+                <Text variant="footnote" color="muted">Switches are saved independently; existing wallet balances are retained.</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md }}>
+                  <Text variant="calloutStrong" style={{ flex: 1 }}>Earning</Text>
+                  <Switch
+                    value={!!config.coins_earning_enabled}
+                    disabled={savingFeature != null}
+                    onValueChange={(enabled) => void setFeature('coins_earning', enabled)}
+                  />
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md }}>
+                  <Text variant="calloutStrong" style={{ flex: 1 }}>Redemption</Text>
+                  <Switch
+                    value={!!config.coins_redemption_enabled}
+                    disabled={savingFeature != null}
+                    onValueChange={(enabled) => void setFeature('coins_redemption', enabled)}
+                  />
+                </View>
+              </View>
+            ) : null}
             <Input label="Coin denomination (paise; 1, 10 or 100)" keyboardType="number-pad" value={draft.coinPaise} onChangeText={(value) => updateDraft('coinPaise', value)} />
             <Input label="Earn rate (basis points)" keyboardType="number-pad" value={draft.earnRateBp} onChangeText={(value) => updateDraft('earnRateBp', value)} />
             <Input label="Per-booking cap (paise; blank = none)" keyboardType="number-pad" value={draft.perTxnCapPaise} onChangeText={(value) => updateDraft('perTxnCapPaise', value)} />
@@ -254,6 +248,21 @@ export default function AdminCoinsScreen() {
             <InlineAlert message={formError} />
             <Button title="Save coins configuration" loading={savingConfig} onPress={() => void saveConfig()} />
           </Card>
+          {moneyLayoutEnabled ? (
+            <Card gap={t.spacing.sm}>
+              <Text variant="title3">Current → draft · review only</Text>
+              {configDiff == null ? (
+                <Text variant="footnote" color="muted">Enter valid values to preview the differences. No reward or pricing calculations are performed here.</Text>
+              ) : configDiff.length === 0 ? (
+                <Text variant="footnote" color="muted">No configuration changes.</Text>
+              ) : configDiff.map((item) => (
+                <View key={item.path} style={{ gap: t.spacing.xs }}>
+                  <Text variant="calloutStrong">{item.label}</Text>
+                  <Text variant="footnote" color="muted">Current: {item.current} · Draft: {item.draft}</Text>
+                </View>
+              ))}
+            </Card>
+          ) : null}
         </>
       )}
     </Screen>
