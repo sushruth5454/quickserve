@@ -143,8 +143,19 @@
     },
     "laneCi": {
       "workflow": ".github/workflows/lane-ci.yml",
-      "status": "PENDING_REBASE_VALIDATION",
-      "requiredTarget": "Exact rebased lane head after evidence update"
+      "runId": 46799523138,
+      "headSha": "2eff16a2fa3eb5611fa400d45b17fa3336120a73",
+      "conclusion": "success",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46799523138",
+      "jobs": {
+        "changes": "success",
+        "app": "success",
+        "tooling": "skipped",
+        "deno": "skipped",
+        "sql": "skipped",
+        "private-postgres": "skipped"
+      },
+      "appSelection": "183 suites passed; 1273 tests passed, 1 skipped; the providerDashboard composition suite passed; no zero-selection condition."
     },
     "supersededRun": {
       "runId": 46768409397,
