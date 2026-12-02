@@ -4263,7 +4263,18 @@ await step('new-pro-hub', async () => {
 
 // ---------- Admin: feature switches are rendered from registry metadata ----------
 await step('admin-feature-registry', async () => {
-  await go('/pro-account');
+  const openAccountForCurrentRole = async () => {
+    await go('/account');
+    const accountLanding = new URL(page.url()).pathname;
+    const accountPath = accountLanding === '/dashboard' ? '/pro-account' : '/account';
+    if (!['/account', '/dashboard'].includes(accountLanding)) {
+      throw new Error(`Account route resolved unexpectedly: ${JSON.stringify({ pathname: accountLanding })}`);
+    }
+    if (accountPath === '/pro-account') await go(accountPath);
+    return accountPath;
+  };
+
+  await openAccountForCurrentRole();
   await page.getByText('Log out', { exact: true }).first().click();
   await visible('Log out?');
   await page.getByText('Log out', { exact: true }).last().click();
@@ -4275,8 +4286,7 @@ await step('admin-feature-registry', async () => {
   await page.getByLabel('6-digit verification code').fill(OTP);
   await page.waitForURL((u) => ['/', '/dashboard'].includes(new URL(u).pathname));
   await grantE2eAdminMembership(adminPhone);
-  const accountPath = new URL(page.url()).pathname === '/dashboard' ? '/pro-account' : '/account';
-  await go(accountPath);
+  const accountPath = await openAccountForCurrentRole();
   await page.getByText('Admin portal', { exact: true }).click();
   await page.waitForURL((u) => new URL(u).pathname === '/admin');
   await assertBrandAppearance('admin');
