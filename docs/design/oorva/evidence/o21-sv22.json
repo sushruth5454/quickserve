@@ -74,9 +74,13 @@
     ]
   },
   "validation": {
-    "gitDiffCheck": "PENDING_FINAL_CHECK",
+    "gitDiffCheck": "PASS",
     "windowsBuildOrTests": "NOT_RUN_BY_INSTRUCTION",
-    "exactHeadLaneCi": "PENDING_RERUN_AFTER_FIX; run 46861882728 at 401441e89227f3cf01e4b1126ce0bad1083534d2 found TS2448/TS2454 for openProposal and Jest import-time mock errors; run 46862629968 at 045ce043aa0e6e821ce7bba0dc2813a05ef9d01c passed typecheck but had one DeliverySection fmt mock failure; fixed in the follow-up.",
+    "exactHeadLaneCi": "PASS: Lane CI 46863204347 SUCCESS @ b057bb4f0ea576e37bf14b0cc80d653fb6fa9cb8; UI lint and typecheck passed, 188/188 Jest suites passed, and workflowLayout, DeliverySection, requestReadiness selectors were all nonzero.",
+    "earlierLaneAttempts": [
+      "46861882728 @ 401441e89227f3cf01e4b1126ce0bad1083534d2: failed with RequestDetail openProposal declaration errors and test import mocks; fixed.",
+      "46862629968 @ 045ce043aa0e6e821ce7bba0dc2813a05ef9d01c: typecheck passed; one DeliverySection fmt mock test failed; fixed."
+    ],
     "codespace": "BLOCKED_HTTP_402",
     "runtimeDeviceEvidence": "NOT_VERIFIED",
     "nativeKeyboardLargeTextEvidence": "NOT_VERIFIED"
