@@ -109,6 +109,7 @@ describe('new proposal readiness', () => {
         controller: {
           ...controller,
           flags: {
+            archetypes: { proposal: true },
             isOn: (key: string) => key === 'urgent_requests' || (creatorLayoutEnabled && key === 'oorva_creators_ux'),
           },
         },
