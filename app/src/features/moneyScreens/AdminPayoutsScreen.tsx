@@ -93,18 +93,25 @@ export default function AdminPayoutsScreen() {
         const canRetry = payout.status === 'failed' && payout.transfers.some((transfer) => transfer.status === 'failed');
         const parent = getPayoutParent(payout);
         const parentLabel = parent
-          ? `${parent.kind === 'pack' ? 'Pack purchase' : parent.kind === 'sports' ? 'Sports booking' : 'Service booking'} ${parent.id.slice(0, 8)}`
+          ? `${parent.kind === 'pack' ? 'Pack purchase' : parent.kind === 'sports' ? 'Sports booking' : 'Service booking'} ${parent.id}`
           : 'Parent unavailable';
         return (
           <Card key={payout.id} gap={t.spacing.md}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: t.spacing.sm }}>
-              <Text variant="calloutStrong" style={{ flex: 1 }}>
-                {payout.provider_name || 'Provider'} · {formatINR(payout.amount)}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: t.spacing.sm }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text variant="calloutStrong" critical>
+                  {payout.provider_name || 'Provider'}
+                </Text>
+                <Text variant="footnote" critical>
+                  Current payout amount recorded {formatINR(payout.amount)}
+                </Text>
+              </View>
+              <Text variant="footnoteStrong" critical style={{ flexShrink: 1 }}>
+                {payout.status === 'transferred' ? 'Transfer recorded / offset' : payout.status.replaceAll('_', ' ')}
               </Text>
-              <Text variant="footnoteStrong">{payout.status.replaceAll('_', ' ')}</Text>
             </View>
-            <Text variant="caption" color="muted">
-              Payout {payout.id.slice(0, 8)} · {parentLabel}
+            <Text variant="caption" color="muted" critical>
+              Payout {payout.id} · {parentLabel}
             </Text>
             {parent && parent.kind !== 'pack' ? (
               <Button
@@ -122,22 +129,22 @@ export default function AdminPayoutsScreen() {
                 && Number.isFinite(startedMs)
                 && Date.now() - startedMs >= STALE_TRANSFER_MS;
               const transferParent = transfer.pack_purchase_id
-                ? `Pack purchase ${transfer.pack_purchase_id.slice(0, 8)}`
+                ? `Pack purchase ${transfer.pack_purchase_id}`
                 : transfer.sports_booking_id
-                  ? `Sports booking ${transfer.sports_booking_id.slice(0, 8)}`
+                  ? `Sports booking ${transfer.sports_booking_id}`
                   : transfer.booking_id
-                    ? `Service booking ${transfer.booking_id.slice(0, 8)}`
+                    ? `Service booking ${transfer.booking_id}`
                     : 'Parent unavailable';
               return (
                 <View key={transfer.id} style={{ gap: t.spacing.xs }}>
-                  <Text variant="footnote">
-                    Transfer {transfer.id.slice(0, 8)} · {transfer.status} · {transfer.attempts} attempts
+                  <Text variant="footnote" critical>
+                    Transfer {transfer.id} · {transfer.status === 'transferred' ? 'Transfer recorded / offset' : transfer.status} · {transfer.attempts} attempts
                   </Text>
-                  <Text variant="caption" color="muted">
+                  <Text variant="caption" color="muted" critical>
                     {transferParent} · Rail {transfer.rail || 'unknown'} · Gateway {transfer.gateway_status || 'unknown'}
                   </Text>
                   {transfer.processing_started_at ? (
-                    <Text variant="caption" color={staleProcessing ? 'dangerText' : 'muted'}>
+                    <Text variant="caption" color={staleProcessing ? 'dangerText' : 'muted'} critical>
                       {staleProcessing ? 'Stale processing (30+ minutes)' : 'Processing since'} · {new Date(transfer.processing_started_at).toLocaleString('en-IN')}
                     </Text>
                   ) : null}

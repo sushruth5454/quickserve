@@ -22,7 +22,12 @@ import { getCommissionTerms, getMyProvider, listMyPayouts, type CommissionTerms 
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { haptics } from '../../lib/haptics';
 import { formatINR } from '../../lib/money';
-import { payoutStatusCopy, tierProgress } from '../../lib/providerInsights';
+import {
+  payoutStatusCopy,
+  payoutTransferTimestampLabel,
+  payoutVerificationCopy,
+  tierProgress,
+} from '../../lib/providerInsights';
 import { useAuth } from '../../lib/auth';
 import type { Payout, Provider } from '../../lib/types';
 import { bookingRef } from '../../lib/schedule';
@@ -81,6 +86,7 @@ export default function Earnings() {
   const commissionError = readback.data?.commissionError ?? null;
   const error = readback.error;
   const refreshing = readback.refreshing;
+  const verification = provider ? payoutVerificationCopy(provider.kyc_status) : null;
 
   const summary = useMemo(() => {
     const list = payouts ?? [];
@@ -117,7 +123,7 @@ export default function Earnings() {
       pending: sum(financial.filter((p) => p.status === 'pending')),
       frozen: sum(financial.filter((p) => p.status === 'frozen')),
       failed: sum(financial.filter((p) => p.status === 'failed')),
-      paid: sum(financial.filter((p) => p.status === 'transferred')),
+      transferred: sum(financial.filter((p) => p.status === 'transferred')),
       commission: financial.reduce((acc, p) => acc + p.commission, 0),
       gstOnCommission: financial.reduce((acc, p) => acc + p.gst_on_commission, 0),
       gross: financial.reduce((acc, p) => acc + p.gross, 0),
@@ -232,7 +238,7 @@ export default function Earnings() {
 
       <View style={{ flexDirection: 'row', gap: t.spacing.md, marginTop: -t.spacing.sm }}>
         <MiniStat label="Pending payout" value={summary.pending} loading={!payouts} />
-        <MiniStat label="Paid to bank" value={summary.paid} loading={!payouts} />
+        <MiniStat label="Transfer recorded / offset" value={summary.transferred} loading={!payouts} />
       </View>
       <View style={{ flexDirection: 'row', gap: t.spacing.md, marginTop: -t.spacing.sm }}>
         <MiniStat label="On hold · dispute" value={summary.frozen} loading={!payouts} />
@@ -242,19 +248,14 @@ export default function Earnings() {
       {provider ? <TierCard provider={provider} terms={commissionTerms} error={commissionError} /> : providerLoaded ? null : <SkeletonCard avatar={false} lines={2} />}
 
       <Card padding={0} gap={0}>
-        {provider ? (
+        {provider && verification ? (
           <>
             <InfoLine
               icon="business-outline"
-              title="Payout account"
-              value={
-                provider.razorpay_account_id && provider.kyc_status === 'verified'
-                  ? 'Linked · verified'
-                  : provider.kyc_status === 'rejected'
-                    ? 'Verification failed'
-                    : 'Verification pending'
-              }
-              tone={provider.razorpay_account_id && provider.kyc_status === 'verified' ? 'success' : 'warning'}
+              title="Payout verification"
+              value={verification.label}
+              detail={verification.detail}
+              tone={verification.tone}
               onPress={() => router.push('/onboarding')}
             />
             <Divider inset={t.spacing.lg + 32 + t.spacing.md} />
@@ -312,7 +313,7 @@ export default function Earnings() {
                       {i > 0 ? <Divider inset={t.spacing.lg} /> : null}
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Payout ${formatINR(p.amount)}, ${status.label}`}
+                        accessibilityLabel={`${bookingRef(p.sports_booking_id ?? p.booking_id ?? p.id)}, ${formatINR(p.amount)}, ${status.label}, ${status.detail}`}
                         onPress={() => {
                           if (p.sports_booking_id) {
                             router.push({ pathname: '/sports-booking/[id]', params: { id: p.sports_booking_id } });
@@ -327,31 +328,37 @@ export default function Earnings() {
                           backgroundColor: pressed ? t.colors.surfaceAlt : 'transparent',
                         })}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
-                          <Text variant="bodyStrong" tabular>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
+                          <Text variant="bodyStrong" tabular critical style={{ flexShrink: 1 }}>
                             {formatINR(p.amount)}
                           </Text>
                           <Badge label={status.label} tone={status.tone} dot />
                         </View>
-                        <Text variant="caption" color={p.status === 'failed' ? 'dangerText' : 'muted'}>
+                        <Text variant="caption" color={p.status === 'failed' ? 'dangerText' : 'muted'} critical>
                           {status.detail}
                         </Text>
-                        <Text variant="footnote" color="muted" tabular numberOfLines={1}>
+                        <Text variant="footnote" color="muted" tabular critical>
                           {`Billed ${formatINR(p.gross)} · Commission −${formatINR(p.commission)} · GST −${formatINR(p.gst_on_commission)}`}
                         </Text>
-                        <Text variant="footnote" color="muted" tabular numberOfLines={1}>
+                        <Text variant="footnote" color="muted" tabular critical>
                           {`Net payout ${formatINR(p.amount)}`}
                         </Text>
-                        <Text variant="footnote" color="muted" numberOfLines={1}>
-                          {`${bookingRef(p.sports_booking_id ?? p.booking_id ?? p.id)} · `}
-                          {p.transferred_at
-                            ? `Paid ${fmtWhen(p.transferred_at)}`
-                            : p.status === 'pending'
-                                ? new Date(p.release_after).getTime() > Date.now()
-                                  ? `Scheduled ${fmtWhen(p.release_after)}`
-                                  : 'Awaiting transfer; scheduled release time passed'
-                              : `Created ${fmtWhen(p.created_at)}`}
+                        <Text variant="footnote" color="muted" critical>
+                          {bookingRef(p.sports_booking_id ?? p.booking_id ?? p.id)}
                         </Text>
+                        {p.transferred_at ? (
+                          <Text variant="footnote" color="muted" critical>
+                            {payoutTransferTimestampLabel(p.status, p.transferred_at)} {fmtWhen(p.transferred_at)}
+                          </Text>
+                        ) : (
+                          <Text variant="footnote" color="muted" critical>
+                            {p.status === 'pending'
+                              ? new Date(p.release_after).getTime() > Date.now()
+                                ? `Scheduled ${fmtWhen(p.release_after)}`
+                                : 'Awaiting transfer; scheduled release time passed'
+                              : `Created ${fmtWhen(p.created_at)}`}
+                          </Text>
+                        )}
                       </Pressable>
                     </Fragment>
                   );
@@ -368,13 +375,13 @@ export default function Earnings() {
 function MiniStat({ label, value, loading }: { label: string; value: number; loading: boolean }) {
   return (
     <Card style={{ flex: 1 }} gap={4}>
-      <Text variant="footnote" color="muted">
+      <Text variant="footnote" color="muted" critical>
         {label}
       </Text>
       {loading ? (
         <Skeleton width={90} height={24} />
       ) : (
-        <Text variant="title2" tabular numberOfLines={1} adjustsFontSizeToFit style={{ minHeight: 26 }}>
+        <Text variant="title2" tabular critical style={{ minHeight: 26 }}>
           {formatINR(value)}
         </Text>
       )}
@@ -470,17 +477,24 @@ function TierCard({ provider, terms, error }: { provider: Provider; terms: Commi
   );
 }
 
-function InfoLine(props: { icon: keyof typeof Ionicons.glyphMap; title: string; value: string; tone?: 'success' | 'warning'; onPress?: () => void }) {
+function InfoLine(props: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  value: string;
+  detail?: string;
+  tone?: 'success' | 'warning' | 'danger' | 'neutral';
+  onPress?: () => void;
+}) {
   const t = useTheme();
   return (
     <Pressable
       disabled={!props.onPress}
       onPress={props.onPress}
       accessibilityRole={props.onPress ? 'button' : 'text'}
-      accessibilityLabel={`${props.title}: ${props.value}`}
+      accessibilityLabel={`${props.title}: ${props.value}${props.detail ? `. ${props.detail}` : ''}`}
       style={({ pressed }) => ({
         flexDirection: 'row',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         gap: t.spacing.md,
         paddingHorizontal: t.spacing.lg,
         paddingVertical: t.spacing.md,
@@ -490,17 +504,23 @@ function InfoLine(props: { icon: keyof typeof Ionicons.glyphMap; title: string; 
       <View style={{ width: 32, height: 32, borderRadius: t.radii.sm, backgroundColor: t.colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={props.icon} size={18} color={t.colors.textSecondary} />
       </View>
-      <Text variant="body" style={{ flex: 1 }}>
-        {props.title}
-      </Text>
-      <Text
-        variant="footnoteStrong"
-        color={props.tone === 'success' ? 'successText' : props.tone === 'warning' ? 'warningText' : 'textSecondary'}
-        numberOfLines={1}
-        style={{ flexShrink: 1 }}
-      >
-        {props.value}
-      </Text>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text variant="body" critical>{props.title}</Text>
+        <Text
+          variant="footnoteStrong"
+          critical
+          color={props.tone === 'success'
+            ? 'successText'
+            : props.tone === 'warning'
+              ? 'warningText'
+              : props.tone === 'danger'
+                ? 'dangerText'
+                : 'textSecondary'}
+        >
+          {props.value}
+        </Text>
+        {props.detail ? <Text variant="caption" color="muted" critical>{props.detail}</Text> : null}
+      </View>
       {props.onPress ? <Ionicons name="chevron-forward" size={16} color={t.colors.subtle} /> : null}
     </Pressable>
   );

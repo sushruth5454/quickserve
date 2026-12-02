@@ -224,14 +224,20 @@ export default function AdminBookingDetailScreen() {
         <Text variant="title3">Payouts</Text>
         {data.payouts.length ? data.payouts.map((payout) => (
           <View key={payout.id} style={{ gap: 2 }}>
-            <Text variant="footnoteStrong">
-              {formatINR(payout.amount)} · {payout.status}
+            <Text variant="footnoteStrong" critical>
+              Current payout amount recorded {formatINR(payout.amount)} · {payout.status === 'transferred' ? 'Transfer recorded / offset' : payout.status}
             </Text>
-            <Text variant="caption" color="muted">
+            <Text variant="caption" color="muted" critical>
               Gross {formatINR(payout.gross)} · Commission {formatINR(payout.commission)}
-              {' · Release after '}{new Date(payout.release_after).toLocaleString('en-IN')}
-              {payout.transferred_at ? ` · Transferred ${new Date(payout.transferred_at).toLocaleString('en-IN')}` : ''}
             </Text>
+            <Text variant="caption" color="muted" critical>
+              Release after {new Date(payout.release_after).toLocaleString('en-IN')}
+            </Text>
+            {payout.transferred_at ? (
+              <Text variant="caption" color="muted" critical>
+                {payout.status === 'transferred' ? 'Transfer recorded at' : 'Prior transfer recorded at'} {new Date(payout.transferred_at).toLocaleString('en-IN')}
+              </Text>
+            ) : null}
           </View>
         )) : <EmptyState compact title="No payouts" icon="cash-outline" />}
       </Card>
@@ -239,10 +245,10 @@ export default function AdminBookingDetailScreen() {
         <Text variant="title3">Transfers</Text>
         {data.transfers.length ? data.transfers.map((transfer) => (
           <View key={transfer.id} style={{ gap: 2 }}>
-            <Text variant="footnoteStrong">
-              {formatINR(transfer.amount)} · {transfer.status} · {transfer.attempts} attempts
+            <Text variant="footnoteStrong" critical>
+              Transfer amount recorded {formatINR(transfer.amount)} · {transfer.status === 'transferred' ? 'Transfer recorded / offset' : transfer.status} · {transfer.attempts} attempts
             </Text>
-            <Text variant="caption" color="muted">
+            <Text variant="caption" color="muted" critical>
               Rail {transfer.rail || 'unknown'} · Gateway {transfer.gateway_status || 'unknown'}
             </Text>
             {transfer.last_error ? <Text variant="caption" color="dangerText">{transfer.last_error}</Text> : null}

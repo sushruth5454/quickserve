@@ -1,0 +1,109 @@
+{
+  "stageId": "O32-PAYOUT",
+  "sourceTaskIds": [
+    "MN-T03",
+    "MN-T10",
+    "MN-T11",
+    "MN-T15"
+  ],
+  "findingIds": [
+    "MN-F03",
+    "MN-F10",
+    "MN-F11",
+    "MN-F14"
+  ],
+  "implementationBaseSha": "af798f3a70b0cda2a25c1f572cf8bc23c0150413",
+  "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "dependencies": [
+    {
+      "stageId": "O00",
+      "sourceSha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "containedInBase": true
+    },
+    {
+      "stageId": "O32-MN09",
+      "sourceLaneHead": "f2fd0a5b8d5eb822ed463c3704a20d4542b011cb",
+      "containedInBase": true,
+      "integratedBaseSha": "af798f3a70b0cda2a25c1f572cf8bc23c0150413"
+    }
+  ],
+  "branch": "lane/oorva-o32-payout",
+  "migration": {
+    "claim": "MIG-O32-PAYOUT",
+    "version": 150,
+    "path": "supabase/migrations/0150_o32_payout_oorva.sql",
+    "claimStatus": "EXCLUSIVE_RESERVED",
+    "functionLock": "public.complete_transfer",
+    "editScope": "Notification title/body wording only; state updates, close behavior, payload, target and dedupe remain unchanged."
+  },
+  "sourceEvidence": {
+    "classification": "CODE_AUDITED",
+    "frozenAudit": "docs/audit/18-WS6-Money-Receipts.md",
+    "sourceJson": "docs/design/oorva/audit/money.json",
+    "runtime": "NOT_RUN",
+    "scope": "MN-T03, MN-T10, MN-T11 and MN-T15 only"
+  },
+  "workerFiles": [
+    "app/src/lib/providerInsights.ts",
+    "app/src/lib/__tests__/providerInsights.statement.test.ts",
+    "app/src/features/money/__tests__/transactionPresentation.test.ts",
+    "supabase/migrations/0150_o32_payout_oorva.sql",
+    "supabase/tests/oorva_o32_payout.test.mjs",
+    "app/src/features/moneyScreens/ProviderEarningsScreen.tsx",
+    "app/src/features/moneyScreens/AdminBookingDetailScreen.tsx",
+    "app/src/features/moneyScreens/AdminPayoutsScreen.tsx",
+    "app/src/features/moneyScreens/EarningsStatementScreen.tsx",
+    "docs/design/oorva/evidence/o32-payout.json"
+  ],
+  "implementation": {
+    "status": "worker-files-only",
+    "transferTruth": "Transferred means transfer recorded/offset; bank confirmation is explicitly unavailable. Historical timestamps are labeled according to the current payout status.",
+    "verification": "Payout verification copy maps each KYC state independently; null or unknown is unavailable and account linkage is not used to infer readiness.",
+    "statementAmounts": "Stored payout.amount is shown as current; reversal history is positive, separate and non-additive. No second deduction or gross-based reconstruction.",
+    "readability": "Earnings, statement and admin payout money labels and references wrap/stack; paise formatting, owner routes and admin actions are retained.",
+    "featureFlags": "Display correctness is not gated by Oorva flags; no eligibility, state, retry, release or booking-close policy changed."
+  },
+  "tests": {
+    "cases": [
+      "MN-PAYOUT-QUEUED-NOT-BANK",
+      "MN-PAYOUT-NETTED-NOT-BANK",
+      "MN-OFF-SAFETY",
+      "MN-PAYOUT-POSTFAIL-TIMESTAMP",
+      "MN-READINESS-RAILS",
+      "MN-STATEMENT-NET-CURRENT",
+      "MN-STATEMENT-FULL-REVERSAL",
+      "MN-CARD-REFERENCE-WRAP"
+    ],
+    "selectors": {
+      "appProviderInsights": "src.lib.__tests__.providerInsights[.]statement[.]test[.]ts$",
+      "appTransactionPresentation": "src.features.money.__tests__.transactionPresentation[.]test[.]ts$",
+      "sql": "node oorva_o32_payout.test.mjs",
+      "parser": "node parse.cjs ../migrations/0150_o32_payout_oorva.sql"
+    },
+    "execution": {
+      "status": "NOT_RUN_PENDING_REGISTRATION",
+      "reason": "Coordinator registration and selector proof must precede author validation."
+    },
+    "registration": {
+      "status": "PENDING_COORDINATOR",
+      "coordinatorOwned": true,
+      "packageJson": "NOT_EDITED",
+      "deployWorkflow": "NOT_EDITED"
+    }
+  },
+  "gates": {
+    "E0": "APPROVED",
+    "D01": "APPROVED",
+    "E1": "PENDING_TESTED_INTEGRATION_OR_MAIN_PROMOTION_ONLY",
+    "moneyReview": "REQUIRED_BEFORE_CODE_GREEN; PENDING",
+    "laneCi": "PENDING_REGISTRATION",
+    "e2eLocal": "PENDING_COMBINED_BATCH_GATE"
+  },
+  "checkpoint": "PAUSED_FOR_REGISTRATION",
+  "productionActions": "none",
+  "featureActivation": "none",
+  "paymentRefundOrPayoutOperations": "none",
+  "historicalDataChanges": "none",
+  "deployment": "NOT_RUN",
+  "push": "NOT_RUN"
+}
