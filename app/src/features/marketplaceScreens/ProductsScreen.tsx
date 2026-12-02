@@ -19,6 +19,7 @@ export default function ProductsScreen() {
   const features = useShopFeatureFlags();
   const { userId, loading: authLoading } = useAuth();
   const appFeatures = useAppFeatureFlags();
+  const shopsUxEnabled = appFeatures.isOn('oorva_shops_ux');
   const aiProductSearch = !isDemoMode
     && features.products
     && appFeatures.isOn('ai_assistant')
@@ -59,6 +60,8 @@ export default function ProductsScreen() {
   const [aiQuery, setAiQuery] = useState('');
   const [aiQueryUserId, setAiQueryUserId] = useState<string | null>(userId);
   const [aiLoading, setAiLoading] = useState(false);
+  const [showAiSearch, setShowAiSearch] = useState(false);
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const locationScopeRef = useRef(locationScope);
   locationScopeRef.current = locationScope;
@@ -91,6 +94,7 @@ export default function ProductsScreen() {
     setAiQuery('');
     setAiQueryUserId(userId);
     setAiLoading(false);
+    setShowAiSearch(false);
   }, [userId]);
 
   const askAiToSearch = useCallback(async () => {
@@ -273,6 +277,98 @@ export default function ProductsScreen() {
     void runLoad(true);
   };
 
+  const activeFilterSummary = [
+    appliedFilters.category ? categories.find((item) => item.slug === appliedFilters.category)?.name ?? appliedFilters.category : null,
+    appliedFilters.maxPrice ? `Up to ₹${appliedFilters.maxPrice}` : null,
+    appliedFilters.inStockOnly ? 'In stock' : null,
+  ].filter(Boolean).join(' · ');
+
+  const manualSearch = (
+    <View testID="shops-manual-search" style={{ gap: t.spacing.sm }}>
+      <Input label="Search products" value={query} onChangeText={setQuery} placeholder="Name, brand or model" returnKeyType="search" onSubmitEditing={applyFilters} />
+      <Button title="Apply search and filters" variant="outline" onPress={applyFilters} />
+    </View>
+  );
+  const aiSearch = aiProductSearch ? (
+    <View testID="shops-ai-search" style={{ gap: t.spacing.sm }}>
+      {userId && !authLoading ? (
+        showAiSearch ? (
+          <>
+            <Input
+              label="Ask in your words"
+              value={aiQueryUserId === userId ? aiQuery : ''}
+              onChangeText={(value) => { setAiQueryUserId(userId); setAiQuery(value); }}
+              placeholder="e.g. waterproof tiles under ₹500 per box"
+              helper="Do not enter contact or address details; recognizable address-like searches are declined."
+              multiline
+              maxLength={500}
+            />
+            <Button
+              title="Search with AI"
+              variant="outline"
+              loading={aiLoading}
+              disabled={aiQuery.trim().length < 2}
+              onPress={() => void askAiToSearch()}
+            />
+            <Text variant="caption" color="muted">Review and edit the filters below before searching again.</Text>
+            <Button title="Hide AI search" variant="ghost" onPress={() => setShowAiSearch(false)} />
+          </>
+        ) : (
+          <Button title="Describe what you're looking for" variant="outline" onPress={() => setShowAiSearch(true)} />
+        )
+      ) : (
+        <Button
+          title="Sign in to use AI"
+          variant="outline"
+          disabled={authLoading}
+          onPress={() => void requireSignIn('/products')}
+        />
+      )}
+    </View>
+  ) : null;
+  const filters = (
+    <View testID="shops-applied-filters" style={{ gap: t.spacing.sm }}>
+      <Button
+        testID="shops-filter-toggle"
+        title={filtersExpanded ? 'Hide filters' : activeFilterSummary ? 'Refine filters' : 'Filters'}
+        variant="ghost"
+        onPress={() => setFiltersExpanded((expanded) => !expanded)}
+      />
+      {activeFilterSummary ? (
+        <Text variant="caption" color="muted">Applied filters: {activeFilterSummary}</Text>
+      ) : null}
+      {filtersExpanded ? (
+        <>
+          <View style={{ flexDirection: 'row', gap: t.spacing.sm, alignItems: 'flex-end' }}>
+            <View style={{ flex: 1 }}>
+              <Input label="Maximum price (₹)" value={maxPrice} onChangeText={setMaxPrice} keyboardType="decimal-pad" placeholder="Any price" />
+            </View>
+            <Chip label="In stock only" selected={inStockOnly} onPress={() => setInStockOnly((value) => !value)} />
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
+            <Chip label="All categories" selected={!category} onPress={() => setCategory('')} />
+            {categories.map((item) => (
+              <Chip key={item.id} label={item.name} selected={category === item.slug} onPress={() => setCategory(category === item.slug ? '' : item.slug)} />
+            ))}
+          </View>
+          {categoriesResult?.scope === locationScope && !categories.length && !categoryError ? <Text variant="caption" color="muted">No product categories are available.</Text> : null}
+          <Button title="Apply search and filters" variant="outline" onPress={applyFilters} />
+        </>
+      ) : null}
+    </View>
+  );
+  const rfqButton = rfqEnabled
+    ? <Button title="Request quotes from multiple shops" variant="outline" onPress={() => router.push('/rfq/new')} />
+    : null;
+  const rfqAction = rfqButton ? <View testID="shops-rfq-secondary">{rfqButton}</View> : null;
+  const searchResults = loading || (refreshing && !currentSearch) ? <Skeleton height={100} radius={t.radii.lg} /> : error && !currentSearch ? (
+    <ErrorState message={error} onRetry={() => void runLoad(true)} />
+  ) : products.length ? products.map((product) => (
+    <ShopProductCard key={product.id} product={product} imageUrl={images[product.id] ?? null} onPress={() => router.push(`/product/${product.id}`)} />
+  )) : (
+    <EmptyState title="No products found" message="Try a different product name, category, price or location." />
+  );
+
   if (!features.products) {
     return <Screen header={<Header title="Products" />}><FeatureUnavailable /></Screen>;
   }
@@ -288,58 +384,62 @@ export default function ProductsScreen() {
       {categoryError && categoriesResult?.scope !== locationScope ? <ErrorState message={categoryError} onRetry={() => void runLoad(true)} /> : null}
       {categoryError && categoriesResult?.scope === locationScope ? <InlineAlert message={`Category refresh failed. Showing saved categories. ${categoryError}`} actionLabel="Retry" onAction={() => void runLoad(true)} /> : null}
       {error && currentSearch ? <InlineAlert message={`Refresh failed. Showing saved search results. ${error}`} actionLabel="Retry" onAction={() => void runLoad(true)} /> : null}
-      {aiProductSearch && userId && !authLoading ? (
-        <View style={{ gap: t.spacing.sm }}>
-          <Input
-            label="Ask in your words"
-            value={aiQueryUserId === userId ? aiQuery : ''}
-            onChangeText={(value) => { setAiQueryUserId(userId); setAiQuery(value); }}
-            placeholder="e.g. waterproof tiles under ₹500 per box"
-            helper="Do not enter contact or address details; recognizable address-like searches are declined."
-            multiline
-            maxLength={500}
-          />
-          <Button
-            title="Search with AI"
-            variant="outline"
-            loading={aiLoading}
-            disabled={aiQuery.trim().length < 2}
-            onPress={() => void askAiToSearch()}
-          />
-          <Text variant="caption" color="muted">Review and edit the filters below before searching again.</Text>
-        </View>
-      ) : aiProductSearch ? (
-        <Button
-          title="Sign in to use AI"
-          variant="outline"
-          disabled={authLoading}
-          onPress={() => void requireSignIn('/products')}
-        />
-      ) : null}
-      <Input label="Search products" value={query} onChangeText={setQuery} placeholder="Name, brand or model" returnKeyType="search" onSubmitEditing={applyFilters} />
-      <View style={{ flexDirection: 'row', gap: t.spacing.sm, alignItems: 'flex-end' }}>
-        <View style={{ flex: 1 }}>
-          <Input label="Maximum price (₹)" value={maxPrice} onChangeText={setMaxPrice} keyboardType="decimal-pad" placeholder="Any price" />
-        </View>
-        <Chip label="In stock only" selected={inStockOnly} onPress={() => setInStockOnly((value) => !value)} />
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
-        <Chip label="All categories" selected={!category} onPress={() => setCategory('')} />
-        {categories.map((item) => (
-          <Chip key={item.id} label={item.name} selected={category === item.slug} onPress={() => setCategory(category === item.slug ? '' : item.slug)} />
-        ))}
-      </View>
-      {categoriesResult?.scope === locationScope && !categories.length && !categoryError ? <Text variant="caption" color="muted">No product categories are available.</Text> : null}
-      <Button title="Apply search and filters" variant="outline" onPress={applyFilters} />
-      {rfqEnabled ? (
-        <Button title="Request quotes from multiple shops" variant="outline" onPress={() => router.push('/rfq/new')} />
-      ) : null}
-      {loading || (refreshing && !currentSearch) ? <Skeleton height={100} radius={t.radii.lg} /> : error && !currentSearch ? (
-        <ErrorState message={error} onRetry={() => void runLoad(true)} />
-      ) : products.length ? products.map((product) => (
-        <ShopProductCard key={product.id} product={product} imageUrl={images[product.id] ?? null} onPress={() => router.push(`/product/${product.id}`)} />
-      )) : (
-        <EmptyState title="No products found" message="Try a different product name, category, price or location." />
+      {shopsUxEnabled ? (
+        <>
+          {manualSearch}
+          {aiSearch}
+          {filters}
+          {searchResults}
+          {rfqAction}
+        </>
+      ) : (
+        <>
+          {aiProductSearch && userId && !authLoading ? (
+            <View style={{ gap: t.spacing.sm }}>
+              <Input
+                label="Ask in your words"
+                value={aiQueryUserId === userId ? aiQuery : ''}
+                onChangeText={(value) => { setAiQueryUserId(userId); setAiQuery(value); }}
+                placeholder="e.g. waterproof tiles under ₹500 per box"
+                helper="Do not enter contact or address details; recognizable address-like searches are declined."
+                multiline
+                maxLength={500}
+              />
+              <Button
+                title="Search with AI"
+                variant="outline"
+                loading={aiLoading}
+                disabled={aiQuery.trim().length < 2}
+                onPress={() => void askAiToSearch()}
+              />
+              <Text variant="caption" color="muted">Review and edit the filters below before searching again.</Text>
+            </View>
+          ) : aiProductSearch ? (
+            <Button
+              title="Sign in to use AI"
+              variant="outline"
+              disabled={authLoading}
+              onPress={() => void requireSignIn('/products')}
+            />
+          ) : null}
+          <Input label="Search products" value={query} onChangeText={setQuery} placeholder="Name, brand or model" returnKeyType="search" onSubmitEditing={applyFilters} />
+          <View style={{ flexDirection: 'row', gap: t.spacing.sm, alignItems: 'flex-end' }}>
+            <View style={{ flex: 1 }}>
+              <Input label="Maximum price (₹)" value={maxPrice} onChangeText={setMaxPrice} keyboardType="decimal-pad" placeholder="Any price" />
+            </View>
+            <Chip label="In stock only" selected={inStockOnly} onPress={() => setInStockOnly((value) => !value)} />
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
+            <Chip label="All categories" selected={!category} onPress={() => setCategory('')} />
+            {categories.map((item) => (
+              <Chip key={item.id} label={item.name} selected={category === item.slug} onPress={() => setCategory(category === item.slug ? '' : item.slug)} />
+            ))}
+          </View>
+          {categoriesResult?.scope === locationScope && !categories.length && !categoryError ? <Text variant="caption" color="muted">No product categories are available.</Text> : null}
+          <Button title="Apply search and filters" variant="outline" onPress={applyFilters} />
+          {rfqButton}
+          {searchResults}
+        </>
       )}
       {!loading && products.length ? <Text variant="caption" color="muted">Showing verified shops, ordered by distance.</Text> : null}
     </Screen>
