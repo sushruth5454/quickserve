@@ -52,8 +52,7 @@ export class MoneyReadbackController<T> {
 
   invalidate() {
     this.generation += 1;
-    if (!this.snapshot.loading && !this.snapshot.refreshing) return;
-    this.snapshot = { ...this.snapshot, loading: false, refreshing: false };
+    this.snapshot = this.emptyFor(this.snapshot.key, this.snapshot.enabled);
     this.emit();
   }
 
@@ -64,7 +63,6 @@ export class MoneyReadbackController<T> {
       ...this.snapshot,
       loading: !this.snapshot.hasData,
       refreshing: this.snapshot.hasData,
-      error: null,
     };
     this.emit();
     try {
@@ -102,6 +100,36 @@ export class MoneyReadbackController<T> {
     this.emptyKey = cacheKey;
     this.emptyValue = emptySnapshot<T>(key, enabled);
     return this.emptyValue;
+  }
+}
+
+export class MoneyActionScope<T> {
+  private key: string;
+  private state: T;
+
+  constructor(key: string, initialState: T) {
+    this.key = key;
+    this.state = initialState;
+  }
+
+  configure(key: string, initialState: T) {
+    if (this.key === key) return;
+    this.key = key;
+    this.state = initialState;
+  }
+
+  get(key: string): T | undefined {
+    return this.key === key ? this.state : undefined;
+  }
+
+  isCurrent(key: string): boolean {
+    return this.key === key;
+  }
+
+  update(key: string, update: (state: T) => T): boolean {
+    if (this.key !== key) return false;
+    this.state = update(this.state);
+    return true;
   }
 }
 

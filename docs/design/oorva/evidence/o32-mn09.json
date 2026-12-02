@@ -65,12 +65,18 @@
   "implementation": {
     "status": "CANDIDATE",
     "readbackController": "Monotonic request generations; keyed reset; disabled reads fail closed; same-key errors retain data, last-success time and retry state.",
+    "blurInvalidation": "Route blur and inactive AppState clear readback data, hasData, last-success time and error while invalidating pending generations; refocus begins with no prior rows. Manual same-key refresh continues to retain its data and surfaces error, as-of time and retry if it fails.",
+    "authFindingsRemediated": [
+      "Blur/AppState invalidation clears the snapshot; failed refocus reads remain empty with retryable error state.",
+      "Admin booking refund draft, validation, busy and lock state are keyed by caller, active role and booking; obsolete confirmation/write completions cannot update another scope."
+    ],
     "lifecycle": "Money screens reread on route focus and AppState activation with no production polling; party booking retains its existing guarded entity-refresh lifecycle.",
     "keys": "Caller user ID and active role plus relevant payment/booking entity, statement date range, audit filter, or booking-list filter/search.",
     "settings": "Server configuration and dirty drafts remain separate; focus refresh preserves dirty edits and exposes discard/reload controls.",
     "writeOutcomes": "Successful settings saves and queued payout/refund retries remain successful when subsequent readback fails; refresh warnings are separate.",
     "emptyVersusError": "Controller hasData distinguishes successful empty results from read errors; receipt transport failures are retryable.",
     "routes": "Six legacy routes remain URL-compatible thin exports to their extracted feature screens.",
+    "adminBookingActions": "Refund amount, note, validation error, busy state and resolve lock reset with a scope keyed by caller, role and booking; async confirmation/write completions cannot mutate a new scope.",
     "screenEvidence": {
       "receiptRendering": "NOT_VERIFIED",
       "deviceInteraction": "NOT_VERIFIED"
@@ -83,10 +89,29 @@
       "MN-READBACK-FOCUS-OFF",
       "MN-READBACK-EARNINGS-ERROR",
       "MN-EDITORS-FAIL-DIRTY",
-      "MN-RECEIPT-READBACK-ERROR"
+      "MN-RECEIPT-READBACK-ERROR",
+      "MN-READBACK-BLUR-INVALIDATES",
+      "MN-BOOKING-KEY-SCOPED-DRAFT-ACTION"
     ],
+    "previousPassingLaneCiExecution": {
+      "result": "PASS_PREVIOUS_HEAD_ONLY",
+      "runId": "46809394391",
+      "headSha": "46e84a1a30f80569975d08c7da2748fe8b18a1af",
+      "selectedFile": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+      "requiredCasesPassed": 5,
+      "uiLint": "PASS",
+      "typecheck": "PASS",
+      "unitTests": "PASS",
+      "appUnitTests": {
+        "suitesPassed": 186,
+        "suitesTotal": 186,
+        "testsPassed": 1291,
+        "testsSkipped": 1,
+        "testsTotal": 1292
+      }
+    },
     "localExecution": "NOT_RUN_PER_INSTRUCTION",
-    "selection": "Lane CI app job runs the Jest suite; the required test file contains five selected test cases."
+    "selection": "Lane CI app job runs Jest; seven required cases are now selected in the reserved money readback test file."
   },
   "gates": {
     "E0": "APPROVED",
@@ -108,6 +133,11 @@
       "status": "PENDING",
       "runId": null,
       "headSha": null,
+      "previousSuccessfulRun": {
+        "runId": "46809394391",
+        "headSha": "46e84a1a30f80569975d08c7da2748fe8b18a1af",
+        "result": "SUCCESS"
+      },
       "priorAttempts": [
         {
           "runId": "46808843645",

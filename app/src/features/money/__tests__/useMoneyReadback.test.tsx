@@ -55,7 +55,7 @@ jest.doMock('expo-router', () => {
 });
 jest.doMock('react-native', () => ({ AppState: mockAppState }));
 
-const { MoneyReadbackController, reconcileMoneyDraft } =
+const { MoneyActionScope, MoneyReadbackController, reconcileMoneyDraft } =
   require('../moneyReadback') as typeof import('../moneyReadback');
 const { useMoneyReadback } =
   require('../useMoneyReadback') as typeof import('../useMoneyReadback');
@@ -181,11 +181,75 @@ describe('money readback', () => {
       mockAppState.currentState = 'background';
       for (const listener of [...mockAppState.listeners]) listener('background');
       await flush();
+      expect(result?.hasData).toBe(false);
+      expect(result?.lastSuccessfulAt).toBeNull();
       mockAppState.currentState = 'active';
       for (const listener of [...mockAppState.listeners]) listener('active');
       await flush();
     });
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('MN-READBACK-BLUR-INVALIDATES clears old data and retries a failed refocus read', async () => {
+    const initial = deferred<string>();
+    const obsoleteRefresh = deferred<string>();
+    const refocus = deferred<string>();
+    const retry = deferred<string>();
+    const read = jest.fn()
+      .mockReturnValueOnce(initial.promise)
+      .mockReturnValueOnce(obsoleteRefresh.promise)
+      .mockReturnValueOnce(refocus.promise)
+      .mockReturnValueOnce(retry.promise);
+    await mount({ keyValue: 'earnings:user-a:provider:week', enabled: true, read });
+    await focus(true);
+    await testAct(async () => {
+      initial.resolve('prior earnings');
+      await flush();
+    });
+    expect(result?.data).toBe('prior earnings');
+
+    let obsoleteRequest!: Promise<void>;
+    await testAct(async () => {
+      obsoleteRequest = result!.reload();
+      await flush();
+    });
+    expect(result?.data).toBe('prior earnings');
+    expect(result?.refreshing).toBe(true);
+    await focus(false);
+    expect(result?.hasData).toBe(false);
+    expect(result?.lastSuccessfulAt).toBeNull();
+
+    await focus(true);
+    expect(result?.loading).toBe(true);
+    expect(result?.data).toBeNull();
+    await testAct(async () => {
+      obsoleteRefresh.resolve('obsolete pre-blur earnings');
+      await obsoleteRequest;
+      await flush();
+    });
+    expect(result?.data).toBeNull();
+    await testAct(async () => {
+      refocus.reject(new Error('resume read failed'));
+      await flush();
+    });
+    expect(result).toMatchObject({
+      hasData: false,
+      error: 'resume read failed',
+      data: null,
+    });
+
+    let retryRequest!: Promise<void>;
+    await testAct(async () => {
+      retryRequest = result!.reload();
+      await flush();
+    });
+    expect(read).toHaveBeenCalledTimes(4);
+    await testAct(async () => {
+      retry.resolve('resumed earnings');
+      await retryRequest;
+      await flush();
+    });
+    expect(result?.data).toBe('resumed earnings');
   });
 
   it('MN-READBACK-EARNINGS-ERROR retains same-key data and exposes the failed refresh', async () => {
@@ -202,6 +266,22 @@ describe('money readback', () => {
       error: 'network unavailable',
       lastSuccessfulAt,
     });
+
+    const retry = deferred<string[]>();
+    const retryRequest = controller.reload(() => retry.promise);
+    expect(controller.getSnapshot()).toMatchObject({
+      data: ['payout'],
+      refreshing: true,
+      error: 'network unavailable',
+      lastSuccessfulAt,
+    });
+    retry.resolve(['updated payout']);
+    await retryRequest;
+    expect(controller.getSnapshot()).toMatchObject({
+      data: ['updated payout'],
+      refreshing: false,
+      error: null,
+    });
   });
 
   it('MN-EDITORS-FAIL-DIRTY keeps the dirty draft when the server refresh fails', async () => {
@@ -215,6 +295,30 @@ describe('money readback', () => {
       data: { fee: 100 },
       error: 'summary read failed',
     });
+  });
+
+  it('MN-BOOKING-KEY-SCOPED-DRAFT-ACTION clears prior booking state and rejects obsolete updates', () => {
+    type BookingActionState = { refundRupees: string; refundNote: string; busy: string | null };
+    const empty: BookingActionState = { refundRupees: '', refundNote: '', busy: null };
+    const scope = new MoneyActionScope('user-a:provider:booking-a', empty);
+    expect(scope.update('user-a:provider:booking-a', (state) => ({
+      ...state,
+      refundRupees: '125',
+      refundNote: 'Prior booking draft',
+      busy: 'partial_refund',
+    }))).toBe(true);
+    expect(scope.get('user-a:provider:booking-a')).toMatchObject({
+      refundRupees: '125',
+      refundNote: 'Prior booking draft',
+      busy: 'partial_refund',
+    });
+
+    scope.configure('user-b:customer:booking-b', empty);
+    expect(scope.get('user-a:provider:booking-a')).toBeUndefined();
+    expect(scope.get('user-b:customer:booking-b')).toEqual(empty);
+    expect(scope.isCurrent('user-a:provider:booking-a')).toBe(false);
+    expect(scope.update('user-a:provider:booking-a', (state) => ({ ...state, busy: null }))).toBe(false);
+    expect(scope.get('user-b:customer:booking-b')).toEqual(empty);
   });
 
   it('MN-RECEIPT-READBACK-ERROR distinguishes a transport error from a successful empty receipt', async () => {
