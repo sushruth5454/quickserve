@@ -73,12 +73,12 @@ async function createFeeSnapshot(fixture) {
     insert into public.bookings (
       customer_id, provider_id, category_id, provider_service_id, address_id,
       description, scheduled_at, service_window, status, visit_fee, platform_fee,
-      total_amount, archetype, exclusive, session_duration_min
+      total_amount, archetype, exclusive
     ) values (
       $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid,
       'MN13 fee snapshot', now() + interval '30 days',
       tstzrange(now() + interval '30 days', now() + interval '31 days', '[)'),
-      'requested', 19900, 2900, 22800, 'inspect_quote', true, 60
+      'requested', 19900, 2900, 22800, 'inspect_quote', false
     ) returning id
   `, [
     fixture.customer, fixture.provider, fixture.categoryId, fixture.serviceId, fixture.addressId,
