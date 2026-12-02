@@ -17,6 +17,7 @@ jest.mock('../../../branding/FeatureFlagsProvider', () => ({
 jest.mock('../../../lib/api', () => ({}));
 jest.mock('../../../lib/locationContext', () => ({ useSelectedLocation: () => ({ location: {} }) }));
 jest.mock('../../../lib/money', () => ({ formatINR: jest.fn(), rupeesToPaise: jest.fn() }));
+jest.mock('../../../theme', () => ({ useTheme: () => ({}) }));
 jest.mock('../../../lib/schedule', () => ({ relativeTimeLabel: jest.fn(), URGENT_MIN_HOURS: 2, urgentStartOptions: jest.fn(() => []) }));
 jest.mock('../../catalogue/api', () => ({ getCatalogueCategoryById: jest.fn(), getCataloguePackage: jest.fn() }));
 jest.mock('../../catalogue/SchemaForm', () => ({ SchemaForm: 'SchemaForm' }));
