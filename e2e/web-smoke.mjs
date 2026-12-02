@@ -13,6 +13,7 @@ const ANON = process.env.SUPABASE_ANON_KEY;
 const QA_MARKER = process.env.QA_MARKER ?? `QA-E2E manual-${Date.now()}`;
 const E2E_FLAGS_ON = process.env.E2E_FLAGS === 'on';
 const OORVA_BRAND_ON = process.env.E2E_OORVA_BRAND === 'on';
+const ASSISTANT_NAME = OORVA_BRAND_ON ? 'Oorva AI' : 'QuickServe AI';
 const ROLE_WELCOME_TEXT = OORVA_BRAND_ON ? 'Welcome to Oorva' : 'Welcome to QuickServe';
 const CITY = (process.env.EXPO_PUBLIC_DEMO_CITY ?? '').trim() || 'Vijayawada';
 const TOP_RATED_HOME_TITLE = E2E_FLAGS_ON ? `Top rated in ${CITY}` : 'Top rated near you';
@@ -1610,8 +1611,8 @@ await step('assistant-open-from-home', async () => {
   await go('/');
   await page.getByLabel('Ask QuickServe AI').first().click();
   await page.waitForURL(/\/assistant$/);
-  await visible('QuickServe AI');
-  await page.getByLabel('Message QuickServe AI').first().waitFor();
+  await visible(ASSISTANT_NAME);
+  await page.getByLabel(`Message ${ASSISTANT_NAME}`).first().waitFor();
   // A recent conversation is resumed automatically; start fresh so old cards can't satisfy the checks below.
   await page.waitForTimeout(2500);
   if (await page.getByText('Continuing your last chat').count()) {
@@ -1624,7 +1625,7 @@ await step('assistant-draft-or-busy-fallback', async () => {
     skipStep('assistant-draft-or-busy-fallback', 'No AI provider key in this backend (local E2E stack); hosted E2E covers the assistant.');
     return;
   }
-  await page.getByLabel('Message QuickServe AI').first().fill('AC not cooling, making noise, need tomorrow evening');
+  await page.getByLabel(`Message ${ASSISTANT_NAME}`).first().fill('AC not cooling, making noise, need tomorrow evening');
   let http429Seen = false;
   let resolveRateLimit;
   const rateLimitResponse = new Promise((resolve) => {
