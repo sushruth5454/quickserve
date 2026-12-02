@@ -71,19 +71,21 @@ async function makeFixture(client) {
   return { customerId, shopId, productId };
 }
 
-async function waitForLockWait(observer, blockedPid, timeoutMs = 4000) {
+async function waitForLockWait(observer, blockedPid, blockerPid, timeoutMs = 10000) {
   const deadline = Date.now() + timeoutMs;
   let actual = null;
   while (Date.now() < deadline) {
+    await observer.query('select pg_stat_clear_snapshot()');
     actual = (await observer.query(`
-      select state, wait_event_type, wait_event, query
+      select state, wait_event_type, wait_event, query,
+             pg_blocking_pids(pid) as blocking_pids
         from pg_stat_activity
        where pid = $1::int
     `, [blockedPid])).rows[0] ?? null;
-    if (
-      actual?.wait_event_type === 'Lock'
-      && /start_product_enquiry/i.test(actual.query ?? '')
-    ) return actual;
+    const blockingPids = (actual?.blocking_pids ?? []).map(Number);
+    if (actual?.wait_event_type === 'Lock'
+        && blockingPids.includes(Number(blockerPid))
+        && /start_product_enquiry/i.test(actual.query ?? '')) return actual;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   return actual;
@@ -125,13 +127,17 @@ async function runConcurrentStart(context) {
         ) as id
       `, [fixture.shopId, fixture.productId, 'O19 concurrent stable-context start']));
 
-      const blocked = await waitForLockWait(first, secondPid);
+      const blocked = await waitForLockWait(first, secondPid, firstPid);
       assert.equal(blocked?.wait_event_type, 'Lock',
         `second backend must queue on the locked shop before lookup: ${JSON.stringify({
           firstPid, secondPid, blocked, fixture,
         })}`);
       assert.match(blocked?.query ?? '', /start_product_enquiry/i,
         `blocked backend must be the second start call: ${JSON.stringify({
+          firstPid, secondPid, blocked, fixture,
+        })}`);
+      assert.ok((blocked?.blocking_pids ?? []).map(Number).includes(firstPid),
+        `second start must be blocked by the backend holding the shop lock: ${JSON.stringify({
           firstPid, secondPid, blocked, fixture,
         })}`);
 
