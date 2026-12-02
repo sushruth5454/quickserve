@@ -5,7 +5,8 @@
     "taskId": "ID-T15",
     "findingId": "ID-F15",
     "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
-    "implementationBase": "08f25fb45c3b75f4542d72460399dde2017f20e3",
+    "initialImplementationBase": "08f25fb45c3b75f4542d72460399dde2017f20e3",
+    "implementationBase": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
     "baseLaneCiRun": 46761912983,
     "branch": "lane/oorva-o25-id15"
   },
@@ -52,10 +53,20 @@
     }
   },
   "sourceDriftCheck": {
-    "result": "CONTRACT_MATCH",
+    "result": "REBASED_ON_CURRENT_MAIN_WITH_OVERLAP_PRESERVED",
     "planningCommitAncestorOfImplementationBase": true,
-    "currentMain": "cac89269cfe82b64766bafdbd5350bf32f667190",
+    "currentMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
     "currentMainAncestorOfImplementationBase": true,
+    "rebase": {
+      "fromLaneHead": "c9df5d52194625ba6e639a27b46f4b1be813d0d9",
+      "onto": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
+      "rebasedHeadBeforeEvidenceUpdate": "62e278cee73bd411831f9e884b1eefef2eded5f9",
+      "preservedCommitCount": 5,
+      "rangeDiff": "All five lane commits matched their rebased equivalents.",
+      "overlapPath": "app\\src\\features\\identityScreens\\MerchantJobDetailScreen.tsx",
+      "mainChangeCommit": "f4d88558db57b2d5b5c7bf1d95008ac6cbe8cfb6",
+      "resolution": "Rebased onto current main without textual conflict or ours/theirs selection. The Batch120 screen implementation remains, and the O25-ID15 Scheduled-first subtitle remains as the only lane-side difference on this path."
+    },
     "routeHostsUnchanged": [
       "app\\app\\jobs.tsx",
       "app\\app\\merchant-job\\[id].tsx"
@@ -63,10 +74,11 @@
     "databaseObjectsChanged": false
   },
   "implementation": {
-    "finalCodeHead": "724e491c7231f7f27a7159f0dd57776dc8326a79",
+    "previousFinalCodeHead": "724e491c7231f7f27a7159f0dd57776dc8326a79",
+    "finalCodeHead": "8afc561d01b8b02f0d8313c73791d1006432e5dc",
     "commits": [
-      "52dcbb8acf4287628919671e614c1c4a87ede614",
-      "724e491c7231f7f27a7159f0dd57776dc8326a79"
+      "db68d225d6b8b004d96351bc5f9ea529a04a67e3",
+      "8afc561d01b8b02f0d8313c73791d1006432e5dc"
     ],
     "summary": [
       "Render recurring and proposal pending-action sections before next and active work; place history after work and metrics without duplicating either module controller.",
@@ -91,7 +103,7 @@
       "status": "BLOCKED_HTTP_402",
       "localWindowsTestsBuildOrInstall": "NOT_RUN"
     },
-    "laneCi": {
+    "preRebaseCodeLaneCi": {
       "workflow": ".github/workflows/lane-ci.yml",
       "runId": 46768884227,
       "headSha": "724e491c7231f7f27a7159f0dd57776dc8326a79",
@@ -107,19 +119,32 @@
       },
       "appSelection": "180 suites passed; 1260 tests passed, 1 skipped; the providerDashboard composition suite passed; no zero-selection condition."
     },
-    "evidenceHeadLaneCi": {
+    "preRebaseFinalLaneCi": {
+      "workflow": ".github/workflows/lane-ci.yml",
+      "runId": 46772205933,
+      "headSha": "c9df5d52194625ba6e639a27b46f4b1be813d0d9",
+      "conclusion": "success",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46772205933",
+      "status": "SUPERSEDED_BY_REBASE"
+    },
+    "preRebaseEvidenceHeadLaneCi": {
       "workflow": ".github/workflows/lane-ci.yml",
       "runId": 46771103010,
       "headSha": "8901e81a2a15d7489cac1003753ef2c13501963d",
       "conclusion": "success",
       "url": "https://github.com/sushruth5454/quickserve/actions/runs/46771103010"
     },
-    "priorEvidenceHeadLaneCi": {
+    "olderEvidenceHeadLaneCi": {
       "workflow": ".github/workflows/lane-ci.yml",
       "runId": 46769372597,
       "headSha": "2bbfd0191072b5856c73726dc695a75ef2e7d352",
       "conclusion": "success",
       "url": "https://github.com/sushruth5454/quickserve/actions/runs/46769372597"
+    },
+    "laneCi": {
+      "workflow": ".github/workflows/lane-ci.yml",
+      "status": "PENDING_REBASE_VALIDATION",
+      "requiredTarget": "Exact rebased lane head after evidence update"
     },
     "supersededRun": {
       "runId": 46768409397,
