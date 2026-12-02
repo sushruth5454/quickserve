@@ -55,7 +55,7 @@ export default function EarningsStatement() {
     enabled: enabled && Boolean(userId),
     read: () => getProviderStatement(range.from, range.to),
   });
-  const rows = readback.data ?? null;
+  const rows = readback.data ?? [];
   const load = readback.reload;
 
   const totals = useMemo(() => summarizeProviderStatement(rows ?? []), [rows]);

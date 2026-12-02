@@ -116,6 +116,18 @@
           "failedStep": "app / UI lint",
           "finding": "A pre-existing chart hex color in the extracted ProviderEarningsScreen was rejected by the lane lint.",
           "fix": "Replaced the literal with the verified theme primarySoft token."
+        },
+        {
+          "runId": "46809017750",
+          "headSha": "7200bfa60687d4a2739110c7be9080a3bf2c771f",
+          "result": "FAILURE",
+          "passedSteps": [
+            "UI lint",
+            "Unit tests"
+          ],
+          "failedStep": "app / Typecheck",
+          "finding": "The dispute-window input referenced controller-local dirty-state variables from the screen, and nullable statement rows were not narrowed by hasData.",
+          "fix": "Moved dispute-window input updates behind a controller callback and represented unavailable statement rows with an empty array while loading remains gated by hasData."
         }
       ]
     },

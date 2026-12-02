@@ -107,6 +107,12 @@ function useAdminRefundsController() {
     void load();
   };
 
+  const updateDays = (value: string) => {
+    daysDirtyRef.current = true;
+    setDaysDirty(true);
+    setDays(value);
+  };
+
   const saveRules = async () => {
     setActionError(null);
     if (!/^\d+$/.test(days.trim())) {
@@ -165,12 +171,12 @@ function useAdminRefundsController() {
     router,
     money,
     days,
-    setDays,
     actionError,
     refundActionErrors,
     savingRules,
     retrying,
     daysDirty,
+    updateDays,
     discardDaysDraft,
     readback,
     load,
@@ -185,12 +191,12 @@ export default function AdminRefundsScreen() {
     router,
     money,
     days,
-    setDays,
     actionError,
     refundActionErrors,
     savingRules,
     retrying,
     daysDirty,
+    updateDays,
     discardDaysDraft,
     readback,
     load,
@@ -234,11 +240,7 @@ export default function AdminRefundsScreen() {
               label="Maximum days after close"
               keyboardType="number-pad"
               value={days}
-              onChangeText={(value) => {
-                daysDirtyRef.current = true;
-                setDaysDirty(true);
-                setDays(value);
-              }}
+              onChangeText={updateDays}
               helper="Enter 1–3650 days."
             />
             {daysDirty ? (
