@@ -1460,7 +1460,7 @@ await step('proposal-flow-customer-sends-brief', async () => {
   await page.getByText('Request proposal', { exact: true }).first().click();
   await page.waitForURL(/\/request\/new/);
   await page.getByText(/^Request a proposal from /).first().waitFor();
-  await page.getByLabel('What do you need?').first().fill(`${QA_MARKER} 30-second launch reel for my cafe, vertical, 2 revisions`);
+  await page.getByRole('textbox', { name: 'What do you need?', exact: true }).first().fill(`${QA_MARKER} 30-second launch reel for my cafe, vertical, 2 revisions`);
   await page.getByLabel('Number of deliverables').first().fill('2');
   await page.getByText('9:16', { exact: true }).first().click();
   await page.getByLabel('Deliver by', { exact: true }).first().fill(iso(proposalDay).slice(0, 10));
@@ -3739,7 +3739,11 @@ await step('quote-editor-seed-all-services-inspect-quote', async () => {
     return;
   }
   await goOn(demoQuotePage, inspectQuotePath);
-  await demoQuotePage.getByText('Send to customer', { exact: true }).first().waitFor();
+  if (E2E_FLAGS_ON) {
+    await demoQuotePage.getByRole('button', { name: 'Send quote · ₹1,850', exact: true }).first().waitFor();
+  } else {
+    await demoQuotePage.getByText('Send to customer', { exact: true }).first().waitFor();
+  }
   await demoQuotePage.getByText('Add from my rate card', { exact: true }).first().waitFor();
   const lineTitles = await demoQuotePage.getByLabel(/^Line \d+ description$/).evaluateAll((els) => els.map((e) => e.value));
   if (!lineTitles.includes('Synthetic capacitor') || !lineTitles.includes('Protective cleaning consumables')) {
@@ -3751,10 +3755,15 @@ await step('quote-editor-rate-card-pick', async () => {
     skipStep('quote-editor-rate-card-pick', 'Seeded AC Repair quote-provider login did not complete.');
     return;
   }
-  await demoQuotePage.getByLabel(/^Add Gas refill \(split AC\), /).first().click();
+  await demoQuotePage.getByRole('button', { name: /Gas refill \(split AC\).*₹2,500/ }).first().click();
   await demoQuotePage.getByLabel('Line 1 description').first().waitFor();
   const values = await demoQuotePage.getByLabel(/^Line \d+ description$/).evaluateAll((els) => els.map((e) => e.value));
   if (!values.includes('Gas refill (split AC)')) throw new Error(`seeded rate-card item was not added: ${JSON.stringify({ values })}`);
+  if (E2E_FLAGS_ON) {
+    await demoQuotePage.getByRole('button', { name: 'Send quote · ₹4,350', exact: true }).first().waitFor();
+  } else {
+    await demoQuotePage.getByText('Send to customer', { exact: true }).first().waitFor();
+  }
   await demoQuotePage.getByText('You receive', { exact: true }).first().waitFor();
 }, demoQuotePage);
 await optional('quote-editor-scrolled', async () => {
@@ -3771,7 +3780,11 @@ await step('dark-quote-editor-seed-all-services', async () => {
     return;
   }
   await goOn(demoQuotePage, inspectQuotePath);
-  await demoQuotePage.getByText('Send to customer', { exact: true }).first().waitFor();
+  if (E2E_FLAGS_ON) {
+    await demoQuotePage.getByRole('button', { name: 'Send quote · ₹1,850', exact: true }).first().waitFor();
+  } else {
+    await demoQuotePage.getByText('Send to customer', { exact: true }).first().waitFor();
+  }
   await demoQuotePage.getByText('Add from my rate card', { exact: true }).first().waitFor();
 }, demoQuotePage);
 await demoQuotePage.emulateMedia({ colorScheme: 'light' });
