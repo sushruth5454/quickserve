@@ -77,7 +77,7 @@
   "validation": {
     "gitDiffCheck": "PASS",
     "windowsBuildOrTests": "NOT_RUN_BY_INSTRUCTION",
-    "exactHeadLaneCi": "PASS: Lane CI 46895777142 SUCCESS @ e67cb4f15f762ad6571424e16130c40a3cb3bc0c; UI lint and typecheck passed; 188/188 Jest suites, 1,309 passed, 1 skipped; workflowLayout, DeliverySection, requestReadiness selectors each passed with nonzero selection.",
+    "exactHeadLaneCi": "PASS: Lane CI 46896414870 SUCCESS @ 7c1bcdf4c5c96d65fe9925b3720ff30c58ac4a12; UI lint and typecheck passed; 188/188 Jest suites, 1,309 passed, 1 skipped; workflowLayout, DeliverySection, requestReadiness selectors each passed with nonzero selection.",
     "earlierLaneAttempts": [
       "46861882728 @ 401441e89227f3cf01e4b1126ce0bad1083534d2: failed with RequestDetail openProposal declaration errors and test import mocks; fixed.",
       "46862629968 @ 045ce043aa0e6e821ce7bba0dc2813a05ef9d01c: typecheck passed; one DeliverySection fmt mock test failed; fixed.",
