@@ -7,7 +7,21 @@ const mockRuntime: {
   states: unknown[];
   load: ((guard: { isCurrent: () => boolean }) => Promise<void>) | null;
   lastRefresh: Promise<void> | null;
-} = { city: 'City A', hookIndex: 0, states: [], load: null, lastRefresh: null };
+  aiAssistantEnabled: boolean;
+  identitySource: 'legacy' | 'bundled' | 'published';
+  identityContexts: string[];
+  pillars: string[];
+} = {
+  city: 'City A',
+  hookIndex: 0,
+  states: [],
+  load: null,
+  lastRefresh: null,
+  aiAssistantEnabled: false,
+  identitySource: 'legacy',
+  identityContexts: [],
+  pillars: ['home'],
+};
 
 jest.mock('react', () => {
   const actual = jest.requireActual<typeof import('react')>('react');
@@ -53,6 +67,13 @@ jest.mock('react-native', () => ({
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('../../../branding/BrandLogo', () => ({ BrandLogo: 'BrandLogo' }));
+jest.mock('../../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: (context: string) => {
+    mockRuntime.identityContexts.push(context);
+    return { displayName: 'Oorva', tagline: null, source: mockRuntime.identitySource };
+  },
+}));
 jest.mock('../../../components/CategoryIcon', () => ({
   CategoryIcon: 'CategoryIcon',
   iconForCategory: () => 'construct-outline',
@@ -61,7 +82,7 @@ jest.mock('../../../components/market/ChipRow', () => ({ ChipRow: 'ChipRow' }));
 jest.mock('../../../components/market/PillarCard', () => ({ PillarCard: 'PillarCard' }));
 jest.mock('../../../components/market/SearchField', () => ({ SearchField: 'SearchField' }));
 jest.mock('../../../components/market/TrustStrip', () => ({ TrustStrip: 'TrustStrip' }));
-jest.mock('../../../components/market/pillars', () => ({ visiblePillars: () => [] }));
+jest.mock('../../../components/market/pillars', () => ({ visiblePillars: () => mockRuntime.pillars }));
 jest.mock('../../../components/NotServedCard', () => ({ NotServedCard: 'NotServedCard' }));
 jest.mock('../../../components/TopRatedCard', () => ({ TopRatedCard: 'TopRatedCard' }));
 jest.mock('../../../components/status', () => ({
@@ -86,7 +107,9 @@ jest.mock('../../../lib/api', () => ({
   listMyBookings: jest.fn(),
   listTopRated: jest.fn(),
 }));
-jest.mock('../../../lib/config', () => ({ aiAssistantEnabled: false }));
+jest.mock('../../../lib/config', () => ({
+  get aiAssistantEnabled() { return mockRuntime.aiAssistantEnabled; },
+}));
 jest.mock('../../../lib/locationContext', () => ({
   useSelectedLocation: () => ({ location: { city: mockRuntime.city, area: mockRuntime.city, source: 'area' } }),
 }));
@@ -132,9 +155,9 @@ function catalogue(slug: string): Catalogue {
   } as Catalogue;
 }
 
-function renderHome() {
+function renderHome(values: Record<string, boolean> = {}) {
   mockRuntime.hookIndex = 0;
-  return HomeV2({ flags: { isOn: () => false } });
+  return HomeV2({ flags: { isOn: (key) => values[key] ?? false } });
 }
 
 function elements(node: unknown, type: string): Array<React.ReactElement<Record<string, unknown>>> {
@@ -145,6 +168,28 @@ function elements(node: unknown, type: string): Array<React.ReactElement<Record<
     ...(element.type === type ? [element] : []),
     ...elements(element.props.children, type),
   ];
+}
+
+function allElements(node: unknown): Array<React.ReactElement<Record<string, unknown>>> {
+  if (Array.isArray(node)) return node.flatMap(allElements);
+  if (!ReactRuntime.isValidElement(node)) return [];
+  const element = node as React.ReactElement<Record<string, unknown>>;
+  return [element, ...allElements(element.props.children)];
+}
+
+async function loadHome(
+  flags: Record<string, boolean>,
+  bookings: unknown[] = [],
+): Promise<unknown> {
+  mockRuntime.hookIndex = 0;
+  mockRuntime.states = [];
+  mockRuntime.load = null;
+  getCatalogue.mockResolvedValue(catalogue('city-a-service'));
+  listTopRated.mockResolvedValue([{ id: 'rated-provider' }]);
+  listMyBookings.mockResolvedValue(bookings);
+  renderHome(flags);
+  await mockRuntime.load!({ isCurrent: () => true });
+  return renderHome(flags);
 }
 
 function deferred<T>() {
@@ -159,9 +204,14 @@ beforeEach(() => {
   mockRuntime.states = [];
   mockRuntime.load = null;
   mockRuntime.lastRefresh = null;
+  mockRuntime.aiAssistantEnabled = false;
+  mockRuntime.identitySource = 'legacy';
+  mockRuntime.identityContexts = [];
+  mockRuntime.pillars = ['home'];
   getCatalogue.mockReset();
   listTopRated.mockReset();
   listMyBookings.mockReset();
+  (require('expo-router') as { router: { push: jest.Mock } }).router.push.mockReset();
 });
 
 describe('HomeV2 freshness', () => {
@@ -212,5 +262,104 @@ describe('HomeV2 freshness', () => {
 
     const rows = elements(renderHome(), 'ChipRow');
     expect((rows[0]?.props.options as Array<{ value: string }>).map(({ value }) => value)).toEqual(['city-b-service']);
+  });
+
+  it('MK-HOME-Oorva-hierarchy puts urgent work before the single exploration hub and browse content', async () => {
+    mockRuntime.identitySource = 'bundled';
+    const activeBooking = {
+      id: 'booking-1',
+      status: 'confirmed',
+      categories: { name: 'Boiler repair', slug: 'city-a-service' },
+      providers: { city: 'City A' },
+      archetype: 'inspect_quote',
+    };
+    const tree = await loadHome({
+      oorva_brand: true,
+      oorva_home_ux: true,
+      unified_search: true,
+    }, [activeBooking]);
+    const nodes = allElements(tree);
+    const locationIndex = nodes.findIndex((element) =>
+      element.type === 'Pressable' && String(element.props.accessibilityLabel).startsWith('Service location:'));
+    const activeIndex = nodes.findIndex((element) =>
+      element.type === 'Card' && String(element.props.accessibilityLabel).startsWith('Active booking'));
+    const searchIndex = nodes.findIndex((element) => element.type === 'SearchField');
+    const familyIndex = nodes.findIndex((element) => element.type === 'PillarCard');
+    const popularIndex = nodes.findIndex((element) => element.type === 'ChipRow');
+    const ratedIndex = nodes.findIndex((element) =>
+      element.type === 'Section' && element.props.title === 'Top rated in City A');
+    const trustIndex = nodes.findIndex((element) => element.type === 'TrustStrip');
+    const order = [locationIndex, activeIndex, searchIndex, familyIndex, popularIndex, ratedIndex, trustIndex];
+
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((left, right) => left - right));
+    expect(mockRuntime.identityContexts).toContain('home');
+
+    const { router } = require('expo-router') as { router: { push: jest.Mock } };
+    (nodes[activeIndex]!.props.onPress as () => void)();
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/booking/[id]', params: { id: 'booking-1' } });
+  });
+
+  it('MK-HOME-single-AI keeps one AI entry in the shared hub and removes it when AI is off', async () => {
+    mockRuntime.aiAssistantEnabled = true;
+    const flags = {
+      oorva_brand: true,
+      oorva_home_ux: true,
+      unified_search: true,
+      ai_assistant: true,
+    };
+    const tree = await loadHome(flags);
+    const nodes = allElements(tree);
+    const searchIndices = nodes.flatMap((element, index) => element.type === 'SearchField' ? [index] : []);
+    const aiIndices = nodes.flatMap((element, index) =>
+      element.type === 'Pressable' && element.props.accessibilityLabel === 'Ask QuickServe AI' ? [index] : []);
+
+    expect(searchIndices).toHaveLength(1);
+    expect(aiIndices).toHaveLength(1);
+    expect(searchIndices[0]!).toBeLessThan(aiIndices[0]!);
+
+    const { router } = require('expo-router') as { router: { push: jest.Mock } };
+    (nodes[aiIndices[0]!]!.props.onPress as () => void)();
+    expect(router.push).toHaveBeenCalledWith('/assistant');
+
+    const aiOffTree = renderHome({ ...flags, ai_assistant: false });
+    expect(allElements(aiOffTree).filter((element) =>
+      element.type === 'Pressable' && element.props.accessibilityLabel === 'Ask QuickServe AI')).toHaveLength(0);
+    expect(elements(aiOffTree, 'SearchField')).toHaveLength(1);
+
+    mockRuntime.pillars = [];
+    const familyOffTree = renderHome(flags);
+    expect(allElements(familyOffTree).filter((element) =>
+      element.type === 'Pressable' && element.props.accessibilityLabel === 'Ask QuickServe AI')).toHaveLength(0);
+  });
+
+  it('MK-HOME-leaf-parent-off does not select Oorva composition without the brand parent', async () => {
+    const activeBooking = {
+      id: 'booking-1',
+      status: 'confirmed',
+      categories: { name: 'Boiler repair', slug: 'city-a-service' },
+    };
+    const brandOffTree = await loadHome({
+      oorva_brand: false,
+      oorva_home_ux: true,
+      unified_search: true,
+    }, [activeBooking]);
+    const brandOffNodes = allElements(brandOffTree);
+    const brandOffSearch = brandOffNodes.findIndex((element) => element.type === 'SearchField');
+    const brandOffActive = brandOffNodes.findIndex((element) =>
+      element.type === 'Card' && String(element.props.accessibilityLabel).startsWith('Active booking'));
+    expect(brandOffSearch).toBeLessThan(brandOffActive);
+
+    mockRuntime.identitySource = 'bundled';
+    const leafOffTree = await loadHome({
+      oorva_brand: true,
+      oorva_home_ux: false,
+      unified_search: true,
+    }, [activeBooking]);
+    const leafOffNodes = allElements(leafOffTree);
+    const leafOffSearch = leafOffNodes.findIndex((element) => element.type === 'SearchField');
+    const leafOffActive = leafOffNodes.findIndex((element) =>
+      element.type === 'Card' && String(element.props.accessibilityLabel).startsWith('Active booking'));
+    expect(leafOffSearch).toBeLessThan(leafOffActive);
   });
 });
