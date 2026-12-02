@@ -101,7 +101,18 @@
       "result": "FAIL",
       "finding": "Deno rejected an inferred refund-list test fixture union; the fixture callback now declares RazorpayRefund[] explicitly. SQL and app jobs passed."
     },
-    "checkpoint": "registration complete; Deno annotation fix pending author validation and required follow-up MONEY review",
+    "passingRetryCorrectionLaneCi": {
+      "runId": "46774705326",
+      "headSha": "75e739ad16391d5f3b24eecfac1a94890ee31640",
+      "result": "SUCCESS",
+      "selectedAndPassed": [
+        "sql",
+        "app",
+        "deno"
+      ],
+      "sqlSelection": "122 migration parsers and 102 SQL test files; O32-MN01 migration parser and test passed."
+    },
+    "checkpoint": "registration complete; retry correction validated; follow-up MONEY review pending",
     "push": "feature lane only; no main push or deploy"
   }
 }
