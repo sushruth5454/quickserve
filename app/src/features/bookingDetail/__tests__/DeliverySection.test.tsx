@@ -2,6 +2,7 @@ import React from 'react';
 import { Button, Card, ListItem, Section, Text } from '../../../components/ui';
 import { DeliverySection } from '../DeliverySection';
 import { selectDeliveryFooterAction, type BookingUiCapabilities } from '../capabilities';
+import { bookingTermsPlacement } from '../BookingDetailScreen';
 
 jest.mock('../../../components/ui', () => ({
   BottomSheet: 'BottomSheet',
@@ -13,8 +14,46 @@ jest.mock('../../../components/ui', () => ({
   TextArea: 'TextArea',
 }));
 jest.mock('react-native', () => ({ View: 'View' }));
+jest.mock('expo-router', () => ({ router: {}, useLocalSearchParams: () => ({}) }));
+jest.mock('expo-image', () => ({ Image: 'Image' }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { View: 'AnimatedView' },
+  FadeInDown: { duration: () => undefined },
+}));
+jest.mock('../../../lib/api', () => ({}));
+jest.mock('../../../lib/auth', () => ({ useAuth: () => ({ userId: 'user-1' }) }));
+jest.mock('../../../lib/config', () => ({ isDemoMode: false }));
+jest.mock('../../../lib/fixedBooking', () => ({}));
+jest.mock('../../../lib/haptics', () => ({ haptics: {} }));
+jest.mock('../../../lib/money', () => ({}));
+jest.mock('../../../lib/coins', () => ({}));
+jest.mock('../../../lib/creatorRevisions', () => ({}));
+jest.mock('../../../lib/payments', () => ({ usePayment: () => jest.fn() }));
+jest.mock('../../../lib/useEntityRefresh', () => ({ useEntityRefresh: () => ({}) }));
+jest.mock('../../../lib/pricing', () => ({}));
+jest.mock('../../../lib/push', () => ({}));
+jest.mock('../../../lib/schedule', () => ({}));
+jest.mock('../../../lib/unreadContext', () => ({ useUnread: () => ({}) }));
+jest.mock('../../../theme', () => ({ useTheme: () => ({ spacing: {}, colors: {}, radii: {} }) }));
+jest.mock('../../merchantStaff/api', () => ({}));
+jest.mock('../../money/moneyReadback', () => ({}));
+jest.mock('../ActionsRow', () => ({ ActionsRow: 'ActionsRow', OtpCard: 'OtpCard' }));
+jest.mock('../CancelSection', () => ({ CancelSection: 'CancelSection' }));
+jest.mock('../PaymentsSection', () => ({ PaymentsSection: 'PaymentsSection' }));
+jest.mock('../StatusHeader', () => ({ StatusHeader: 'StatusHeader' }));
+jest.mock('../model', () => ({}));
+jest.mock('../../../components/QuoteView', () => ({ QuoteView: 'QuoteView' }));
+jest.mock('../../../components/status', () => ({ statusLabel: {} }));
+jest.mock('../../../components/UnreadChat', () => ({ ChatButton: 'ChatButton' }));
 
 describe('booking delivery section', () => {
+  it('termsBeforeHistory', () => {
+    expect(bookingTermsPlacement(true)).toBe('before-history');
+    expect(bookingTermsPlacement(false)).toBe('after-history');
+  });
+
   it('paidAcceptPrerequisite directs an unpaid submitted delivery to payment', () => {
     const state = {
       viewer_role: 'customer',

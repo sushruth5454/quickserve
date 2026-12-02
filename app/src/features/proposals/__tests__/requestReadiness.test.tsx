@@ -21,7 +21,11 @@ jest.mock('../../catalogue/SchemaForm', () => ({ SchemaForm: 'SchemaForm' }));
 jest.mock('../api', () => ({ getCreatorProposalConfig: jest.fn(), sendProposalWithDeadline: jest.fn(), getRequestRecipientCount: jest.fn() }));
 
 import { isProposalComposeReady } from '../../serviceScreens/ProposalComposeDetailScreen';
-import { isProposalRequestReady } from '../../serviceScreens/RequestNewScreen';
+import {
+  isProposalRequestReady,
+  maximumOnlyBudget,
+  requestDateLabel,
+} from '../../serviceScreens/RequestNewScreen';
 
 const composeBase = {
   controlsHydrated: true,
@@ -47,6 +51,16 @@ function assertReadiness(actual: boolean, expected: boolean, input: unknown): vo
 }
 
 describe('new proposal readiness', () => {
+  it('maximumBudgetOnly', () => {
+    expect(maximumOnlyBudget(250000)).toEqual({ budgetMin: null, budgetMax: 250000 });
+    expect(maximumOnlyBudget(null)).toEqual({ budgetMin: null, budgetMax: null });
+  });
+
+  it('eventVersusRemoteDeadline', () => {
+    expect(requestDateLabel(false)).toBe('Event date');
+    expect(requestDateLabel(true)).toBe('Deliver by');
+  });
+
   it('resolvedConfigRequired', () => {
     const input = { ...composeBase, configResolved: false };
     assertReadiness(isProposalComposeReady(input), false, input);

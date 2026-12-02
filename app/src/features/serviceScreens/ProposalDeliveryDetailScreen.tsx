@@ -1,16 +1,65 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Button, Header, InlineAlert, Input, Screen, Section, useToast } from '../../components/ui';
+import { useEffect, useState } from 'react';
+import { Button, Header, InlineAlert, Input, Screen, Section, Text, useToast } from '../../components/ui';
 import * as api from '../../lib/api';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { getServiceBookingUiState } from '../merchantStaff/api';
 
 type DeliveryLinkDraft = { title: string; url: string };
+
+function useWorkflowLayoutEnabled(): boolean {
+  try {
+    return useAppFeatureFlags().isOn('oorva_creators_ux');
+  } catch {
+    return false;
+  }
+}
+
+export function proposalDeliveryReadOnlyContext(status: string | null, deadline: string | null) {
+  const parsedDeadline = deadline ? new Date(deadline) : null;
+  return {
+    status: status?.replaceAll('_', ' ') ?? 'unavailable',
+    reviewDeadline: parsedDeadline && !Number.isNaN(parsedDeadline.getTime())
+      ? `Customer review deadline: ${parsedDeadline.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`
+      : 'Customer review deadline unavailable; check the booking for current details.',
+  };
+}
 
 function useProposalDeliveryDetailController() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const toast = useToast();
+  const workflowLayoutEnabled = useWorkflowLayoutEnabled();
   const [links, setLinks] = useState<DeliveryLinkDraft[]>([{ title: '', url: '' }]);
+  const [bookingContext, setBookingContext] = useState<{ status: string | null; deadline: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setBookingContext(null);
+    if (!workflowLayoutEnabled || !id) return () => { active = false; };
+
+    void (async () => {
+      try {
+        const capabilities = await getServiceBookingUiState(id);
+        if (!active) return;
+        if (!capabilities || capabilities.booking_id !== id || !capabilities.can_submit_delivery) {
+          setBookingContext({ status: null, deadline: null });
+          return;
+        }
+        const booking = await api.getBooking(id);
+        if (!active) return;
+        setBookingContext({
+          status: booking.status,
+          deadline: capabilities.delivery_review_deadline_at,
+        });
+      } catch {
+        if (active) setBookingContext({ status: null, deadline: null });
+      }
+    })();
+
+    return () => { active = false; };
+  }, [id, workflowLayoutEnabled]);
 
   const updateLink = (index: number, patch: Partial<DeliveryLinkDraft>) => {
     setLinks((current) => current.map((link, i) => i === index ? { ...link, ...patch } : link));
@@ -39,17 +88,28 @@ function useProposalDeliveryDetailController() {
     }
   };
 
-  return { links, busy, error, updateLink, submit, setLinks };
+  return { links, busy, error, updateLink, submit, setLinks, bookingContext, workflowLayoutEnabled };
 }
 
 export default function ProposalDeliveryDetailScreen() {
-  const { links, busy, error, updateLink, submit, setLinks } = useProposalDeliveryDetailController();
+  const { links, busy, error, updateLink, submit, setLinks, bookingContext, workflowLayoutEnabled } = useProposalDeliveryDetailController();
+  const readOnlyContext = bookingContext
+    ? proposalDeliveryReadOnlyContext(bookingContext.status, bookingContext.deadline)
+    : null;
   return (
     <Screen
       header={<Header title="Submit deliverables" />}
       footer={<Button title="Send to customer" size="lg" fullWidth loading={busy} onPress={() => void submit()} />}
     >
       {error ? <InlineAlert message={error} /> : null}
+      {workflowLayoutEnabled ? (
+        <Section title="Booking context">
+          <Text variant="bodyStrong">Booking status: {readOnlyContext?.status ?? 'Loading'}</Text>
+          <Text variant="footnote" color="muted">
+            {readOnlyContext?.reviewDeadline ?? 'Review deadline loading from the booking.'}
+          </Text>
+        </Section>
+      ) : null}
       <Section title="Delivery links">
         {links.map((link, index) => (
           <Section key={`delivery-link-${index}`} title={`Link ${index + 1}`}>
