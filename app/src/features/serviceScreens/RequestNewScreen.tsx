@@ -201,7 +201,7 @@ function useRequestNewController() {
   };
 }
 
-function RequestNewView({ controller }: { controller: ReturnType<typeof useRequestNewController> }) {
+export function RequestNewView({ controller }: { controller: ReturnType<typeof useRequestNewController> }) {
   const {
     name, providerName, category, packageDetails, schemaValues, setSchemaValues, location, flags,
     remoteOnly, when, setWhen, urgentOptions, urgentAt, setUrgentAt, eventDate, setEventDate,
@@ -227,7 +227,13 @@ function RequestNewView({ controller }: { controller: ReturnType<typeof useReque
                   title="Your brief"
                   subtitle={`${providerName ? `Only ${providerName} sees this` : 'Providers see this'} before they quote. Never add phone numbers or payment details.`}
                 >
-                  <TextArea label="What do you need?" placeholder="Tell providers about the event, style and deliverables…" value={brief} onChangeText={setBrief} />
+                  <TextArea
+                    label="What do you need?"
+                    accessibilityLabel="What do you need?"
+                    placeholder="Tell providers about the event, style and deliverables…"
+                    value={brief}
+                    onChangeText={setBrief}
+                  />
                 </Section>
                 {packageDetails ? (
                   <Section title="Selected package">
