@@ -45,7 +45,6 @@ import { useEntityRefresh } from '../../lib/useEntityRefresh';
 import { typicalRange } from '../../lib/pricing';
 import { registerForPush } from '../../lib/push';
 import { bookingRef, dayLabel, scheduleLabel } from '../../lib/schedule';
-import { useAppFeatureFlags } from '../../lib/featureFlags';
 import type { Booking, BookingAddress, BookingEvent, BookingOtps, Payment, PaymentSchedule as PaymentScheduleRow, Quote, Review, ReviewInput } from '../../lib/types';
 import { useUnread } from '../../lib/unreadContext';
 import { useTheme } from '../../theme';
@@ -95,6 +94,19 @@ type CreatorRevisionBooking = Omit<Booking, 'delivery_status'> & {
 
 export function bookingTermsPlacement(layoutEnabled: boolean): 'before-history' | 'after-history' {
   return layoutEnabled ? 'before-history' : 'after-history';
+}
+
+function useBookingLayoutFlags(): { bookingLayoutEnabled: boolean; creatorLayoutEnabled: boolean } {
+  try {
+    const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
+    const flags = useAppFeatureFlags();
+    return {
+      bookingLayoutEnabled: flags.isOn('oorva_booking_ux'),
+      creatorLayoutEnabled: flags.isOn('oorva_creators_ux'),
+    };
+  } catch {
+    return { bookingLayoutEnabled: false, creatorLayoutEnabled: false };
+  }
 }
 
 export type BookingDetailSection =
@@ -205,11 +217,8 @@ export default function BookingDetailScreen() {
   const t = useTheme();
   const toast = useToast();
   const confirm = useConfirm();
-  const featureFlags = useAppFeatureFlags();
-  const bookingLayoutEnabled = featureFlags.isOn('oorva_booking_ux');
-  const creatorLayoutEnabled = featureFlags.isOn('oorva_creators_ux');
+  const { bookingLayoutEnabled, creatorLayoutEnabled } = useBookingLayoutFlags();
   const sectionOrder = bookingDetailSectionOrder(bookingLayoutEnabled, creatorLayoutEnabled);
-  const reduceMotion = useReducedMotion();
   const startPayment = usePayment();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId, activeRole } = useAuth();
@@ -986,7 +995,6 @@ export default function BookingDetailScreen() {
           name={first}
           busy={busy}
           reviewTags={booking.categories?.review_tags ?? []}
-          reduceMotion={reduceMotion}
           onSubmit={(r) => void run(() => api.submitReview(booking.id, r), 'Thanks for your review!')}
         />
       ) : null}
@@ -1144,28 +1152,13 @@ export default function BookingDetailScreen() {
     </Section>
   ) : null;
   const dispute = canReport && disputeOpen ? (
-    <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(200)}>
-      <Card gap={t.spacing.md}>
-        <View style={{ gap: 2 }}>
-          <Text variant="title3">Report a problem</Text>
-          <Text variant="footnote" color="muted">
-            Payment to the pro is paused while our support team reviews it.
-          </Text>
-        </View>
-        <TextArea label="What went wrong?" value={reason} onChangeText={setReason} maxLength={500} />
-        <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
-          <Button title="Back" variant="outline" onPress={() => setDisputeOpen(false)} style={{ flex: 1 }} />
-          <Button
-            title="Raise dispute"
-            variant="destructive"
-            disabled={!reason.trim()}
-            loading={busy}
-            onPress={() => void run(() => api.disputeBooking(booking.id, reason.trim()), 'Dispute raised')}
-            style={{ flex: 2 }}
-          />
-        </View>
-      </Card>
-    </Animated.View>
+    <DisputePanel
+      reason={reason}
+      busy={busy}
+      onChangeReason={setReason}
+      onBack={() => setDisputeOpen(false)}
+      onSubmit={() => void run(() => api.disputeBooking(booking.id, reason.trim()), 'Dispute raised')}
+    />
   ) : null;
   const readback = (
     <>
@@ -1299,20 +1292,60 @@ const SUB_LABELS = [
 
 const RATING_WORDS = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
 
+function DisputePanel({
+  reason,
+  busy,
+  onChangeReason,
+  onBack,
+  onSubmit,
+}: {
+  reason: string;
+  busy: boolean;
+  onChangeReason: (value: string) => void;
+  onBack: () => void;
+  onSubmit: () => void;
+}) {
+  const t = useTheme();
+  const reduceMotion = useReducedMotion();
+  return (
+    <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(200)}>
+      <Card gap={t.spacing.md}>
+        <View style={{ gap: 2 }}>
+          <Text variant="title3">Report a problem</Text>
+          <Text variant="footnote" color="muted">
+            Payment to the pro is paused while our support team reviews it.
+          </Text>
+        </View>
+        <TextArea label="What went wrong?" value={reason} onChangeText={onChangeReason} maxLength={500} />
+        <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
+          <Button title="Back" variant="outline" onPress={onBack} style={{ flex: 1 }} />
+          <Button
+            title="Raise dispute"
+            variant="destructive"
+            disabled={!reason.trim()}
+            loading={busy}
+            onPress={onSubmit}
+            style={{ flex: 2 }}
+          />
+        </View>
+      </Card>
+    </Animated.View>
+  );
+}
+
 function ReviewForm({
   name,
   busy,
   reviewTags,
-  reduceMotion,
   onSubmit,
 }: {
   name: string;
   busy: boolean;
   reviewTags: string[];
-  reduceMotion: boolean;
   onSubmit: (r: ReviewInput) => void;
 }) {
   const t = useTheme();
+  const reduceMotion = useReducedMotion();
   const [rating, setRating] = useState(0);
   const [sub, setSub] = useState({ punctuality: 0, quality: 0, behaviour: 0, pricing: 0 });
   const [comment, setComment] = useState('');

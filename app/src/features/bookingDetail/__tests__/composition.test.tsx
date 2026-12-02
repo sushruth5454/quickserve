@@ -259,7 +259,9 @@ describe('O16C booking-detail composition', () => {
 
     const sections = { details: React.createElement(DirtyDraft) };
     await mount(<BookingDetailSections order={bookingDetailSectionOrder(false, false)} sections={sections} />);
-    await testAct(() => container!.querySelector('button')?.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    await testAct(() => {
+      container!.querySelector('button')?.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    });
     expect(container!.textContent).toContain('Draft saved locally');
 
     await render(<BookingDetailSections order={bookingDetailSectionOrder(true, false)} sections={sections} />);

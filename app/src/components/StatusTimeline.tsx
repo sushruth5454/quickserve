@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { useBrandIdentity } from '../branding/useBrandIdentity';
 import type { BookingArchetype, BookingEvent, BookingStatus } from '../lib/types';
 import { useTheme } from '../theme';
 import { statusLabel, statusTone } from './status';
@@ -118,6 +117,7 @@ export function StatusTimeline({
   archetype?: BookingArchetype | null;
 }) {
   const t = useTheme();
+  const { useBrandIdentity } = require('../branding/useBrandIdentity') as typeof import('../branding/useBrandIdentity');
   const identity = useBrandIdentity('statusTimeline');
   const reduceMotion = useReducedMotion();
   const [expanded, setExpanded] = useState(initiallyExpanded);
@@ -276,6 +276,7 @@ function Dot({ done, active }: { done: boolean; active: boolean }) {
 /** Compact progress for list rows: one 4pt bar plus "Step n of 9 · label". */
 export function ProgressBar({ status, showLabel = true, archetype }: { status: BookingStatus; showLabel?: boolean; archetype?: BookingArchetype | null }) {
   const t = useTheme();
+  const { useBrandIdentity } = require('../branding/useBrandIdentity') as typeof import('../branding/useBrandIdentity');
   const identity = useBrandIdentity('statusTimeline');
   const FLOW = flowFor(archetype, identity.displayName);
   const current = flowIndex(status, archetype);

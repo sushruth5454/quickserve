@@ -3,7 +3,6 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { BottomSheet, Button, Text } from '../components/ui';
-import { useBrandIdentity } from '../branding/useBrandIdentity';
 import { useTheme } from '../theme';
 import { createPayment, createSchedulePayment, type PaymentLinkResponse } from './api';
 import { demoPaymentsEnabled, isDemoMode } from './config';
@@ -117,9 +116,18 @@ async function mockSportsPayment(bookingId: string): Promise<PaymentLinkResponse
   return { short_url: 'demo://payment', amount, purpose: 'fixed' };
 }
 
+function PaymentOverlayIdentityText({ kind }: { kind: PaymentKind }) {
+  const { useBrandIdentity } = require('../branding/useBrandIdentity') as typeof import('../branding/useBrandIdentity');
+  const identity = useBrandIdentity('paymentOverlay');
+  return (
+    <Text variant="footnote" color="successText">
+      {kind === 'sports' ? 'Payment protected by your sports booking policy' : `Held safely by ${identity.displayName} until the job is done`}
+    </Text>
+  );
+}
+
 export function PaymentProvider({ children }: { children: ReactNode }) {
   const t = useTheme();
-  const identity = useBrandIdentity('paymentOverlay');
   const [link, setLink] = useState<PaymentLink | null>(null);
   const [visible, setVisible] = useState(false);
   const [method, setMethod] = useState('upi');
@@ -213,9 +221,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
                 <Ionicons name="shield-checkmark-outline" size={14} color={t.colors.successText} />
-                <Text variant="footnote" color="successText">
-                  {link.kind === 'sports' ? 'Payment protected by your sports booking policy' : `Held safely by ${identity.displayName} until the job is done`}
-                </Text>
+                <PaymentOverlayIdentityText kind={link.kind} />
               </View>
             </View>
             <View style={{ gap: t.spacing.sm }}>

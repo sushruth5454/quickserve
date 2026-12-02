@@ -137,7 +137,7 @@
   "sourceBlobsAfterImplementationBase": [
     {
       "path": "app/src/features/bookingDetail/BookingDetailScreen.tsx",
-      "gitBlob": "81bc07bfbe1e99a7b257234649fd0540d2d5af7b"
+      "gitBlob": "901a19c8d8d65083a77caeaf69d2fd8a89104fe9"
     },
     {
       "path": "app/src/features/bookingDetail/StatusHeader.tsx",
@@ -161,19 +161,19 @@
     },
     {
       "path": "app/src/features/bookingDetail/__tests__/composition.test.tsx",
-      "gitBlob": "585cb6c57de68803ec8028f2e27ddaa26292fb47"
+      "gitBlob": "9a4fcedec287ddca57d1fc77fa7a8eab8ec1e294"
     },
     {
       "path": "app/src/lib/payments.tsx",
-      "gitBlob": "54b7468b76769bf2646725933020802aa292dc14"
+      "gitBlob": "31b41866c2cb8f22190c16a5c87c78f126d3bb69"
     },
     {
       "path": "app/src/components/StatusTimeline.tsx",
-      "gitBlob": "9bbdfbf51c886385fff431e60d492d6a4affcf05"
+      "gitBlob": "ae7c455a468f4bd314863e68e54bc555a98f1839"
     },
     {
       "path": "app/src/components/QuoteView.tsx",
-      "gitBlob": "67ec33b6e669e0cc81b7c947e4bece6c047b4132"
+      "gitBlob": "02f075db6b8c2d2f0a2dad33b582ba09595ec28d"
     }
   ],
   "compositionTests": {
