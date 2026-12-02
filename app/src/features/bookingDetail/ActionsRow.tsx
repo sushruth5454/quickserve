@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { Button, Card, InlineAlert, OTPInput, Text, useConfirm, useToast } from '../../components/ui';
 import * as api from '../../lib/api';
 import type { Booking } from '../../lib/types';
@@ -12,6 +12,20 @@ import { useTheme } from '../../theme';
 import type { BookingUiCapabilities } from './capabilities';
 
 type Theme = ReturnType<typeof useTheme>;
+
+export function canShowProviderOtp(
+  status: Booking['status'],
+  archetype: Booking['archetype'],
+  isTimeBased: boolean,
+  capabilities: BookingUiCapabilities,
+): boolean {
+  return capabilities.viewer_role === 'provider_owner'
+    && (
+      ((status === 'en_route' || (isTimeBased && status === 'accepted') || (status === 'confirmed' && archetype === 'proposal'))
+        && capabilities.can_verify_start)
+      || (status === 'completion_requested' && capabilities.can_verify_completion)
+    );
+}
 
 export function ActionsRow({
   status,
@@ -28,6 +42,7 @@ export function ActionsRow({
   onSetOtpMsg,
   onSubmitOtp,
   onOpenEditor,
+  showProviderOtp = true,
 }: {
   status: Booking['status'];
   archetype: Booking['archetype'];
@@ -43,6 +58,7 @@ export function ActionsRow({
   onSetOtpMsg: (value: string | null) => void;
   onSubmitOtp: (value?: string) => Promise<void>;
   onOpenEditor: (changeOrder: boolean) => void;
+  showProviderOtp?: boolean;
 }) {
   const { id } = useLocalSearchParams<{ id: string }>();
   const confirm = useConfirm();
@@ -51,12 +67,7 @@ export function ActionsRow({
   const [actionError, setActionError] = useState<string | null>(null);
   const providerCanCancel = capabilities.can_provider_cancel;
   const canReportNoShow = !isDemoMode && capabilities.can_report_no_show && capabilities.report_party !== null;
-  const canShowProviderOtp = capabilities.viewer_role === 'provider_owner'
-    && (
-      ((status === 'en_route' || (isTimeBased && status === 'accepted') || (status === 'confirmed' && archetype === 'proposal'))
-        && capabilities.can_verify_start)
-      || (status === 'completion_requested' && capabilities.can_verify_completion)
-    );
+  const providerOtpVisible = showProviderOtp && canShowProviderOtp(status, archetype, isTimeBased, capabilities);
   const runSafetyAction = async (action: () => Promise<void>, successMessage: string) => {
     if (!id || actionBusy) return;
     setActionBusy(true);
@@ -110,7 +121,7 @@ export function ActionsRow({
           message="Your provider has been notified and will respond shortly."
         />
       ) : null}
-      {canShowProviderOtp ? (
+      {providerOtpVisible ? (
         <ProviderOtpCard
           status={status}
           archetype={archetype}
@@ -158,7 +169,7 @@ export function ActionsRow({
   );
 }
 
-function ProviderOtpCard({
+export function ProviderOtpCard({
   status,
   archetype,
   isTimeBased,
@@ -212,9 +223,10 @@ function ProviderOtpCard({
 
 export function OtpCard(props: { title: string; hint: string; code: string | null; locked: boolean; onRegenerate: () => void }) {
   const t = useTheme();
+  const reduceMotion = useReducedMotion();
   const digits = (props.code ?? '····').split('');
   return (
-    <Animated.View entering={FadeIn.duration(250)}>
+    <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(250)}>
       <Card variant="elevated" gap={t.spacing.md} style={{ alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Ionicons name="key-outline" size={16} color={t.colors.textSecondary} />

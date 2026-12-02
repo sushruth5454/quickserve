@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, Switch, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { QuoteView } from '../../components/QuoteView';
 import { statusLabel } from '../../components/status';
 import { ChatButton } from '../../components/UnreadChat';
@@ -50,7 +50,7 @@ import { useUnread } from '../../lib/unreadContext';
 import { useTheme } from '../../theme';
 import { getMyProviderBusinessContext, getServiceBookingUiState } from '../merchantStaff/api';
 import { formatMoneyReadAt } from '../money/moneyReadback';
-import { ActionsRow, OtpCard } from './ActionsRow';
+import { ActionsRow, canShowProviderOtp, OtpCard, ProviderOtpCard } from './ActionsRow';
 import { CancelSection, type HelpItem } from './CancelSection';
 import {
   demoBookingUiCapabilities,
@@ -86,6 +86,7 @@ interface Data {
 }
 
 type CreatorRevisionBooking = Omit<Booking, 'delivery_status'> & {
+  delivery_due_at?: string | null;
   delivery_status?: 'not_applicable' | 'pending' | 'submitted' | 'revision_requested' | 'accepted';
   revisions_allowed?: number;
   revisions_used?: number;
@@ -95,21 +96,136 @@ export function bookingTermsPlacement(layoutEnabled: boolean): 'before-history' 
   return layoutEnabled ? 'before-history' : 'after-history';
 }
 
-function useWorkflowLayoutEnabled(): boolean {
+function useBookingLayoutFlags(): { bookingLayoutEnabled: boolean; creatorLayoutEnabled: boolean } {
   try {
     const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
-    return useAppFeatureFlags().isOn('oorva_creators_ux');
+    const flags = useAppFeatureFlags();
+    return {
+      bookingLayoutEnabled: flags.isOn('oorva_booking_ux'),
+      creatorLayoutEnabled: flags.isOn('oorva_creators_ux'),
+    };
   } catch {
-    return false;
+    return { bookingLayoutEnabled: false, creatorLayoutEnabled: false };
   }
+}
+
+export type BookingDetailSection =
+  | 'readback'
+  | 'status'
+  | 'currentDelivery'
+  | 'currentCode'
+  | 'revisionAction'
+  | 'customerQuote'
+  | 'pendingCustomerQuote'
+  | 'customerReview'
+  | 'earnedCoins'
+  | 'actions'
+  | 'paymentDefault'
+  | 'providerRevision'
+  | 'providerQuote'
+  | 'pendingProviderQuote'
+  | 'details'
+  | 'savedReview'
+  | 'approvedScope'
+  | 'payments'
+  | 'dispute'
+  | 'help'
+  | 'revisionSheet';
+
+const LEGACY_BOOKING_ORDER: BookingDetailSection[] = [
+  'readback',
+  'status',
+  'currentDelivery',
+  'currentCode',
+  'revisionAction',
+  'customerQuote',
+  'pendingCustomerQuote',
+  'customerReview',
+  'earnedCoins',
+  'actions',
+  'paymentDefault',
+  'providerRevision',
+  'providerQuote',
+  'pendingProviderQuote',
+  'details',
+  'savedReview',
+  'approvedScope',
+  'payments',
+  'dispute',
+  'help',
+  'revisionSheet',
+];
+
+const LEGACY_CREATOR_BOOKING_ORDER: BookingDetailSection[] = [
+  ...LEGACY_BOOKING_ORDER.slice(0, LEGACY_BOOKING_ORDER.indexOf('payments')),
+  'help',
+  ...LEGACY_BOOKING_ORDER.slice(
+    LEGACY_BOOKING_ORDER.indexOf('payments'),
+    LEGACY_BOOKING_ORDER.indexOf('help'),
+  ),
+  ...LEGACY_BOOKING_ORDER.slice(LEGACY_BOOKING_ORDER.indexOf('help') + 1),
+];
+
+const O16C_BOOKING_ORDER: BookingDetailSection[] = [
+  'readback',
+  'status',
+  'currentDelivery',
+  'currentCode',
+  'details',
+  'customerQuote',
+  'pendingCustomerQuote',
+  'providerQuote',
+  'pendingProviderQuote',
+  'approvedScope',
+  'actions',
+  'paymentDefault',
+  'providerRevision',
+  'payments',
+  'earnedCoins',
+  'customerReview',
+  'savedReview',
+  'dispute',
+  'help',
+  'revisionSheet',
+];
+
+export function bookingDetailSectionOrder(
+  bookingLayoutEnabled: boolean,
+  creatorLayoutEnabled: boolean,
+): BookingDetailSection[] {
+  if (bookingLayoutEnabled) return O16C_BOOKING_ORDER;
+  return creatorLayoutEnabled ? LEGACY_CREATOR_BOOKING_ORDER : LEGACY_BOOKING_ORDER;
+}
+
+export function BookingDetailSections({
+  order,
+  sections,
+}: {
+  order: BookingDetailSection[];
+  sections: Partial<Record<BookingDetailSection, ReactNode>>;
+}) {
+  return <>{bookingDetailSectionNodes(order, sections)}</>;
+}
+
+export function bookingDetailSectionNodes(
+  order: BookingDetailSection[],
+  sections: Partial<Record<BookingDetailSection, ReactNode>>,
+): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  for (const key of order) {
+    const section = sections[key];
+    if (section == null || typeof section === 'boolean') continue;
+    nodes.push(isValidElement(section) ? cloneElement(section, { key }) : section);
+  }
+  return nodes;
 }
 
 export default function BookingDetailScreen() {
   const t = useTheme();
   const toast = useToast();
   const confirm = useConfirm();
-  const workflowLayoutEnabled = useWorkflowLayoutEnabled();
-  const termsBeforeHistory = bookingTermsPlacement(workflowLayoutEnabled) === 'before-history';
+  const { bookingLayoutEnabled, creatorLayoutEnabled } = useBookingLayoutFlags();
+  const sectionOrder = bookingDetailSectionOrder(bookingLayoutEnabled, creatorLayoutEnabled);
   const startPayment = usePayment();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId, activeRole } = useAuth();
@@ -737,51 +853,33 @@ export default function BookingDetailScreen() {
       booking={booking}
       capabilities={capabilities}
       onRefresh={refresh}
+      showDeliverySummary={!bookingLayoutEnabled}
     />
   );
 
-  return (
-    <Screen
-      header={<Header title={booking.categories?.name ?? 'Booking'} subtitle={`${bookingRef(booking.id)} · ${dayLabel(new Date(booking.created_at))}`} />}
-      footer={footer}
-      refreshing={refreshing}
-      onRefresh={refresh}
-    >
-      {currentError ? <ErrorState message={currentError} onRetry={() => void refresh()} /> : null}
-      {currentLastRead != null ? (
-        <Card gap={t.spacing.xs}>
-          <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(currentLastRead)}</Text>
-        </Card>
-      ) : null}
-      {!visibleData.capabilityReadAvailable ? (
-        <InlineAlert
-          tone="warning"
-          message="Some booking actions are temporarily unavailable. Refresh to reload current eligibility."
+  const revisionAction = canRequestRevision ? (
+    <DeliverySection
+      placement="request"
+      theme={t}
+      revisionsLeft={revisionsLeft}
+      busy={busy}
+      onOpen={() => {
+        setRevisionNote('');
+        setRevisionSheetOpen(true);
+      }}
+    />
+  ) : null;
+  const currentDelivery = (
+    <>
+      {bookingLayoutEnabled && booking.archetype === 'proposal' && (isCustomer || isProviderOwner) ? (
+        <DeliverySection
+          placement="current"
+          theme={t}
+          deliveryDueAt={booking.delivery_due_at ?? null}
+          revisionsAllowed={booking.revisions_allowed ?? 1}
+          revisionsUsed={booking.revisions_used ?? 0}
         />
       ) : null}
-      {!visibleData.capabilityReadAvailable ? (
-        <InlineAlert
-          tone="warning"
-          message="Action eligibility is temporarily unavailable. This view may be read-only; refresh to retry."
-        />
-      ) : null}
-      <StatusHeader
-        status={s}
-        copy={hero}
-        events={visibleData.events}
-        archetype={booking.archetype}
-        actionError={actionError}
-        bookingId={booking.id}
-        isCustomer={isCustomer && capabilities.can_pay_due}
-        paymentSchedule={visibleData.paymentSchedule}
-        scheduleLoading={refreshing}
-        scheduleError={visibleData.paymentScheduleError}
-        onRetry={() => void refresh()}
-        onPayDue={() => void run(async () => {
-          if (id) await startPayment(id);
-        })}
-        paying={busy}
-      />
       {booking.archetype === 'proposal'
         && (isCustomer || isProviderOwner)
         && (booking.delivery_links?.length ?? 0) > 0 ? (
@@ -796,8 +894,11 @@ export default function BookingDetailScreen() {
           }}
         />
       ) : null}
-
-      {/* ---------- customer actions ---------- */}
+      {bookingLayoutEnabled ? revisionAction : null}
+    </>
+  );
+  const currentCode = (
+    <>
       {isCustomer && (s === 'accepted' || s === 'en_route' || (s === 'confirmed' && booking.archetype === 'proposal')) ? (
         <OtpCard
           title="Start code"
@@ -820,78 +921,89 @@ export default function BookingDetailScreen() {
           onRegenerate={() => void run(() => api.regenerateOtp(booking.id, 'end'), 'New code generated')}
         />
       ) : null}
-      {canRequestRevision ? (
-        <DeliverySection
-          placement="request"
+      {bookingLayoutEnabled && canShowProviderOtp(s, booking.archetype, isTimeBased, capabilities) ? (
+        <ProviderOtpCard
+          status={s}
+          archetype={booking.archetype}
+          isTimeBased={isTimeBased}
           theme={t}
-          revisionsLeft={revisionsLeft}
-          busy={busy}
-          onOpen={() => {
-            setRevisionNote('');
-            setRevisionSheetOpen(true);
-          }}
+          first={first}
+          otp={otp}
+          otpMsg={otpMsg}
+          onSetOtp={setOtp}
+          onSetOtpMsg={setOtpMsg}
+          onSubmitOtp={submitOtp}
         />
       ) : null}
-      {customerRespondsToQuote && openQuote ? (
-        <View style={{ gap: t.spacing.xs }}>
-          {openQuoteMode === 'itemized' && coinCanRedeem && visibleData.coinPreview && visibleData.coinPreview.maximum_paise > 0 ? (
-            <Card
-              gap={t.spacing.sm}
-              style={{ flexDirection: 'row', alignItems: 'center' }}
-              accessibilityLabel={`Use ${coinPaiseToCoins(visibleData.coinPreview.maximum_paise, { coin_paise: visibleData.coinPreview.coin_paise })} Seva Coins (${formatINR(visibleData.coinPreview.maximum_paise)})`}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="calloutStrong">
-                  Use {coinPaiseToCoins(visibleData.coinPreview.maximum_paise, { coin_paise: visibleData.coinPreview.coin_paise })} coins · {formatINR(visibleData.coinPreview.maximum_paise)}
-                </Text>
-                <Text variant="footnote" color="muted">
-                  Wallet: {coinPaiseToCoins(visibleData.coinPreview.balance_paise, { coin_paise: visibleData.coinPreview.coin_paise })} coins · {formatINR(visibleData.coinPreview.balance_paise)}
-                </Text>
-              </View>
-              <Switch
-                accessibilityLabel="Use Seva Coins"
-                value={useCoins}
-                onValueChange={setUseCoins}
-                trackColor={{ false: t.colors.outline, true: t.colors.primary }}
-                thumbColor={t.colors.onPrimary}
-              />
-            </Card>
-          ) : null}
-          <QuoteView
-            quote={openQuote}
-            visitFee={booking.visit_fee}
-            platformFee={booking.platform_fee}
-            alreadyPaid={paid}
-            counterpartName={visibleData.counterpart}
-            coinDiscountPreview={coinDiscountPreview}
-            coinPaid={openQuoteMode === 'fixed_addons' ? 0 : coinPaid}
-            typical={openQuote.is_change_order ? null : typical}
+    </>
+  );
+  const customerQuote = customerRespondsToQuote && openQuote ? (
+    <View style={{ gap: t.spacing.xs }}>
+      {openQuoteMode === 'itemized' && coinCanRedeem && visibleData.coinPreview && visibleData.coinPreview.maximum_paise > 0 ? (
+        <Card
+          gap={t.spacing.sm}
+          style={{ flexDirection: 'row', alignItems: 'center' }}
+          accessibilityLabel={`Use ${coinPaiseToCoins(visibleData.coinPreview.maximum_paise, { coin_paise: visibleData.coinPreview.coin_paise })} Seva Coins (${formatINR(visibleData.coinPreview.maximum_paise)})`}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="calloutStrong">
+              Use {coinPaiseToCoins(visibleData.coinPreview.maximum_paise, { coin_paise: visibleData.coinPreview.coin_paise })} coins · {formatINR(visibleData.coinPreview.maximum_paise)}
+            </Text>
+            <Text variant="footnote" color="muted">
+              Wallet: {coinPaiseToCoins(visibleData.coinPreview.balance_paise, { coin_paise: visibleData.coinPreview.coin_paise })} coins · {formatINR(visibleData.coinPreview.balance_paise)}
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Use Seva Coins"
+            value={useCoins}
+            onValueChange={setUseCoins}
+            trackColor={{ false: t.colors.outline, true: t.colors.primary }}
+            thumbColor={t.colors.onPrimary}
           />
-          {openQuoteMode === 'itemized' ? (
-            <Button
-              title={openQuote.is_change_order ? 'Decline change order' : 'Decline quote'}
-              variant="destructiveGhost"
-              onPress={() => void reject(openQuote)}
-              disabled={busy}
-            />
-          ) : (
-            <InlineAlert tone="info" message="The package remains unchanged unless you approve these add-ons." />
-          )}
-        </View>
+        </Card>
       ) : null}
-      {isCustomer && pendingPaymentQuote ? (
-        <QuoteView
-          quote={pendingPaymentQuote}
-          visitFee={booking.visit_fee}
-          platformFee={booking.platform_fee}
-          alreadyPaid={paid}
-          counterpartName={visibleData.counterpart}
-          coinPaid={coinPaid}
-          paymentState={pendingQuotePayable ? 'payable' : 'historical'}
+      <QuoteView
+        quote={openQuote}
+        visitFee={booking.visit_fee}
+        platformFee={booking.platform_fee}
+        alreadyPaid={paid}
+        counterpartName={visibleData.counterpart}
+        coinDiscountPreview={coinDiscountPreview}
+        coinPaid={openQuoteMode === 'fixed_addons' ? 0 : coinPaid}
+        typical={openQuote.is_change_order ? null : typical}
+      />
+      {openQuoteMode === 'itemized' ? (
+        <Button
+          title={openQuote.is_change_order ? 'Decline change order' : 'Decline quote'}
+          variant="destructiveGhost"
+          onPress={() => void reject(openQuote)}
+          disabled={busy}
         />
-      ) : null}
+      ) : (
+        <InlineAlert tone="info" message="The package remains unchanged unless you approve these add-ons." />
+      )}
+    </View>
+  ) : null;
+  const pendingCustomerQuote = isCustomer && pendingPaymentQuote ? (
+    <QuoteView
+      quote={pendingPaymentQuote}
+      visitFee={booking.visit_fee}
+      platformFee={booking.platform_fee}
+      alreadyPaid={paid}
+      counterpartName={visibleData.counterpart}
+      coinPaid={coinPaid}
+      paymentState={pendingQuotePayable ? 'payable' : 'historical'}
+    />
+  ) : null;
+  const customerReview = (
+    <>
       {reviewAction === 'leave' && isCustomer && !review ? (
-        <ReviewForm name={first} busy={busy} reviewTags={booking.categories?.review_tags ?? []} onSubmit={(r) => void run(() => api.submitReview(booking.id, r), 'Thanks for your review!')} />
+        <ReviewForm
+          name={first}
+          busy={busy}
+          reviewTags={booking.categories?.review_tags ?? []}
+          onSubmit={(r) => void run(() => api.submitReview(booking.id, r), 'Thanks for your review!')}
+        />
       ) : null}
       {isCustomer && !review && reviewAction === null && (s === 'completed' || s === 'closed') ? (
         <Section title="Review">
@@ -902,183 +1014,222 @@ export default function BookingDetailScreen() {
           </Card>
         </Section>
       ) : null}
-      {isCustomer && (s === 'completed' || s === 'closed') && approvedQuote ? (
-        <InlineAlert
-          tone="success"
-          icon="sparkles-outline"
-          message={`${formatINR(
-            earnedCoinPaise({
-              serviceValuePaise: Math.max(approvedQuote.total, booking.visit_fee),
-              coinDiscountPaise: booking.coin_discount ?? 0,
-              refundPaise: booking.refund_amount,
-            }),
-          )} Seva Coins ${s === 'closed' ? 'added to your wallet' : 'subject to the final payment and refund outcome'}.`}
-        />
-      ) : null}
-
-      {/* ---------- provider actions ---------- */}
-      {!deliveryReview ? (
-        <ActionsRow
-          status={s}
-          archetype={booking.archetype}
-          quoteEditorMode={canManageQuotes ? quoteEditorMode : null}
-          isCustomer={isCustomer}
-          isTimeBased={isTimeBased}
-          capabilities={capabilities}
-          theme={t}
-          otp={otp}
-          otpMsg={otpMsg}
-          first={first}
-          onSetOtp={setOtp}
-          onSetOtpMsg={setOtpMsg}
-          onSubmitOtp={submitOtp}
-          onOpenEditor={openEditor}
-        />
-      ) : null}
-      {canReportPaymentDefault ? (
-        <DeliverySection
-          placement="payment-default"
-          busy={busy}
-          onPress={() => {
-            void run(
-              () => api.cancelProposalPaymentDefault(booking.id),
-              'Customer payment default recorded',
-            );
-          }}
-        />
-      ) : null}
-      {isProviderOwner && s === 'delivery_pending' && booking.archetype === 'proposal' && booking.delivery_status === 'revision_requested' ? (
-        <DeliverySection placement="revision" theme={t} revisionsUsed={revisionsUsed} revisionsAllowed={revisionsAllowed} note={providerRevisionNote} />
-      ) : null}
-      {openQuote && !customerRespondsToQuote ? (
-        <QuoteView quote={openQuote} visitFee={booking.visit_fee} platformFee={booking.platform_fee} alreadyPaid={paid} counterpartName={visibleData.counterpart} coinPaid={coinPaid} />
-      ) : null}
-      {pendingPaymentQuote && !isCustomer ? (
-        <QuoteView
-          quote={pendingPaymentQuote}
-          visitFee={booking.visit_fee}
-          platformFee={booking.platform_fee}
-          alreadyPaid={paid}
-          counterpartName={visibleData.counterpart}
-          coinPaid={coinPaid}
-          paymentState={pendingQuotePayable ? 'payable' : 'historical'}
-        />
-      ) : null}
-
-      {/* ---------- details ---------- */}
-      <Section title="Booking details">
-        <Card gap={t.spacing.md}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
-            <Avatar name={visibleData.counterpart} size={44} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="calloutStrong" numberOfLines={1}>
-                {visibleData.counterpart}
-              </Text>
-              {isCustomer && pro && pro.rating_count > 0 ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Ionicons name="star" size={13} color={t.colors.star} />
-                  <Text variant="footnoteStrong" tabular>
-                    {Number(pro.rating_avg).toFixed(1)}
-                  </Text>
-                  <Text variant="footnote" color="muted">
-                    ({pro.rating_count}) · Your pro
-                  </Text>
-                </View>
-              ) : (
-                <Text variant="footnote" color="muted">
-                  {isCustomer ? 'Your pro' : 'Customer'}
-                </Text>
-              )}
-            </View>
-            <ChatButton bookingId={booking.id} count={unread.countFor(booking.id)} accessibilityLabel={`Chat with ${first}`} />
-            {navigate ? <IconButton icon="navigate-outline" variant="neutral" accessibilityLabel="Open in Maps" onPress={() => void navigate()} /> : null}
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Ionicons name="lock-closed-outline" size={13} color={t.colors.muted} />
-            <Text variant="caption" color="muted" style={{ flex: 1 }}>
-              Phone numbers stay private · use chat (masked calling coming soon)
+    </>
+  );
+  const earnedCoins = isCustomer && (s === 'completed' || s === 'closed') && approvedQuote ? (
+    <InlineAlert
+      tone="success"
+      icon="sparkles-outline"
+      message={`${formatINR(
+        earnedCoinPaise({
+          serviceValuePaise: Math.max(approvedQuote.total, booking.visit_fee),
+          coinDiscountPaise: booking.coin_discount ?? 0,
+          refundPaise: booking.refund_amount,
+        }),
+      )} Seva Coins ${s === 'closed' ? 'added to your wallet' : 'subject to the final payment and refund outcome'}.`}
+    />
+  ) : null;
+  const actions = !deliveryReview ? (
+    <ActionsRow
+      status={s}
+      archetype={booking.archetype}
+      quoteEditorMode={canManageQuotes ? quoteEditorMode : null}
+      isCustomer={isCustomer}
+      isTimeBased={isTimeBased}
+      capabilities={capabilities}
+      theme={t}
+      otp={otp}
+      otpMsg={otpMsg}
+      first={first}
+      onSetOtp={setOtp}
+      onSetOtpMsg={setOtpMsg}
+      onSubmitOtp={submitOtp}
+      onOpenEditor={openEditor}
+      showProviderOtp={!bookingLayoutEnabled}
+    />
+  ) : null;
+  const paymentDefault = canReportPaymentDefault ? (
+    <DeliverySection
+      placement="payment-default"
+      busy={busy}
+      onPress={() => {
+        void run(
+          () => api.cancelProposalPaymentDefault(booking.id),
+          'Customer payment default recorded',
+        );
+      }}
+    />
+  ) : null;
+  const providerRevision = isProviderOwner && s === 'delivery_pending' && booking.archetype === 'proposal' && booking.delivery_status === 'revision_requested' ? (
+    <DeliverySection placement="revision" theme={t} revisionsUsed={revisionsUsed} revisionsAllowed={revisionsAllowed} note={providerRevisionNote} />
+  ) : null;
+  const providerQuote = openQuote && !customerRespondsToQuote ? (
+    <QuoteView quote={openQuote} visitFee={booking.visit_fee} platformFee={booking.platform_fee} alreadyPaid={paid} counterpartName={visibleData.counterpart} coinPaid={coinPaid} />
+  ) : null;
+  const pendingProviderQuote = pendingPaymentQuote && !isCustomer ? (
+    <QuoteView
+      quote={pendingPaymentQuote}
+      visitFee={booking.visit_fee}
+      platformFee={booking.platform_fee}
+      alreadyPaid={paid}
+      counterpartName={visibleData.counterpart}
+      coinPaid={coinPaid}
+      paymentState={pendingQuotePayable ? 'payable' : 'historical'}
+    />
+  ) : null;
+  const details = (
+    <Section title="Booking details">
+      <Card gap={t.spacing.md}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
+          <Avatar name={visibleData.counterpart} size={44} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="calloutStrong" numberOfLines={1}>
+              {visibleData.counterpart}
             </Text>
-          </View>
-          <Divider />
-          <InfoRow
-            icon="location-outline"
-            label="Address"
-            text={
-              visibleData.address?.address_line
-                ? `${visibleData.address.address_line}, ${visibleData.address.area}`
-                : `${visibleData.address?.area ?? '—'} · full address after you accept`
-            }
-          />
-          <InfoRow
-            icon="calendar-outline"
-            label="When"
-            text={booking.scheduled_at ? scheduleLabel(booking.scheduled_at) : `As soon as possible (requested ${fmt(booking.created_at)})`}
-          />
-          {booking.description ? <InfoRow icon="construct-outline" label="Issue" text={booking.description} /> : null}
-          {visibleData.photoUrls.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.spacing.sm, paddingLeft: 30 }}>
-              {visibleData.photoUrls.map((u) => (
-                <Image key={u} source={{ uri: u }} style={{ width: 64, height: 64, borderRadius: t.radii.md }} contentFit="cover" accessibilityLabel="Problem photo" />
-              ))}
-            </ScrollView>
-          ) : null}
-        </Card>
-      </Section>
-
-      {isCustomer && (review || reviewAction === 'view') ? (
-        <Section title="Your review">
-          <Card gap={t.spacing.sm}>
-            {review ? <RatingStars value={review.rating} size={18} /> : null}
-            {review?.comment ? (
-              <Text variant="callout" color="textSecondary">
-                {review.comment}
-              </Text>
-            ) : review ? null : (
-              <Text variant="callout" color="muted">
-                {reviewReadOnlyExplanation(capabilities.review_reason)}
+            {isCustomer && pro && pro.rating_count > 0 ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Ionicons name="star" size={13} color={t.colors.star} />
+                <Text variant="footnoteStrong" tabular>
+                  {Number(pro.rating_avg).toFixed(1)}
+                </Text>
+                <Text variant="footnote" color="muted">
+                  ({pro.rating_count}) · Your pro
+                </Text>
+              </View>
+            ) : (
+              <Text variant="footnote" color="muted">
+                {isCustomer ? 'Your pro' : 'Customer'}
               </Text>
             )}
-          </Card>
-        </Section>
+          </View>
+          <ChatButton bookingId={booking.id} count={unread.countFor(booking.id)} accessibilityLabel={`Chat with ${first}`} />
+          {navigate ? <IconButton icon="navigate-outline" variant="neutral" accessibilityLabel="Open in Maps" onPress={() => void navigate()} /> : null}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Ionicons name="lock-closed-outline" size={13} color={t.colors.muted} />
+          <Text variant="caption" color="muted" style={{ flex: 1 }}>
+            Phone numbers stay private · use chat (masked calling coming soon)
+          </Text>
+        </View>
+        <Divider />
+        <InfoRow
+          icon="location-outline"
+          label="Address"
+          text={
+            visibleData.address?.address_line
+              ? `${visibleData.address.address_line}, ${visibleData.address.area}`
+              : `${visibleData.address?.area ?? '—'} · full address after you accept`
+          }
+        />
+        <InfoRow
+          icon="calendar-outline"
+          label="When"
+          text={booking.scheduled_at ? scheduleLabel(booking.scheduled_at) : `As soon as possible (requested ${fmt(booking.created_at)})`}
+        />
+        {booking.description ? <InfoRow icon="construct-outline" label="Issue" text={booking.description} /> : null}
+        {visibleData.photoUrls.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.spacing.sm, paddingLeft: 30 }}>
+            {visibleData.photoUrls.map((u) => (
+              <Image key={u} source={{ uri: u }} style={{ width: 64, height: 64, borderRadius: t.radii.md }} contentFit="cover" accessibilityLabel="Problem photo" />
+            ))}
+          </ScrollView>
+        ) : null}
+      </Card>
+    </Section>
+  );
+  const savedReview = isCustomer && (review || reviewAction === 'view') ? (
+    <Section title="Your review">
+      <Card gap={t.spacing.sm}>
+        {review ? <RatingStars value={review.rating} size={18} /> : null}
+        {review?.comment ? (
+          <Text variant="callout" color="textSecondary">
+            {review.comment}
+          </Text>
+        ) : review ? null : (
+          <Text variant="callout" color="muted">
+            {reviewReadOnlyExplanation(capabilities.review_reason)}
+          </Text>
+        )}
+      </Card>
+    </Section>
+  ) : null;
+  const approvedScope = approvedQuote && !shownQuoteIds.has(approvedQuote.id) ? (
+    <Section title="Approved scope">
+      <QuoteView quote={approvedQuote} visitFee={booking.visit_fee} platformFee={booking.platform_fee} alreadyPaid={paid} counterpartName={visibleData.counterpart} coinPaid={coinPaid} title="Quote" />
+    </Section>
+  ) : null;
+  const dispute = canReport && disputeOpen ? (
+    <DisputePanel
+      reason={reason}
+      busy={busy}
+      onChangeReason={setReason}
+      onBack={() => setDisputeOpen(false)}
+      onSubmit={() => void run(() => api.disputeBooking(booking.id, reason.trim()), 'Dispute raised')}
+    />
+  ) : null;
+  const readback = (
+    <>
+      {currentError ? <ErrorState message={currentError} onRetry={() => void refresh()} /> : null}
+      {currentLastRead != null ? (
+        <Card gap={t.spacing.xs}>
+          <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(currentLastRead)}</Text>
+        </Card>
       ) : null}
-
-      {approvedQuote && !shownQuoteIds.has(approvedQuote.id) ? (
-        <Section title="Approved scope">
-          <QuoteView quote={approvedQuote} visitFee={booking.visit_fee} platformFee={booking.platform_fee} alreadyPaid={paid} counterpartName={visibleData.counterpart} coinPaid={coinPaid} title="Quote" />
-        </Section>
+      {!visibleData.capabilityReadAvailable ? (
+        <InlineAlert
+          tone="warning"
+          message="Some booking actions are temporarily unavailable. Refresh to reload current eligibility."
+        />
       ) : null}
-
-
-      {termsBeforeHistory ? cancelSection : null}
-      <PaymentsSection payments={payments} schedules={visibleData.paymentSchedule ?? []} theme={t} />
-
-      {canReport && disputeOpen ? (
-        <Animated.View entering={FadeInDown.duration(200)}>
-          <Card gap={t.spacing.md}>
-            <View style={{ gap: 2 }}>
-              <Text variant="title3">Report a problem</Text>
-              <Text variant="footnote" color="muted">
-                Payment to the pro is paused while our support team reviews it.
-              </Text>
-            </View>
-            <TextArea label="What went wrong?" value={reason} onChangeText={setReason} maxLength={500} />
-            <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
-              <Button title="Back" variant="outline" onPress={() => setDisputeOpen(false)} style={{ flex: 1 }} />
-              <Button
-                title="Raise dispute"
-                variant="destructive"
-                disabled={!reason.trim()}
-                loading={busy}
-                onPress={() => void run(() => api.disputeBooking(booking.id, reason.trim()), 'Dispute raised')}
-                style={{ flex: 2 }}
-              />
-            </View>
-          </Card>
-        </Animated.View>
+      {!visibleData.capabilityReadAvailable ? (
+        <InlineAlert
+          tone="warning"
+          message="Action eligibility is temporarily unavailable. This view may be read-only; refresh to retry."
+        />
       ) : null}
-
-      {!termsBeforeHistory ? cancelSection : null}
-
+    </>
+  );
+  const status = (
+    <StatusHeader
+      status={s}
+      copy={hero}
+      events={visibleData.events}
+      archetype={booking.archetype}
+      actionError={actionError}
+      bookingId={booking.id}
+      isCustomer={isCustomer && capabilities.can_pay_due}
+      paymentSchedule={visibleData.paymentSchedule}
+      scheduleLoading={refreshing}
+      scheduleError={visibleData.paymentScheduleError}
+      onRetry={() => void refresh()}
+      onPayDue={() => void run(async () => {
+        if (id) await startPayment(id);
+      })}
+      paying={busy}
+    />
+  );
+  const sectionContent: Partial<Record<BookingDetailSection, ReactNode>> = {
+    readback,
+    status,
+    currentDelivery,
+    currentCode,
+    revisionAction,
+    customerQuote,
+    pendingCustomerQuote,
+    customerReview,
+    earnedCoins,
+    actions,
+    paymentDefault,
+    providerRevision,
+    providerQuote,
+    pendingProviderQuote,
+    details,
+    savedReview,
+    approvedScope,
+    payments: <PaymentsSection payments={payments} schedules={visibleData.paymentSchedule ?? []} theme={t} />,
+    dispute,
+    help: cancelSection,
+    revisionSheet: (
       <DeliverySection
         placement="sheet"
         theme={t}
@@ -1090,6 +1241,17 @@ export default function BookingDetailScreen() {
         onChangeNote={setRevisionNote}
         onSubmit={submitRevisionRequest}
       />
+    ),
+  };
+
+  return (
+    <Screen
+      header={<Header title={booking.categories?.name ?? 'Booking'} subtitle={`${bookingRef(booking.id)} · ${dayLabel(new Date(booking.created_at))}`} />}
+      footer={footer}
+      refreshing={refreshing}
+      onRefresh={refresh}
+    >
+      {bookingDetailSectionNodes(sectionOrder, sectionContent)}
     </Screen>
   );
 }
@@ -1137,6 +1299,47 @@ const SUB_LABELS = [
 
 const RATING_WORDS = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
 
+function DisputePanel({
+  reason,
+  busy,
+  onChangeReason,
+  onBack,
+  onSubmit,
+}: {
+  reason: string;
+  busy: boolean;
+  onChangeReason: (value: string) => void;
+  onBack: () => void;
+  onSubmit: () => void;
+}) {
+  const t = useTheme();
+  const reduceMotion = useReducedMotion();
+  return (
+    <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(200)}>
+      <Card gap={t.spacing.md}>
+        <View style={{ gap: 2 }}>
+          <Text variant="title3">Report a problem</Text>
+          <Text variant="footnote" color="muted">
+            Payment to the pro is paused while our support team reviews it.
+          </Text>
+        </View>
+        <TextArea label="What went wrong?" value={reason} onChangeText={onChangeReason} maxLength={500} />
+        <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
+          <Button title="Back" variant="outline" onPress={onBack} style={{ flex: 1 }} />
+          <Button
+            title="Raise dispute"
+            variant="destructive"
+            disabled={!reason.trim()}
+            loading={busy}
+            onPress={onSubmit}
+            style={{ flex: 2 }}
+          />
+        </View>
+      </Card>
+    </Animated.View>
+  );
+}
+
 function ReviewForm({
   name,
   busy,
@@ -1149,6 +1352,7 @@ function ReviewForm({
   onSubmit: (r: ReviewInput) => void;
 }) {
   const t = useTheme();
+  const reduceMotion = useReducedMotion();
   const [rating, setRating] = useState(0);
   const [sub, setSub] = useState({ punctuality: 0, quality: 0, behaviour: 0, pricing: 0 });
   const [comment, setComment] = useState('');
@@ -1166,7 +1370,7 @@ function ReviewForm({
         </Text>
       </View>
       {rating > 0 ? (
-        <Animated.View entering={FadeInDown.duration(220)} style={{ gap: t.spacing.lg }}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(220)} style={{ gap: t.spacing.lg }}>
           <View style={{ borderTopWidth: 1, borderTopColor: t.colors.border, paddingTop: t.spacing.sm }}>
             {SUB_LABELS.map(([key, label]) => (
               <View key={key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>

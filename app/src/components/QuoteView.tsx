@@ -157,7 +157,7 @@ export function QuoteView({
         <PriceRow label="Subtotal" amount={quote.total} />
         <PriceRow label="Platform fee" amount={platformFee} />
         {visitFee > quote.total ? <PriceRow label="Minimum visit charge" amount={visitFee - quote.total} emphasis="muted" /> : null}
-        {coinDiscount > 0 ? <PriceRow label="Seva Coins" amount={-coinDiscount} hint="Funded by QuickServe" emphasis="credit" /> : null}
+        {coinDiscount > 0 ? <QuoteFundingRow amount={coinDiscount} /> : null}
         <PriceRow label={coinDiscount > 0 ? 'Total after coins' : 'Total'} amount={total} />
         {cashPaid > 0 ? (
           <PriceRow label="Paid so far (incl. visit fee)" amount={-Math.min(cashPaid, total)} emphasis="credit" />
@@ -191,6 +191,12 @@ export function QuoteView({
       ) : null}
     </Card>
   );
+}
+
+function QuoteFundingRow({ amount }: { amount: number }) {
+  const { useBrandIdentity } = require('../branding/useBrandIdentity') as typeof import('../branding/useBrandIdentity');
+  const fundingIdentity = useBrandIdentity('quoteFunding');
+  return <PriceRow label="Seva Coins" amount={-amount} hint={`Funded by ${fundingIdentity.displayName}`} emphasis="credit" />;
 }
 
 function renderSettlementRows(preview: QuoteSettlementPreview) {

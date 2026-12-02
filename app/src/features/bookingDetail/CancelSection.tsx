@@ -29,12 +29,14 @@ export function CancelSection({
   booking,
   capabilities,
   onRefresh,
+  showDeliverySummary = true,
 }: {
   items: HelpItem[];
   busy: boolean;
   booking: CreatorDeadlineBooking;
   capabilities: BookingUiCapabilities;
   onRefresh: () => void | Promise<void>;
+  showDeliverySummary?: boolean;
 }) {
   const confirm = useConfirm();
   const toast = useToast();
@@ -120,12 +122,12 @@ export function CancelSection({
   return (
     <>
       {error ? <InlineAlert message={error} /> : null}
-      {deliveryDueAt ? (
+      {showDeliverySummary && deliveryDueAt ? (
         <Card>
           <Text variant="bodyStrong">Delivery by {new Date(deliveryDueAt).toLocaleDateString('en-IN')}</Text>
         </Card>
       ) : null}
-      {canSeeDelivery && booking.archetype === 'proposal' ? (
+      {showDeliverySummary && canSeeDelivery && booking.archetype === 'proposal' ? (
         <Card>
           <Text variant="bodyStrong">Revisions included: {booking.revisions_allowed ?? 1}</Text>
           <Text variant="footnote" color="muted">Revisions used: {booking.revisions_used ?? 0}</Text>

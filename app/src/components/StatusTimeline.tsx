@@ -48,7 +48,10 @@ const FLOWS: Partial<Record<BookingArchetype, FlowStep[]>> = {
   ],
 };
 
-const flowFor = (archetype?: BookingArchetype | null) => (archetype ? FLOWS[archetype] : undefined) ?? VISIT_FLOW;
+const flowFor = (archetype?: BookingArchetype | null, brandName = 'QuickServe') =>
+  ((archetype ? FLOWS[archetype] : undefined) ?? VISIT_FLOW).map((step) =>
+    step.status === 'completed' ? { ...step, hint: `Thanks for using ${brandName}` } : step,
+  );
 const inStep = (step: FlowStep, s: BookingStatus) => step.status === s || !!step.also?.includes(s);
 
 const SIDE_ICON: Partial<Record<BookingStatus, keyof typeof Ionicons.glyphMap>> = {
@@ -114,8 +117,11 @@ export function StatusTimeline({
   archetype?: BookingArchetype | null;
 }) {
   const t = useTheme();
+  const { useBrandIdentity } = require('../branding/useBrandIdentity') as typeof import('../branding/useBrandIdentity');
+  const identity = useBrandIdentity('statusTimeline');
+  const reduceMotion = useReducedMotion();
   const [expanded, setExpanded] = useState(initiallyExpanded);
-  const FLOW = flowFor(archetype);
+  const FLOW = flowFor(archetype, identity.displayName);
   const side = flowIndex(status, archetype) < 0 ? SIDE_ICON[status] : undefined;
   if (side) {
     const c = toneColors(t.colors, statusTone[status]);
@@ -195,7 +201,11 @@ export function StatusTimeline({
           const at = done || active ? reachedAt(step) : undefined;
           const last = idx === visible.length - 1;
           return (
-            <Animated.View key={step.status} entering={FadeIn.duration(180)} style={{ flexDirection: 'row', gap: t.spacing.md }}>
+            <Animated.View
+              key={step.status}
+              entering={reduceMotion ? undefined : FadeIn.duration(180)}
+              style={{ flexDirection: 'row', gap: t.spacing.md }}
+            >
               <View style={{ alignItems: 'center', width: 20 }}>
                 <Dot done={done} active={active} />
                 {!last ? <View style={{ flex: 1, width: 2, marginVertical: 2, borderRadius: 1, backgroundColor: i < current ? t.colors.primary : t.colors.border }} /> : null}
@@ -266,7 +276,9 @@ function Dot({ done, active }: { done: boolean; active: boolean }) {
 /** Compact progress for list rows: one 4pt bar plus "Step n of 9 · label". */
 export function ProgressBar({ status, showLabel = true, archetype }: { status: BookingStatus; showLabel?: boolean; archetype?: BookingArchetype | null }) {
   const t = useTheme();
-  const FLOW = flowFor(archetype);
+  const { useBrandIdentity } = require('../branding/useBrandIdentity') as typeof import('../branding/useBrandIdentity');
+  const identity = useBrandIdentity('statusTimeline');
+  const FLOW = flowFor(archetype, identity.displayName);
   const current = flowIndex(status, archetype);
   if (current < 0) return null;
   const pct = (current + 1) / FLOW.length;
