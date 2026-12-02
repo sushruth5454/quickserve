@@ -6,6 +6,7 @@ import { Button, Card, Header, InlineAlert, Screen, Skeleton, Text, TextArea, us
 import * as api from '../../lib/api';
 import { isDemoMode } from '../../lib/config';
 import { useAuth } from '../../lib/auth';
+import { scheduleLabel } from '../../lib/schedule';
 import type { Booking, BookingAddress, Message } from '../../lib/types';
 import { useUnread } from '../../lib/unreadContext';
 import { useTheme } from '../../theme';
@@ -377,7 +378,7 @@ export default function MerchantJobDetailScreen() {
   const { state, userId, canProviderCancel, canReportNoShow, chatOpen } = controller;
   const booking = state.booking;
   const subtitle = booking
-    ? `${statusLabel[booking.status]} · ${booking.scheduled_at ? new Date(booking.scheduled_at).toLocaleString('en-IN') : 'Schedule pending'}`
+    ? `${booking.scheduled_at ? `Scheduled ${scheduleLabel(booking.scheduled_at)}` : 'Schedule pending'} · ${statusLabel[booking.status]}`
     : undefined;
 
   return (

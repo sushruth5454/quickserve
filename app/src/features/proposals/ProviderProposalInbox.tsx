@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Badge, Button, Card, EmptyState, InlineAlert, Section, Text, useConfirm, useToast } from '../../components/ui';
+import { Badge, Button, Card, InlineAlert, Section, Text, useConfirm, useToast } from '../../components/ui';
 import * as api from '../../lib/api';
 import { formatINR } from '../../lib/money';
 import { relativeTimeLabel } from '../../lib/schedule';
@@ -14,7 +14,13 @@ import { RequestQuestionThread } from './RequestQuestionThread';
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
 /** Requests routed to this pro, split into ones still needing a reply and proposals already sent. */
-export function ProviderProposalInbox({ providerId }: { providerId: string }) {
+export function ProviderProposalInbox({
+  providerId,
+  renderSections,
+}: {
+  providerId: string;
+  renderSections?: (sections: { actions: ReactNode; secondary: ReactNode }) => ReactElement | null;
+}) {
   const confirm = useConfirm();
   const toast = useToast();
   const [requests, setRequests] = useState<ProposalRequest[]>([]);
@@ -88,38 +94,42 @@ export function ProviderProposalInbox({ providerId }: { providerId: string }) {
     }
   };
 
-  return (
+  const actions = (
     <>
-      <InlineAlert message={error} />
-      <Section title="Proposal requests" subtitle={pending.length ? 'Reply with a fixed scope and payment plan' : undefined}>
-        {pending.length === 0 ? (
-          <EmptyState compact icon="document-text-outline" title="No new requests" message={sent.length ? 'You have replied to every request. New matched requests appear here privately.' : 'New matched requests appear here privately.'} />
-        ) : pending.map((r) => (
-          <Card key={r.id}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text variant="calloutStrong" style={{ flex: 1 }} numberOfLines={1}>{r.category_name}</Text>
-              {r.urgent ? <Badge label="Urgent" tone="danger" /> : null}
-            </View>
-            <Text color="textSecondary">
-              {r.area || r.city} · {r.urgent ? relativeTimeLabel(new Date(r.event_start), new Date()) : day(r.event_start)}
-            </Text>
-            {r.urgent ? (
-              <Text variant="footnoteStrong" color="dangerText">
-                Urgent · reply by {relativeTimeLabel(new Date(r.expires_at), new Date())}
+      {error ? <InlineAlert message={error} /> : null}
+      {pending.length > 0 ? (
+        <Section title="Proposal requests" subtitle="Reply with a fixed scope and payment plan">
+          {pending.map((r) => (
+            <Card key={r.id}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text variant="calloutStrong" style={{ flex: 1 }} numberOfLines={1}>{r.category_name}</Text>
+                {r.urgent ? <Badge label="Urgent" tone="danger" /> : null}
+              </View>
+              <Text color="textSecondary">
+                {r.area || r.city} · {r.urgent ? relativeTimeLabel(new Date(r.event_start), new Date()) : day(r.event_start)}
               </Text>
-            ) : null}
-            <Text variant="caption" color="muted">{String(r.intake?.brief ?? 'Custom event brief')}</Text>
-            <Button title="Send proposal" onPress={() => router.push({ pathname: '/proposal/compose/[requestId]', params: { requestId: r.id } })} />
-            <Button
-              title={questionRequestId === r.id ? 'Hide messages' : 'Message customer'}
-              variant="outline"
-              onPress={() => setQuestionRequestId(questionRequestId === r.id ? null : r.id)}
-            />
-            {questionRequestId === r.id ? <RequestQuestionThread requestId={r.id} providerId={providerId} otherPartyLabel="Customer" /> : null}
-          </Card>
-        ))}
-      </Section>
+              {r.urgent ? (
+                <Text variant="footnoteStrong" color="dangerText">
+                  Urgent · reply by {relativeTimeLabel(new Date(r.expires_at), new Date())}
+                </Text>
+              ) : null}
+              <Text variant="caption" color="muted">{String(r.intake?.brief ?? 'Custom event brief')}</Text>
+              <Button title="Send proposal" onPress={() => router.push({ pathname: '/proposal/compose/[requestId]', params: { requestId: r.id } })} />
+              <Button
+                title={questionRequestId === r.id ? 'Hide messages' : 'Message customer'}
+                variant="outline"
+                onPress={() => setQuestionRequestId(questionRequestId === r.id ? null : r.id)}
+              />
+              {questionRequestId === r.id ? <RequestQuestionThread requestId={r.id} providerId={providerId} otherPartyLabel="Customer" /> : null}
+            </Card>
+          ))}
+        </Section>
+      ) : null}
+    </>
+  );
 
+  const secondary = (
+    <>
       {sent.length ? (
         <Section title="Proposals sent" subtitle="Your quotes and where they stand">
           {sent.map(({ proposal: p, request: r }) => {
@@ -161,4 +171,8 @@ export function ProviderProposalInbox({ providerId }: { providerId: string }) {
       ) : null}
     </>
   );
+
+  return renderSections
+    ? renderSections({ actions, secondary })
+    : <>{actions}{secondary}</>;
 }

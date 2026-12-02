@@ -1,0 +1,201 @@
+{
+  "stageId": "O25-ID15",
+  "workPackage": "O25",
+  "source": {
+    "taskId": "ID-T15",
+    "findingId": "ID-F15",
+    "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+    "initialImplementationBase": "08f25fb45c3b75f4542d72460399dde2017f20e3",
+    "implementationBase": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
+    "baseLaneCiRun": 46761912983,
+    "branch": "lane/oorva-o25-id15"
+  },
+  "approval": {
+    "e0": "APPROVED",
+    "flagClass": "C",
+    "reviewRequired": "none",
+    "migrations": "NONE",
+    "sqlFunctionChanges": "NONE"
+  },
+  "dependencies": {
+    "O00": {
+      "sha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "ancestorOfImplementationBase": true,
+      "ancestorOfCurrentMain": true
+    },
+    "O21-READ": {
+      "sha": "508dbdadb799b8ae4c1677dcd2c1cfac659b3bda",
+      "ancestorOfImplementationBase": true
+    },
+    "O25-SV12": {
+      "sha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "ancestorOfImplementationBase": true
+    },
+    "O25-ID08": {
+      "sha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "ancestorOfImplementationBase": true
+    },
+    "O03": {
+      "sha": "886be92b1fccf0de3e71b7e21caa7884c6676e0f",
+      "ancestorOfImplementationBase": true
+    },
+    "O05I": {
+      "sha": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+      "ancestorOfImplementationBase": true
+    },
+    "O06B": {
+      "sha": "de989f95e5d57f78540417587023318afef123c6",
+      "ancestorOfImplementationBase": true
+    },
+    "O08": {
+      "sha": "7479864f743024b8e80ac26fea071a8962ed6265",
+      "ancestorOfImplementationBase": true
+    }
+  },
+  "sourceDriftCheck": {
+    "result": "REBASED_ON_CURRENT_MAIN_WITH_OVERLAP_PRESERVED",
+    "planningCommitAncestorOfImplementationBase": true,
+    "currentMain": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
+    "currentMainAncestorOfImplementationBase": true,
+    "rebase": {
+      "fromLaneHead": "c9df5d52194625ba6e639a27b46f4b1be813d0d9",
+      "onto": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
+      "rebasedHeadBeforeEvidenceUpdate": "62e278cee73bd411831f9e884b1eefef2eded5f9",
+      "preservedCommitCount": 5,
+      "rangeDiff": "All five lane commits matched their rebased equivalents.",
+      "overlapPath": "app\\src\\features\\identityScreens\\MerchantJobDetailScreen.tsx",
+      "mainChangeCommit": "f4d88558db57b2d5b5c7bf1d95008ac6cbe8cfb6",
+      "resolution": "Rebased onto current main without textual conflict or ours/theirs selection. The Batch120 screen implementation remains, and the O25-ID15 Scheduled-first subtitle remains as the only lane-side difference on this path."
+    },
+    "routeHostsUnchanged": [
+      "app\\app\\jobs.tsx",
+      "app\\app\\merchant-job\\[id].tsx"
+    ],
+    "databaseObjectsChanged": false
+  },
+  "implementation": {
+    "previousFinalCodeHead": "724e491c7231f7f27a7159f0dd57776dc8326a79",
+    "finalCodeHead": "8afc561d01b8b02f0d8313c73791d1006432e5dc",
+    "commits": [
+      "db68d225d6b8b004d96351bc5f9ea529a04a67e3",
+      "8afc561d01b8b02f0d8313c73791d1006432e5dc"
+    ],
+    "summary": [
+      "Render recurring and proposal pending-action sections before next and active work; place history after work and metrics without duplicating either module controller.",
+      "Collapse empty recurring and proposal history sections.",
+      "Apply the effective oorva_provider_ux composition under oorva_brand; move owner readiness controls below priority work in the new composition and retain the corrected legacy order when OFF.",
+      "Name the selected business for members while preserving role-scoped chat and manager quote actions.",
+      "Use stored archetype for job CTAs and visit-fee display; label scheduled and created dates explicitly."
+    ],
+    "moneyArithmeticOrPayloadChanges": false,
+    "newDataControllersForRecurringOrProposals": false
+  },
+  "acceptanceCases": {
+    "ID-WORK-URGENT-FIRST": "PASS",
+    "ID-WORK-SECONDARY-EMPTY": "PASS",
+    "ID-WORK-MEMBER-CONTEXT": "PASS",
+    "ID-WORK-SCHEDULE": "PASS",
+    "ID-WORK-NONVISIT": "PASS",
+    "ID-WORK-FLAG-PARENTS": "PASS"
+  },
+  "validation": {
+    "codespace": {
+      "status": "BLOCKED_HTTP_402",
+      "localWindowsTestsBuildOrInstall": "NOT_RUN"
+    },
+    "preRebaseCodeLaneCi": {
+      "workflow": ".github/workflows/lane-ci.yml",
+      "runId": 46768884227,
+      "headSha": "724e491c7231f7f27a7159f0dd57776dc8326a79",
+      "conclusion": "success",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46768884227",
+      "jobs": {
+        "changes": "success",
+        "app": "success",
+        "tooling": "skipped",
+        "deno": "skipped",
+        "sql": "skipped",
+        "private-postgres": "skipped"
+      },
+      "appSelection": "180 suites passed; 1260 tests passed, 1 skipped; the providerDashboard composition suite passed; no zero-selection condition."
+    },
+    "preRebaseFinalLaneCi": {
+      "workflow": ".github/workflows/lane-ci.yml",
+      "runId": 46772205933,
+      "headSha": "c9df5d52194625ba6e639a27b46f4b1be813d0d9",
+      "conclusion": "success",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46772205933",
+      "status": "SUPERSEDED_BY_REBASE"
+    },
+    "preRebaseEvidenceHeadLaneCi": {
+      "workflow": ".github/workflows/lane-ci.yml",
+      "runId": 46771103010,
+      "headSha": "8901e81a2a15d7489cac1003753ef2c13501963d",
+      "conclusion": "success",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46771103010"
+    },
+    "olderEvidenceHeadLaneCi": {
+      "workflow": ".github/workflows/lane-ci.yml",
+      "runId": 46769372597,
+      "headSha": "2bbfd0191072b5856c73726dc695a75ef2e7d352",
+      "conclusion": "success",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46769372597"
+    },
+    "priorRebasedLaneCi": {
+      "workflow": ".github/workflows/lane-ci.yml",
+      "runId": 46799523138,
+      "headSha": "2eff16a2fa3eb5611fa400d45b17fa3336120a73",
+      "conclusion": "success",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46799523138",
+      "jobs": {
+        "changes": "success",
+        "app": "success",
+        "tooling": "skipped",
+        "deno": "skipped",
+        "sql": "skipped",
+        "private-postgres": "skipped"
+      },
+      "appSelection": "183 suites passed; 1273 tests passed, 1 skipped; the providerDashboard composition suite passed; no zero-selection condition."
+    },
+    "laneCi": {
+      "workflow": ".github/workflows/lane-ci.yml",
+      "runId": 46799851322,
+      "headSha": "d2a53cee210953240e648166e79c37fd13520ecc",
+      "conclusion": "success",
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46799851322",
+      "jobs": {
+        "changes": "success",
+        "app": "success",
+        "tooling": "skipped",
+        "deno": "skipped",
+        "sql": "skipped",
+        "private-postgres": "skipped"
+      },
+      "appSelection": "183 suites passed; 1273 tests passed, 1 skipped; the providerDashboard composition suite passed; no zero-selection condition."
+    },
+    "supersededRun": {
+      "runId": 46768409397,
+      "headSha": "52dcbb8acf4287628919671e614c1c4a87ede614",
+      "conclusion": "failure",
+      "resolution": "Corrected composition test mocks and strict indexed-job types in 724e491c7231f7f27a7159f0dd57776dc8326a79; the follow-up exact-head run passed."
+    },
+    "privateE2e": "NOT_RUN_BATCH116_INTEGRATION"
+  },
+  "visualEvidence": {
+    "webFrames": "NOT_VERIFIED",
+    "nativeDeviceFrames": "NOT_VERIFIED",
+    "largeText": "NOT_VERIFIED",
+    "keyboardReachability": "NOT_VERIFIED",
+    "followUp": "Non-gating per the user decision; unavailable frames are not claimed as PASS."
+  },
+  "releaseBoundary": {
+    "status": "CODE_GREEN",
+    "mainPromotion": "E1_APPROVED_SUBJECT_TO_REQUIRED_COMBINED_BATCH_CHECKS",
+    "batch116Integration": "NOT_STARTED",
+    "e1PromotionGate": "REQUIRED_COMBINED_BATCH_CHECKS_NOT_YET_COMPLETED",
+    "deployment": "NOT_AUTHORIZED",
+    "release": "NOT_AUTHORIZED",
+    "productionFeatureActivation": "OFF_NO_CHANGE",
+    "productionFeatureFlagsChanged": false
+  }
+}

@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Button, Card, EmptyState, ErrorState, InlineAlert, Section, SkeletonCard, Text, TextArea } from '../../components/ui';
+import { Button, Card, ErrorState, InlineAlert, Section, SkeletonCard, Text, TextArea } from '../../components/ui';
 import { onboardingApi } from '../../lib/onboarding';
 import { getProviderService } from '../../lib/api';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
@@ -26,9 +26,10 @@ import type { RecurringPlanPayload } from './providerTypes';
 interface ProviderRecurringOverviewProps {
   providerId: string;
   role: MerchantRole;
+  renderSections?: (sections: { actions: ReactNode; secondary: ReactNode }) => ReactElement | null;
 }
 
-export function ProviderRecurringOverview({ providerId, role }: ProviderRecurringOverviewProps) {
+export function ProviderRecurringOverview({ providerId, role, renderSections }: ProviderRecurringOverviewProps) {
   const t = useTheme();
   const flags = useAppFeatureFlags();
   const recurringEnabled = flags.isOn('recurring_bookings');
@@ -160,8 +161,89 @@ export function ProviderRecurringOverview({ providerId, role }: ProviderRecurrin
     params: { id: planId, providerId },
   });
 
-  return (
-    <View style={{ gap: t.spacing.md }}>
+  const actions = recurringEnabled ? (
+    loading && plans == null ? (
+      <SkeletonCard lines={3} />
+    ) : planError && plans == null ? (
+      <ErrorState message={planError} onRetry={() => void load()} compact />
+    ) : requests.length > 0 ? (
+      <Section title="Repeat requests" subtitle={`${requests.length} awaiting provider decision`}>
+        {requests.map(({ plan }) => {
+          const firstDates = firstRecurringDates(plan);
+          const earningsLabel = recurringPlanEarningsLabel(plan);
+          return (
+            <Card key={plan.id} gap={t.spacing.sm}>
+              <Text variant="calloutStrong">{serviceLabels[plan.id] ?? 'Recurring service'}</Text>
+              <Text variant="footnote" color="muted">{formatRecurrence(plan)}</Text>
+              <Text variant="footnote" color="muted">
+                First dates: {firstDates.length ? firstDates.join(' · ') : 'Not available'} · {plan.start_time} ({plan.timezone})
+              </Text>
+              {earningsLabel ? (
+                <Text variant="footnote" color="textSecondary">
+                  {earningsLabel}
+                </Text>
+              ) : null}
+              {plan.city ? <Text variant="footnote" color="muted">Area: {plan.city}</Text> : null}
+              {plan.description ? <Text variant="footnote" color="muted">Instructions: {plan.description}</Text> : null}
+              <Button title="View plan details" variant="outline" onPress={() => openPlan(plan.id)} />
+              {!acceptanceEnabled ? (
+                <InlineAlert message="Plan-level acceptance is off. Per-visit requests remain in your existing jobs list." />
+              ) : !canManage ? (
+                <InlineAlert message="Only the business owner or a manager can accept or decline a plan." />
+              ) : decliningId === plan.id ? (
+                <>
+                  <TextArea
+                    label="Reason for declining"
+                    accessibilityLabel="Reason for declining recurring plan"
+                    value={declineReason}
+                    onChangeText={setDeclineReason}
+                    maxLength={300}
+                    placeholder="Tell the customer why you cannot take this plan"
+                  />
+                  <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+                    <Button
+                      title="Cancel"
+                      variant="outline"
+                      disabled={busyId === plan.id}
+                      onPress={() => {
+                        setDecliningId(null);
+                        setDeclineReason('');
+                      }}
+                    />
+                    <Button
+                      title="Decline plan"
+                      variant="destructive"
+                      loading={busyId === plan.id}
+                      disabled={!declineReason.trim()}
+                      onPress={() => void decidePlan(plan.id, false)}
+                    />
+                  </View>
+                </>
+              ) : (
+                <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+                  <Button
+                    title="Decline"
+                    variant="outline"
+                    disabled={!!busyId}
+                    onPress={() => setDecliningId(plan.id)}
+                  />
+                  <Button
+                    title="Accept plan"
+                    loading={busyId === plan.id}
+                    disabled={!!busyId}
+                    onPress={() => void decidePlan(plan.id, true)}
+                  />
+                </View>
+              )}
+            </Card>
+          );
+        })}
+      </Section>
+    ) : null
+  ) : null;
+
+  const secondary = (
+    <>
       {calendarEnabled ? (
         <Button
           title="Open recurring calendar"
@@ -170,111 +252,21 @@ export function ProviderRecurringOverview({ providerId, role }: ProviderRecurrin
           onPress={() => router.push({ pathname: '/merchant-calendar', params: { providerId } })}
         />
       ) : null}
-
-      {recurringEnabled ? (
-        <Section title="Repeat requests" subtitle={requests.length ? `${requests.length} awaiting provider decision` : undefined}>
-          {loading && plans == null ? (
-            <SkeletonCard lines={3} />
-          ) : planError && plans == null ? (
-            <ErrorState message={planError} onRetry={() => void load()} compact />
-          ) : requests.length === 0 ? (
-            <EmptyState compact title="No repeat requests" message="New provider plan requests will appear here." />
-          ) : (
-            requests.map(({ plan }) => {
-              const firstDates = firstRecurringDates(plan);
-              const earningsLabel = recurringPlanEarningsLabel(plan);
-              return (
-                <Card key={plan.id} gap={t.spacing.sm}>
-                  <Text variant="calloutStrong">{serviceLabels[plan.id] ?? 'Recurring service'}</Text>
-                  <Text variant="footnote" color="muted">{formatRecurrence(plan)}</Text>
-                  <Text variant="footnote" color="muted">
-                    First dates: {firstDates.length ? firstDates.join(' · ') : 'Not available'} · {plan.start_time} ({plan.timezone})
-                  </Text>
-                  {earningsLabel ? (
-                    <Text variant="footnote" color="textSecondary">
-                      {earningsLabel}
-                    </Text>
-                  ) : null}
-                  {plan.city ? <Text variant="footnote" color="muted">Area: {plan.city}</Text> : null}
-                  {plan.description ? <Text variant="footnote" color="muted">Instructions: {plan.description}</Text> : null}
-                  <Button title="View plan details" variant="outline" onPress={() => openPlan(plan.id)} />
-                  {!acceptanceEnabled ? (
-                    <InlineAlert message="Plan-level acceptance is off. Per-visit requests remain in your existing jobs list." />
-                  ) : !canManage ? (
-                    <InlineAlert message="Only the business owner or a manager can accept or decline a plan." />
-                  ) : decliningId === plan.id ? (
-                    <>
-                      <TextArea
-                        label="Reason for declining"
-                        accessibilityLabel="Reason for declining recurring plan"
-                        value={declineReason}
-                        onChangeText={setDeclineReason}
-                        maxLength={300}
-                        placeholder="Tell the customer why you cannot take this plan"
-                      />
-                      <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
-                        <Button
-                          title="Cancel"
-                          variant="outline"
-                          disabled={busyId === plan.id}
-                          onPress={() => {
-                            setDecliningId(null);
-                            setDeclineReason('');
-                          }}
-                        />
-                        <Button
-                          title="Decline plan"
-                          variant="destructive"
-                          loading={busyId === plan.id}
-                          disabled={!declineReason.trim()}
-                          onPress={() => void decidePlan(plan.id, false)}
-                        />
-                      </View>
-                    </>
-                  ) : (
-                    <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
-                      <Button
-                        title="Decline"
-                        variant="outline"
-                        disabled={!!busyId}
-                        onPress={() => setDecliningId(plan.id)}
-                      />
-                      <Button
-                        title="Accept plan"
-                        loading={busyId === plan.id}
-                        disabled={!!busyId}
-                        onPress={() => void decidePlan(plan.id, true)}
-                      />
-                    </View>
-                  )}
-                </Card>
-              );
-            })
-          )}
-          {planError && plans != null ? <InlineAlert message={planError} /> : null}
-        </Section>
-      ) : null}
-
-      {(existingPlans.length > 0 || !recurringEnabled) ? (
+      {existingPlans.length > 0 ? (
         <Section title="Existing recurring plans">
-          {loading && plans == null ? (
-            <SkeletonCard lines={2} />
-          ) : planError && plans == null ? (
-            <ErrorState message={planError} onRetry={() => void load()} compact />
-          ) : existingPlans.length === 0 ? (
-            <EmptyState compact title="No existing plans" message="Existing provider plans will remain readable here when new recurring plans are turned off." />
-          ) : (
-            existingPlans.map(({ plan }) => (
-              <Card key={plan.id} gap={t.spacing.sm}>
-                <Text variant="calloutStrong">{serviceLabels[plan.id] ?? 'Recurring service'}</Text>
-                <Text variant="footnote" color="muted">{formatRecurrence(plan)} · {plan.status}</Text>
-                <Button title="View plan" variant="outline" onPress={() => openPlan(plan.id)} />
-              </Card>
-            ))
-          )}
+          {existingPlans.map(({ plan }) => (
+            <Card key={plan.id} gap={t.spacing.sm}>
+              <Text variant="calloutStrong">{serviceLabels[plan.id] ?? 'Recurring service'}</Text>
+              <Text variant="footnote" color="muted">{formatRecurrence(plan)} · {plan.status}</Text>
+              <Button title="View plan" variant="outline" onPress={() => openPlan(plan.id)} />
+            </Card>
+          ))}
         </Section>
       ) : null}
-
+      {!recurringEnabled && planError && plans == null ? (
+        <ErrorState message={planError} onRetry={() => void load()} compact />
+      ) : null}
+      {planError && plans != null ? <InlineAlert message={planError} /> : null}
       {scheduleError ? <InlineAlert message={`Time-off conflicts could not be checked: ${scheduleError}`} /> : null}
       {affectedVisits.length > 0 ? (
         <Card gap={t.spacing.sm}>
@@ -323,6 +315,10 @@ export function ProviderRecurringOverview({ providerId, role }: ProviderRecurrin
           {absenceMessage ? <InlineAlert message={absenceMessage} /> : null}
         </Card>
       ) : null}
-    </View>
+    </>
   );
+
+  return renderSections
+    ? renderSections({ actions, secondary })
+    : <View style={{ gap: t.spacing.md }}>{actions}{secondary}</View>;
 }
