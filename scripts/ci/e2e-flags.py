@@ -19,6 +19,7 @@ REDESIGN_FLAGS = (
     "unified_search",
     "guest_browse",
     "creators_landing",
+    "oorva_creators_ux",
     "booking_steps",
     "book_again",
 )
