@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { CategoryIcon, iconForCategory } from '../../components/CategoryIcon';
 import { NotServedCard } from '../../components/NotServedCard';
 import { TopRatedCard, TopRatedCardSkeleton } from '../../components/TopRatedCard';
@@ -39,6 +40,7 @@ function OorvaHomeBrandLogo({ dark }: { dark: boolean }) {
 export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
   const t = useTheme();
   const translate = useT();
+  const homeIdentity = useBrandIdentity('home');
   const aiEnabled = aiAssistantEnabled && flags.isOn('ai_assistant');
   const unread = useUnread();
   const bellCount = unread.total('customer') + unread.notifications;
@@ -198,7 +200,7 @@ export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
             badge={bellCount}
           />
         </View>
-        {flags.isOn('oorva_brand') ? <OorvaHomeBrandLogo dark={t.dark} /> : null}
+        {homeIdentity.source !== 'legacy' ? <OorvaHomeBrandLogo dark={t.dark} /> : null}
 
         {needsLocationPrompt(location) ? (
           <InlineAlert

@@ -1,0 +1,101 @@
+{
+  "stageId": "O12-MK19",
+  "workPackage": "O12",
+  "sourceTaskId": "MK-T19",
+  "sourceFindingId": "MK-F21",
+  "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "sourceCommit": "2f1e4638b145185b9e58c4c62e58f5c6dd491fa1",
+  "implementationBase": "cac89269cfe82b64766bafdbd5350bf32f667190",
+  "branch": "lane/oorva-o12-mk19",
+  "dependencies": {
+    "O00": "ec6cc74983c3441d115e2f0d548e2dc7e13f0259",
+    "O08-MK20": "8c96625fda96e040a1d5348ae98ed5f2dc2dc8ad",
+    "O12-MK16": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+    "O16-CAP": "cac89269cfe82b64766bafdbd5350bf32f667190",
+    "O25-SV12": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+    "O03": "d05ee6f4a2996dd3c2f51610676862c4eb9c7eb8",
+    "O05I": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+    "O06B": "de989f95e5d57f78540417587023318afef123c6",
+    "O08": "7479864f743024b8e80ac26fea071a8962ed6265"
+  },
+  "gateEvidence": {
+    "E0": "APPROVED"
+  },
+  "implementation": {
+    "compositionPredicate": "oorva_brand && oorva_home_ux",
+    "brandIdentity": "useBrandIdentity('home') is evaluated independently of the composition leaf",
+    "newCompositionOrder": [
+      "location and notifications",
+      "existing active-work summary and status/action",
+      "single search/AI hub",
+      "effective family cards",
+      "popular categories",
+      "top-rated professionals",
+      "trust strip"
+    ],
+    "existingCapabilityPredicatesPreserved": [
+      "home_v2",
+      "unified_search",
+      "ai_assistant",
+      "creators_landing",
+      "products",
+      "sports"
+    ],
+    "existingWorkRoutePreserved": true,
+    "sqlFunctions": [],
+    "sqlObjects": [],
+    "migrationClaims": []
+  },
+  "requiredCases": [
+    "MK-HOME-Oorva-hierarchy",
+    "MK-HOME-single-AI",
+    "MK-HOME-leaf-parent-off"
+  ],
+  "validation": {
+    "selectedTestCommand": "pwsh -NoProfile -File $Helper -Suite app -Filter 'src.features.home.__tests__.HomeV2[.]test[.]tsx$'",
+    "codespace": {
+      "status": "BLOCKED_HTTP_402_QUOTA",
+      "reportedBeforeImplementation": true,
+      "selectedTestsExecuted": false
+    },
+    "windowsAppTestsAndBuilds": "NOT_RUN_PER_STAGE_INSTRUCTIONS",
+    "laneCiFallback": {
+      "workflow": "Lane CI (tests only)",
+      "workflowId": "422887280",
+      "workflowFile": "lane-ci.yml",
+      "appJobExecution": "npx jest --watchAll=false",
+      "status": "PASS_FOR_RECORDED_HEAD",
+      "pushCommand": "git push origin HEAD:refs/heads/lane/oorva-o12-mk19",
+      "requirement": "confirm required HomeV2 cases have nonzero selection and Lane CI is green for the exact pushed head",
+      "watchIntervalSeconds": 60,
+      "initialRun": {
+        "runId": 46752952602,
+        "head": "19b3a7ceb437169e1209355fd4992e6c5b146a38",
+        "result": "FAIL",
+        "homeV2TestFile": "PASS",
+        "blockingFailure": "The sole blocking failure was src/features/home/__tests__/homeModel.test.ts: two deep-equality assertions expected the prior homeFeatureState shape but received an extra oorvaHomeUx:false.",
+        "resolution": "Restored the original homeFeatureState return shape and moved effective brand/leaf composition gating into HomeV2."
+      },
+      "successfulRun": {
+        "runId": 46753557392,
+        "head": "763143286910cb34689c1210857f87f784a7eda4",
+        "result": "SUCCESS",
+        "url": "https://github.com/sushruth5454/quickserve/actions/runs/46753557392",
+        "appJob": {
+          "testSuitesPassed": 178,
+          "testSuitesTotal": 178,
+          "testsPassed": 1247,
+          "testsSkipped": 1,
+          "testsTotal": 1248,
+          "homeV2TestFile": "PASS"
+        }
+      }
+    },
+    "localDiffCheck": "PASS"
+  },
+  "coordinatorOwnedRegistration": {
+    "path": "e2e/web-smoke.mjs",
+    "case": "MK-HOME-explicit-flag-matrix-before-after",
+    "modifiedByWorker": false
+  }
+}
