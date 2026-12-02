@@ -19,6 +19,7 @@ REDESIGN_FLAGS = (
     "unified_search",
     "guest_browse",
     "creators_landing",
+    "oorva_admin_money_ux",
     "booking_steps",
     "book_again",
 )
@@ -82,7 +83,7 @@ def set_redesign_flags(enabled):
     if actual != expected:
         sys.exit(f"e2e-flags: redesign switch update did not persist: {json.dumps(actual, sort_keys=True)}")
     state = "ON" if enabled else "OFF"
-    print(f"e2e-flags: set all six redesign switches {state}")
+    print(f"e2e-flags: set all {len(REDESIGN_FLAGS)} redesign switches {state}")
 
 
 def set_brand_flag(enabled):
