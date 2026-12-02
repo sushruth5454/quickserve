@@ -31,7 +31,6 @@ import { useAuth } from '../../lib/auth';
 import { isDemoMode } from '../../lib/config';
 import { cancellationPreviewCopy } from '../../lib/cancellationCopy';
 import { approveFixedChangeOrder, canPayPendingQuoteWithoutSchedule, getQuoteApprovalMode, getQuoteEditorMode } from '../../lib/fixedBooking';
-import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { haptics } from '../../lib/haptics';
 import { amountDue, customerDueNow, formatINR, requiredTotal } from '../../lib/money';
 import {
@@ -96,11 +95,20 @@ export function bookingTermsPlacement(layoutEnabled: boolean): 'before-history' 
   return layoutEnabled ? 'before-history' : 'after-history';
 }
 
+function useWorkflowLayoutEnabled(): boolean {
+  try {
+    const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
+    return useAppFeatureFlags().isOn('oorva_creators_ux');
+  } catch {
+    return false;
+  }
+}
+
 export default function BookingDetailScreen() {
   const t = useTheme();
   const toast = useToast();
   const confirm = useConfirm();
-  const workflowLayoutEnabled = useAppFeatureFlags().isOn('oorva_creators_ux');
+  const workflowLayoutEnabled = useWorkflowLayoutEnabled();
   const termsBeforeHistory = bookingTermsPlacement(workflowLayoutEnabled) === 'before-history';
   const startPayment = usePayment();
   const { id } = useLocalSearchParams<{ id: string }>();

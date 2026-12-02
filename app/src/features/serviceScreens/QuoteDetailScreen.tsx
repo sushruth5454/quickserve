@@ -29,7 +29,6 @@ import { getBooking, getQuotes, listMyServices, sendQuote, uploadJobPhoto } from
 import { buildFixedAddonPayload, canManageServiceQuotes, getQuoteEditorMode, hasPendingFixedAddonQuote, sendFixedAddons } from '../../lib/fixedBooking';
 import { useAuth } from '../../lib/auth';
 import { isDemoMode } from '../../lib/config';
-import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { haptics } from '../../lib/haptics';
 import { formatINR, rupeesToPaise, type LineKind } from '../../lib/money';
 import type { Booking, Quote, QuoteItemDraft, RateCardItem } from '../../lib/types';
@@ -97,6 +96,7 @@ const BILL_PHOTO_MIN_PAISE = 50000;
 
 function useWorkflowLayoutEnabled(): boolean {
   try {
+    const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
     return useAppFeatureFlags().isOn('oorva_creators_ux');
   } catch {
     return false;

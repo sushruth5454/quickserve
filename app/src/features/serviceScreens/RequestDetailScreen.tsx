@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Section, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import * as api from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { formatINR } from '../../lib/money';
 import type { Proposal, ProposalViewState, ServiceRequest } from '../../lib/types';
 import { QuoteCompareTable } from '../../components/market/QuoteCompareTable';
@@ -12,7 +11,6 @@ import { buildProposalComparison } from '../proposals/comparePresentation';
 import { getProposalViewState, isActiveProposalBookingStatus } from '../proposals/api';
 import { proposalStatus } from '../../lib/proposalStatus';
 import { useFocusedServiceRefresh } from '../serviceLifecycle/useFocusedServiceRefresh';
-import { getCatalogueCategoryById } from '../catalogue/api';
 
 export type RequestDetailSection = 'context' | 'brief' | 'currentBooking' | 'comparison' | 'cancel';
 
@@ -62,6 +60,7 @@ export function requestBriefPresentation(intake: Record<string, unknown> | null 
 
 function useWorkflowLayoutEnabled(): boolean {
   try {
+    const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
     return useAppFeatureFlags().isOn('oorva_creators_ux');
   } catch {
     return false;
@@ -106,7 +105,9 @@ export default function RequestDetailScreen() {
         return;
       }
       const requestCategory = workflowLayoutEnabled
-        ? await Promise.resolve(getCatalogueCategoryById(nextRequest.category_id, nextRequest.city)).catch(() => null)
+        ? await import('../catalogue/api')
+          .then(({ getCatalogueCategoryById }) => getCatalogueCategoryById(nextRequest.category_id, nextRequest.city))
+          .catch(() => null)
         : null;
       if (!guard.isCurrent()) return;
       const nextProposals = await api.listRequestProposals(id);
@@ -149,6 +150,32 @@ export default function RequestDetailScreen() {
     ? buildProposalComparison(proposals, proposalViews, request)
     : null;
   const briefPresentation = request ? requestBriefPresentation(request.intake) : null;
+
+  const cancelRequest = async () => {
+    if (!request || !['open', 'closed'].includes(request.status)) return;
+    const confirmed = await confirm({
+      title: 'Cancel this request?',
+      message: 'Providers will no longer be able to send proposals for this brief.',
+      confirmLabel: 'Cancel request',
+      cancelLabel: 'Keep request',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    setActionError(null);
+    try {
+      await api.cancelServiceRequest(request.id);
+      toast({ message: 'Request cancelled', tone: 'success' });
+      await refresh();
+    } catch (caught) {
+      setActionError((caught as Error).message);
+    }
+  };
+
+  const openProposal = (proposalId: string) => {
+    if (!request) return;
+    router.push({ pathname: '/proposal/[id]', params: { id: proposalId, requestId: request.id } });
+  };
+
   const requestSections: Record<RequestDetailSection, ReactNode> | null = request ? {
     context: workflowLayoutEnabled ? (
       <Card>
@@ -299,31 +326,6 @@ export default function RequestDetailScreen() {
       ? <Button title="Cancel request" variant="destructive" onPress={() => void cancelRequest()} />
       : null,
   } : null;
-
-  const cancelRequest = async () => {
-    if (!request || !['open', 'closed'].includes(request.status)) return;
-    const confirmed = await confirm({
-      title: 'Cancel this request?',
-      message: 'Providers will no longer be able to send proposals for this brief.',
-      confirmLabel: 'Cancel request',
-      cancelLabel: 'Keep request',
-      destructive: true,
-    });
-    if (!confirmed) return;
-    setActionError(null);
-    try {
-      await api.cancelServiceRequest(request.id);
-      toast({ message: 'Request cancelled', tone: 'success' });
-      await refresh();
-    } catch (caught) {
-      setActionError((caught as Error).message);
-    }
-  };
-
-  const openProposal = (proposalId: string) => {
-    if (!request) return;
-    router.push({ pathname: '/proposal/[id]', params: { id: proposalId, requestId: request.id } });
-  };
 
   return (
     <Screen

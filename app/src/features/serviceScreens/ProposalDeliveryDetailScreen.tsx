@@ -2,13 +2,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Button, Header, InlineAlert, Input, Screen, Section, Text, useToast } from '../../components/ui';
 import * as api from '../../lib/api';
-import { useAppFeatureFlags } from '../../lib/featureFlags';
-import { getServiceBookingUiState } from '../merchantStaff/api';
 
 type DeliveryLinkDraft = { title: string; url: string };
 
 function useWorkflowLayoutEnabled(): boolean {
   try {
+    const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
     return useAppFeatureFlags().isOn('oorva_creators_ux');
   } catch {
     return false;
@@ -41,6 +40,7 @@ function useProposalDeliveryDetailController() {
 
     void (async () => {
       try {
+        const { getServiceBookingUiState } = await import('../merchantStaff/api');
         const capabilities = await getServiceBookingUiState(id);
         if (!active) return;
         if (!capabilities || capabilities.booking_id !== id || !capabilities.can_submit_delivery) {

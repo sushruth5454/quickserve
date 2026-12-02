@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import { Button, Card, ErrorState, Header, InlineAlert, Screen, Section, Skeleton, Text } from '../../components/ui';
 import * as api from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { formatINR } from '../../lib/money';
 import { useSelectedLocation } from '../../lib/locationContext';
 import { usePayment } from '../../lib/payments';
@@ -32,6 +31,7 @@ export function getProposalLayoutOrder(layoutEnabled: boolean): ProposalLayoutSe
 
 function useWorkflowLayoutEnabled(): boolean {
   try {
+    const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
     return useAppFeatureFlags().isOn('oorva_creators_ux');
   } catch {
     return false;

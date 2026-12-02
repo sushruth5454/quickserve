@@ -14,6 +14,7 @@ jest.mock('../../../components/ui', () => ({
   TextArea: 'TextArea',
 }));
 jest.mock('react-native', () => ({ View: 'View' }));
+jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('expo-router', () => ({ router: {}, useLocalSearchParams: () => ({}) }));
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));

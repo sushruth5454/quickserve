@@ -74,9 +74,9 @@
     ]
   },
   "validation": {
-    "gitDiffCheck": "PASS",
+    "gitDiffCheck": "PENDING_FINAL_CHECK",
     "windowsBuildOrTests": "NOT_RUN_BY_INSTRUCTION",
-    "exactHeadLaneCi": "PENDING",
+    "exactHeadLaneCi": "PENDING_RERUN_AFTER_FIX; prior run 46861882728 at 401441e89227f3cf01e4b1126ce0bad1083534d2 failed TS2448/TS2454 for openProposal and Jest import-time mock errors; fixed in the follow-up.",
     "codespace": "BLOCKED_HTTP_402",
     "runtimeDeviceEvidence": "NOT_VERIFIED",
     "nativeKeyboardLargeTextEvidence": "NOT_VERIFIED"
