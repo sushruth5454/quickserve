@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Platform, View } from 'react-native';
 import { Button, Chip, Header, InlineAlert, Input, Screen, Section, SegmentedControl, Skeleton, Text, TextArea, useToast } from '../../components/ui';
 import { useFeatureControlHydrationReady, useFeatureControlState, type FeatureControlFreshness } from '../../branding/FeatureFlagsProvider';
 import * as api from '../../lib/api';
@@ -13,6 +13,7 @@ import { SchemaForm } from '../catalogue/SchemaForm';
 import { validateSchema, validateValues } from '../catalogue/schema';
 import { getRequestRecipientCount } from '../proposals/api';
 import type { Category } from '../../lib/types';
+import { useTheme } from '../../theme';
 
 export function isProposalRequestReady(input: {
   controlsHydrated: boolean;
@@ -30,6 +31,14 @@ export function isProposalRequestReady(input: {
     && input.packageResolved;
 }
 
+export function maximumOnlyBudget(budgetMax: number | null): { budgetMin: null; budgetMax: number | null } {
+  return { budgetMin: null, budgetMax };
+}
+
+export function requestDateLabel(remoteOnly: boolean): 'Deliver by' | 'Event date' {
+  return remoteOnly ? 'Deliver by' : 'Event date';
+}
+
 export default function RequestNewScreen() {
   const controller = useRequestNewController();
   return <RequestNewView controller={controller} />;
@@ -45,10 +54,12 @@ function useRequestNewController() {
   }>();
   const { location } = useSelectedLocation();
   const toast = useToast();
+  const theme = useTheme();
   const flags = useAppFeatureFlags();
   const featureState = useFeatureControlState();
   const controlsHydrated = useFeatureControlHydrationReady();
   const [brief, setBrief] = useState('');
+  const [briefFocused, setBriefFocused] = useState(false);
   const [category, setCategory] = useState<Category | null>(null);
   const [packageDetails, setPackageDetails] = useState<CataloguePackage | null>(null);
   const [schemaValues, setSchemaValues] = useState<Record<string, unknown>>({});
@@ -139,6 +150,7 @@ function useRequestNewController() {
         ...(packageId ? { package_id: packageId } : {}),
         ...(!urgent && eventDate ? { deliver_by: eventDate } : {}),
       };
+      const requestBudget = maximumOnlyBudget(budget ? rupeesToPaise(Number(budget)) : null);
       const id = await api.createServiceRequest({
         categoryId,
         city,
@@ -146,8 +158,8 @@ function useRequestNewController() {
         eventStart: start,
         eventEnd: end,
         intake,
-        budgetMin: budget ? rupeesToPaise(Number(budget) * 0.8) : null,
-        budgetMax: budget ? rupeesToPaise(Number(budget)) : null,
+        budgetMin: requestBudget.budgetMin,
+        budgetMax: requestBudget.budgetMax,
         addressId: location.addressId ?? null,
         venueText: venue.trim() || location.area,
         providerId: providerId || null,
@@ -185,20 +197,37 @@ function useRequestNewController() {
   const parentEnabled = controlsReady && flags.archetypes?.proposal === true;
 
   return {
-    name, providerName, category, packageDetails, schemaValues, setSchemaValues, location, flags,
+    name, providerName, category, packageDetails, schemaValues, setSchemaValues, location, flags, theme,
     remoteOnly, when, setWhen, urgentOptions, urgentAt, setUrgentAt, eventDate, setEventDate,
-    venue, setVenue, budget, setBudget, brief, setBrief, error, catalogueError, controlsReady,
+    venue, setVenue, budget, setBudget, brief, setBrief, briefFocused, setBriefFocused, error, catalogueError, controlsReady,
     parentEnabled, catalogueResolved, proposalReady, busy, submit,
   };
 }
 
-function RequestNewView({ controller }: { controller: ReturnType<typeof useRequestNewController> }) {
+export function RequestNewView({ controller }: { controller: ReturnType<typeof useRequestNewController> }) {
   const {
-    name, providerName, category, packageDetails, schemaValues, setSchemaValues, location, flags,
+    name, providerName, category, packageDetails, schemaValues, setSchemaValues, location, flags, theme,
     remoteOnly, when, setWhen, urgentOptions, urgentAt, setUrgentAt, eventDate, setEventDate,
-    venue, setVenue, budget, setBudget, brief, setBrief, error, catalogueError, controlsReady,
+    venue, setVenue, budget, setBudget, brief, setBrief, briefFocused, setBriefFocused, error, catalogueError, controlsReady,
     parentEnabled, catalogueResolved, proposalReady, busy, submit,
   } = controller;
+  const webBriefInputStyle = {
+    ...theme.typography.body,
+    width: '100%',
+    minHeight: 96,
+    maxHeight: 160,
+    borderRadius: theme.radii.md,
+    borderWidth: briefFocused ? 1.5 : 1,
+    borderStyle: 'solid',
+    borderColor: briefFocused ? theme.colors.primary : theme.colors.outline,
+    backgroundColor: theme.colors.surface,
+    color: theme.colors.text,
+    padding: theme.spacing.md,
+    boxSizing: 'border-box',
+    resize: 'vertical',
+    outlineStyle: 'none',
+    boxShadow: briefFocused ? `0px 0px 0px 3px ${theme.colors.primarySoft}` : undefined,
+  } as CSSProperties;
   return (
     <Screen
       header={<Header title={providerName ? `Request a proposal from ${providerName}` : `Get ${name} proposals`} subtitle={providerName ? name : undefined} />}
@@ -218,7 +247,30 @@ function RequestNewView({ controller }: { controller: ReturnType<typeof useReque
                   title="Your brief"
                   subtitle={`${providerName ? `Only ${providerName} sees this` : 'Providers see this'} before they quote. Never add phone numbers or payment details.`}
                 >
-                  <TextArea label="What do you need?" placeholder="Tell providers about the event, style and deliverables…" value={brief} onChangeText={setBrief} />
+                  {Platform.OS === 'web' ? (
+                    <View style={{ gap: 6 }}>
+                      <Text variant="subhead" color="textSecondary" critical>What do you need?</Text>
+                      <textarea
+                        aria-label="What do you need?"
+                        role="textbox"
+                        placeholder="Tell providers about the event, style and deliverables…"
+                        value={brief}
+                        onChange={(event) => setBrief(event.currentTarget.value)}
+                        onFocus={() => setBriefFocused(true)}
+                        onBlur={() => setBriefFocused(false)}
+                        style={webBriefInputStyle}
+                      />
+                    </View>
+                  ) : (
+                    <TextArea
+                      label="What do you need?"
+                      accessibilityLabel="What do you need?"
+                      accessible
+                      placeholder="Tell providers about the event, style and deliverables…"
+                      value={brief}
+                      onChangeText={setBrief}
+                    />
+                  )}
                 </Section>
                 {packageDetails ? (
                   <Section title="Selected package">
@@ -282,12 +334,12 @@ function RequestNewView({ controller }: { controller: ReturnType<typeof useReque
                       )}
                     </View>
                   ) : (
-                    <Input label={remoteOnly ? 'Deliver by' : 'Event date'} placeholder="YYYY-MM-DD" value={eventDate} onChangeText={setEventDate} />
+                    <Input label={requestDateLabel(remoteOnly)} placeholder="YYYY-MM-DD" value={eventDate} onChangeText={setEventDate} />
                   )}
                   <Input label="Venue / area" placeholder="Venue name and area" value={venue} onChangeText={setVenue} />
                 </Section>
                 <Section title="Budget">
-                  <Input label="Approximate maximum (₹)" keyboardType="number-pad" value={budget} onChangeText={setBudget} />
+                  <Input label="Maximum budget only (₹)" keyboardType="number-pad" value={budget} onChangeText={setBudget} />
                   <Text variant="caption" color="muted">Providers quote a fixed proposal with line items. You never pay a range.</Text>
                 </Section>
               </>
