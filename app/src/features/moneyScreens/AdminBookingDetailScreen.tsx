@@ -1,13 +1,27 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, Input, PriceRow, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { getBooking, resolveDispute, type AdminBookingDetail } from '../../lib/adminApi';
+import { useAuth } from '../../lib/auth';
 import { parsePartialRefundRupees, partialRefundLimitPaise } from '../../lib/adminMoney';
 import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
+import { formatMoneyReadAt, MoneyActionScope } from '../money/moneyReadback';
+import { useMoneyReadback } from '../money/useMoneyReadback';
 
 const CAPTURED_PAYMENT_STATUSES = new Set(['paid', 'refund_pending', 'refund_processing', 'refunded']);
+
+interface AdminBookingActionState {
+  busy: string | null;
+  refundRupees: string;
+  refundNote: string;
+  refundError: string | null;
+}
+
+function emptyActionState(): AdminBookingActionState {
+  return { busy: null, refundRupees: '', refundNote: '', refundError: null };
+}
 
 function paymentFundingLabel(payment: AdminBookingDetail['payments'][number]) {
   const captured = CAPTURED_PAYMENT_STATUSES.has(payment.status);
@@ -26,43 +40,62 @@ function paymentFundingLabel(payment: AdminBookingDetail['payments'][number]) {
 
 export default function AdminBookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { userId, activeRole } = useAuth();
   const t = useTheme();
   const toast = useToast();
   const confirm = useConfirm();
-  const [data, setData] = useState<AdminBookingDetail | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [refundRupees, setRefundRupees] = useState('');
-  const [refundNote, setRefundNote] = useState('');
-  const [refundError, setRefundError] = useState<string | null>(null);
-  const resolveLock = useRef(false);
-  const load = () => {
-    if (!id) return;
-    setLoadError(null);
-    setData(null);
-    void getBooking(id)
-      .then(setData)
-      .catch((error: Error) => setLoadError(error.message))
-      .finally(() => setBusy(null));
+  const scopeKey = `admin-booking:${userId ?? 'signed-out'}:admin:${activeRole}:${id ?? ''}`;
+  const scopeKeyRef = useRef(scopeKey);
+  scopeKeyRef.current = scopeKey;
+  const actionScopeRef = useRef<MoneyActionScope<AdminBookingActionState> | null>(null);
+  if (!actionScopeRef.current) actionScopeRef.current = new MoneyActionScope(scopeKey, emptyActionState());
+  const scopedActions = actionScopeRef.current!;
+  scopedActions.configure(scopeKey, emptyActionState());
+  const [, forceActionRender] = useState(0);
+  const actionState = scopedActions.get(scopeKey) ?? emptyActionState();
+  const { busy, refundRupees, refundNote, refundError } = actionState;
+  const resolveLock = useRef({ scopeKey, locked: false });
+  if (resolveLock.current.scopeKey !== scopeKey) resolveLock.current = { scopeKey, locked: false };
+  const isCurrentScope = (expectedScope: string) =>
+    scopeKeyRef.current === expectedScope && scopedActions.isCurrent(expectedScope);
+  const updateActionState = (
+    expectedScope: string,
+    update: (state: AdminBookingActionState) => AdminBookingActionState,
+  ) => {
+    if (!isCurrentScope(expectedScope) || !scopedActions.update(expectedScope, update)) return false;
+    forceActionRender((current) => current + 1);
+    return true;
   };
-  useEffect(load, [id]);
-  if (loadError) return <Screen header={<Header title="Booking" />}><ErrorState title="Booking unavailable" message={loadError} onRetry={load} /></Screen>;
+  const readback = useMoneyReadback<AdminBookingDetail>({
+    key: scopeKey,
+    enabled: Boolean(id && userId),
+    read: () => getBooking(id!),
+  });
+  const data = readback.data;
+  const load = readback.reload;
+  if (readback.error && !readback.hasData) return <Screen header={<Header title="Booking" />}><ErrorState title="Booking unavailable" message={readback.error} onRetry={load} /></Screen>;
   if (!data) return <Screen header={<Header title="Booking" />}><Skeleton height={450} radius={t.radii.lg} /></Screen>;
   const b = data.booking;
   const disputed = b.status === 'disputed';
   const partialRefundLimit = partialRefundLimitPaise(data);
-  const beginResolve = (action: string) => {
-    if (resolveLock.current || busy != null) return false;
-    resolveLock.current = true;
-    setBusy(action);
+  const beginResolve = (action: string, expectedScope: string) => {
+    if (!isCurrentScope(expectedScope) || resolveLock.current.scopeKey !== expectedScope) return false;
+    if (resolveLock.current.locked || scopedActions.get(expectedScope)?.busy != null) return false;
+    resolveLock.current.locked = true;
+    if (!updateActionState(expectedScope, (state) => ({ ...state, busy: action }))) {
+      resolveLock.current.locked = false;
+      return false;
+    }
     return true;
   };
-  const finishResolve = () => {
-    resolveLock.current = false;
-    setBusy(null);
+  const finishResolve = (expectedScope: string) => {
+    if (!isCurrentScope(expectedScope)) return;
+    if (resolveLock.current.scopeKey === expectedScope) resolveLock.current.locked = false;
+    updateActionState(expectedScope, (state) => ({ ...state, busy: null }));
   };
   const solve = async (outcome: 'denied' | 'full_refund') => {
-    if (!id || !beginResolve(outcome)) return;
+    const actionScopeKey = scopeKey;
+    if (!id || !beginResolve(outcome, actionScopeKey)) return;
     try {
       const ok = await confirm({
         title: outcome === 'full_refund' ? 'Refund the customer in full?' : 'Close the dispute without a refund?',
@@ -70,30 +103,37 @@ export default function AdminBookingDetailScreen() {
         confirmLabel: outcome === 'full_refund' ? 'Refund & close' : 'Close dispute',
         destructive: outcome === 'full_refund',
       });
+      if (!isCurrentScope(actionScopeKey)) return;
       if (!ok) return;
       await resolveDispute(id, outcome, null, outcome === 'full_refund' ? 'Full refund by admin support' : 'Dispute denied by admin support');
+      if (!isCurrentScope(actionScopeKey)) return;
       toast({ message: 'Dispute resolved', tone: 'success' });
-      load();
+      void load();
     } catch (error) {
+      if (!isCurrentScope(actionScopeKey)) return;
       toast({ message: (error as Error).message, tone: 'error' });
     } finally {
-      finishResolve();
+      finishResolve(actionScopeKey);
     }
   };
   const solvePartial = async () => {
-    if (!id || resolveLock.current || busy != null) return;
-    setRefundError(null);
+    const actionScopeKey = scopeKey;
+    if (!id || !isCurrentScope(actionScopeKey) || resolveLock.current.locked || busy != null) return;
+    updateActionState(actionScopeKey, (state) => ({ ...state, refundError: null }));
     const amountPaise = parsePartialRefundRupees(refundRupees, partialRefundLimit);
     const note = refundNote.trim();
     if (amountPaise == null) {
-      setRefundError(`Enter a whole-rupee amount no greater than ${formatINR(partialRefundLimit)}.`);
+      updateActionState(actionScopeKey, (state) => ({
+        ...state,
+        refundError: `Enter a whole-rupee amount no greater than ${formatINR(partialRefundLimit)}.`,
+      }));
       return;
     }
     if (note.length < 1 || note.length > 500) {
-      setRefundError('Enter an admin note between 1 and 500 characters.');
+      updateActionState(actionScopeKey, (state) => ({ ...state, refundError: 'Enter an admin note between 1 and 500 characters.' }));
       return;
     }
-    if (!beginResolve('partial_refund')) return;
+    if (!beginResolve('partial_refund', actionScopeKey)) return;
     try {
       const ok = await confirm({
         title: 'Issue a partial refund?',
@@ -101,20 +141,33 @@ export default function AdminBookingDetailScreen() {
         confirmLabel: 'Refund & close',
         destructive: true,
       });
+      if (!isCurrentScope(actionScopeKey)) return;
       if (!ok) return;
       await resolveDispute(id, 'partial_refund', amountPaise, note);
-      setRefundRupees('');
-      setRefundNote('');
+      if (!isCurrentScope(actionScopeKey)) return;
+      updateActionState(actionScopeKey, (state) => ({ ...state, refundRupees: '', refundNote: '' }));
       toast({ message: 'Partial refund submitted', tone: 'success' });
-      load();
+      void load();
     } catch (error) {
-      setRefundError((error as Error).message);
+      if (!isCurrentScope(actionScopeKey)) return;
+      updateActionState(actionScopeKey, (state) => ({ ...state, refundError: (error as Error).message }));
     } finally {
-      finishResolve();
+      finishResolve(actionScopeKey);
     }
   };
   return (
-    <Screen header={<Header title={data.category} subtitle={id?.replaceAll('-', '').slice(0, 8).toUpperCase()} />}>
+    <Screen
+      header={<Header title={data.category} subtitle={id?.replaceAll('-', '').slice(0, 8).toUpperCase()} />}
+      refreshing={readback.refreshing}
+      onRefresh={load}
+    >
+      {readback.hasData && readback.lastSuccessfulAt != null ? (
+        <Card gap={t.spacing.xs}>
+          {readback.error ? <Text variant="footnote" color="dangerText">Refresh failed; showing the last successful booking read. {readback.error}</Text> : null}
+          <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(readback.lastSuccessfulAt)}</Text>
+          {readback.error ? <Button title="Retry booking refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
+        </Card>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
         <Button title="Payout problems" variant="outline" onPress={() => router.push('/admin/payouts')} />
         <Button
@@ -224,8 +277,7 @@ export default function AdminBookingDetailScreen() {
             label="Refund amount (rupees)"
             value={refundRupees}
             onChangeText={(value) => {
-              setRefundRupees(value);
-              setRefundError(null);
+              updateActionState(scopeKey, (state) => ({ ...state, refundRupees: value, refundError: null }));
             }}
             keyboardType="number-pad"
           />
@@ -233,8 +285,7 @@ export default function AdminBookingDetailScreen() {
             label="Admin note (required)"
             value={refundNote}
             onChangeText={(value) => {
-              setRefundNote(value);
-              setRefundError(null);
+              updateActionState(scopeKey, (state) => ({ ...state, refundNote: value, refundError: null }));
             }}
             multiline
             maxLength={500}

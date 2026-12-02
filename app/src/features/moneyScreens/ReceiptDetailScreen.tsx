@@ -1,12 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
-import { Button, Card, EmptyState, Header, Screen, Text } from '../../components/ui';
+import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text } from '../../components/ui';
 import { getReceipt } from '../../lib/api';
 import type { PaymentReceipt } from '../../lib/apiTypes';
+import { useAuth } from '../../lib/auth';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { formatReceipt } from '../receipts/formatReceipt';
 import { useTheme } from '../../theme';
+import { formatMoneyReadAt } from '../money/moneyReadback';
+import { useMoneyReadback } from '../money/useMoneyReadback';
 
 function ReceiptRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -21,56 +23,25 @@ function ReceiptRow({ label, value, strong = false }: { label: string; value: st
   );
 }
 
-function useReceiptDetailController(paymentId: string | undefined, receiptsEnabled: boolean) {
-  const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    if (!receiptsEnabled || !paymentId) {
-      setReceipt(null);
-      setLoading(false);
-      return () => {
-        active = false;
-      };
-    }
-
-    setLoading(true);
-    void getReceipt(paymentId)
-      .then((result) => {
-        if (active) setReceipt(result);
-      })
-      .catch(() => {
-        if (active) setReceipt(null);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [paymentId, receiptsEnabled]);
-
-  return { receipt, formatted: receipt ? formatReceipt(receipt) : null, loading };
-}
-
 export default function ReceiptDetailScreen() {
   const t = useTheme();
   const { paymentId } = useLocalSearchParams<{ paymentId: string }>();
+  const { userId, activeRole } = useAuth();
   const receiptsEnabled = useAppFeatureFlags().isOn('payment_receipts');
-  const { receipt, formatted, loading } = useReceiptDetailController(paymentId, receiptsEnabled);
+  const readback = useMoneyReadback<PaymentReceipt | null>({
+    key: `receipt:${userId ?? 'signed-out'}:${activeRole}:${paymentId ?? ''}`,
+    enabled: receiptsEnabled && Boolean(paymentId && userId),
+    read: () => getReceipt(paymentId!),
+  });
+  const receipt = readback.data ?? null;
+  const formatted = receipt ? formatReceipt(receipt) : null;
 
   return (
     <Screen
       header={<Header title="Payment receipt" onBack={() => router.back()} />}
       gap={t.spacing.md}
     >
-      {loading ? (
-        <Card>
-          <Text variant="callout" color="muted">Loading receipt…</Text>
-        </Card>
-      ) : !formatted || !receipt ? (
+      {!receiptsEnabled ? (
         <EmptyState
           icon="receipt-outline"
           title="Receipt unavailable"
@@ -78,16 +49,43 @@ export default function ReceiptDetailScreen() {
           actionLabel="Back to booking"
           onAction={() => router.back()}
         />
+      ) : readback.error && !readback.hasData ? (
+        <ErrorState
+          title="Receipt refresh failed"
+          message={`Receipt could not be refreshed. ${readback.error}`}
+          onRetry={() => void readback.reload()}
+        />
+      ) : !readback.hasData ? (
+        <Skeleton height={420} radius={t.radii.lg} />
+      ) : !formatted || !receipt ? (
+        <>
+          {readback.lastSuccessfulAt != null ? (
+            <Text variant="caption" color="muted">Receipt read at {formatMoneyReadAt(readback.lastSuccessfulAt)}</Text>
+          ) : null}
+          <EmptyState
+            icon="receipt-outline"
+            title="Receipt unavailable"
+            message="This payment receipt is unavailable or receipt access is turned off."
+            actionLabel="Back to booking"
+            onAction={() => router.back()}
+          />
+        </>
       ) : (
-        <Card variant="elevated" gap={t.spacing.md}>
-          <View style={{ gap: 4 }}>
-            <Text variant="title3">Nearo — Payment receipt</Text>
-            <Text variant="footnote" color="muted">Receipt no: {formatted.receiptNumber}</Text>
-            <Text variant="footnote" color="muted">
-              {formatted.issuedAt ? `Date & time: ${formatted.issuedAt}` : 'Date & time unavailable'}
-              {' · Status at issue: '}{formatted.statusAtIssue}
-            </Text>
-          </View>
+        <>
+          <Card gap={t.spacing.xs}>
+            {readback.error ? <InlineAlert message={`Refresh failed; showing the last successful receipt data. ${readback.error}`} /> : null}
+            {readback.lastSuccessfulAt != null ? <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(readback.lastSuccessfulAt)}</Text> : null}
+            {readback.error ? <Button title="Retry receipt refresh" size="sm" variant="outline" onPress={() => void readback.reload()} /> : null}
+          </Card>
+          <Card variant="elevated" gap={t.spacing.md}>
+            <View style={{ gap: 4 }}>
+              <Text variant="title3">Nearo — Payment receipt</Text>
+              <Text variant="footnote" color="muted">Receipt no: {formatted.receiptNumber}</Text>
+              <Text variant="footnote" color="muted">
+                {formatted.issuedAt ? `Date & time: ${formatted.issuedAt}` : 'Date & time unavailable'}
+                {' · Status at issue: '}{formatted.statusAtIssue}
+              </Text>
+            </View>
 
           <View style={{ gap: 3 }}>
             <Text variant="callout">{formatted.bookingRef} · {formatted.category}</Text>
@@ -204,7 +202,8 @@ export default function ReceiptDetailScreen() {
               onPress={() => router.push({ pathname: '/booking/[id]', params: { id: receipt.booking_id } })}
             />
           ) : null}
-        </Card>
+          </Card>
+        </>
       )}
     </Screen>
   );

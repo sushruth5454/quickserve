@@ -49,6 +49,7 @@ import type { Booking, BookingAddress, BookingEvent, BookingOtps, Payment, Payme
 import { useUnread } from '../../lib/unreadContext';
 import { useTheme } from '../../theme';
 import { getMyProviderBusinessContext, getServiceBookingUiState } from '../merchantStaff/api';
+import { formatMoneyReadAt } from '../money/moneyReadback';
 import { ActionsRow, OtpCard } from './ActionsRow';
 import { CancelSection, type HelpItem } from './CancelSection';
 import {
@@ -96,11 +97,12 @@ export default function BookingDetailScreen() {
   const confirm = useConfirm();
   const startPayment = usePayment();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { userId } = useAuth();
+  const { userId, activeRole } = useAuth();
   const unread = useUnread();
   const [data, setData] = useState<Data | null>(null);
   const [adminCapabilities, setAdminCapabilities] = useState<{ contextKey: string; value: BookingUiCapabilities } | null>(null);
   const [loadError, setLoadError] = useState<{ contextKey: string; message: string } | null>(null);
+  const [lastSuccessfulAt, setLastSuccessfulAt] = useState<{ contextKey: string; at: number } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Provider code entry (start / completion), submitted from the sticky footer.
@@ -113,7 +115,7 @@ export default function BookingDetailScreen() {
   const [revisionSheetOpen, setRevisionSheetOpen] = useState(false);
   const [revisionNote, setRevisionNote] = useState('');
 
-  const contextKey = `booking:${id ?? ''}:${userId ?? ''}`;
+  const contextKey = `booking:${id ?? ''}:${userId ?? ''}:${activeRole}`;
   const contextKeyRef = useRef(contextKey);
   contextKeyRef.current = contextKey;
 
@@ -135,6 +137,7 @@ export default function BookingDetailScreen() {
         setData(null);
         setLoadError(null);
         setAdminCapabilities({ contextKey, value: serverCapabilities });
+        setLastSuccessfulAt({ contextKey, at: Date.now() });
         return;
       }
       setAdminCapabilities(null);
@@ -220,9 +223,9 @@ export default function BookingDetailScreen() {
         capabilityReadAvailable,
       });
       setLoadError(null);
+      setLastSuccessfulAt({ contextKey, at: Date.now() });
     } catch (e) {
       if (!guard.isCurrent()) return;
-      setData(null);
       setLoadError({ contextKey, message: (e as Error).message });
     }
   }, [contextKey, id, userId]);
@@ -237,11 +240,13 @@ export default function BookingDetailScreen() {
     ? adminCapabilities.value
     : null;
   const currentError = loadError?.contextKey === contextKey ? loadError.message : null;
+  const currentLastRead = lastSuccessfulAt?.contextKey === contextKey ? lastSuccessfulAt.at : null;
 
   useEffect(() => {
     setData(null);
     setAdminCapabilities(null);
     setLoadError(null);
+    setLastSuccessfulAt(null);
     setActionError(null);
     setBusy(false);
     setOtp('');
@@ -311,6 +316,13 @@ export default function BookingDetailScreen() {
         refreshing={refreshing}
         onRefresh={refresh}
       >
+        {currentLastRead != null ? (
+          <Card gap={t.spacing.xs}>
+            {currentError ? <InlineAlert message={`Refresh failed; showing the last successful booking read. ${currentError}`} /> : null}
+            <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(currentLastRead)}</Text>
+            {currentError ? <Button title="Retry booking refresh" size="sm" variant="outline" onPress={() => void refresh()} /> : null}
+          </Card>
+        ) : null}
         <StatusHeader
           status={state.status}
           copy={heroCopy({
@@ -712,6 +724,11 @@ export default function BookingDetailScreen() {
       onRefresh={refresh}
     >
       {currentError ? <ErrorState message={currentError} onRetry={() => void refresh()} /> : null}
+      {currentLastRead != null ? (
+        <Card gap={t.spacing.xs}>
+          <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(currentLastRead)}</Text>
+        </Card>
+      ) : null}
       {!visibleData.capabilityReadAvailable ? (
         <InlineAlert
           tone="warning"

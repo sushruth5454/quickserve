@@ -1,0 +1,190 @@
+{
+  "stageId": "O32-MN09",
+  "sourceTaskId": "MN-T09",
+  "sourceFindingId": "MN-F09",
+  "implementationBaseSha": "33104682a5041d8fe28ae6b128ff5214d0a62382",
+  "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "branch": "lane/oorva-o32-mn09",
+  "sourceEvidence": {
+    "report": "docs/audit/18-WS6-Money-Receipts.md",
+    "publishedJson": "docs/design/oorva/audit/money.json",
+    "publishedJsonSha256": "4BA69DB3B5F42B3D0E8CB3AA744B10BA7E22DC20B2A674186EA3AF258AADF674",
+    "classification": "FROZEN_SOURCE_TASK"
+  },
+  "dependencies": [
+    {
+      "stageId": "O00",
+      "headSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+      "status": "DONE"
+    },
+    {
+      "stageId": "O16-MN06",
+      "headSha": "221718742de4f5535c00d64824ed14b136978697",
+      "status": "DONE"
+    },
+    {
+      "stageId": "O32-MN01",
+      "headSha": "33104682a5041d8fe28ae6b128ff5214d0a62382",
+      "status": "PROMOTED_IN_BASE"
+    },
+    {
+      "stageId": "O32-MN08",
+      "headSha": "794c078af5efa8cc087f1ccc51193042fca034c9",
+      "status": "PROMOTED_IN_BASE"
+    },
+    {
+      "stageId": "O38R",
+      "headSha": "25e88c290a0d37b8f7b09943b50d80ab547376d7",
+      "status": "DONE"
+    }
+  ],
+  "workerFiles": [
+    "app/src/features/money/moneyReadback.ts",
+    "app/src/features/money/useMoneyReadback.ts",
+    "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+    "app/app/(provider)/earnings.tsx",
+    "app/app/earnings-statement.tsx",
+    "app/app/admin/audit.tsx",
+    "app/app/admin/coins.tsx",
+    "app/app/admin/commission.tsx",
+    "app/app/admin/fees.tsx",
+    "app/src/features/bookingDetail/BookingDetailScreen.tsx",
+    "app/src/features/moneyScreens/ProviderEarningsScreen.tsx",
+    "app/src/features/moneyScreens/AdminAuditScreen.tsx",
+    "app/src/features/moneyScreens/AdminBookingDetailScreen.tsx",
+    "app/src/features/moneyScreens/AdminBookingsScreen.tsx",
+    "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
+    "app/src/features/moneyScreens/AdminCommissionScreen.tsx",
+    "app/src/features/moneyScreens/AdminFeesScreen.tsx",
+    "app/src/features/moneyScreens/AdminPayoutsScreen.tsx",
+    "app/src/features/moneyScreens/AdminRefundsScreen.tsx",
+    "app/src/features/moneyScreens/EarningsStatementScreen.tsx",
+    "app/src/features/moneyScreens/ReceiptDetailScreen.tsx",
+    "docs/design/oorva/evidence/o32-mn09.json"
+  ],
+  "implementation": {
+    "status": "CANDIDATE",
+    "readbackController": "Monotonic request generations; keyed reset; disabled reads fail closed; same-key errors retain data, last-success time and retry state.",
+    "blurInvalidation": "Route blur and inactive AppState clear readback data, hasData, last-success time and error while invalidating pending generations; refocus begins with no prior rows. Manual same-key refresh continues to retain its data and surfaces error, as-of time and retry if it fails.",
+    "authFindingsRemediated": [
+      "Blur/AppState invalidation clears the snapshot; failed refocus reads remain empty with retryable error state.",
+      "Admin booking refund draft, validation, busy and lock state are keyed by caller, active role and booking; obsolete confirmation/write completions cannot update another scope."
+    ],
+    "lifecycle": "Money screens reread on route focus and AppState activation with no production polling; party booking retains its existing guarded entity-refresh lifecycle.",
+    "keys": "Caller user ID and active role plus relevant payment/booking entity, statement date range, audit filter, or booking-list filter/search.",
+    "settings": "Server configuration and dirty drafts remain separate; focus refresh preserves dirty edits and exposes discard/reload controls.",
+    "writeOutcomes": "Successful settings saves and queued payout/refund retries remain successful when subsequent readback fails; refresh warnings are separate.",
+    "emptyVersusError": "Controller hasData distinguishes successful empty results from read errors; receipt transport failures are retryable.",
+    "routes": "Six legacy routes remain URL-compatible thin exports to their extracted feature screens.",
+    "adminBookingActions": "Refund amount, note, validation error, busy state and resolve lock reset with a scope keyed by caller, role and booking; async confirmation/write completions cannot mutate a new scope.",
+    "screenEvidence": {
+      "receiptRendering": "NOT_VERIFIED",
+      "deviceInteraction": "NOT_VERIFIED"
+    }
+  },
+  "tests": {
+    "file": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+    "requiredCases": [
+      "MN-READBACK-LATEST-KEY",
+      "MN-READBACK-FOCUS-OFF",
+      "MN-READBACK-EARNINGS-ERROR",
+      "MN-EDITORS-FAIL-DIRTY",
+      "MN-RECEIPT-READBACK-ERROR",
+      "MN-READBACK-BLUR-INVALIDATES",
+      "MN-BOOKING-KEY-SCOPED-DRAFT-ACTION"
+    ],
+    "previousPassingLaneCiExecution": {
+      "result": "PASS_PREVIOUS_HEAD_ONLY",
+      "runId": "46809394391",
+      "headSha": "46e84a1a30f80569975d08c7da2748fe8b18a1af",
+      "selectedFile": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+      "requiredCasesPassed": 5,
+      "uiLint": "PASS",
+      "typecheck": "PASS",
+      "unitTests": "PASS",
+      "appUnitTests": {
+        "suitesPassed": 186,
+        "suitesTotal": 186,
+        "testsPassed": 1291,
+        "testsSkipped": 1,
+        "testsTotal": 1292
+      }
+    },
+    "currentLaneCiExecution": {
+      "result": "PASS",
+      "runId": "46811482981",
+      "codeHeadSha": "1c5956140263b6ceaa6ccafa886682b4630e8986",
+      "selectedFile": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+      "requiredCasesPassed": 7,
+      "uiLint": "PASS",
+      "typecheck": "PASS",
+      "unitTests": "PASS",
+      "appUnitTests": {
+        "suitesPassed": 186,
+        "suitesTotal": 186,
+        "testsPassed": 1293,
+        "testsSkipped": 1,
+        "testsTotal": 1294
+      }
+    },
+    "localExecution": "NOT_RUN_PER_INSTRUCTION",
+    "selection": "Lane CI app job runs Jest; seven required cases are now selected in the reserved money readback test file."
+  },
+  "gates": {
+    "E0": "APPROVED",
+    "D01": "APPROVED",
+    "E1": "LATER_TESTED_BATCH_PROMOTION_ONLY",
+    "reviewRequired": [
+      "auth"
+    ],
+    "authReview": "AUTH_PASS",
+    "authReviewId": "3be7317a-a437-4b6e-a263-cb4a12807c97",
+    "authReviewHeadSha": "1c5956140263b6ceaa6ccafa886682b4630e8986",
+    "codeGreen": "NOT_MARKED",
+    "migrationClaims": []
+  },
+  "validation": {
+    "codespace": "UNAVAILABLE_HTTP_402",
+    "localAppBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
+    "laneCi": {
+      "workflowId": "422887280",
+      "workflow": "Lane CI (tests only)",
+      "status": "SUCCESS",
+      "runId": "46811482981",
+      "headSha": "1c5956140263b6ceaa6ccafa886682b4630e8986",
+      "previousSuccessfulRun": {
+        "runId": "46809394391",
+        "headSha": "46e84a1a30f80569975d08c7da2748fe8b18a1af",
+        "result": "SUCCESS"
+      },
+      "priorAttempts": [
+        {
+          "runId": "46808843645",
+          "headSha": "d098849c9f5991d5bfabfc573d6f29b2afee9583",
+          "result": "FAILURE",
+          "failedStep": "app / UI lint",
+          "finding": "A pre-existing chart hex color in the extracted ProviderEarningsScreen was rejected by the lane lint.",
+          "fix": "Replaced the literal with the verified theme primarySoft token."
+        },
+        {
+          "runId": "46809017750",
+          "headSha": "7200bfa60687d4a2739110c7be9080a3bf2c771f",
+          "result": "FAILURE",
+          "passedSteps": [
+            "UI lint",
+            "Unit tests"
+          ],
+          "failedStep": "app / Typecheck",
+          "finding": "The dispute-window input referenced controller-local dirty-state variables from the screen, and nullable statement rows were not narrowed by hasData.",
+          "fix": "Moved dispute-window input updates behind a controller callback and represented unavailable statement rows with an empty array while loading remains gated by hasData."
+        }
+      ]
+    },
+    "evidenceJsonParse": "PASS"
+  },
+  "productionFeatureActivation": "NONE",
+  "liveMoneyActions": "NONE",
+  "historicalDataChanges": "NONE",
+  "schemaChanges": "NONE",
+  "deployment": "NOT_RUN"
+}
