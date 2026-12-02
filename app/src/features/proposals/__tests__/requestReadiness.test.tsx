@@ -1,7 +1,7 @@
 import React from 'react';
 
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({}) }));
-jest.mock('react-native', () => ({ View: 'View', Switch: 'Switch', Platform: { OS: 'web' } }));
+jest.mock('react-native', () => ({ View: 'View', Switch: 'Switch', TextInput: 'TextInput' }));
 jest.mock('../../../components/ui', () => ({
   Button: 'Button', Card: 'Card', Chip: 'Chip', Header: 'Header', InlineAlert: 'InlineAlert',
   Input: 'Input', Screen: 'Screen', Section: 'Section', SegmentedControl: 'SegmentedControl',
@@ -79,7 +79,6 @@ describe('new proposal readiness', () => {
       schemaValues: {},
       setSchemaValues: jest.fn(),
       location: { city: 'Pune' },
-      flags: { isOn: () => true },
       remoteOnly: false,
       when: 'date',
       setWhen: jest.fn(),
@@ -105,16 +104,27 @@ describe('new proposal readiness', () => {
       busy: false,
       submit: jest.fn(),
     } as unknown as Parameters<typeof RequestNewView>[0]['controller'];
-    const screen = RequestNewView({ controller });
-    const briefInput = findElements(screen, 'textarea')
-      .find((element) => (element.props as { 'aria-label'?: string })['aria-label'] === 'What do you need?');
+    for (const creatorLayoutEnabled of [false, true]) {
+      const screen = RequestNewView({
+        controller: {
+          ...controller,
+          flags: {
+            isOn: (key: string) => key === 'urgent_requests' || (creatorLayoutEnabled && key === 'oorva_creators_ux'),
+          },
+        },
+      });
+      const briefInput = findElements(screen, 'TextInput')
+        .find((element) => (element.props as { accessibilityLabel?: string }).accessibilityLabel === 'What do you need?');
 
-    expect(briefInput?.props).toMatchObject({
-      'aria-label': 'What do you need?',
-      role: 'textbox',
-      value: '',
-      placeholder: 'Tell providers about the event, style and deliverables…',
-    });
+      expect(briefInput?.props).toMatchObject({
+        accessibilityLabel: 'What do you need?',
+        'aria-label': 'What do you need?',
+        accessible: true,
+        multiline: true,
+        value: '',
+        placeholder: 'Tell providers about the event, style and deliverables…',
+      });
+    }
   });
 
   it('maximumBudgetOnly', () => {

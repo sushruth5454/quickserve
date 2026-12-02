@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { Platform, View } from 'react-native';
-import { Button, Chip, Header, InlineAlert, Input, Screen, Section, SegmentedControl, Skeleton, Text, TextArea, useToast } from '../../components/ui';
+import { useEffect, useMemo, useState } from 'react';
+import { TextInput, View } from 'react-native';
+import { Button, Chip, Header, InlineAlert, Input, Screen, Section, SegmentedControl, Skeleton, Text, useToast } from '../../components/ui';
 import { useFeatureControlHydrationReady, useFeatureControlState, type FeatureControlFreshness } from '../../branding/FeatureFlagsProvider';
 import * as api from '../../lib/api';
 import { useSelectedLocation } from '../../lib/locationContext';
@@ -211,23 +211,6 @@ export function RequestNewView({ controller }: { controller: ReturnType<typeof u
     venue, setVenue, budget, setBudget, brief, setBrief, briefFocused, setBriefFocused, error, catalogueError, controlsReady,
     parentEnabled, catalogueResolved, proposalReady, busy, submit,
   } = controller;
-  const webBriefInputStyle = {
-    ...theme.typography.body,
-    width: '100%',
-    minHeight: 96,
-    maxHeight: 160,
-    borderRadius: theme.radii.md,
-    borderWidth: briefFocused ? 1.5 : 1,
-    borderStyle: 'solid',
-    borderColor: briefFocused ? theme.colors.primary : theme.colors.outline,
-    backgroundColor: theme.colors.surface,
-    color: theme.colors.text,
-    padding: theme.spacing.md,
-    boxSizing: 'border-box',
-    resize: 'vertical',
-    outlineStyle: 'none',
-    boxShadow: briefFocused ? `0px 0px 0px 3px ${theme.colors.primarySoft}` : undefined,
-  } as CSSProperties;
   return (
     <Screen
       header={<Header title={providerName ? `Request a proposal from ${providerName}` : `Get ${name} proposals`} subtitle={providerName ? name : undefined} />}
@@ -247,30 +230,38 @@ export function RequestNewView({ controller }: { controller: ReturnType<typeof u
                   title="Your brief"
                   subtitle={`${providerName ? `Only ${providerName} sees this` : 'Providers see this'} before they quote. Never add phone numbers or payment details.`}
                 >
-                  {Platform.OS === 'web' ? (
-                    <View style={{ gap: 6 }}>
-                      <Text variant="subhead" color="textSecondary" critical>What do you need?</Text>
-                      <textarea
-                        aria-label="What do you need?"
-                        role="textbox"
-                        placeholder="Tell providers about the event, style and deliverables…"
-                        value={brief}
-                        onChange={(event) => setBrief(event.currentTarget.value)}
-                        onFocus={() => setBriefFocused(true)}
-                        onBlur={() => setBriefFocused(false)}
-                        style={webBriefInputStyle}
-                      />
-                    </View>
-                  ) : (
-                    <TextArea
-                      label="What do you need?"
-                      accessibilityLabel="What do you need?"
+                  <View style={{ gap: 6 }}>
+                    <Text variant="subhead" color="textSecondary" critical>What do you need?</Text>
+                    <TextInput
                       accessible
+                      accessibilityLabel="What do you need?"
+                      aria-label="What do you need?"
+                      multiline
+                      maxFontSizeMultiplier={2}
                       placeholder="Tell providers about the event, style and deliverables…"
                       value={brief}
                       onChangeText={setBrief}
+                      onFocus={() => setBriefFocused(true)}
+                      onBlur={() => setBriefFocused(false)}
+                      style={[
+                        theme.typography.body,
+                        {
+                          width: '100%',
+                          minHeight: 96,
+                          maxHeight: 160,
+                          borderRadius: theme.radii.md,
+                          borderWidth: briefFocused ? 1.5 : 1,
+                          borderColor: briefFocused ? theme.colors.primary : theme.colors.outline,
+                          backgroundColor: theme.colors.surface,
+                          color: theme.colors.text,
+                          paddingHorizontal: theme.spacing.md + 2,
+                          paddingVertical: 12,
+                          textAlignVertical: 'top',
+                          boxShadow: briefFocused ? `0px 0px 0px 3px ${theme.colors.primarySoft}` : undefined,
+                        },
+                      ]}
                     />
-                  )}
+                  </View>
                 </Section>
                 {packageDetails ? (
                   <Section title="Selected package">
