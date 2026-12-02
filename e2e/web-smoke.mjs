@@ -1465,7 +1465,7 @@ await step('proposal-flow-customer-sends-brief', async () => {
   await page.getByText('9:16', { exact: true }).first().click();
   await page.getByLabel('Deliver by', { exact: true }).first().fill(iso(proposalDay).slice(0, 10));
   await page.getByLabel('Venue / area').first().fill('Benz Circle cafe');
-  await page.getByLabel('Approximate maximum (₹)').first().fill('15000');
+  await page.getByLabel('Maximum budget only (₹)').first().fill('15000');
   await page.getByText(/^Send to /).first().click();
   await page.waitForURL(/\/request\/[0-9a-f-]{36}$/);
   briefRequestId = new URL(page.url()).pathname.split('/').pop();
