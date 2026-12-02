@@ -6,10 +6,13 @@ import { getShop, listShopProducts, signedProductImage, startProductEnquiry, typ
 import { FeatureUnavailable, ShopProductCard, useShopFeatureFlags } from '../shops/components';
 import { useAuth } from '../../lib/auth';
 import { requireSignIn } from '../../lib/authGate';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useTheme } from '../../theme';
 
 export default function ShopDetailScreen() {
   const t = useTheme();
+  const appFeatures = useAppFeatureFlags();
+  const shopsUxEnabled = appFeatures.isOn('oorva_shops_ux');
   const features = useShopFeatureFlags();
   const { userId, loading: authLoading } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,6 +27,7 @@ export default function ShopDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [hasRead, setHasRead] = useState(false);
+  const [composerExpanded, setComposerExpanded] = useState(false);
   const userIdRef = useRef(userId);
   const draftUserIdRef = useRef(userId);
   userIdRef.current = userId;
@@ -79,6 +83,10 @@ export default function ShopDetailScreen() {
     }
   };
 
+  useEffect(() => {
+    setComposerExpanded(false);
+  }, [id, userId]);
+
   if (!features.products) {
     return <Screen header={<Header title="Shop" />}><FeatureUnavailable /></Screen>;
   }
@@ -94,7 +102,7 @@ export default function ShopDetailScreen() {
         <>
           <Card>
             <Text variant="title3">{shop.name}</Text>
-            {shop.description ? <Text>{shop.description}</Text> : null}
+            {shop.description ? <Text numberOfLines={shopsUxEnabled ? 2 : undefined}>{shop.description}</Text> : null}
             {userId && shopReadMatchesUser && shop.address_line ? <Text variant="footnote" color="muted">{shop.address_line}</Text> : null}
             <Text variant="footnote" color="muted">
               {shop.offers_pickup ? 'Pickup available' : 'Pickup not listed'}
@@ -102,7 +110,7 @@ export default function ShopDetailScreen() {
             </Text>
             <Text variant="caption" color="muted">Categories: {shop.category_slugs.join(' · ')}</Text>
           </Card>
-          {features.enquiries ? (
+          {!shopsUxEnabled && features.enquiries ? (
             <Card gap={t.spacing.sm}>
               <Text variant="title3">Ask this shop</Text>
               {shopReadMatchesUser && shop.can_enquire && !authLoading && userId ? (
@@ -133,6 +141,34 @@ export default function ShopDetailScreen() {
             ))}
             {!products.length && hasRead && !loading && !error ? <Text variant="footnote" color="muted">This shop has no active products listed yet.</Text> : null}
           </View>
+          {shopsUxEnabled && features.enquiries ? (
+            <View testID="shops-shop-enquiry" style={{ gap: t.spacing.sm }}>
+              {shopReadMatchesUser && shop.can_enquire && !authLoading && userId ? (
+                <>
+                  <Button
+                    title={composerExpanded ? 'Close enquiry form' : 'Ask this shop'}
+                    variant="outline"
+                    onPress={() => setComposerExpanded((expanded) => !expanded)}
+                  />
+                  {composerExpanded ? (
+                    <Card gap={t.spacing.sm}>
+                      <Text variant="title3">Ask this shop</Text>
+                      <TextArea label="Message" value={currentBody} onChangeText={(value) => { setBodyUserId(userId); setBody(value); }} placeholder="What are you looking for?" maxLength={2000} />
+                      <Button title="Start enquiry" loading={busy} disabled={!currentBody.trim() || !hasRead || loading || !!error} onPress={() => void enquire()} />
+                    </Card>
+                  ) : null}
+                </>
+              ) : !authLoading && !userId ? (
+                <Button title="Sign in to ask shop" variant="outline" onPress={() => void requireSignIn(`/shop/${shop.id}`)} />
+              ) : shopReadMatchesUser && userId && shop.enquiry_block_reason === 'own_shop' ? (
+                <Button title="Manage shop" variant="outline" onPress={() => router.push('/merchant-shop')} />
+              ) : shopReadMatchesUser && shop.enquiry_block_reason === 'sign_in' ? (
+                <Button title="Sign in to ask shop" variant="outline" onPress={() => void requireSignIn(`/shop/${shop.id}`)} />
+              ) : (
+                <Text variant="footnote" color="muted">Product enquiries are not available right now.</Text>
+              )}
+            </View>
+          ) : null}
         </>
       ) : null}
     </Screen>

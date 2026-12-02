@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "stageId": "O18-MK23",
+  "workPackage": "O18",
+  "taskId": "MK-T23",
+  "findingId": "MK-F25",
+  "status": "IMPLEMENTED_AWAITING_REGISTRATION",
+  "base": {
+    "branch": "origin/main",
+    "implementationSha": "33104682a5041d8fe28ae6b128ff5214d0a62382",
+    "workerBranch": "lane/oorva-o18-mk23"
+  },
+  "planningInput": {
+    "commit": "b40e3ac3da80dc7dba677457413180bca6070222",
+    "sourceReport": "docs/audit/18-WS2-Marketplace-Shops-RFQ.md#mk-t23",
+    "sourceJson": {
+      "path": "docs/design/oorva/audit/marketplace.json",
+      "publishedSha256": "5B4633B3EAE05A33F02AF3257238EF9908DC63DEF10E302B6800D703DBC013C3"
+    }
+  },
+  "dependencies": [
+    { "stageId": "O00", "sha": "b40e3ac3da80dc7dba677457413180bca6070222", "state": "DONE_IN_IMPLEMENTATION_BASE" },
+    { "stageId": "O03", "sha": "99a9f22bb39fb159637852bf2eaffa797401abe9", "state": "DONE_IN_IMPLEMENTATION_BASE" },
+    { "stageId": "O05I", "sha": "bfc18878a3ecd25f1f6ddf8d694f9346564a763f", "state": "DONE_IN_IMPLEMENTATION_BASE" },
+    { "stageId": "O06B", "sha": "1d8736305297adc4f64a2a526661d934e34d53f3", "state": "DONE_IN_IMPLEMENTATION_BASE" },
+    { "stageId": "O08", "sha": "fc73dd35f4b5cc53c2064e5431978089965abb21", "state": "DONE_IN_IMPLEMENTATION_BASE" },
+    { "stageId": "O12-MK10", "sha": "17fb512159c9b734b850ec1f819873390d949e49", "state": "DONE_IN_IMPLEMENTATION_BASE" },
+    { "stageId": "O16-SV21", "sha": "33104682a5041d8fe28ae6b128ff5214d0a62382", "state": "DONE_IN_IMPLEMENTATION_BASE" },
+    { "stageId": "O18-MK04", "sha": "15096b4613cee27746175501e2cd56f19da0f62f", "state": "DONE_IN_IMPLEMENTATION_BASE" },
+    { "stageId": "O18-MK11", "sha": "060c4ee71a8a5b7f656718712a6c9eaebaa5b02c", "state": "DONE_IN_IMPLEMENTATION_BASE" },
+    { "stageId": "O18-MK15", "sha": "21f51989e1948057e5694f9689c0912e7aab3a7a", "state": "DONE_IN_IMPLEMENTATION_BASE" }
+  ],
+  "approvals": {
+    "E0": "APPROVED",
+    "D01": "APPROVED",
+    "E1": "LATER_TESTED_BATCH_PROMOTION_ONLY",
+    "productionFlagChanges": "NONE",
+    "separateReview": "NOT_REQUIRED"
+  },
+  "implementation": [
+    "With effective oorva_shops_ux, manual product search precedes optional AI search; applied filters are compact/collapsible and RFQ is secondary. With the leaf OFF, the legacy composition is retained.",
+    "Shop identity and catalogue precede the contextual Ask this shop action and its expanded composer.",
+    "Product identity, indicative price/unit, and stock remain visible before long description/specifications; Ask shop remains reachable above the content and full specifications expand on demand.",
+    "The five-item shop enquiry preview links View all to /bookings?segment=shop; the existing Shop activity segment retains authorized history while product capability is OFF.",
+    "Unified activity validates the segment URL parameter, selects Shop only when it is visible, and falls back safely for invalid or unavailable segments.",
+    "RPC, pricing, roles, authorization, cancellation, and money-safety behavior are unchanged."
+  ],
+  "migrationClaims": [],
+  "sqlFunctions": [],
+  "databaseObjects": [],
+  "workerOwnedFiles": [
+    "app/src/features/activity/UnifiedActivityScreen.tsx",
+    "app/src/features/shops/__tests__/customerLayouts.test.tsx",
+    "app/src/features/activity/__tests__/model.test.ts",
+    "app/src/features/marketplaceScreens/ProductDetailScreen.tsx",
+    "app/src/features/marketplaceScreens/ProductsScreen.tsx",
+    "app/src/features/marketplaceScreens/ShopDetailScreen.tsx",
+    "app/src/features/marketplaceScreens/ShopIndexScreen.tsx",
+    "docs/design/oorva/evidence/o18-mk23.json"
+  ],
+  "coordinatorOwnedFiles": [
+    "e2e/web-smoke.mjs"
+  ],
+  "testFilesAndCases": [
+    {
+      "path": "app/src/features/shops/__tests__/customerLayouts.test.tsx",
+      "cases": [
+        "MK-SHOPS-search-catalogue-action-order",
+        "MK-SHOPS-detail-before-after",
+        "shop catalogue before contextual composer",
+        "MK-SHOPS-sixth-enquiry-view-all",
+        "MK-SHOPS-leaf-off"
+      ]
+    },
+    {
+      "path": "app/src/features/activity/__tests__/model.test.ts",
+      "cases": [
+        "MK-SHOPS-validated-segment-parameter",
+        "MK-OFF-read-history-keeps-shop-segment"
+      ]
+    }
+  ],
+  "requiredE2ECases": [
+    {
+      "id": "MK-SHOPS-sixth-enquiry-view-all",
+      "file": "e2e/web-smoke.mjs",
+      "steps": [
+        "In the existing disposable-local private O18 fixture, add five distinct product rows to the same fixture shop and create one enquiry per product with the existing start_product_enquiry RPC; create them after the first enquiry's owner reply so the original product enquiry is the oldest/sixth row in last-message order.",
+        "Open /shop and verify five enquiries are previewed, the original product enquiry (the sixth ordered row) is absent, and View all is available.",
+        "Click View all; verify /bookings?segment=shop, my-activity-panel-shop, and the original sixth enquiry in the existing Shop segment.",
+        "With the local products capability OFF, open /bookings?segment=shop again and verify authorized history (including the sixth enquiry) remains readable and read-only."
+      ],
+      "references": [
+        "my-activity-shop-segment",
+        "MK-OFF-same-entity-history-cancel-private-backend",
+        "activity-segment-shop",
+        "my-activity-panel-shop"
+      ]
+    },
+    {
+      "id": "MK-SHOPS-detail-before-after",
+      "file": "e2e/web-smoke.mjs",
+      "steps": [
+        "Under the existing disposable-local private E2E gate only, enable oorva_brand and oorva_shops_ux with the local flag helper and restore the prior local values during cleanup; never change production flags.",
+        "Set up the disposable-local fixture product with a non-empty indicative price, unit, stock state, a long description within its existing 2000-character limit, and at least four specifications.",
+        "Open the private fixture shop and verify its compact identity and Catalogue precede Ask this shop; the composer is initially collapsed.",
+        "Open Ask this shop and verify the existing Message composer appears after the catalogue without submitting it.",
+        "Open the fixture product; verify Ask shop is before long description/specification content and unit, indicative price, and stock remain visible.",
+        "Expand full specifications and verify the complete specification set remains reachable while Ask shop can still open the existing composer."
+      ],
+      "references": [
+        "MK-OFF-same-entity-history-cancel-private-backend",
+        "activity-segment-shop",
+        "my-activity-panel-shop"
+      ]
+    }
+  ],
+  "validation": {
+    "gitDiffCheck": "PASS",
+    "windowsAppTests": "NOT_RUN_BY_INSTRUCTION",
+    "codespace": {
+      "status": "UNAVAILABLE_HTTP_402",
+      "testsRun": false
+    },
+    "laneCi": {
+      "workflowId": "422887280",
+      "status": "PENDING_REGISTRATION"
+    },
+    "checkpoint": "WORKER_OWNED_CHECKPOINT_COMMIT"
+  },
+  "registration": {
+    "status": "PENDING",
+    "sharedE2EFileEdited": false,
+    "pauseState": "PAUSED_FOR_REGISTRATION"
+  },
+  "productionActions": "NONE"
+}
