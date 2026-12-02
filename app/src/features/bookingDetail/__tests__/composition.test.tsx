@@ -114,9 +114,16 @@ jest.doMock('../../../lib/useEntityRefresh', () => ({
 }));
 jest.doMock('../../../theme', () => ({
   useTheme: () => ({
-    colors: { border: '#ccc', muted: '#777', outline: '#777', primary: '#006d77', surface: '#fff' },
+    colors: {
+      border: 'border',
+      muted: 'muted',
+      outline: 'outline',
+      primary: 'primary',
+      primaryText: 'primaryText',
+      surface: 'surface',
+      textSecondary: 'textSecondary',
+    },
     dark: false,
-    fontFamily: { semibold: 'bold' },
     radii: { md: 8 },
     spacing: { md: 12, sm: 8 },
   }),

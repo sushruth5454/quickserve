@@ -161,7 +161,7 @@
     },
     {
       "path": "app/src/features/bookingDetail/__tests__/composition.test.tsx",
-      "gitBlob": "6a32225816e6242e6e0abad8231607d82957204e"
+      "gitBlob": "585cb6c57de68803ec8028f2e27ddaa26292fb47"
     },
     {
       "path": "app/src/lib/payments.tsx",
