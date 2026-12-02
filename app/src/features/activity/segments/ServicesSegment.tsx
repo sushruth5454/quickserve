@@ -8,7 +8,9 @@ import { activeStatuses, nextStepCopy, StatusPill, statusShort } from '../../../
 import { ProgressBar } from '../../../components/StatusTimeline';
 import { UnreadMessagesRow } from '../../../components/UnreadChat';
 import { Button, Card, Chip, EmptyState, ErrorState, InlineAlert, SegmentedControl, SkeletonBookingCard, Skeleton, Text, useToast } from '../../../components/ui';
-import { getPayments, getProviderService, listMyBookings } from '../../../lib/api';
+import { getPayments, getProviderService, getReviewForBooking, listMyBookings } from '../../../lib/api';
+import { useAuth } from '../../../lib/auth';
+import { isDemoMode } from '../../../lib/config';
 import { useT } from '../../../i18n';
 import { useAppFeatureFlags } from '../../../lib/featureFlags';
 import { formatINR } from '../../../lib/money';
@@ -19,6 +21,8 @@ import { useTheme } from '../../../theme';
 import { activityReceiptLabel, shouldShowPaymentReceipt } from '../../receipts/formatReceipt';
 import { listMyRecurringPlans } from '../../recurring/api';
 import { shouldShowRepeatPlansFilter } from '../../recurring/customerPresentation';
+import { getServiceBookingUiState } from '../../merchantStaff/api';
+import { demoBookingUiCapabilities, reviewActionFor, type ReviewAction } from '../../bookingDetail/capabilities';
 import { nextActivityPlanOccurrence } from '../model';
 import { bookAgainRoute, shouldShowBookAgain } from '../bookAgain';
 import { fmtDate, parseActivityPlans, planFrequencyLabel, type ActivityPlanSummary } from '../model';
@@ -26,6 +30,7 @@ import type { MarkRead, RegisterRefresh } from './types';
 
 export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh: RegisterRefresh; markRead: MarkRead }) {
   const t = useTheme();
+  const { userId } = useAuth();
   const translate = useT();
   const toast = useToast();
   const flags = useAppFeatureFlags();
@@ -34,6 +39,7 @@ export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh
   const receiptsEnabled = flags.isOn('payment_receipts');
   const unread = useUnread();
   const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [reviewActions, setReviewActions] = useState<Record<string, ReviewAction>>({});
   const [plans, setPlans] = useState<ActivityPlanSummary[] | null>(null);
   const [tab, setTab] = useState<'active' | 'past' | 'plans'>('active');
   const [error, setError] = useState<string | null>(null);
@@ -49,8 +55,36 @@ export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh
         listMyRecurringPlans(),
       ]);
       if (bookingResult.status === 'fulfilled') {
-        setBookings(bookingResult.value);
+        const bookingRows = bookingResult.value;
+        setBookings(bookingRows);
+        setReviewActions({});
         setError(null);
+        const reviewEntries = await Promise.all(
+          bookingRows
+            .filter((booking) => booking.status === 'completed' || booking.status === 'closed')
+            .map(async (booking) => {
+              if (!userId) return [booking.id, null] as const;
+              try {
+                const capabilities = isDemoMode
+                  ? demoBookingUiCapabilities(booking, userId, null)
+                  : await getServiceBookingUiState(booking.id);
+                const review = isDemoMode && capabilities.viewer_role === 'customer'
+                  ? await getReviewForBooking(booking.id).catch(() => null)
+                  : null;
+                return [booking.id, reviewActionFor({
+                  ...capabilities,
+                  review_id: review?.id ?? capabilities.review_id,
+                })] as const;
+              } catch {
+                return [booking.id, null] as const;
+              }
+            }),
+        );
+        const nextReviewActions: Record<string, ReviewAction> = {};
+        for (const [bookingId, action] of reviewEntries) {
+          if (action) nextReviewActions[bookingId] = action;
+        }
+        setReviewActions(nextReviewActions);
       } else {
         setError((bookingResult.reason as Error).message);
       }
@@ -62,7 +96,7 @@ export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh
     } finally {
       setPlansLoading(false);
     }
-  }, []);
+  }, [userId]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   useEffect(() => registerRefresh(load), [load, registerRefresh]);
@@ -182,6 +216,7 @@ export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh
       ) : (
         list.map((booking, index) => {
           const done = booking.status === 'completed' || booking.status === 'closed';
+          const reviewAction = reviewActions[booking.id];
           return (
             <Animated.View key={booking.id} entering={FadeInDown.delay(Math.min(index, 6) * 30).duration(240)}>
               <Card
@@ -222,8 +257,15 @@ export function ServicesSegment({ registerRefresh, markRead }: { registerRefresh
                 <AmountRow booking={booking} chevron={tab === 'active'} />
                 {tab === 'active' ? null : (
                   <View style={{ flexDirection: 'row', gap: t.spacing.sm, marginTop: 2 }}>
-                    {booking.status === 'completed' ? (
-                      <Button title="Rate" size="sm" variant="secondary" leftIcon="star-outline" onPress={() => open(booking)} style={{ flex: 1 }} />
+                    {reviewAction ? (
+                      <Button
+                        title={reviewAction === 'leave' ? 'Leave review' : 'View review'}
+                        size="sm"
+                        variant="secondary"
+                        leftIcon={reviewAction === 'leave' ? 'star-outline' : 'eye-outline'}
+                        onPress={() => open(booking)}
+                        style={{ flex: 1 }}
+                      />
                     ) : null}
                     {shouldShowBookAgain(booking, bookAgainEnabled) ? (
                       <Button
