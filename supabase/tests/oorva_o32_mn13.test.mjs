@@ -52,6 +52,11 @@ async function createFixture() {
     insert into public.category_cities (category_id, city, live, launched_at)
     values ($1::uuid, $2::text, true, now())
   `, [categoryId, city]);
+  await db.query(`
+    update public.app_config
+       set value = coalesce(value, '{}'::jsonb) || '{"inspect_quote":true}'::jsonb
+     where key = 'archetype_flags'
+  `);
   const serviceId = (await one(`
     insert into public.provider_services (provider_id, category_id, visit_fee, labour_rate, active)
     values ($1::uuid, $2::uuid, 19900, 60000, true) returning id
@@ -112,7 +117,7 @@ await scenario('MN-COIN-FEES-AUTH-OFF preserves server money protections and sto
   const invalidCoin = await errorFor(fixture.admin, `
     select public.admin_set_coins_config($1::jsonb)
   `, [JSON.stringify({ ...coinUpdate, coin_paise: 2 })]);
-  check(/coin denomination/i.test(invalidCoin), 'server still rejects unsupported coin denominations', invalidCoin);
+  check(/coin_paise|denomination/i.test(invalidCoin), 'server still rejects unsupported coin denominations', invalidCoin);
 
   const currentCommission = (await as(fixture.admin, 'authenticated', `
     select public.admin_get_commission_config() as config

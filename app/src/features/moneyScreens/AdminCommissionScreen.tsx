@@ -173,6 +173,7 @@ export default function AdminCommissionScreen() {
       configDiff = null;
     }
   }
+  const fixedTiers = draft?.fixed?.tiers ?? [];
 
   return (
     <Screen
@@ -314,7 +315,7 @@ export default function AdminCommissionScreen() {
                   <Text variant="subheadStrong">Fixed-price commission tiers</Text>
                   {draft.fixed ? (
                     <>
-                      {draft.fixed.tiers.map((tier) => (
+                      {fixedTiers.map((tier) => (
                         <View key={tier.id} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.spacing.sm }}>
                           <Input
                             label="Minimum jobs"
@@ -350,7 +351,7 @@ export default function AdminCommissionScreen() {
                             title="Remove"
                             variant="ghost"
                             size="sm"
-                            disabled={draft.fixed.tiers.length === 1}
+                            disabled={fixedTiers.length === 1}
                             onPress={() => {
                               markDraftDirty();
                               setDraft((current) => current?.fixed ? {
@@ -365,7 +366,7 @@ export default function AdminCommissionScreen() {
                         title="Add fixed tier"
                         variant="outline"
                         size="sm"
-                        disabled={draft.fixed.tiers.length >= 10}
+                        disabled={fixedTiers.length >= 10}
                         onPress={() => {
                           markDraftDirty();
                           setDraft((current) => current?.fixed ? {

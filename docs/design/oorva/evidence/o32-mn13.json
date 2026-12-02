@@ -36,13 +36,14 @@
     "docs/design/oorva/evidence/o32-mn13.json"
   ],
   "implementation": {
-    "status": "PAUSED_FOR_REGISTRATION",
+    "status": "CANDIDATE",
     "adminMoneyConfig": "Centralized draft conversion, parsing, server-compatible bounds, nullable cap/budget handling, and a read-only unit-aware current-to-draft diff. Rupee input 29.99 maps to 2999 paise; 1.25 percent maps to 125 bp; proposal minimum above maximum rejects before RPC.",
     "commissionExtensions": "Typed fixed.tiers and proposal.bp/cap_paise. Grouped layout roundtrips existing values and validates the server bounds. Legacy layout omits fixed/proposal so the existing server preserve-on-omission behavior retains stored subtrees.",
     "composition": "Grouped money view and diff use the existing oorva_admin_money_ux leaf under oorva_brand; its existing registry entry is default OFF. Existing legacy screens remain available when the composition is OFF.",
     "switchesAndSaveState": "Coin earning/redemption switches remain immediate and separate from configuration Save. Existing pending, dirty, saved, error, and readback-warning behavior is retained; saved notice is set after successful write before summary reread.",
     "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
-    "database": "No SQL function, schema, or migration edits; migrationClaims is empty."
+    "database": "No SQL function, schema, or migration edits; migrationClaims is empty.",
+    "ciFollowUp": "The first post-registration Lane CI exposed one app narrowing error and two MN-COIN-FEES-AUTH-OFF fixture/assertion issues; worker fixes are included in this candidate and require a new exact-head run."
   },
   "tests": {
     "appFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
@@ -54,7 +55,12 @@
     ],
     "supabaseFile": "supabase/tests/oorva_o32_mn13.test.mjs",
     "supabaseRequiredCases": ["MN-COIN-FEES-AUTH-OFF"],
-    "registration": "PENDING_COORDINATOR_SHA_AND_SELECTION_PASS",
+    "registration": {
+      "status": "SELECTION_PASS",
+      "coordinatorCommitSha": "a3a394f76e071f735ae4521c0ca1d05bec1519b5",
+      "selectionFilter": "oorva_o32_mn13.test.mjs",
+      "selectedCommand": "node oorva_o32_mn13.test.mjs"
+    },
     "localExecution": "NOT_RUN_PER_INSTRUCTION"
   },
   "gates": {
@@ -67,12 +73,22 @@
     "migrationClaims": []
   },
   "validation": {
-    "authorValidation": "NOT_RUN_PENDING_COORDINATOR_REGISTRATION",
-    "codespace": "UNAVAILABLE_HTTP_402",
+    "authorValidation": "NO_WINDOWS_EXECUTION",
+    "codespace": "NO_ACTIVE_CODESPACE; ONLY_SHUTDOWN_INSTANCE_LISTED; KNOWN_HTTP_402_OUTAGE",
     "laneCi": {
       "workflowId": "422887280",
       "workflow": "Lane CI (tests only)",
-      "status": "NOT_RUN_PENDING_REGISTRATION"
+      "status": "RERUN_PENDING",
+      "previousAttempt": {
+        "runId": "46865360851",
+        "headSha": "a3a394f76e071f735ae4521c0ca1d05bec1519b5",
+        "result": "FAILURE",
+        "sqlSelection": "FAILED: category_not_bookable fixture and assertion message mismatch; corrected in candidate",
+        "appSelection": "FAILED: nullable fixed-tier narrowing; corrected in candidate",
+        "appUnitTests": "PASS",
+        "uiLint": "PASS",
+        "deno": "PASS"
+      }
     },
     "e2eLocalWorkflowId": "424250315",
     "windowsTestsBuildsOrPackages": "NOT_RUN_PER_INSTRUCTION",
