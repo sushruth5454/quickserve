@@ -172,23 +172,40 @@
       }
     ],
     "laneCiAppTotals": {
-      "typecheck": "PASS",
       "uiLint": "PASS",
+      "typecheck": "PASS",
       "unitTests": "PASS",
-      "tests": "1253 passed, 1 skipped, 1254 total",
-      "testSuites": "180 passed, 180 total"
+      "testSuites": "183 passed, 183 total",
+      "tests": "1272 passed, 1 skipped, 1273 total"
     },
-    "laneCiSqlTotals": "222/222 SQL checks passed"
+    "laneCiSqlTotals": "SKIPPED_NO_BACKEND_PATH_CHANGES",
+    "priorLaneCiTotals": {
+      "runId": 46768014532,
+      "headSha": "4308030be658e2713e0cee08040ff3e89370401b",
+      "appTotals": {
+        "testSuites": "180 passed, 180 total",
+        "tests": "1253 passed, 1 skipped, 1254 total"
+      },
+      "sqlTotals": "222/222 SQL checks passed"
+    }
   },
   "validation": {
     "gitDiffCheck": "PASS",
     "laneCi": {
       "workflow": "Lane CI (tests only)",
-      "status": "PENDING_REBASE_HEAD_CI",
-      "runId": null,
-      "headSha": null,
+      "status": "PASS",
+      "runId": 46799544232,
+      "headSha": "fbbde70ea6e83b4a4446c72b72ac18ff449662b4",
       "branch": "lane/oorva-o16-sv21",
-      "url": null
+      "url": "https://github.com/sushruth5454/quickserve/actions/runs/46799544232",
+      "jobs": {
+        "changes": "PASS",
+        "app": "PASS",
+        "deno": "SKIPPED",
+        "sql": "SKIPPED",
+        "tooling": "SKIPPED",
+        "privatePostgres": "SKIPPED"
+      }
     },
     "runtimeNarrowWidthAndLargeText": "NOT_VERIFIED_WITH_DEVICE_RUNTIME",
     "priorLaneCi": {
@@ -223,6 +240,7 @@
     "originMainChangedOwnedFiles": [],
     "originalLaneHead": "aa3533c23509397ae11fff9aa39892756d2be343",
     "rebasedImplementationCommit": "7d2ee99db6d8b51755968a69d2e6e50b00f42b84",
-    "replayStatus": "CLEAN_REBASE_RANGE_DIFF_3_OF_3"
+    "replayStatus": "CLEAN_REBASE_RANGE_DIFF_3_OF_3",
+    "validatedRebaseHead": "fbbde70ea6e83b4a4446c72b72ac18ff449662b4"
   }
 }
