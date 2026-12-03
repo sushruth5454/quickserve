@@ -13,11 +13,11 @@ import { useBrandIdentity } from '../../branding/useBrandIdentity';
 
 function ReceiptRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 16 }}>
-      <Text variant={strong ? 'bodyStrong' : 'callout'} color={strong ? 'text' : 'muted'} style={{ flex: 1 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16 }}>
+      <Text variant={strong ? 'bodyStrong' : 'callout'} color={strong ? 'text' : 'muted'} critical style={{ flex: 1, minWidth: 0 }}>
         {label}
       </Text>
-      <Text variant={strong ? 'bodyStrong' : 'callout'} color="text" tabular>
+      <Text variant={strong ? 'bodyStrong' : 'callout'} color="text" tabular critical>
         {value}
       </Text>
     </View>
@@ -28,7 +28,9 @@ export default function ReceiptDetailScreen() {
   const t = useTheme();
   const { paymentId } = useLocalSearchParams<{ paymentId: string }>();
   const { userId, activeRole } = useAuth();
-  const receiptsEnabled = useAppFeatureFlags().isOn('payment_receipts');
+  const flags = useAppFeatureFlags();
+  const receiptsEnabled = flags.isOn('payment_receipts');
+  const moneyLayoutEnabled = flags.isOn('oorva_booking_ux');
   const displayIdentity = useBrandIdentity('home');
   const readback = useMoneyReadback<PaymentReceipt | null>({
     key: `receipt:${userId ?? 'signed-out'}:${activeRole}:${paymentId ?? ''}`,
@@ -82,9 +84,9 @@ export default function ReceiptDetailScreen() {
           <Card variant="elevated" gap={t.spacing.md}>
             <View style={{ gap: 4 }}>
               <Text variant="title3">{formatted.displayBrandName} — Payment receipt</Text>
-              <Text variant="footnote" color="muted">Receipt no: {formatted.receiptNumber}</Text>
+              <Text variant="footnote" color="muted" critical>{moneyLayoutEnabled ? 'Original receipt' : 'Receipt no'}: {formatted.receiptNumber}</Text>
               <Text variant="footnote" color="muted">
-                {formatted.issuedAt ? `Date & time: ${formatted.issuedAt}` : 'Date & time unavailable'}
+                {formatted.issuedAt ? `${moneyLayoutEnabled ? 'Issued at' : 'Date & time'}: ${formatted.issuedAt}` : 'Date & time unavailable'}
                 {' · Status at issue: '}{formatted.statusAtIssue}
               </Text>
             </View>
@@ -165,7 +167,7 @@ export default function ReceiptDetailScreen() {
             ) : formatted.currentRefunds.map((refund) => (
               <ReceiptRow
                 key={refund.id}
-                label={`Refund · ${refund.status}${refund.createdAt ? ` · Created ${refund.createdAt}` : ''}${refund.processedAt ? ` · Processed ${refund.processedAt}` : ''}`}
+                label={`Refund ${refund.id} · Payment ${refund.paymentId} · ${refund.status}${refund.createdAt ? ` · Created ${refund.createdAt}` : ''}${refund.processedAt ? ` · Processed ${refund.processedAt}` : ''}`}
                 value={refund.amount}
               />
             ))}

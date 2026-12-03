@@ -1,0 +1,107 @@
+import { paymentRefundPresentation, paymentRowLabel, shouldShowPaymentRow } from '../bookingDetail/model';
+import { formatINR } from '../../lib/money';
+import { payoutStatusCopy, payoutTransferTimestampLabel } from '../../lib/providerInsights';
+import type { Payment, PaymentSchedule, PayoutStatus } from '../../lib/types';
+
+export type MoneyActor = 'customer' | 'provider_owner' | 'manager' | 'staff' | 'admin';
+export type MoneyParent =
+  | { kind: 'service' | 'sports' | 'pack'; id: string }
+  | null;
+export type MoneyOpenTarget =
+  | { kind: 'service' | 'sports'; id: string }
+  | { kind: 'admin-service' | 'admin-sports'; id: string };
+type MoneyRow = { label: string; value: string };
+type Common = { actor: MoneyActor; parent: MoneyParent; readAt?: string | null };
+export type MoneyTransactionInput =
+  | (Common & { kind: 'payment'; payment: Payment; schedules: Pick<PaymentSchedule, 'payment_id' | 'label'>[] })
+  | (Common & { kind: 'refund'; id: string; paymentId: string; amount: number; status: NonNullable<Payment['refunds']>[number]['status']; at: string | null })
+  | (Common & { kind: 'payout'; id: string; amount: number; status: PayoutStatus; gross: number; commission: number; gst?: number; reversal?: number; createdAt?: string; releaseAfter?: string; transferredAt?: string | null; transferRef?: string | null; utr?: string | null })
+  | (Common & { kind: 'transfer'; id: string; amount: number; status: 'pending' | 'processing' | 'transferred' | 'failed'; rail?: string | null; gatewayStatus?: string | null; at?: string | null; recoveredAmount?: number; reversedAmount?: number });
+
+export interface MoneyTransactionView {
+  title: string;
+  amountText: string;
+  statusLabel: string;
+  tone: 'neutral' | 'warning' | 'danger' | 'success';
+  qualifiers: string[];
+  breakdownRows: MoneyRow[];
+  metadataRows: MoneyRow[];
+  openTarget: MoneyOpenTarget | null;
+  actions: { kind: 'open'; target: MoneyOpenTarget }[];
+}
+
+function openTarget(parent: MoneyParent, actor: MoneyActor): MoneyOpenTarget | null {
+  if (!parent || parent.kind === 'pack') return null;
+  if (actor === 'admin') return { kind: parent.kind === 'service' ? 'admin-service' : 'admin-sports', id: parent.id };
+  if (actor !== 'customer' && actor !== 'provider_owner') return null;
+  return { kind: parent.kind, id: parent.id };
+}
+
+export function presentMoneyTransaction(input: MoneyTransactionInput): MoneyTransactionView | null {
+  const metadataRows: MoneyRow[] = [];
+  if (input.parent) metadataRows.push({ label: `${input.parent.kind} reference`, value: input.parent.id });
+  if (input.readAt) metadataRows.push({ label: 'Read at', value: input.readAt });
+  const target = openTarget(input.parent, input.actor);
+  const base = {
+    qualifiers: [] as string[],
+    breakdownRows: [] as MoneyRow[],
+    metadataRows,
+    openTarget: target,
+    actions: target ? [{ kind: 'open' as const, target }] : [],
+  };
+  if (input.kind === 'payment') {
+    const { payment } = input;
+    if (!shouldShowPaymentRow(payment)) return null;
+    metadataRows.push({ label: 'Payment', value: payment.id });
+    if (payment.paid_at) metadataRows.push({ label: 'Paid at', value: payment.paid_at });
+    else metadataRows.push({ label: 'Created at', value: payment.created_at });
+    return {
+      ...base, title: paymentRowLabel(payment, input.schedules), amountText: formatINR(payment.amount),
+      statusLabel: payment.status.replaceAll('_', ' '), tone: payment.status === 'failed' ? 'danger' : 'neutral',
+      qualifiers: paymentRefundPresentation(payment).map((r) => `Refund ${formatINR(r.amountPaise)} · ${r.status}${r.at ? ` · ${r.at}` : ''}`),
+    };
+  }
+  if (input.kind === 'refund') {
+    metadataRows.push({ label: 'Refund', value: input.id }, { label: 'Payment', value: input.paymentId });
+    if (input.at) metadataRows.push({ label: 'Recorded at', value: input.at });
+    return {
+      ...base, title: 'Refund', amountText: formatINR(input.amount),
+      statusLabel: input.status === 'pending' ? 'Queued' : input.status === 'refunded' ? 'Processed' : input.status,
+      tone: input.status === 'failed' ? 'danger' : input.status === 'refunded' ? 'neutral' : 'warning',
+      qualifiers: input.status === 'failed' ? ['Failed attempt, not returned cash.'] : [],
+    };
+  }
+  if (input.kind === 'payout') {
+    const status = payoutStatusCopy(input.status);
+    metadataRows.push({ label: 'Payout', value: input.id });
+    if (input.transferredAt) metadataRows.push({ label: payoutTransferTimestampLabel(input.status, input.transferredAt) ?? 'Transfer recorded at', value: input.transferredAt });
+    else if (input.status === 'pending' && input.releaseAfter) metadataRows.push({ label: 'Release after', value: input.releaseAfter });
+    else if (input.createdAt) metadataRows.push({ label: 'Created at', value: input.createdAt });
+    if (input.actor !== 'staff' && input.actor !== 'manager') {
+      if (input.transferRef) metadataRows.push({ label: 'Transfer', value: input.transferRef });
+      if (input.utr) metadataRows.push({ label: 'UTR', value: input.utr });
+    }
+    const breakdownRows = [
+      { label: 'Provider bill', value: formatINR(input.gross) },
+      { label: 'Commission', value: formatINR(input.commission) },
+    ];
+    if (input.gst != null) breakdownRows.push({ label: 'GST on commission', value: formatINR(input.gst) });
+    if (input.reversal != null && input.reversal > 0) breakdownRows.push({ label: 'Recorded transfer reversals (not deducted again)', value: formatINR(input.reversal) });
+    return { ...base, title: 'Current payout amount recorded', amountText: formatINR(input.amount), statusLabel: status.label, tone: status.tone, qualifiers: [status.detail], breakdownRows };
+  }
+  metadataRows.push({ label: 'Transfer', value: input.id });
+  if (input.at) metadataRows.push({ label: 'Recorded at', value: input.at });
+  if (input.actor !== 'staff' && input.actor !== 'manager') {
+    if (input.rail) metadataRows.push({ label: 'Rail', value: input.rail });
+    if (input.gatewayStatus) metadataRows.push({ label: 'Gateway', value: input.gatewayStatus });
+  }
+  const breakdownRows: MoneyRow[] = [];
+  if (input.recoveredAmount != null) breakdownRows.push({ label: 'Recovered', value: formatINR(input.recoveredAmount) });
+  if (input.reversedAmount != null) breakdownRows.push({ label: 'Reversed', value: formatINR(input.reversedAmount) });
+  return {
+    ...base, title: 'Transfer amount recorded', amountText: formatINR(input.amount),
+    statusLabel: input.status === 'transferred' ? 'Transfer recorded / offset' : input.status,
+    tone: input.status === 'failed' ? 'danger' : input.status === 'processing' || input.status === 'pending' ? 'warning' : 'neutral',
+    qualifiers: input.status === 'transferred' ? ['Bank confirmation is not available here.'] : [], breakdownRows,
+  };
+}

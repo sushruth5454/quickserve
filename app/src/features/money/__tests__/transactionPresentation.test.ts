@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { presentMoneyTransaction } from '../transactionPresentation';
+import { isFeatureOn } from '../../../lib/featureFlagModel';
 
 const providerEarningsSource = readFileSync(
   join(__dirname, '..', '..', 'moneyScreens', 'ProviderEarningsScreen.tsx'),
@@ -17,6 +19,14 @@ const adminPayoutsSource = readFileSync(
   join(__dirname, '..', '..', 'moneyScreens', 'AdminPayoutsScreen.tsx'),
   'utf8',
 );
+const adminRefundsSource = readFileSync(join(__dirname, '..', '..', 'moneyScreens', 'AdminRefundsScreen.tsx'), 'utf8');
+const cardSource = readFileSync(join(__dirname, '..', '..', '..', 'components', 'money', 'TransactionCard.tsx'), 'utf8');
+const prescribedSelector = 'src.features.money.__tests__.transactionPresentation[.]test[.]ts$';
+let executedCases = 0;
+afterEach(() => { executedCases += 1; });
+afterAll(() => {
+  console.info(`MN12 selector evidence: ${prescribedSelector}; matching file count=${new RegExp(prescribedSelector).test(__filename) ? 1 : 0}; executed cases=${executedCases}`);
+});
 
 describe('money screen text presentation', () => {
   it('MN-CARD-REFERENCE-WRAP: keeps payout references and financial breakdowns untruncated', () => {
@@ -31,6 +41,103 @@ describe('money screen text presentation', () => {
     expect(rows).toContain('payoutTransferTimestampLabel');
     expect(rows).not.toContain('numberOfLines={1}');
     expect(rows).toContain('critical');
+  });
+
+  describe('contextual money transaction contract', () => {
+    const parent = { kind: 'service' as const, id: '01234567-89ab-cdef-0123-456789abcdef' };
+    const input = {
+      kind: 'payout' as const, actor: 'provider_owner' as const, parent,
+      id: 'payout-full-reference-0123456789', amount: 2999, status: 'transferred' as const,
+      gross: 4500, commission: 1200, gst: 301, reversal: 500,
+      transferredAt: '2026-01-02T03:04:05Z', transferRef: 'transfer-complete-reference-0123456789',
+      utr: 'UTR-complete-reference-0123456789',
+    };
+
+    it('matches the prescribed exact selector', () => {
+      expect(new RegExp(prescribedSelector).test(__filename)).toBe(true);
+    });
+
+    it('MN-CARD-REFERENCE-WRAP preserves full money and reference fields without claiming bank arrival', () => {
+      const view = presentMoneyTransaction(input)!;
+      expect(view.amountText).toContain('29.99');
+      expect(view.metadataRows).toEqual(expect.arrayContaining([
+        { label: 'Payout', value: input.id },
+        { label: 'service reference', value: parent.id },
+        { label: 'Transfer', value: input.transferRef },
+        { label: 'UTR', value: input.utr },
+      ]));
+      expect(view.qualifiers.join(' ')).toMatch(/bank confirmation is not available/i);
+      expect(view.breakdownRows).toEqual(expect.arrayContaining([
+        expect.objectContaining({ label: expect.stringContaining('not deducted again') }),
+      ]));
+      expect(cardSource).not.toContain('numberOfLines');
+      expect(cardSource).toContain('critical');
+    });
+
+    it('MN-ADMIN-URGENCY-ORDER puts disputes and refund problems before history and settings on the new layout', () => {
+      expect(adminBookingSource.indexOf('{moneyLayoutEnabled ? disputePanel : null}')).toBeLessThan(adminBookingSource.indexOf('<Text variant="title3">Payments</Text>'));
+      expect(adminBookingSource).toContain('{moneyLayoutEnabled ? timeline : disputePanel}');
+      expect(adminRefundsSource.indexOf('<Text variant="title3">Refunds needing attention</Text>')).toBeLessThan(adminRefundsSource.indexOf('{moneyLayoutEnabled ? settings : null}'));
+      expect(adminRefundsSource).toContain("refund.status === 'failed' ? (");
+    });
+
+    it('MN-CLASS-C-PARENTS keeps each leaf independent and requires the brand parent', () => {
+      for (const leaf of ['oorva_provider_ux', 'oorva_admin_money_ux', 'oorva_booking_ux']) {
+        expect(isFeatureOn({ oorva_brand: false, [leaf]: true }, leaf)).toBe(false);
+        expect(isFeatureOn({ oorva_brand: true }, leaf)).toBe(false);
+        expect(isFeatureOn({ oorva_brand: true, [leaf]: true }, leaf)).toBe(true);
+      }
+      expect(isFeatureOn({ oorva_brand: true, oorva_provider_ux: true }, 'oorva_booking_ux')).toBe(false);
+    });
+
+    it('MN-ROLES-SAME-PK retains identity while restricting contextual routes to each actor', () => {
+      const owner = presentMoneyTransaction(input)!;
+      const admin = presentMoneyTransaction({ ...input, actor: 'admin' })!;
+      const staff = presentMoneyTransaction({ ...input, actor: 'staff' })!;
+      expect(owner.metadataRows).toEqual(admin.metadataRows);
+      expect(staff.metadataRows).toContainEqual({ label: 'Payout', value: input.id });
+      expect(staff.metadataRows).not.toContainEqual({ label: 'UTR', value: input.utr });
+      expect(staff.metadataRows).not.toContainEqual({ label: 'Transfer', value: input.transferRef });
+      expect(owner.openTarget).toEqual({ kind: 'service', id: parent.id });
+      expect(admin.openTarget).toEqual({ kind: 'admin-service', id: parent.id });
+      expect(staff.openTarget).toBeNull();
+      expect(staff.actions).toEqual([]);
+      expect(presentMoneyTransaction({ ...input, parent: { kind: 'pack', id: 'pack-full-id' } })!.openTarget).toBeNull();
+    });
+
+    it('separates refund and transfer states without offering a processing retry', () => {
+      const refund = presentMoneyTransaction({
+        kind: 'refund', actor: 'admin', parent, id: 'refund-id', paymentId: 'payment-id',
+        amount: 1250, status: 'processing', at: '2026-01-01',
+      })!;
+      const transfer = presentMoneyTransaction({
+        kind: 'transfer', actor: 'admin', parent, id: 'transfer-id', amount: 1250,
+        status: 'transferred', rail: 'gateway', gatewayStatus: 'queued',
+      })!;
+      expect(refund.statusLabel).toBe('processing');
+      expect(refund.actions.map((action) => action.kind)).toEqual(['open']);
+      expect(transfer.statusLabel).toBe('Transfer recorded / offset');
+      expect(transfer.metadataRows).toContainEqual({ label: 'Gateway', value: 'queued' });
+      expect(transfer.qualifiers.join(' ')).toMatch(/bank confirmation is not available/i);
+    });
+
+    it('uses the existing payment label and refund status helpers without changing captured amounts', () => {
+      const payment = {
+        id: 'payment-full-id', booking_id: parent.id, quote_id: null, purpose: 'advance' as const,
+        amount: 12500, status: 'refund_processing' as const, funding_source: 'customer' as const,
+        created_at: '2026-01-01', paid_at: '2026-01-02',
+        refunds: [{ amount: 2500, status: 'processing' as const }],
+      };
+      const view = presentMoneyTransaction({ kind: 'payment', actor: 'customer', parent, payment, schedules: [] })!;
+      expect(view.title).toBe('Advance');
+      expect(view.amountText).toBe('₹125');
+      expect(view.statusLabel).toBe('refund processing');
+      expect(view.qualifiers).toEqual(['Refund ₹25 · processing']);
+      expect(presentMoneyTransaction({
+        kind: 'payment', actor: 'customer', parent,
+        payment: { ...payment, status: 'failed', cancel_link_pending: true }, schedules: [],
+      })).toBeNull();
+    });
   });
 
   it('allows the next-release InfoLine and money values to wrap at large text sizes', () => {

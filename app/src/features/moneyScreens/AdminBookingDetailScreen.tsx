@@ -9,6 +9,7 @@ import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
 import { formatMoneyReadAt, MoneyActionScope } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 
 const CAPTURED_PAYMENT_STATUSES = new Set(['paid', 'refund_pending', 'refund_processing', 'refunded']);
 
@@ -41,6 +42,7 @@ function paymentFundingLabel(payment: AdminBookingDetail['payments'][number]) {
 export default function AdminBookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId, activeRole } = useAuth();
+  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
   const t = useTheme();
   const toast = useToast();
   const confirm = useConfirm();
@@ -155,6 +157,41 @@ export default function AdminBookingDetailScreen() {
       finishResolve(actionScopeKey);
     }
   };
+  const disputePanel = disputed ? (
+    <Card gap={t.spacing.sm}>
+      <Text variant="title3">Resolve dispute</Text>
+      <Button title="No refund — release provider" loading={busy === 'denied'} disabled={busy != null} onPress={() => void solve('denied')} />
+      <Button title="Full refund — reverse payout" variant="destructiveGhost" loading={busy === 'full_refund'} disabled={busy != null} onPress={() => void solve('full_refund')} />
+      <Text variant="calloutStrong">Partial refund</Text>
+      <Text variant="caption" color="muted">Cash available for partial refund: {formatINR(partialRefundLimit)}. Enter whole rupees.</Text>
+      <Input label="Refund amount (rupees)" value={refundRupees}
+        onChangeText={(value) => updateActionState(scopeKey, (state) => ({ ...state, refundRupees: value, refundError: null }))}
+        keyboardType="number-pad" />
+      <Input label="Admin note (required)" value={refundNote}
+        onChangeText={(value) => updateActionState(scopeKey, (state) => ({ ...state, refundNote: value, refundError: null }))}
+        multiline maxLength={500} />
+      {refundError ? <Text variant="footnote" color="dangerText">{refundError}</Text> : null}
+      <Button title="Partial refund & close" variant="destructiveGhost" loading={busy === 'partial_refund'}
+        disabled={busy != null} onPress={() => void solvePartial()} />
+    </Card>
+  ) : null;
+  const timeline = (
+    <Card gap={t.spacing.sm}>
+      <Text variant="title3">Timeline</Text>
+      {data.events.map((e, i) => (
+        <Text key={`${e.at}-${i}`} variant="caption" color="muted">
+          {new Date(e.at).toLocaleString('en-IN')} · {e.actor_role} · {e.actor_id ?? 'system'} · {e.to} · {e.note}
+        </Text>
+      ))}
+    </Card>
+  );
+  const navigation = (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
+      <Button title="Payout problems" variant="outline" onPress={() => router.push('/admin/payouts')} />
+      <Button title="Audit log" variant="outline"
+        onPress={() => router.push({ pathname: '/admin/audit', params: { target: id } })} />
+    </View>
+  );
   return (
     <Screen
       header={<Header title={data.category} subtitle={id?.replaceAll('-', '').slice(0, 8).toUpperCase()} />}
@@ -168,14 +205,7 @@ export default function AdminBookingDetailScreen() {
           {readback.error ? <Button title="Retry booking refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
         </Card>
       ) : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
-        <Button title="Payout problems" variant="outline" onPress={() => router.push('/admin/payouts')} />
-        <Button
-          title="Audit log"
-          variant="outline"
-          onPress={() => router.push({ pathname: '/admin/audit', params: { target: id } })}
-        />
-      </View>
+      {!moneyLayoutEnabled ? navigation : null}
       <Card gap={t.spacing.md}>
         <Text variant="title2">{b.status?.replaceAll('_', ' ')}</Text>
         <Text>{data.customer.name} → {data.provider.name}</Text>
@@ -184,6 +214,8 @@ export default function AdminBookingDetailScreen() {
         </Text>
         <PriceRow label="Booking total" amount={b.total_amount ?? b.visit_fee ?? 0} emphasis="total" />
       </Card>
+      {moneyLayoutEnabled ? disputePanel : null}
+      {moneyLayoutEnabled ? navigation : null}
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Payments</Text>
         {data.payments.length ? data.payments.map((p) => (
@@ -191,19 +223,13 @@ export default function AdminBookingDetailScreen() {
             <View style={{ flex: 1 }}>
               <Text variant="footnote">{p.purpose} · {p.status}</Text>
               <Text variant="caption" color="muted">{paymentFundingLabel(p)}</Text>
+              <Text variant="caption" color="muted" critical>Payment {p.id}{p.gateway_id ? ` · Gateway ${p.gateway_id}` : ''}</Text>
             </View>
             <Text variant="footnoteStrong">{formatINR(p.amount)}</Text>
           </View>
         )) : <EmptyState compact title="No payments" icon="card-outline" />}
       </Card>
-      <Card gap={t.spacing.sm}>
-        <Text variant="title3">Timeline</Text>
-        {data.events.map((e, i) => (
-          <Text key={`${e.at}-${i}`} variant="caption" color="muted">
-            {new Date(e.at).toLocaleString('en-IN')} · {e.actor_role} · {e.actor_id ?? 'system'} · {e.to} · {e.note}
-          </Text>
-        ))}
-      </Card>
+      {!moneyLayoutEnabled ? timeline : null}
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Refunds</Text>
         <Text variant="caption" color="muted">
@@ -211,6 +237,7 @@ export default function AdminBookingDetailScreen() {
         </Text>
         {data.refunds.length ? data.refunds.map((refund) => (
           <View key={refund.id} style={{ gap: 2 }}>
+            <Text variant="caption" color="muted" critical>Refund {refund.id} · Payment {refund.payment_id}</Text>
             <Text variant="footnoteStrong">
               {formatINR(refund.amount)} · {refund.status === 'failed' ? 'failed attempt' : refund.status}
             </Text>
@@ -224,6 +251,7 @@ export default function AdminBookingDetailScreen() {
         <Text variant="title3">Payouts</Text>
         {data.payouts.length ? data.payouts.map((payout) => (
           <View key={payout.id} style={{ gap: 2 }}>
+            <Text variant="caption" color="muted" critical>Payout {payout.id}</Text>
             <Text variant="footnoteStrong" critical>
               Current payout amount recorded {formatINR(payout.amount)} · {payout.status === 'transferred' ? 'Transfer recorded / offset' : payout.status}
             </Text>
@@ -245,6 +273,7 @@ export default function AdminBookingDetailScreen() {
         <Text variant="title3">Transfers</Text>
         {data.transfers.length ? data.transfers.map((transfer) => (
           <View key={transfer.id} style={{ gap: 2 }}>
+            <Text variant="caption" color="muted" critical>Transfer {transfer.id} · Payout {transfer.payout_id}</Text>
             <Text variant="footnoteStrong" critical>
               Transfer amount recorded {formatINR(transfer.amount)} · {transfer.status === 'transferred' ? 'Transfer recorded / offset' : transfer.status} · {transfer.attempts} attempts
             </Text>
@@ -259,6 +288,7 @@ export default function AdminBookingDetailScreen() {
         <Text variant="title3">Reversals</Text>
         {data.reversals.length ? data.reversals.map((reversal) => (
           <Text key={reversal.id} variant="footnote">
+            Reversal {reversal.id} · Transfer {reversal.payout_transfer_id} ·
             {formatINR(reversal.amount)} · {reversal.status} · {reversal.attempts} attempts
             {reversal.last_error ? ` · ${reversal.last_error}` : ''}
           </Text>
@@ -272,40 +302,7 @@ export default function AdminBookingDetailScreen() {
           </Text>
         )) : <EmptyState compact title="No receivables" icon="wallet-outline" />}
       </Card>
-      {disputed ? (
-        <Card gap={t.spacing.sm}>
-          <Text variant="title3">Resolve dispute</Text>
-          <Button title="No refund — release provider" loading={busy === 'denied'} disabled={busy != null} onPress={() => void solve('denied')} />
-          <Button title="Full refund — reverse payout" variant="destructiveGhost" loading={busy === 'full_refund'} disabled={busy != null} onPress={() => void solve('full_refund')} />
-          <Text variant="calloutStrong">Partial refund</Text>
-          <Text variant="caption" color="muted">Cash available for partial refund: {formatINR(partialRefundLimit)}. Enter whole rupees.</Text>
-          <Input
-            label="Refund amount (rupees)"
-            value={refundRupees}
-            onChangeText={(value) => {
-              updateActionState(scopeKey, (state) => ({ ...state, refundRupees: value, refundError: null }));
-            }}
-            keyboardType="number-pad"
-          />
-          <Input
-            label="Admin note (required)"
-            value={refundNote}
-            onChangeText={(value) => {
-              updateActionState(scopeKey, (state) => ({ ...state, refundNote: value, refundError: null }));
-            }}
-            multiline
-            maxLength={500}
-          />
-          {refundError ? <Text variant="footnote" color="dangerText">{refundError}</Text> : null}
-          <Button
-            title="Partial refund & close"
-            variant="destructiveGhost"
-            loading={busy === 'partial_refund'}
-            disabled={busy != null}
-            onPress={() => void solvePartial()}
-          />
-        </Card>
-      ) : null}
+      {moneyLayoutEnabled ? timeline : disputePanel}
     </Screen>
   );
 }

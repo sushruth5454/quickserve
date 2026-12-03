@@ -34,6 +34,8 @@ import { bookingRef } from '../../lib/schedule';
 import { useTheme } from '../../theme';
 import { formatMoneyReadAt } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
+import { TransactionCard } from '../../components/money/TransactionCard';
+import { presentMoneyTransaction } from '../money/transactionPresentation';
 
 const DAY = 24 * 60 * 60 * 1000;
 const fmtDay = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -60,6 +62,7 @@ export default function Earnings() {
   const flags = useAppFeatureFlags();
   const { userId, activeRole } = useAuth();
   const statementEnabled = flags.isOn('provider_earnings_statement');
+  const moneyLayoutEnabled = flags.isOn('oorva_provider_ux');
   const [period, setPeriod] = useState<Period>('week');
   const [picked, setPicked] = useState<number | null>(null);
 
@@ -236,6 +239,7 @@ export default function Earnings() {
         </View>
       </Card>
 
+      {moneyLayoutEnabled ? <Text variant="caption" color="muted">All-time payout summaries</Text> : null}
       <View style={{ flexDirection: 'row', gap: t.spacing.md, marginTop: -t.spacing.sm }}>
         <MiniStat label="Pending payout" value={summary.pending} loading={!payouts} />
         <MiniStat label="Transfer recorded / offset" value={summary.transferred} loading={!payouts} />
@@ -245,7 +249,7 @@ export default function Earnings() {
         <MiniStat label="Payment problem" value={summary.failed} loading={!payouts} />
       </View>
 
-      {provider ? <TierCard provider={provider} terms={commissionTerms} error={commissionError} /> : providerLoaded ? null : <SkeletonCard avatar={false} lines={2} />}
+      {!moneyLayoutEnabled ? (provider ? <TierCard provider={provider} terms={commissionTerms} error={commissionError} /> : providerLoaded ? null : <SkeletonCard avatar={false} lines={2} />) : null}
 
       <Card padding={0} gap={0}>
         {provider && verification ? (
@@ -305,7 +309,21 @@ export default function Earnings() {
               <Text variant="overline" color="muted" style={{ paddingHorizontal: t.spacing.lg }}>
                 {g.label}
               </Text>
-              <Card padding={0} gap={0} style={{ overflow: 'hidden' }}>
+              {moneyLayoutEnabled ? g.items.map((p) => {
+                const parent = p.sports_booking_id
+                  ? { kind: 'sports' as const, id: p.sports_booking_id }
+                  : p.booking_id ? { kind: 'service' as const, id: p.booking_id } : null;
+                const transaction = presentMoneyTransaction({
+                  kind: 'payout', actor: 'provider_owner', parent, id: p.id, amount: p.amount,
+                  status: p.status, gross: p.gross, commission: p.commission, gst: p.gst_on_commission,
+                  reversal: p.reversed_amount, createdAt: p.created_at, releaseAfter: p.release_after,
+                  transferredAt: p.transferred_at, transferRef: p.razorpay_transfer_id, utr: p.utr,
+                });
+                return transaction ? <TransactionCard key={p.id} transaction={transaction} onOpen={(target) => {
+                  if (target.kind === 'sports') router.push({ pathname: '/sports-booking/[id]', params: { id: target.id } });
+                  else if (target.kind === 'service') router.push({ pathname: '/booking/[id]', params: { id: target.id } });
+                }} /> : null;
+              }) : <Card padding={0} gap={0} style={{ overflow: 'hidden' }}>
                 {g.items.map((p, i) => {
                   const status = payoutStatusCopy(p.status);
                   return (
@@ -346,6 +364,11 @@ export default function Earnings() {
                         <Text variant="footnote" color="muted" critical>
                           {bookingRef(p.sports_booking_id ?? p.booking_id ?? p.id)}
                         </Text>
+                        <Text variant="footnote" color="muted" critical>
+                          Payout {p.id}{p.sports_booking_id ? ` · Sports booking ${p.sports_booking_id}` : p.booking_id ? ` · Booking ${p.booking_id}` : ''}
+                        </Text>
+                        {p.razorpay_transfer_id ? <Text variant="footnote" color="muted" critical>Transfer {p.razorpay_transfer_id}</Text> : null}
+                        {p.utr ? <Text variant="footnote" color="muted" critical>UTR {p.utr}</Text> : null}
                         {p.transferred_at ? (
                           <Text variant="footnote" color="muted" critical>
                             {payoutTransferTimestampLabel(p.status, p.transferred_at)} {fmtWhen(p.transferred_at)}
@@ -363,11 +386,12 @@ export default function Earnings() {
                     </Fragment>
                   );
                 })}
-              </Card>
+              </Card>}
             </View>
           ))
         )}
       </View>
+      {moneyLayoutEnabled ? (provider ? <TierCard provider={provider} terms={commissionTerms} error={commissionError} /> : providerLoaded ? null : <SkeletonCard avatar={false} lines={2} />) : null}
     </Screen>
   );
 }

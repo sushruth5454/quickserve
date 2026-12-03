@@ -28,6 +28,8 @@ import { useTheme } from '../../theme';
 import { useAuth } from '../../lib/auth';
 import { formatMoneyReadAt } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
+import { TransactionCard } from '../../components/money/TransactionCard';
+import { presentMoneyTransaction } from '../money/transactionPresentation';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 const monthRange = (month: Date) => {
@@ -49,6 +51,7 @@ export default function EarningsStatement() {
   const flags = useAppFeatureFlags();
   const { userId, activeRole } = useAuth();
   const enabled = flags.isOn('provider_earnings_statement');
+  const moneyLayoutEnabled = flags.isOn('oorva_provider_ux');
   const [month, setMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -112,7 +115,7 @@ export default function EarningsStatement() {
               </Pressable>
             </View>
             <Text variant="footnote" color="muted" align="center">
-              {fmtDate(range.from)} – {fmtDate(range.to)}
+              {fmtDate(range.from)} – {fmtDate(range.to)} · UTC
             </Text>
           </Card>
 
@@ -156,7 +159,7 @@ export default function EarningsStatement() {
                 <Text variant="title3" accessibilityRole="header">Payout rows</Text>
                 {rows.length === 0 ? (
                   <EmptyState title="No payouts this month" message="Payout records for this month will appear here." />
-                ) : rows.map((row) => <StatementRow key={row.payout_id} row={row} />)}
+                ) : rows.map((row) => moneyLayoutEnabled ? <StatementTransaction key={row.payout_id} row={row} /> : <StatementRow key={row.payout_id} row={row} />)}
               </View>
             </>
           )}
@@ -164,6 +167,23 @@ export default function EarningsStatement() {
       )}
     </Screen>
   );
+}
+
+function StatementTransaction({ row }: { row: ProviderStatementRow }) {
+  const parent = row.sports_booking_id
+    ? { kind: 'sports' as const, id: row.sports_booking_id }
+    : row.booking_id ? { kind: 'service' as const, id: row.booking_id } : null;
+  const transaction = presentMoneyTransaction({
+    kind: 'payout', actor: 'provider_owner', parent, id: row.payout_id, amount: row.net,
+    status: row.status, gross: row.gross, commission: row.commission, gst: row.gst_on_commission,
+    reversal: row.reversed_amount, createdAt: row.date, releaseAfter: row.release_after,
+    transferredAt: row.transferred_at, transferRef: row.razorpay_transfer_id, utr: row.utr,
+  });
+  if (!transaction) return null;
+  return <TransactionCard transaction={transaction} onOpen={(target) => {
+    if (target.kind === 'sports') router.push({ pathname: '/sports-booking/[id]', params: { id: target.id } });
+    else if (target.kind === 'service') router.push({ pathname: '/booking/[id]', params: { id: target.id } });
+  }} />;
 }
 
 function StatementRow({ row }: { row: ProviderStatementRow }) {
@@ -217,11 +237,16 @@ function StatementRow({ row }: { row: ProviderStatementRow }) {
         {row.transferred_at ? (
           <Text variant="caption" color="muted" critical>
             {payoutTransferTimestampLabel(row.status, row.transferred_at)} {fmtWhen(row.transferred_at)}
-            {row.utr ? ` · UTR ${row.utr}` : row.razorpay_transfer_id ? ` · Transfer ${row.razorpay_transfer_id}` : ''}
+            {row.utr ? ` · UTR ${row.utr}` : ''}
+            {row.razorpay_transfer_id ? ` · Transfer ${row.razorpay_transfer_id}` : ''}
           </Text>
-        ) : row.razorpay_transfer_id ? (
-          <Text variant="caption" color="muted" critical>Transfer {row.razorpay_transfer_id}</Text>
+        ) : row.razorpay_transfer_id || row.utr ? (
+          <Text variant="caption" color="muted" critical>
+            {row.razorpay_transfer_id ? `Transfer ${row.razorpay_transfer_id}` : ''}
+            {row.utr ? ` · UTR ${row.utr}` : ''}
+          </Text>
         ) : null}
+        <Text variant="caption" color="muted" critical>Payout {row.payout_id}</Text>
       </Pressable>
     </Card>
   );

@@ -9,6 +9,7 @@ import { scheduleLabel } from '../../lib/schedule';
 import { useTheme } from '../../theme';
 import { formatMoneyReadAt } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 
 function useAdminBookingsController() {
   const t = useTheme();
@@ -29,6 +30,7 @@ function useAdminBookingsController() {
 
 export default function AdminBookingsScreen() {
   const { t, filter, setFilter, q, setQ, rows, error, load, readback } = useAdminBookingsController();
+  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
   return (
     <Screen
       header={<Header title="All bookings" subtitle="Payments and disputes" />}
@@ -41,6 +43,7 @@ export default function AdminBookingsScreen() {
         value={filter}
         onChange={setFilter}
       />
+      {moneyLayoutEnabled ? <Text variant="caption" color="muted">Active filter: {filter}{q.trim() ? ` · Search: ${q.trim()}` : ''}</Text> : null}
       {error && !readback.hasData ? <ErrorState message={error} onRetry={load} /> : !readback.hasData ? <Skeleton height={420} radius={t.radii.lg} /> : null}
       {readback.hasData && readback.lastSuccessfulAt != null ? (
         <Card gap={t.spacing.xs}>
@@ -50,12 +53,14 @@ export default function AdminBookingsScreen() {
         </Card>
       ) : null}
       {rows?.length === 0 ? <EmptyState compact title="No bookings" message="No bookings match this filter." /> : null}
+      {moneyLayoutEnabled && rows && rows.length >= 200 ? <Text variant="caption" color="muted">Showing up to the latest 200 bookings.</Text> : null}
       {rows?.map((b) => (
         <Card key={b.id} onPress={() => router.push({ pathname: '/admin/booking/[id]', params: { id: b.id } })}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text variant="calloutStrong" style={{ flex: 1 }}>{b.category}</Text>
             <Badge label={b.status.replaceAll('_', ' ')} tone={b.status === 'disputed' ? 'danger' : 'neutral'} />
           </View>
+          {moneyLayoutEnabled ? <Text variant="caption" color="muted" critical>Booking {b.id}</Text> : null}
           <Text variant="footnote" color="textSecondary">{b.customer} → {b.provider}</Text>
           <Text variant="caption" color="muted">
             {b.city} · {b.scheduled_at ? scheduleLabel(b.scheduled_at) : new Date(b.created_at).toLocaleDateString('en-IN')}

@@ -8,6 +8,7 @@ import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
 import { formatMoneyReadAt } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 
 const STALE_TRANSFER_MS = 30 * 60 * 1000;
 
@@ -68,6 +69,7 @@ function useAdminPayoutsController() {
 
 export default function AdminPayoutsScreen() {
   const { t, router, payouts, notes, setNotes, actionError, readback, retrying, load, retry } = useAdminPayoutsController();
+  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
 
   return (
     <Screen
@@ -75,6 +77,7 @@ export default function AdminPayoutsScreen() {
       refreshing={readback.refreshing}
       onRefresh={load}
     >
+      {moneyLayoutEnabled ? <Text variant="calloutStrong">Current payout problems: {payouts?.length ?? 'loading'}</Text> : null}
       <Button title="Audit log" variant="outline" onPress={() => router.push('/admin/audit')} />
       {actionError ? <InlineAlert message={actionError} /> : null}
       {readback.error && !readback.hasData ? <ErrorState message={readback.error} onRetry={load} /> : null}
@@ -138,7 +141,7 @@ export default function AdminPayoutsScreen() {
               return (
                 <View key={transfer.id} style={{ gap: t.spacing.xs }}>
                   <Text variant="footnote" critical>
-                    Transfer {transfer.id} · {transfer.status === 'transferred' ? 'Transfer recorded / offset' : transfer.status} · {transfer.attempts} attempts
+                    Transfer amount recorded {formatINR(transfer.amount)} · Transfer {transfer.id} · {transfer.status === 'transferred' ? 'Transfer recorded / offset' : transfer.status} · {transfer.attempts} attempts
                   </Text>
                   <Text variant="caption" color="muted" critical>
                     {transferParent} · Rail {transfer.rail || 'unknown'} · Gateway {transfer.gateway_status || 'unknown'}

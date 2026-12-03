@@ -1,0 +1,45 @@
+{
+  "stageId": "O32-MN12",
+  "sourceTaskId": "MN-T12",
+  "sourceFindingId": "MN-F12",
+  "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "implementationBaseSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
+  "branch": "lane/oorva-o32-mn12-rebased-7526759d",
+  "placementEvidence": {
+    "source": "docs/design/oorva/audit/money.json",
+    "pointerConvention": "screens[id=<screen>].placement[zero-based-index]; each source row contains its current, target and proposed testCase.",
+    "status": "INCOMPLETE: source rows are inventoried, not certified as passing. Matching tests and runtime evidence must be verified for every row before stage acceptance.",
+    "mn12Hosts": {
+      "S10": ["Period selector, hero and chart", "Pending / paid summaries", "Hold and problem summaries", "Commission terms", "Payout verification row", "Next payout amount and release time", "Statement entry", "Payout transaction rows and refresh errors"],
+      "S13": ["Target UUID filter", "Action heading", "Actor and timestamp", "Target and details", "Loading, empty, error and filter readback"],
+      "S14": ["Booking identity and navigation", "Booking total and party context", "Payment history", "Timeline", "Refunds", "Payouts and transfers", "Reversals and receivables", "Resolve dispute controls"],
+      "S15": ["Search", "Status segments", "Booking card identity and status", "Total and paid amount", "Loading/error/empty/refresh", "Result navigation and scope"],
+      "S24": ["Problem queue coverage", "Payout identity/amount/status", "Child transfer diagnostics", "Required note and retry action", "Queued feedback and readback", "Audit, loading, empty and error"],
+      "S26": ["Problem-priority order", "Refund transaction context", "Failed refund retry", "Processing refund explanation", "Transfer attention section", "Dispute window, errors and refresh"],
+      "S44": ["Month/date range and request state", "Net/adjustment totals", "Demo exclusions", "Pending, hold and problem summaries", "Payout row identity and open action", "Transfer references and times", "OFF/loading/empty/error behavior"],
+      "S67": ["Display title versus issuer/history", "Receipt number and issue timestamp", "Booking/provider/customer context", "Items, fees, coins and total", "Earlier payments / paid now / balance", "Refund history and entry visibility", "Release/tax disclosure and booking link", "Loading, unavailable, error and refresh"]
+    },
+    "mn13Hosts": {
+      "S17": ["Program liability summary", "Earning and redemption switches", "Units and denomination", "Earning/redemption/expiry/budget form", "Save and summary readback", "Load, role and mobile form layout"],
+      "S18": ["Default/founding policy", "Standard tiers", "Fixed and proposal policy visibility", "Session and repeat adjustments", "Category override rows", "Load/save/dirty state"],
+      "S21": ["Capability OFF state", "New-booking scope notice", "Fee/rate units and validation", "Change review and form hierarchy", "Load, error and save result"]
+    },
+    "mn12RowCount": 54,
+    "mn13RowCount": 17,
+    "mn13Gap": "S18 placement[4] classifies filterable category rows as a required-design-change. AdminCommissionScreen currently maps unfiltered categories. MN-T13 does not separately enumerate filtering in its steps. Coordinator must route this gap to the MN13 owner; MN12 does not own that host."
+  },
+  "validation": {
+    "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
+    "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
+    "laneCi": "PENDING",
+    "selector": "src.features.money.__tests__.transactionPresentation[.]test[.]ts$",
+    "selectorEvidence": "The full Lane CI Jest run executes the suite without a Jest selector argument. The suite logs whether the prescribed regex matches its executed file and its executed case count; this does not claim that Lane CI invoked Jest with the selector.",
+    "moneyReview": "PENDING_INDEPENDENT_COORDINATOR_REVIEW",
+    "batchAndPrivateE2e": "NOT_VERIFIED",
+    "webPassAB": "NOT_VERIFIED",
+    "deviceKeyboardAndTextScale": "NOT_VERIFIED_NON_GATE_PER_OWNER",
+    "codeGreen": "NOT_CLAIMED"
+  },
+  "databaseChanges": "NONE",
+  "liveMoneyActions": "NONE"
+}

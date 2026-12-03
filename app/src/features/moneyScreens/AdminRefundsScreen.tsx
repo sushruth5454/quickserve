@@ -9,6 +9,9 @@ import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
 import { formatMoneyReadAt, reconcileMoneyDraft } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { TransactionCard } from '../../components/money/TransactionCard';
+import { presentMoneyTransaction } from '../money/transactionPresentation';
 
 const STALE_TRANSFER_MS = 30 * 60 * 1000;
 
@@ -203,6 +206,25 @@ export default function AdminRefundsScreen() {
     saveRules,
     retry,
   } = useAdminRefundsController();
+  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
+  const settings = (
+    <Card gap={t.spacing.md}>
+      <Text variant="title3">Closed-booking dispute window</Text>
+      <Text variant="footnote" color="muted">
+        Applies after a booking is closed. Until configured, disputes on closed bookings are rejected.
+      </Text>
+      <Input label="Maximum days after close" keyboardType="number-pad" value={days}
+        onChangeText={updateDays} helper="Enter 1–3650 days." />
+      {daysDirty ? (
+        <>
+          <InlineAlert message="Unsaved dispute-window edits are preserved while server settings refresh." />
+          <Button title="Discard draft and reload server setting" size="sm" variant="outline" onPress={discardDaysDraft} />
+        </>
+      ) : null}
+      <InlineAlert message={actionError} />
+      <Button title="Save dispute window" loading={savingRules} disabled={savingRules} onPress={() => void saveRules()} />
+    </Card>
+  );
 
   return (
     <Screen
@@ -215,7 +237,7 @@ export default function AdminRefundsScreen() {
           <ErrorState title="Refund operations unavailable" message={readback.error} onRetry={load} />
           {Object.entries(refundActionErrors).map(([refundId, message]) => (
             <Card key={refundId} gap={t.spacing.sm}>
-              <Text variant="caption" color="muted">Refund {refundId.slice(0, 8)} retry result</Text>
+              <Text variant="caption" color="muted" critical>Refund {refundId} retry result</Text>
               <InlineAlert message={message} />
             </Card>
           ))}
@@ -231,32 +253,7 @@ export default function AdminRefundsScreen() {
               {readback.error ? <Button title="Retry refund refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
             </Card>
           ) : null}
-          <Card gap={t.spacing.md}>
-            <Text variant="title3">Closed-booking dispute window</Text>
-            <Text variant="footnote" color="muted">
-              Applies after a booking is closed. Until configured, disputes on closed bookings are rejected.
-            </Text>
-            <Input
-              label="Maximum days after close"
-              keyboardType="number-pad"
-              value={days}
-              onChangeText={updateDays}
-              helper="Enter 1–3650 days."
-            />
-            {daysDirty ? (
-              <>
-                <InlineAlert message="Unsaved dispute-window edits are preserved while server settings refresh." />
-                <Button title="Discard draft and reload server setting" size="sm" variant="outline" onPress={discardDaysDraft} />
-              </>
-            ) : null}
-            <InlineAlert message={actionError} />
-            <Button
-              title="Save dispute window"
-              loading={savingRules}
-              disabled={savingRules}
-              onPress={() => void saveRules()}
-            />
-          </Card>
+          {!moneyLayoutEnabled ? settings : null}
 
           <Card gap={t.spacing.md}>
             <Text variant="title3">Refunds needing attention</Text>
@@ -267,21 +264,33 @@ export default function AdminRefundsScreen() {
               <EmptyState compact title="No stuck refunds" message="Failed and stale processing refunds appear here." />
             ) : money.refunds.map((refund) => (
               <Card key={refund.refund_id} gap={t.spacing.sm}>
-                <Text variant="calloutStrong">
+                {moneyLayoutEnabled ? (() => {
+                  const parent = getAdminMoneyParent(refund);
+                  const transaction = presentMoneyTransaction({
+                    kind: 'refund', actor: 'admin',
+                    parent: parent ? { kind: parent.kind, id: parent.id } : null,
+                    id: refund.refund_id, paymentId: refund.payment_id, amount: refund.amount,
+                    status: refund.status, at: refund.processing_started_at ?? refund.created_at,
+                  });
+                  return transaction ? <TransactionCard transaction={transaction} onOpen={(target) => {
+                    if (target.kind === 'admin-service') router.push({ pathname: '/admin/booking/[id]', params: { id: target.id } });
+                    else if (target.kind === 'admin-sports') router.push('/admin/sports');
+                  }} /> : null;
+                })() : <Text variant="calloutStrong">
                   {formatINR(refund.amount)} · {refund.status === 'failed' ? 'failed attempt' : refund.status}
-                </Text>
+                </Text>}
                 <Text variant="caption" color="muted">
-                  Refund {refund.refund_id.slice(0, 8)} · {refund.attempts} attempts
+                  Refund {refund.refund_id} · Payment {refund.payment_id} · {refund.attempts} attempts
                 </Text>
                 {(() => {
                   const parent = getAdminMoneyParent(refund);
                   return parent ? (
                     <>
                       <Text variant="caption" color="muted">
-                        {parent.label} {parent.id.slice(0, 8)}
+                        {parent.label} {parent.id}
                         {parent.kind === 'pack' ? ' · no service-booking route' : ''}
                       </Text>
-                      {parent.kind !== 'pack' ? (
+                      {!moneyLayoutEnabled && parent.kind !== 'pack' ? (
                         <Button
                           title={parent.kind === 'service' ? 'Open booking' : 'Open sports administration'}
                           variant="outline"
@@ -318,7 +327,7 @@ export default function AdminRefundsScreen() {
               .map(([refundId, message]) => (
                 <Card key={refundId} gap={t.spacing.sm}>
                   <Text variant="caption" color="muted">
-                    Refund {refundId.slice(0, 8)} is no longer in the refreshed retry list.
+                    Refund {refundId} is no longer in the refreshed retry list.
                   </Text>
                   <InlineAlert message={message} />
                 </Card>
@@ -330,6 +339,7 @@ export default function AdminRefundsScreen() {
             <Text variant="footnote" color="muted">
               This list is read-only here; transfer reconciliation and retry remain owned by the transfer work package.
             </Text>
+            {moneyLayoutEnabled ? <Button title="Open payout problems" variant="outline" onPress={() => router.push('/admin/payouts')} /> : null}
             {money.transfers.length === 0 ? (
               <Text variant="callout" color="muted">No failed or processing transfers.</Text>
             ) : money.transfers.map((transfer) => {
@@ -342,8 +352,8 @@ export default function AdminRefundsScreen() {
                 <View key={transfer.transfer_id} style={{ gap: t.spacing.xs }}>
                   <Text variant="calloutStrong">{formatINR(transfer.amount)} · {transfer.status}</Text>
                   <Text variant="caption" color="muted">
-                    Transfer {transfer.transfer_id.slice(0, 8)} · {transfer.attempts} attempts
-                    {parent ? ` · ${parent.label} ${parent.id.slice(0, 8)}` : ' · Parent unavailable'}
+                    Transfer {transfer.transfer_id} · {transfer.attempts} attempts
+                    {parent ? ` · ${parent.label} ${parent.id}` : ' · Parent unavailable'}
                     {parent?.kind === 'pack' ? ' · no service-booking route' : ''}
                   </Text>
                   {parent && parent.kind !== 'pack' ? (
@@ -364,6 +374,7 @@ export default function AdminRefundsScreen() {
               );
             })}
           </Card>
+          {moneyLayoutEnabled ? settings : null}
         </>
       )}
     </Screen>
