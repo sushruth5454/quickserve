@@ -17,7 +17,11 @@ import {
 } from '../../components/ui';
 import { getProviderStatement } from '../../lib/api';
 import { formatINR } from '../../lib/money';
-import { payoutStatusCopy, summarizeProviderStatement } from '../../lib/providerInsights';
+import {
+  payoutStatusCopy,
+  payoutTransferTimestampLabel,
+  summarizeProviderStatement,
+} from '../../lib/providerInsights';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import type { ProviderStatementRow } from '../../lib/types';
 import { useTheme } from '../../theme';
@@ -121,7 +125,14 @@ export default function EarningsStatement() {
                 <AmountLine label="Provider bill" value={totals.gross} />
                 <AmountLine label="Commission" value={-totals.commission} />
                 <AmountLine label="GST on commission" value={-totals.gstOnCommission} />
-                <AmountLine label="Reversed" value={-totals.reversedAmount} />
+                {totals.reversedAmount > 0 ? (
+                  <>
+                    <AmountLine label="Recorded transfer reversals" value={totals.reversedAmount} />
+                    <Text variant="caption" color="muted" critical>
+                      Reversal history is a separate, non-additive measure; it is not deducted again from the current payout amount.
+                    </Text>
+                  </>
+                ) : null}
                 {totals.demo > 0 ? (
                   <>
                     <AmountLine label="Demo-only rows (excluded)" value={totals.demo} />
@@ -131,7 +142,7 @@ export default function EarningsStatement() {
                   </>
                 ) : null}
                 <Divider />
-                <AmountLine label="Net payout recorded before reversals" value={totals.net} strong />
+                <AmountLine label="Current payout amount recorded" value={totals.net} strong />
                 <Divider />
                 <AmountLine label="Pending transfer" value={totals.pending} />
                 <AmountLine label="On hold · dispute" value={totals.frozen} />
@@ -180,9 +191,9 @@ function StatementRow({ row }: { row: ProviderStatementRow }) {
         onPress={openTarget}
         style={{ gap: t.spacing.sm }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="bodyStrong">{row.booking_ref}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: t.spacing.sm }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text variant="bodyStrong" critical>{row.booking_ref}</Text>
             <Text variant="caption" color="muted">{fmtDate(row.date)}</Text>
           </View>
           <Badge label={status.label} tone={status.tone} dot />
@@ -190,19 +201,26 @@ function StatementRow({ row }: { row: ProviderStatementRow }) {
         <AmountLine label="Provider bill" value={row.gross} />
         <AmountLine label="Commission" value={-row.commission} />
         <AmountLine label="GST on commission" value={-row.gst_on_commission} />
-        {row.reversed_amount > 0 ? <AmountLine label="Reversed" value={-row.reversed_amount} /> : null}
+        {row.reversed_amount > 0 ? (
+          <>
+            <AmountLine label="Recorded transfer reversals" value={row.reversed_amount} />
+            <Text variant="caption" color="muted" critical>
+              Reversal history is a separate, non-additive measure; it is not deducted again from the current payout amount.
+            </Text>
+          </>
+        ) : null}
         <Divider />
-        <AmountLine label="Net payout before reversals" value={row.net} strong />
-        <Text variant="caption" color={row.status === 'failed' ? 'dangerText' : 'muted'}>
+        <AmountLine label="Current payout amount recorded" value={row.net} strong />
+        <Text variant="caption" color={row.status === 'failed' ? 'dangerText' : 'muted'} critical>
           {pendingDetail ?? status.detail}
         </Text>
         {row.transferred_at ? (
-          <Text variant="caption" color="muted">
-            Transferred {fmtWhen(row.transferred_at)}
+          <Text variant="caption" color="muted" critical>
+            {payoutTransferTimestampLabel(row.status, row.transferred_at)} {fmtWhen(row.transferred_at)}
             {row.utr ? ` · UTR ${row.utr}` : row.razorpay_transfer_id ? ` · Transfer ${row.razorpay_transfer_id}` : ''}
           </Text>
         ) : row.razorpay_transfer_id ? (
-          <Text variant="caption" color="muted">Transfer {row.razorpay_transfer_id}</Text>
+          <Text variant="caption" color="muted" critical>Transfer {row.razorpay_transfer_id}</Text>
         ) : null}
       </Pressable>
     </Card>
@@ -211,9 +229,13 @@ function StatementRow({ row }: { row: ProviderStatementRow }) {
 
 function AmountLine({ label, value, strong = false }: { label: string; value: number; strong?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <Text variant={strong ? 'bodyStrong' : 'footnote'} color={strong ? 'text' : 'textSecondary'}>{label}</Text>
-      <Text variant={strong ? 'bodyStrong' : 'footnote'} tabular>{value < 0 ? `−${formatINR(Math.abs(value))}` : formatINR(value)}</Text>
+    <View style={{ gap: 2 }}>
+      <Text variant={strong ? 'bodyStrong' : 'footnote'} color={strong ? 'text' : 'textSecondary'} critical>
+        {label}
+      </Text>
+      <Text variant={strong ? 'bodyStrong' : 'footnote'} tabular critical>
+        {value < 0 ? `−${formatINR(Math.abs(value))}` : formatINR(value)}
+      </Text>
     </View>
   );
 }
