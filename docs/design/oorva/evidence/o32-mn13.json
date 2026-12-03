@@ -49,7 +49,25 @@
       "sourceAcceptance": "MN-T12 all-71-placement acceptance; MN-F12 S18 searchable category override rows",
       "correctionBaseSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
       "correctionBranch": "lane/oorva-o32-mn13-search-7526759d",
-      "status": "IMPLEMENTED_VALIDATION_PENDING"
+      "status": "VALIDATED",
+      "laneCi": {
+        "workflowId": "422887280",
+        "runId": "47167850704",
+        "headSha": "0095e548dbe21b64000deeff575a5f36c34111dd",
+        "result": "SUCCESS",
+        "app": {
+          "uiLint": "PASS",
+          "typecheck": "PASS",
+          "unitTestSuitesPassed": 191,
+          "unitTestSuitesTotal": 191,
+          "testsPassed": 1335,
+          "testsSkipped": 1,
+          "testsTotal": 1336,
+          "selectedTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "selectedCase": "MN-CATEGORY-OVERRIDES-SEARCH"
+        },
+        "sql": "SKIPPED_NO_SQL_FILES_CHANGED"
+      }
     }
   },
   "tests": {
@@ -119,8 +137,13 @@
         "ownerDecision": "Coordinator confirms these captures are not required for promotion"
       },
       "ownerCorrectionValidation": {
-        "status": "PENDING_EXACT_HEAD_LANE_CI",
-        "workflowId": "422887280"
+        "status": "PASS",
+        "workflowId": "422887280",
+        "runId": "47167850704",
+        "validatedHeadSha": "0095e548dbe21b64000deeff575a5f36c34111dd",
+        "selectedTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+        "selectedCase": "MN-CATEGORY-OVERRIDES-SEARCH",
+        "sql": "SKIPPED_NO_SQL_FILES_CHANGED"
       },
       "previousAttempt": {
         "runId": "46865360851",
