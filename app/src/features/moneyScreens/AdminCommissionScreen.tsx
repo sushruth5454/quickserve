@@ -15,6 +15,7 @@ import { useTheme } from '../../theme';
 import {
   commissionConfigToDraft,
   diffAdminMoneyConfig,
+  filterCommissionCategories,
   parseCategoryCommission,
   parseCommissionDraft,
 } from '../money/adminMoneyConfig';
@@ -30,6 +31,7 @@ export default function AdminCommissionScreen() {
   const { userId, activeRole } = useAuth();
   const [draft, setDraft] = useState<ReturnType<typeof commissionConfigToDraft> | null>(null);
   const [categories, setCategories] = useState<AdminCommissionCategory[] | null>(null);
+  const [categorySearch, setCategorySearch] = useState('');
   const [categoryValues, setCategoryValues] = useState<Record<string, string>>({});
   const [serverConfig, setServerConfig] = useState<AdminCommissionConfig | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -60,6 +62,7 @@ export default function AdminCommissionScreen() {
     categoryDirtyRef.current.clear();
     setDraft(null);
     setCategories(null);
+    setCategorySearch('');
     setCategoryValues({});
     setServerConfig(null);
     setDraftDirty(false);
@@ -174,6 +177,9 @@ export default function AdminCommissionScreen() {
     }
   }
   const fixedTiers = draft?.fixed?.tiers ?? [];
+  const visibleCategories = categories
+    ? filterCommissionCategories(categories, categorySearch)
+    : [];
 
   return (
     <Screen
@@ -443,7 +449,15 @@ export default function AdminCommissionScreen() {
           <Card gap={t.spacing.md}>
             <Text variant="title3">Category overrides</Text>
             <Text variant="footnote" color="muted">Leave a field empty to use the default commission schedule for that category.</Text>
-            {categories.map((category) => (
+            <Input
+              label="Search category overrides"
+              placeholder="Category, service type or status"
+              value={categorySearch}
+              onChangeText={setCategorySearch}
+            />
+            {visibleCategories.length === 0 ? (
+              <Text variant="footnote" color="muted">No category overrides match your search.</Text>
+            ) : visibleCategories.map((category) => (
               <View key={category.id} style={{ gap: t.spacing.sm, paddingVertical: t.spacing.sm }}>
                 <View>
                   <Text variant="bodyStrong">{category.name}</Text>
