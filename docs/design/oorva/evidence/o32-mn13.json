@@ -52,8 +52,8 @@
       "status": "VALIDATED",
       "laneCi": {
         "workflowId": "422887280",
-        "runId": "47167850704",
-        "headSha": "0095e548dbe21b64000deeff575a5f36c34111dd",
+        "runId": "47168349619",
+        "headSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
         "result": "SUCCESS",
         "app": {
           "uiLint": "PASS",
@@ -67,6 +67,13 @@
           "selectedCase": "MN-CATEGORY-OVERRIDES-SEARCH"
         },
         "sql": "SKIPPED_NO_SQL_FILES_CHANGED"
+      },
+      "independentMoneyReview": {
+        "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+        "result": "MONEY_PASS",
+        "reviewedHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
+        "scope": "Read-only review; filtering changes rendered rows; drafts and saves remain category-ID keyed; no financial calculations, RPC targets, authorization or subtree preservation changes.",
+        "limitation": "Focused test covers filtering, not the integrated search/draft/save/readback flow."
       }
     }
   },
@@ -94,7 +101,9 @@
     "D01": "APPROVED",
     "E1": "LATER_TESTED_BATCH_MAIN_PROMOTION_ONLY",
     "reviewRequired": ["MONEY"],
-    "moneyReview": "PENDING",
+    "moneyReview": "MONEY_PASS",
+    "moneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+    "moneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "migrationClaims": []
   },
@@ -139,8 +148,8 @@
       "ownerCorrectionValidation": {
         "status": "PASS",
         "workflowId": "422887280",
-        "runId": "47167850704",
-        "validatedHeadSha": "0095e548dbe21b64000deeff575a5f36c34111dd",
+        "runId": "47168349619",
+        "validatedHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
         "selectedTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
         "selectedCase": "MN-CATEGORY-OVERRIDES-SEARCH",
         "sql": "SKIPPED_NO_SQL_FILES_CHANGED"
