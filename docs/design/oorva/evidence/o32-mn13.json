@@ -46,7 +46,7 @@
       "sourceAcceptance": "MN-T12 all-71-placement acceptance; MN-F12 rows S17[2-3], S18[4], S21[2-3]",
       "correctionBaseSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
       "correctionBranch": "lane/oorva-o32-mn13-placements-90f563db",
-      "status": "VALIDATED",
+      "status": "IMPLEMENTED_VALIDATION_PENDING",
       "mainCatchUp": {
         "headSha": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
         "changedPath": "e2e/all-services.mjs",
@@ -70,12 +70,21 @@
         {
           "row": "S17[3]",
           "implementation": "Separate denomination, earning, redemption, and expiry/budget sections; immediate switches remain separate from Save; legacy composition remains unchanged.",
-          "tests": ["MN-COINS-GROUPED-PREVIEW", "MN-COINS-LEGACY-COMPOSITION"]
+          "tests": [
+            "MN-COINS-GROUPED-PREVIEW",
+            "MN-COINS-LEGACY-COMPOSITION",
+            "MN-COIN-SAVE-PENDING-READBACK",
+            "MN-COIN-SAVE-REJECTION-RECOVERABLE"
+          ]
         },
         {
           "row": "S18[4]",
-          "implementation": "Integrated test filters categories, retains separate category-ID-keyed dirty values across filtering and reread, invokes the selected row save, and verifies the authoritative category reread.",
-          "tests": ["MN-CATEGORY-OVERRIDES-INTEGRATION"]
+          "implementation": "Integrated tests cover filtering, category-ID-keyed drafts, per-row pending lock, preservation of other drafts, rejection recovery, and authoritative reread recovery.",
+          "tests": [
+            "MN-CATEGORY-OVERRIDES-INTEGRATION",
+            "MN-CATEGORY-PENDING-ROW-LOCK",
+            "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
+          ]
         },
         {
           "row": "S21[2]",
@@ -85,7 +94,12 @@
         {
           "row": "S21[3]",
           "implementation": "Grouped fee diff is rendered before Save; OFF layout remains legacy.",
-          "tests": ["MN-FEES-DIFF-BEFORE-SAVE", "MN-FEES-LEGACY-COMPOSITION", "MN-FEES-POLICY-OFF"]
+          "tests": [
+            "MN-FEES-DIFF-BEFORE-SAVE",
+            "MN-FEES-LEGACY-COMPOSITION",
+            "MN-FEES-POLICY-OFF",
+            "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE"
+          ]
         }
       ],
       "scope": "Only the six coordinator-locked files; no policy, RPC, authorization, schema, registry, locale, activation, or hosted-data changes."
@@ -136,10 +150,15 @@
       "MN-COIN-PAISE-BP-PREVIEWS",
       "MN-COINS-GROUPED-PREVIEW",
       "MN-COINS-LEGACY-COMPOSITION",
+      "MN-COIN-SAVE-PENDING-READBACK",
+      "MN-COIN-SAVE-REJECTION-RECOVERABLE",
       "MN-FEES-DIFF-BEFORE-SAVE",
       "MN-FEES-LEGACY-COMPOSITION",
       "MN-FEES-POLICY-OFF",
-      "MN-CATEGORY-OVERRIDES-INTEGRATION"
+      "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
+      "MN-CATEGORY-OVERRIDES-INTEGRATION",
+      "MN-CATEGORY-PENDING-ROW-LOCK",
+      "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
     ],
     "supabaseFile": "supabase/tests/oorva_o32_mn13.test.mjs",
     "supabaseRequiredCases": ["MN-COIN-FEES-AUTH-OFF"],
@@ -232,30 +251,18 @@
       }
     },
     "placementCorrectionLaneCi": {
-      "status": "PASS",
+      "status": "PENDING_EXACT_HEAD",
       "workflowId": "422887280",
-      "runId": "47191203028",
-      "validatedHeadSha": "af9d97a997a2abbc79ec80202e650d673bdcbd70",
       "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
-      "app": {
-        "uiLint": "PASS",
-        "typecheck": "PASS",
+      "priorPassingRun": {
+        "runId": "47191203028",
+        "headSha": "af9d97a997a2abbc79ec80202e650d673bdcbd70",
+        "result": "SUCCESS",
         "unitTestSuitesPassed": 191,
-        "unitTestSuitesTotal": 191,
         "testsPassed": 1342,
         "testsSkipped": 1,
-        "testsTotal": 1343,
-        "selectedCases": [
-          "MN-COIN-PAISE-BP-PREVIEWS",
-          "MN-COINS-GROUPED-PREVIEW",
-          "MN-COINS-LEGACY-COMPOSITION",
-          "MN-FEES-DIFF-BEFORE-SAVE",
-          "MN-FEES-LEGACY-COMPOSITION",
-          "MN-FEES-POLICY-OFF",
-          "MN-CATEGORY-OVERRIDES-INTEGRATION"
-        ]
+        "note": "Predates dirty-draft save safeguards; not final validation."
       },
-      "sql": "SKIPPED_NO_SQL_FILES_CHANGED",
       "priorAttempts": [
         {
           "runId": "47188913398",

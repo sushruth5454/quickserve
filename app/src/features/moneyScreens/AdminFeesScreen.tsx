@@ -111,16 +111,16 @@ export default function AdminFeesScreen() {
 
   const fixedFeeFields = (
     <>
-      <Input label="Inspect booking platform fee (₹)" value={draft?.inspectQuote ?? ''} onChangeText={(value) => set('inspectQuote', value)} keyboardType="decimal-pad" />
-      <Input label="Time-based session fee (₹)" value={draft?.timeBasedSession ?? ''} onChangeText={(value) => set('timeBasedSession', value)} keyboardType="decimal-pad" />
-      <Input label="Session pack fee (₹)" value={draft?.pack ?? ''} onChangeText={(value) => set('pack', value)} keyboardType="decimal-pad" />
+      <Input label="Inspect booking platform fee (₹)" value={draft?.inspectQuote ?? ''} onChangeText={(value) => set('inspectQuote', value)} keyboardType="decimal-pad" editable={!saving} />
+      <Input label="Time-based session fee (₹)" value={draft?.timeBasedSession ?? ''} onChangeText={(value) => set('timeBasedSession', value)} keyboardType="decimal-pad" editable={!saving} />
+      <Input label="Session pack fee (₹)" value={draft?.pack ?? ''} onChangeText={(value) => set('pack', value)} keyboardType="decimal-pad" editable={!saving} />
     </>
   );
   const proposalFeeFields = (
     <>
-      <Input label="Proposal fee rate (%)" value={draft?.proposalPercent ?? ''} onChangeText={(value) => set('proposalPercent', value)} keyboardType="decimal-pad" />
-      <Input label="Proposal fee minimum (₹)" value={draft?.proposalMinimum ?? ''} onChangeText={(value) => set('proposalMinimum', value)} keyboardType="decimal-pad" />
-      <Input label="Proposal fee maximum (₹)" value={draft?.proposalMaximum ?? ''} onChangeText={(value) => set('proposalMaximum', value)} keyboardType="decimal-pad" />
+      <Input label="Proposal fee rate (%)" value={draft?.proposalPercent ?? ''} onChangeText={(value) => set('proposalPercent', value)} keyboardType="decimal-pad" editable={!saving} />
+      <Input label="Proposal fee minimum (₹)" value={draft?.proposalMinimum ?? ''} onChangeText={(value) => set('proposalMinimum', value)} keyboardType="decimal-pad" editable={!saving} />
+      <Input label="Proposal fee maximum (₹)" value={draft?.proposalMaximum ?? ''} onChangeText={(value) => set('proposalMaximum', value)} keyboardType="decimal-pad" editable={!saving} />
     </>
   );
 
@@ -185,6 +185,9 @@ export default function AdminFeesScreen() {
                 ))}
               </Card>
               <Card gap={t.spacing.md}>
+                {saving ? (
+                  <Text variant="footnote" color="muted">Saving platform fees. Editing is paused until the write completes.</Text>
+                ) : null}
                 <Button title="Save fee settings" onPress={() => void save()} loading={saving} />
               </Card>
             </>
@@ -195,6 +198,9 @@ export default function AdminFeesScreen() {
               </Text>
               {fixedFeeFields}
               {proposalFeeFields}
+              {saving ? (
+                <Text variant="footnote" color="muted">Saving platform fees. Editing is paused until the write completes.</Text>
+              ) : null}
               <InlineAlert message={formError} />
               <Button title="Save fee settings" onPress={() => void save()} loading={saving} />
             </Card>

@@ -215,7 +215,7 @@ export default function AdminCoinsScreen() {
             <>
               <Card gap={t.spacing.md}>
                 <Text variant="title3">Coin denomination settings</Text>
-                <Input label="Coin denomination (paise; 1, 10 or 100)" keyboardType="number-pad" value={draft.coinPaise} onChangeText={(value) => updateDraft('coinPaise', value)} />
+                <Input label="Coin denomination (paise; 1, 10 or 100)" keyboardType="number-pad" editable={!savingConfig} value={draft.coinPaise} onChangeText={(value) => updateDraft('coinPaise', value)} />
                 <Text variant="footnote" color="muted">
                   {formatPaisePreview(draft.coinPaise) ?? 'Enter whole paise to preview the rupee value.'}
                 </Text>
@@ -223,36 +223,36 @@ export default function AdminCoinsScreen() {
               <Card gap={t.spacing.md}>
                 <Text variant="title3">Earning settings</Text>
                 <Text variant="footnote" color="muted">The server validates and enforces all earning settings.</Text>
-                <Input label="Earn rate (basis points)" keyboardType="number-pad" value={draft.earnRateBp} onChangeText={(value) => updateDraft('earnRateBp', value)} />
+                <Input label="Earn rate (basis points)" keyboardType="number-pad" editable={!savingConfig} value={draft.earnRateBp} onChangeText={(value) => updateDraft('earnRateBp', value)} />
                 <Text variant="footnote" color="muted">
                   {formatBasisPointsPreview(draft.earnRateBp) ?? 'Enter whole basis points to preview the percentage.'}
                 </Text>
-                <Input label="Per-booking cap (paise; blank = none)" keyboardType="number-pad" value={draft.perTxnCapPaise} onChangeText={(value) => updateDraft('perTxnCapPaise', value)} />
+                <Input label="Per-booking cap (paise; blank = none)" keyboardType="number-pad" editable={!savingConfig} value={draft.perTxnCapPaise} onChangeText={(value) => updateDraft('perTxnCapPaise', value)} />
                 <Text variant="footnote" color="muted">
                   {draft.perTxnCapPaise.trim()
                     ? formatPaisePreview(draft.perTxnCapPaise) ?? 'Enter whole paise to preview the rupee value.'
                     : 'No cap'}
                 </Text>
-                <Input label="First completed booking bonus (paise)" keyboardType="number-pad" value={draft.firstTxnBonusPaise} onChangeText={(value) => updateDraft('firstTxnBonusPaise', value)} />
+                <Input label="First completed booking bonus (paise)" keyboardType="number-pad" editable={!savingConfig} value={draft.firstTxnBonusPaise} onChangeText={(value) => updateDraft('firstTxnBonusPaise', value)} />
                 <Text variant="footnote" color="muted">
                   {formatPaisePreview(draft.firstTxnBonusPaise) ?? 'Enter whole paise to preview the rupee value.'}
                 </Text>
-                <Input label="Monthly earning cap (paise)" keyboardType="number-pad" value={draft.monthlyCapPaise} onChangeText={(value) => updateDraft('monthlyCapPaise', value)} />
+                <Input label="Monthly earning cap (paise)" keyboardType="number-pad" editable={!savingConfig} value={draft.monthlyCapPaise} onChangeText={(value) => updateDraft('monthlyCapPaise', value)} />
                 <Text variant="footnote" color="muted">
                   {formatPaisePreview(draft.monthlyCapPaise) ?? 'Enter whole paise to preview the rupee value.'}
                 </Text>
               </Card>
               <Card gap={t.spacing.md}>
                 <Text variant="title3">Redemption settings</Text>
-                <Input label="Redemption cap (basis points)" keyboardType="number-pad" value={draft.redeemCapBp} onChangeText={(value) => updateDraft('redeemCapBp', value)} />
+                <Input label="Redemption cap (basis points)" keyboardType="number-pad" editable={!savingConfig} value={draft.redeemCapBp} onChangeText={(value) => updateDraft('redeemCapBp', value)} />
                 <Text variant="footnote" color="muted">
                   {formatBasisPointsPreview(draft.redeemCapBp) ?? 'Enter whole basis points to preview the percentage.'}
                 </Text>
               </Card>
               <Card gap={t.spacing.md}>
                 <Text variant="title3">Expiry and budget</Text>
-                <Input label="Expiry (months)" keyboardType="number-pad" value={draft.expiryMonths} onChangeText={(value) => updateDraft('expiryMonths', value)} />
-                <Input label="Pilot budget (paise; blank = none)" keyboardType="number-pad" value={draft.pilotBudgetPaise} onChangeText={(value) => updateDraft('pilotBudgetPaise', value)} />
+                <Input label="Expiry (months)" keyboardType="number-pad" editable={!savingConfig} value={draft.expiryMonths} onChangeText={(value) => updateDraft('expiryMonths', value)} />
+                <Input label="Pilot budget (paise; blank = none)" keyboardType="number-pad" editable={!savingConfig} value={draft.pilotBudgetPaise} onChangeText={(value) => updateDraft('pilotBudgetPaise', value)} />
                 <Text variant="footnote" color="muted">
                   {draft.pilotBudgetPaise.trim()
                     ? formatPaisePreview(draft.pilotBudgetPaise) ?? 'Enter whole paise to preview the rupee value.'
@@ -273,6 +273,9 @@ export default function AdminCoinsScreen() {
                 ))}
               </Card>
               <Card gap={t.spacing.md}>
+                {savingConfig ? (
+                  <Text variant="footnote" color="muted">Saving coin settings. Editing is paused until the write completes.</Text>
+                ) : null}
                 <InlineAlert message={formError} />
                 <Button title="Save coins configuration" loading={savingConfig} onPress={() => void saveConfig()} />
               </Card>
@@ -281,14 +284,17 @@ export default function AdminCoinsScreen() {
             <Card gap={t.spacing.md}>
               <Text variant="title3">Earning, redemption and expiry</Text>
               <Text variant="footnote" color="muted">Amounts are integer paise; 100 basis points = 1%. Blank per-booking cap or budget means uncapped. The server validates and enforces every money decision.</Text>
-              <Input label="Coin denomination (paise; 1, 10 or 100)" keyboardType="number-pad" value={draft.coinPaise} onChangeText={(value) => updateDraft('coinPaise', value)} />
-              <Input label="Earn rate (basis points)" keyboardType="number-pad" value={draft.earnRateBp} onChangeText={(value) => updateDraft('earnRateBp', value)} />
-              <Input label="Per-booking cap (paise; blank = none)" keyboardType="number-pad" value={draft.perTxnCapPaise} onChangeText={(value) => updateDraft('perTxnCapPaise', value)} />
-              <Input label="First completed booking bonus (paise)" keyboardType="number-pad" value={draft.firstTxnBonusPaise} onChangeText={(value) => updateDraft('firstTxnBonusPaise', value)} />
-              <Input label="Monthly earning cap (paise)" keyboardType="number-pad" value={draft.monthlyCapPaise} onChangeText={(value) => updateDraft('monthlyCapPaise', value)} />
-              <Input label="Redemption cap (basis points)" keyboardType="number-pad" value={draft.redeemCapBp} onChangeText={(value) => updateDraft('redeemCapBp', value)} />
-              <Input label="Expiry (months)" keyboardType="number-pad" value={draft.expiryMonths} onChangeText={(value) => updateDraft('expiryMonths', value)} />
-              <Input label="Pilot budget (paise; blank = none)" keyboardType="number-pad" value={draft.pilotBudgetPaise} onChangeText={(value) => updateDraft('pilotBudgetPaise', value)} />
+              <Input label="Coin denomination (paise; 1, 10 or 100)" keyboardType="number-pad" editable={!savingConfig} value={draft.coinPaise} onChangeText={(value) => updateDraft('coinPaise', value)} />
+              <Input label="Earn rate (basis points)" keyboardType="number-pad" editable={!savingConfig} value={draft.earnRateBp} onChangeText={(value) => updateDraft('earnRateBp', value)} />
+              <Input label="Per-booking cap (paise; blank = none)" keyboardType="number-pad" editable={!savingConfig} value={draft.perTxnCapPaise} onChangeText={(value) => updateDraft('perTxnCapPaise', value)} />
+              <Input label="First completed booking bonus (paise)" keyboardType="number-pad" editable={!savingConfig} value={draft.firstTxnBonusPaise} onChangeText={(value) => updateDraft('firstTxnBonusPaise', value)} />
+              <Input label="Monthly earning cap (paise)" keyboardType="number-pad" editable={!savingConfig} value={draft.monthlyCapPaise} onChangeText={(value) => updateDraft('monthlyCapPaise', value)} />
+              <Input label="Redemption cap (basis points)" keyboardType="number-pad" editable={!savingConfig} value={draft.redeemCapBp} onChangeText={(value) => updateDraft('redeemCapBp', value)} />
+              <Input label="Expiry (months)" keyboardType="number-pad" editable={!savingConfig} value={draft.expiryMonths} onChangeText={(value) => updateDraft('expiryMonths', value)} />
+              <Input label="Pilot budget (paise; blank = none)" keyboardType="number-pad" editable={!savingConfig} value={draft.pilotBudgetPaise} onChangeText={(value) => updateDraft('pilotBudgetPaise', value)} />
+              {savingConfig ? (
+                <Text variant="footnote" color="muted">Saving coin settings. Editing is paused until the write completes.</Text>
+              ) : null}
               <InlineAlert message={formError} />
               <Button title="Save coins configuration" loading={savingConfig} onPress={() => void saveConfig()} />
             </Card>
