@@ -433,7 +433,7 @@ describe('admin money configuration editors', () => {
     expect(mockListCommissionCategories).toHaveBeenCalledTimes(1);
     expect(mockReadbackReloadCount).toBe(1);
     expect(categoryRow('Yoga Session')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]')?.value).toBe('1500');
-    expect(testContainer?.textContent).toContain('Yoga commission saved.');
+    expect(testContainer?.textContent).toContain('Yoga Session commission saved.');
 
     await changeMoneyInput('Search category overrides', 'Air');
     expect(categoryRow('Air Repair')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]')?.value).toBe('700');

@@ -242,6 +242,13 @@
           "MN-CATEGORY-OVERRIDES-INTEGRATION: controlled search input changes did not reach React state, so the unfiltered category remained visible."
         ],
         "fix": "Test input helper now uses the HTMLInputElement prototype value setter before dispatching input; assertions and production behavior are unchanged."
+      },
+      "integrationAssertionRetry": {
+        "runId": "47189592579",
+        "headSha": "f34d3e214e2055a10f084bcaff8beef15129328f",
+        "result": "FAILURE",
+        "failure": "MN-CATEGORY-OVERRIDES-INTEGRATION expected an abbreviated saved message; screen correctly included the full category name.",
+        "fix": "Assert the full 'Yoga Session commission saved.' feedback; no behavior assertion removed."
       }
     },
     "e2eLocalWorkflowId": "424250315",
