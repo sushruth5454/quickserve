@@ -31,7 +31,16 @@
   "validation": {
     "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
-    "laneCi": "PENDING",
+    "laneCi": "PENDING_EXACT_HEAD",
+    "previousLaneCi": {
+      "runId": "47168650045",
+      "headSha": "044ea2a2f188e28f18cc86ea9029b9f969a56427",
+      "result": "SUCCESS",
+      "appSuites": "191 passed of 191",
+      "appCases": "1341 passed, 1 skipped of 1342",
+      "matchingFileCount": 1,
+      "matchingFileExecutedCases": 11
+    },
     "selector": "src.features.money.__tests__.transactionPresentation[.]test[.]ts$",
     "selectorEvidence": "The full Lane CI Jest run executes the suite without a Jest selector argument. The suite logs whether the prescribed regex matches its executed file and its executed case count; this does not claim that Lane CI invoked Jest with the selector.",
     "moneyReview": "PENDING_INDEPENDENT_COORDINATOR_REVIEW",

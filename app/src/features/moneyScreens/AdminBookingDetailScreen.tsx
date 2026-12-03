@@ -208,6 +208,7 @@ export default function AdminBookingDetailScreen() {
       {!moneyLayoutEnabled ? navigation : null}
       <Card gap={t.spacing.md}>
         <Text variant="title2">{b.status?.replaceAll('_', ' ')}</Text>
+        {moneyLayoutEnabled ? <Text variant="caption" color="muted" critical>Booking {b.id}</Text> : null}
         <Text>{data.customer.name} → {data.provider.name}</Text>
         <Text variant="footnote" color="muted">
           {data.customer.phone ?? 'No customer phone'} · {data.address?.line1}, {data.address?.city}

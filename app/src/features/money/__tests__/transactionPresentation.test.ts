@@ -20,6 +20,7 @@ const adminPayoutsSource = readFileSync(
   'utf8',
 );
 const adminRefundsSource = readFileSync(join(__dirname, '..', '..', 'moneyScreens', 'AdminRefundsScreen.tsx'), 'utf8');
+const receiptSource = readFileSync(join(__dirname, '..', '..', 'moneyScreens', 'ReceiptDetailScreen.tsx'), 'utf8');
 const cardSource = readFileSync(join(__dirname, '..', '..', '..', 'components', 'money', 'TransactionCard.tsx'), 'utf8');
 const prescribedSelector = 'src.features.money.__tests__.transactionPresentation[.]test[.]ts$';
 let executedCases = 0;
@@ -72,6 +73,7 @@ describe('money screen text presentation', () => {
       ]));
       expect(cardSource).not.toContain('numberOfLines');
       expect(cardSource).toContain('critical');
+      expect(cardSource).toContain('accessibilityState={{ expanded }}');
     });
 
     it('MN-ADMIN-URGENCY-ORDER puts disputes and refund problems before history and settings on the new layout', () => {
@@ -88,6 +90,9 @@ describe('money screen text presentation', () => {
         expect(isFeatureOn({ oorva_brand: true, [leaf]: true }, leaf)).toBe(true);
       }
       expect(isFeatureOn({ oorva_brand: true, oorva_provider_ux: true }, 'oorva_booking_ux')).toBe(false);
+      expect(receiptSource).toContain("flags.isOn('payment_receipts')");
+      expect(receiptSource).toContain("flags.isOn('oorva_booking_ux')");
+      expect(receiptSource).toContain('!moneyLayoutEnabled ? <CurrentReceiptStatus');
     });
 
     it('MN-ROLES-SAME-PK retains identity while restricting contextual routes to each actor', () => {
