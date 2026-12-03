@@ -1,6 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
   isDemoRefund,
+  processRefundWorkerCycle,
   reconcileStaleRefund,
   recordRefundSubmission,
   refundRequest,
@@ -326,4 +327,95 @@ Deno.test("demo refund completes without a gateway lookup", async () => {
   });
   assertEquals(recorded, [["refund-1", "rfnd_demo_refund-1", "processed"]]);
   assertEquals(gatewayLookups, 0);
+});
+
+Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the refund processing", async () => {
+  for (const gatewayStatus of ["pending", "unexpected", undefined]) {
+    const refund = row({ amount: 12500, is_full: false });
+    const persisted = {
+      status: "pending" as "pending" | "processing" | "refunded",
+      paymentStatus: "paid",
+      gatewayRefundId: null as string | null,
+    };
+    let postCalls = 0;
+    let lookups = 0;
+    let submissionWrites = 0;
+    let completionCallbacks = 0;
+    let notificationWrites = 0;
+    let staleRequeues = 0;
+
+    const worker = {
+      claimStaleRefunds: async () => ({
+        data: persisted.status === "processing" && persisted.gatewayRefundId
+          ? [refund]
+          : [],
+        error: null,
+      }),
+      loadSubmissionState: async () => ({
+        data: {
+          razorpay_refund_id: persisted.gatewayRefundId,
+          gateway_retry_key: null,
+        },
+        error: null,
+      }),
+      getRefunds: async () => {
+        lookups++;
+        return [{
+          id: persisted.gatewayRefundId!,
+          ...(gatewayStatus ? { status: gatewayStatus } : {}),
+          notes: { refund_id: refund.refund_id },
+        }];
+      },
+      recordGatewayStatus: async (_refundId: string, _gatewayId: string, status: string) => {
+        if (status === "processed") completionCallbacks++;
+        return { error: null };
+      },
+      requeueStaleRefund: async () => {
+        staleRequeues++;
+        return { error: null };
+      },
+      claimDueRefunds: async () => {
+        if (persisted.status !== "pending") return { data: [], error: null };
+        persisted.status = "processing";
+        return { data: [refund], error: null };
+      },
+      submitRefund: async (request: ReturnType<typeof refundRequest>) => {
+        postCalls++;
+        assertEquals(request.path, "/payments/pay-1/refund");
+        assertEquals(request.body.amount, 12500);
+        assertEquals(request.headers["X-Refund-Idempotency"], refund.refund_id);
+        return { id: "rfnd-pending", ...(gatewayStatus ? { status: gatewayStatus } : {}) };
+      },
+      recordSubmission: async (_refundId: string, gatewayId: string, _status: string | null) => {
+        submissionWrites++;
+        persisted.gatewayRefundId = gatewayId;
+        if (_status === "processed") {
+          persisted.status = "refunded";
+          persisted.paymentStatus = "refunded";
+          completionCallbacks++;
+          notificationWrites++;
+        }
+        return { error: null };
+      },
+      failRefund: async () => ({ error: null }),
+    };
+
+    const firstCycle = await processRefundWorkerCycle(worker);
+    const secondCycle = await processRefundWorkerCycle(worker);
+
+    assertEquals(firstCycle.results.map((result) => result.action), ["deferred"]);
+    assertEquals(secondCycle.stale_results.map((result) => result.action), ["deferred"]);
+    assertEquals(secondCycle.results, []);
+    assertEquals(postCalls, 1);
+    assertEquals(lookups, 1);
+    assertEquals(submissionWrites, 1);
+    assertEquals(completionCallbacks, 0);
+    assertEquals(notificationWrites, 0);
+    assertEquals(staleRequeues, 0);
+    assertEquals(persisted, {
+      status: "processing",
+      paymentStatus: "paid",
+      gatewayRefundId: "rfnd-pending",
+    });
+  }
 });
