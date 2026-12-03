@@ -38,13 +38,13 @@
       "limitation": "S18 search is tested/promoted; this does not certify every MN13 placement row or MN12 combined acceptance."
     },
     "mn13OwnerGaps": [
-      "S17[2]: AdminCoinsScreen shows input units and a generic basis-point conversion, but not a read-only conversion beside each value.",
-      "S17[3]: AdminCoinsScreen places denomination/earning/redemption/expiry/budget inputs in one card rather than separately labelled groups.",
-      "S18[4]: category searching and per-row loading exist, but categoryError and savedNotice are global rather than per-row result/error status.",
-      "S21[2]: AdminFeesScreen groups fixed and proposal inputs but does not show a stored-unit preview beside each field.",
-      "S21[3]: AdminFeesScreen's ON save button precedes its current-to-draft review card, rather than following the review."
+      "S17[2] PENDING_OWNER_CORRECTION: owner verified a presentation gap in the per-value conversion.",
+      "S17[3] PENDING_OWNER_CORRECTION: owner verified a presentation gap in the labelled input groups.",
+      "S18[4] PENDING_OWNER_CORRECTION: owner confirms the row behavior exists; focused search/draft/save/readback integration coverage is absent.",
+      "S21[2] PENDING_OWNER_CORRECTION: owner confirms unit behavior is tested; adjacent rendered preview has not been independently verified here.",
+      "S21[3] PENDING_OWNER_CORRECTION: owner verified that the ON save action precedes the review."
     ],
-    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 UI grouping and per-row feedback gaps are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references and are not claimed run by the app-only lane. The app suite including route assertions passed at f9b01287 in Lane CI 47185128789; the subsequent change is evidence-only. Runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 owner corrections and integration-coverage limits are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references and are not claimed run by the app-only lane. The app suite including route assertions passed at f9b01287 in Lane CI 47185128789; subsequent changes are evidence-only. Runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
     "behavioralCoverage": {
       "S10": [
         {"tests":["MN-PROVIDER-PLACEMENT"],"scope":"period selection, compact ON versus legacy OFF and all-time context"},
@@ -94,13 +94,13 @@
         {"tests":["MN-EDITORS-PAISE-UNITS"],"scope":"unit conversion and diff; grouped UI not tested"},
         {"tests":["MN-COMMISSION-PRESERVE-EXTENSIONS","MN-COIN-FEES-AUTH-OFF"],"scope":"fixed/proposal roundtrip and legacy omission"},
         {"tests":["MN-COMMISSION-PRESERVE-EXTENSIONS"],"scope":"session/repeat values retained; grouping UI not tested"},
-        {"tests":["MN-CATEGORY-OVERRIDES-SEARCH","MN-COIN-FEES-AUTH-OFF"],"scope":"filter behavior and server authorization; per-row feedback gap remains"},
+        {"tests":["MN-CATEGORY-OVERRIDES-SEARCH","MN-COIN-FEES-AUTH-OFF"],"scope":"filter behavior and server authorization; owner confirms row behavior, while search/draft/save/readback integration coverage is pending"},
         {"tests":["MN-EDITORS-FAIL-DIRTY","MN-CLASS-C-PARENTS"],"scope":"draft retention and parent gate; full screen save/error flow not tested"}
       ],
       "S21": [
         {"tests":["MN-COIN-FEES-AUTH-OFF"],"scope":"server capability OFF; screen notice/navigation not tested"},
         {"tests":["MN-COIN-FEES-AUTH-OFF"],"scope":"existing booking snapshots survive changes; screen notice not tested"},
-        {"tests":["MN-EDITORS-PAISE-UNITS"],"scope":"rupee/basis-point parsing; adjacent stored-unit UI preview missing"},
+        {"tests":["MN-EDITORS-PAISE-UNITS"],"scope":"owner confirms unit behavior is tested; adjacent rendered preview not independently verified here"},
         {"tests":["MN-EDITORS-PAISE-UNITS","MN-EDITORS-FAIL-DIRTY"],"scope":"diff and dirty model; ON review currently follows Save"},
         {"tests":["MN-READBACK-LATEST-KEY","MN-EDITORS-FAIL-DIRTY"],"scope":"readback controller and dirty preservation; screen save/readback flow not tested"}
       ],
@@ -356,6 +356,15 @@
       "matchingFileCount": 1,
       "matchingFileExecutedCases": 32,
       "caseCountEvidence": "The suite self-reported 32 executed cases in its log; the workflow ran the full Jest suite, not a filtered Jest command."
+    },
+    "latestPriorEvidenceOnlyCi": {
+      "runId": "47186449820",
+      "headSha": "6dee463ce03a09009920b24d6b3fd9208e6ffc84",
+      "result": "SUCCESS",
+      "appSuites": "191 passed of 191",
+      "appCases": "1363 passed, 1 skipped of 1364",
+      "matchingFileCount": 1,
+      "caseCountEvidence": "The selected suite self-reported 32 executed cases; the workflow ran full Jest without a selector argument."
     },
     "selector": "src.features.money.__tests__.transactionPresentation[.]test[.]ts$",
     "selectorEvidence": "The full Lane CI Jest run executes the suite without a Jest selector argument. The suite logs whether the prescribed regex matches its executed file and its executed case count; this does not claim that Lane CI invoked Jest with the selector.",
