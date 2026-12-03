@@ -236,14 +236,35 @@ def restore():
     print("guest-otp: original SMS test OTP settings restored")
 
 
+def normalized_otp_map(value):
+    pairs = set()
+    for entry in (value or "").split(","):
+        entry_phone, _, code = entry.strip().partition("=")
+        if entry_phone.strip():
+            pairs.add((re.sub(r"\D", "", entry_phone), code.strip()))
+    return pairs
+
+
 def verify():
     if not STATE.exists():
         fail("guest OTP snapshot is missing; cannot verify restoration")
     state = json.loads(STATE.read_text(encoding="utf-8"))
     current = get_auth_config()
-    keys = ("sms_test_otp", "sms_test_otp_valid_until")
-    if any(current.get(key) != state.get(key) for key in keys if key in state):
-        fail("restored SMS test OTP settings differ from the original snapshot")
+    # Auth may re-serialize these settings, so compare entries and instants rather than raw strings.
+    otp_matches = normalized_otp_map(current.get("sms_test_otp")) == normalized_otp_map(state.get("sms_test_otp"))
+    expected_expiry = parse_auth_expiry(state.get("sms_test_otp_valid_until"))
+    actual_expiry = parse_auth_expiry(current.get("sms_test_otp_valid_until"))
+    expiry_matches = (
+        actual_expiry == expected_expiry
+        if expected_expiry is not None
+        else current.get("sms_test_otp_valid_until") == state.get("sms_test_otp_valid_until")
+    )
+    if not otp_matches or not expiry_matches:
+        diagnostics = {"otp_entries_match": otp_matches, "expiry_matches": expiry_matches}
+        fail(
+            "restored SMS test OTP settings differ from the original snapshot; "
+            f"verification={json.dumps(diagnostics, sort_keys=True)}"
+        )
     print("guest-otp: SMS test OTP settings match the original snapshot")
 
 
