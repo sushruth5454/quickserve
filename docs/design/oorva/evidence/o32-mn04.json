@@ -70,8 +70,8 @@
         "MN04-CLEANUP-ERROR-DIAGNOSTICS",
         "MN04-ARCHETYPE-FLAGS-RESTORE-CONFLICT"
       ],
-      "status": "PASS_PRIOR_LANE_CI; REVIEW_GUARD_REGRESSIONS_NOT_RUN",
-      "result": "Cleanup fix and post-cleanup readback passed in Lane CI 47180939239 at e41440f162deda7fcf2a1690f18a8dee382d7ae7. The subsequent reviewer-requested target-identity, app-config CAS, polling-snapshot, and diagnostic regressions are authored but NOT RUN yet.",
+      "status": "PASS_LANE_CI_AFTER_REVIEWER_GUARDS",
+      "result": "After incorporating disjoint main 8da255fc, reviewer guard regressions and all six races passed on exact head fa358939f68d14cd0536c4ba5cb69ee61623b27e in Lane CI 47188684137; private PostgreSQL runner passed 13 integration files and the MN04 file cleanup readback.",
       "executionGate": "O37A private job against disposable stack only; requires overlapping transactions and distinct backend PIDs."
     }
   ],
@@ -79,7 +79,7 @@
     "sourceRequirement": "docs\\design\\oorva\\audit\\money.json:6801-6808 (MN-REFUND-RETRY-CONCURRENT)",
     "sourceBaseSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
     "integratedMainSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
-    "status": "REVIEW_GUARD_REGRESSIONS_NOT_RUN",
+    "status": "PASS_LANE_CI",
     "cases": [
       {
         "name": "MN-REFUND-RETRY-CONCURRENT",
@@ -103,7 +103,7 @@
       }
     ],
     "barriers": "Every new race uses context.withTwoClients, asserts distinct pg_backend_pid values, observes wait_event_type=Lock and pg_blocking_pids identifying the opposing PID before proceeding, and records barrier diagnostics in CI output.",
-    "fixtureIsolationAndCleanup": "Prior transactional cleanup and post-commit readback passed in Lane CI 47180939239. This follow-up checks PRIVATE_TEST_STACK/GITHUB_ACTIONS, obtains supabase status -o env from the repo root, matches LOCAL_API_URL and actual node-postgres connectionParameters to that local status before any fixture write, and repeats the proof before cleanup DDL. The lane-ci private-postgres job starts the throwaway stack with scripts/ci/local-supabase.sh before node run.mjs. Cleanup retains table-owner/superuser checks and transactional single-trigger restoration. Final validation pending.",
+    "fixtureIsolationAndCleanup": "PASS in exact-head Lane CI 47188684137: PRIVATE_TEST_STACK/GITHUB_ACTIONS/GITHUB_JOB/GITHUB_RUN_ID markers, supabase status -o env, effective pg.Client DB parameters, and local API authority matched before fixture writes and cleanup. The lane-ci private-postgres job starts the throwaway stack with scripts/ci/local-supabase.sh before node run.mjs. Cleanup retained table-owner/superuser checks, bounded transactional append-only trigger handling, CAS flag restoration, and post-commit fixture readback.",
     "execution": {
       "firstAttemptHead": "91aabd8f9cf5a3cf7a4e33068d44ea759321cdbb",
       "firstAttemptRunId": 47176281728,
@@ -132,7 +132,7 @@
       ],
       "reviewerFollowUp": {
         "reviewedPriorHead": "bb889e5db76d13ca81397614ebfaf39d1b856c4f",
-        "status": "IMPLEMENTED_NOT_RUN",
+        "status": "PASS_LANE_CI; INDEPENDENT_REVIEW_PENDING",
         "findings": [
           "Before any fixture write and before cleanup DDL, effective pg.Client connectionParameters must match supabase status -o env DB_URL; LOCAL_API_URL must match the local CLI API; require PRIVATE_TEST_STACK=true, GITHUB_ACTIONS=true, GITHUB_JOB=private-postgres and GITHUB_RUN_ID.",
           "MN04-PRIVATE-TARGET-GUARD-REGRESSIONS exercises URL ?host override, missing private/GitHub/job/run markers, mismatched/local API authority, and non-owner cleanup authority without connecting to the overridden target.",
@@ -146,8 +146,18 @@
           "MN04-CLEANUP-ERROR-DIAGNOSTICS",
           "MN04-ARCHETYPE-FLAGS-RESTORE-CONFLICT"
         ],
-        "testedHead": "NOT_RUN",
-        "laneCi": "NOT RUN"
+        "testedHead": "fa358939f68d14cd0536c4ba5cb69ee61623b27e",
+        "laneCiRunId": 47188684137,
+        "privatePostgresJobId": 144547871667,
+        "integrationFilesPassed": 13,
+        "racePids": {
+          "MN-REFUND-RETRY-CONCURRENT": [387, 388],
+          "MN-REFUND-RETRY-CHILD-LOCK-CONTENTION": [391, 392],
+          "MN-REFUND-RETRY-VS-QUEUE-QUEUE-FIRST": [396, 397],
+          "MN-REFUND-RETRY-VS-QUEUE-RETRY-FIRST": [400, 401],
+          "MN-REFUND-RETRY-VS-CLAIM": [406, 407],
+          "MN-REFUND-RETRY-VS-WEBHOOK-STATUS": [411, 412]
+        }
       },
       "windowsTestsBuildsOrInstalls": "NOT RUN by instruction."
     }
@@ -249,9 +259,9 @@
     },
     "privatePostgres": "PASS_DISPOSABLE_LANE_CI",
     "ownerStageCorrection": {
-      "status": "REVIEW_GUARD_REGRESSIONS_NOT_RUN",
+      "status": "PASS_LANE_CI; INDEPENDENT_REVIEW_PENDING",
       "sourceBaseSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
-      "integratedMainSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
+      "integratedMainSha": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
       "firstAttemptHead": "91aabd8f9cf5a3cf7a4e33068d44ea759321cdbb",
       "firstAttemptRunId": 47176281728,
       "firstAttempt": "Race assertions all PASS; private-postgres failed during cleanup with one error and suppressed nested cause.",
@@ -261,8 +271,9 @@
       "laneCiAfterCleanupFix": 47180939239,
       "privatePostgresJobId": 144519796097,
       "integrationFilesPassed": 13,
-      "reviewerFollowUpHead": "bb889e5db76d13ca81397614ebfaf39d1b856c4f",
-      "reviewerFollowUpTests": "NOT_RUN"
+      "reviewerFollowUpHead": "fa358939f68d14cd0536c4ba5cb69ee61623b27e",
+      "reviewerFollowUpRunId": 47188684137,
+      "reviewerFollowUpTests": "PASS; independent reviewer re-review pending"
     },
     "privatePostgresHistory": {
       "firstRun": {
