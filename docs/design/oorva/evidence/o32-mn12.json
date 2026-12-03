@@ -53,9 +53,9 @@
         "batchPrivateE2e": "47213817730 SUCCESS at ee08fe27c8b251110ed631e6836ce6010e3dd0b0",
         "moneyReview": {
           "result": "MONEY_PASS",
-          "reviewerId": "f030c051",
-          "reviewedHeadSha": "NOT_PROVIDED",
-          "provenance": "Coordinator confirmation. The owner evidence at Batch142 still marks this follow-up review pending; do not infer the reviewed SHA."
+          "reviewerId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "reviewedHeadSha": "a54163892a9d05f0f7b12f3612917416a1cd39de",
+          "provenance": "Coordinator independently verified MONEY_PASS on this exact head. Its ancestry in Batch141, current main and this lane was verified; the owner evidence at Batch142 is stale and still says review pending."
         },
         "scope": "Six ON input-adjacent paise/bp previews are asserted before and after edits; parent-OFF legacy test asserts previews absent. Native/text-scale behavior is not verified."
       },
@@ -73,7 +73,7 @@
       "S21[2] TESTED_MAIN_PROMOTED: MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS asserts all six initial and edited previews adjacent to their grouped inputs; parent-OFF legacy test asserts previews absent.",
       "S21[3] TESTED_MAIN_PROMOTED: the review precedes Save in ON, with legacy/OFF and save/readback recovery tests."
     ],
-    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 correction and remaining coverage limits are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references, with Batch142 worker evidence recorded separately. The MN12 app suite passed at c9aa6167 in Lane CI 47209137235; MN13 selected tests passed in Batch140 and the adjacent-preview test in Batch141. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 correction and remaining coverage limits are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references, with Batch142 worker evidence recorded separately. The MN12 app suite and MN13 configuration suite passed at 5bbe0b5f in Lane CI 47226187169; the worker test passed separately in Batch142. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
     "behavioralCoverage": {
       "S10": [
         {"tests":["MN-PROVIDER-PLACEMENT"],"scope":"period selection, compact ON versus legacy OFF and all-time context"},
@@ -388,9 +388,9 @@
         "batchPrivateE2e": "47221468643 SUCCESS at 468357eb3c4afd438092613212d6d16bd78c45f3",
         "moneyReview": {
           "result": "MONEY_PASS",
-          "reviewerId": "2b4ba0ab",
-          "reviewedHeadSha": "NOT_PROVIDED",
-          "provenance": "Coordinator confirmation. The owner evidence at Batch142 still marks re-review pending; do not infer the reviewed SHA."
+          "reviewerId": "2b4ba0ab-0fad-464c-ad1f-75199eeece18",
+          "reviewedHeadSha": "4fa0a915f9e54c6cc376e0dc91dadb3b68f2abde",
+          "provenance": "Coordinator independently verified MONEY_PASS on this exact head. Its ancestry in Batch142, current main and this lane was verified; the owner evidence at Batch142 is stale and still says re-review pending."
         },
         "limitation": "The transport/state ports are mocked; no live HTTP call or hosted money action was made or is claimed."
       },
@@ -403,7 +403,7 @@
         "limitation": "O37A independent safety review, corrected tests, re-review and tested isolated integration remain pending; the correction is not claimed integrated or promoted into this lane."
       }
     },
-    "uiCorrections": "S10 uses compact ON period/readiness composition and a shared payout model; S14 adds contextual audit, refund states and transfer/receivable evidence; S24 puts the ON queue before audit; S26 offers processing refresh without retry; S44 explicitly labels the statement read-only. The app suite including service/sports/pack route assertions passed at f9b01287 in Lane CI 47185128789. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "uiCorrections": "S10 uses compact ON period/readiness composition and a shared payout model; S14 adds contextual audit, refund states and transfer/receivable evidence; S24 puts the ON queue before audit; S26 offers processing refresh without retry; S44 explicitly labels the statement read-only. The app suite including service/sports/pack route assertions passed at 5bbe0b5f in Lane CI 47226187169. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
     "testTraceStatus": "Named source locations are trace links, not per-placement coverage certification. SQL and worker tests are outside this app-only lane; the Batch142 worker/SQL results are recorded separately. MN04 isolated race validation remains pending."
   },
   "validation": {
@@ -421,11 +421,11 @@
       "caseCountEvidence": "The suite self-reported 32 executed cases in its log; the workflow ran the full Jest suite, not a filtered Jest command."
     },
     "latestPriorDisjointMergeLaneCi": {
-      "runId": "47209137235",
-      "headSha": "c9aa6167a29b1d2ab7cb7feebca5d38c92954552",
+      "runId": "47226187169",
+      "headSha": "5bbe0b5f307576c9ab0bcd0d3d0422d4de06b23c",
       "result": "SUCCESS",
       "appSuites": "191 passed of 191",
-      "appCases": "1381 passed, 1 skipped of 1382",
+      "appCases": "1382 passed, 1 skipped of 1383",
       "matchingFileCount": 1,
       "caseCountEvidence": "The selected suite self-reported 32 executed cases; the workflow ran full Jest without a selector argument."
     },
