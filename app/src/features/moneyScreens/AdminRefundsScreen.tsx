@@ -318,7 +318,10 @@ export default function AdminRefundsScreen() {
                     onPress={() => void retry(refund.refund_id)}
                   />
                 ) : (
-                  <Text variant="caption" color="muted">The scheduled worker will reconcile this processing refund.</Text>
+                  <>
+                    <Text variant="caption" color="muted">The scheduled worker will reconcile this processing refund.</Text>
+                    <Button title="Refresh refund status" size="sm" variant="outline" onPress={() => void load()} />
+                  </>
                 )}
               </Card>
             ))}

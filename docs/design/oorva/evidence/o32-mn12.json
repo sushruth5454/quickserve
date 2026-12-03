@@ -37,6 +37,139 @@
       "moneyReview": "MN13 evidence records MONEY_PASS for correction head a61f38136635ac4a0f353b6cec47a9b728906a6b.",
       "limitation": "S18 search is tested/promoted; this does not certify every MN13 placement row or MN12 combined acceptance."
     },
+    "mn13OwnerGaps": [
+      "S17[2]: AdminCoinsScreen shows input units and a generic basis-point conversion, but not a read-only conversion beside each value.",
+      "S17[3]: AdminCoinsScreen places denomination/earning/redemption/expiry/budget inputs in one card rather than separately labelled groups.",
+      "S18[4]: category searching and per-row loading exist, but categoryError and savedNotice are global rather than per-row result/error status.",
+      "S21[2]: AdminFeesScreen groups fixed and proposal inputs but does not show a stored-unit preview beside each field.",
+      "S21[3]: AdminFeesScreen's ON save button precedes its current-to-draft review card, rather than following the review."
+    ],
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 UI grouping and per-row feedback gaps are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references and are not claimed run by the app-only lane. Every newly added test is NOT_RUN_FOR_CANDIDATE until exact-head CI completes. Runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverage": {
+      "S10": [
+        {"tests":["MN-PROVIDER-PLACEMENT"],"scope":"period selection, compact ON versus legacy OFF and all-time context"},
+        {"tests":["MN-PROVIDER-PLACEMENT","MN-PAYOUT-QUEUED-NOT-BANK"],"scope":"transferred amount and recorded-not-bank copy"},
+        {"tests":["MN-PROVIDER-ATTENTION-SCROLL"],"scope":"held and failed rows, measured scroll and no retry"},
+        {"tests":["MN-PROVIDER-PLACEMENT"],"scope":"verification and problem summary before standard-job terms"},
+        {"tests":["MN-PROVIDER-PLACEMENT","MN-READINESS-RAILS"],"scope":"verified KYC copy and onboarding action"},
+        {"tests":["MN-PROVIDER-PLACEMENT"],"scope":"pending amount and full release year in current view"},
+        {"tests":["MN-PROVIDER-PLACEMENT"],"scope":"statement capability on/off with payouts retained"},
+        {"tests":["MN-PAYOUT-SHARED-MODEL","MN-READBACK-EARNINGS-ERROR"],"scope":"both layouts' amounts, references and same-key refresh failure"}
+      ],
+      "S13": [
+        {"tests":["MN-AUDIT-PLACEMENT"],"scope":"full target and blank-all filter reads"},
+        {"tests":["MN-AUDIT-PLACEMENT"],"scope":"action heading and disclosure"},
+        {"tests":["MN-AUDIT-PLACEMENT"],"scope":"actor/time and disclosed actor ID"},
+        {"tests":["MN-AUDIT-PLACEMENT"],"scope":"target, details disclosure and no mutation button"},
+        {"tests":["MN-AUDIT-PLACEMENT","MN-READBACK-LATEST-KEY"],"scope":"read error distinct from empty and latest-key behavior"}
+      ],
+      "S14": [
+        {"tests":["MN-ADMIN-BOOKING-PLACEMENT"],"scope":"booking identity, contextual audit and dispute ahead of history"},
+        {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN-ADMIN-PAYMENT-PROJECTION"],"scope":"booking amount/parties and narrow payment projection"},
+        {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN-ADMIN-CAPTURE-REFUND-COIN"],"scope":"captured payment and separate refunds; coin/demo classification has additional SQL coverage"},
+        {"tests":["MN-ADMIN-BOOKING-PLACEMENT"],"scope":"timeline follows current sections in ON and retains actor order"},
+        {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN01-SUBMISSION-IS-NOT-COMPLETION","MN01-PROCESSED-REPLAY-IS-IDEMPOTENT"],"scope":"distinct child states; pending HTTP-call count remains unverified"},
+        {"tests":["MN-ADMIN-BOOKING-PLACEMENT"],"scope":"payout/transfer references, rail/gateway and retained timestamp"},
+        {"tests":["MN-ADMIN-BOOKING-PLACEMENT"],"scope":"reversal and receivable references, status and recorded amounts"},
+        {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN-PARTIAL-CAP-PAYOUT","MN-PARTIAL-NOTE-ROLE"],"scope":"partial cap, note, confirmation and busy controls"}
+      ],
+      "S15": [
+        {"tests":["MN-READBACK-LATEST-KEY","MN-BOOKING-CLEAR-FILTER"],"scope":"latest-key guard and changing search/filter identity"},
+        {"tests":["MN-BOOKING-LIST-PLACEMENT"],"scope":"active filter and status"},
+        {"tests":["MN-BOOKING-LIST-PLACEMENT"],"scope":"full booking ID, category/status and detail navigation"},
+        {"tests":["MN-BOOKING-LIST-PLACEMENT","MN-ADMIN-CAPTURE-REFUND-COIN"],"scope":"cash/coins/refunds/net labels plus server aggregates"},
+        {"tests":["MN-BOOKING-CLEAR-FILTER","MN-READBACK-LATEST-KEY"],"scope":"empty result, clear, retry and latest key"},
+        {"tests":["MN-BOOKING-LIST-PLACEMENT"],"scope":"card navigation and 200-row scope"}
+      ],
+      "S17": [
+        {"tests":["COIN-SUMMARY"],"scope":"server liability and budget; screen stale/as-of UI not tested"},
+        {"tests":["COIN-FEATURES"],"scope":"server earning/redemption off behavior; switch feedback UI not tested"},
+        {"tests":["MN-EDITORS-PAISE-UNITS"],"scope":"denomination and unit parsing; adjacent conversion UI missing"},
+        {"tests":["MN-EDITORS-PAISE-UNITS"],"scope":"draft units; separately labelled UI groups missing"},
+        {"tests":["MN-EDITORS-FAIL-DIRTY"],"scope":"dirty draft and failed refresh controller; screen save/readback flow not tested"},
+        {"tests":["MN-EDITORS-FAIL-DIRTY","MN-CLASS-C-PARENTS"],"scope":"dirty retention and effective parent model; keyboard/device not tested"}
+      ],
+      "S18": [
+        {"tests":["MN-COMMISSION-PRESERVE-EXTENSIONS"],"scope":"existing policy draft roundtrip; scope-labelled UI summary not tested"},
+        {"tests":["MN-EDITORS-PAISE-UNITS"],"scope":"unit conversion and diff; grouped UI not tested"},
+        {"tests":["MN-COMMISSION-PRESERVE-EXTENSIONS","MN-COIN-FEES-AUTH-OFF"],"scope":"fixed/proposal roundtrip and legacy omission"},
+        {"tests":["MN-COMMISSION-PRESERVE-EXTENSIONS"],"scope":"session/repeat values retained; grouping UI not tested"},
+        {"tests":["MN-CATEGORY-OVERRIDES-SEARCH","MN-COIN-FEES-AUTH-OFF"],"scope":"filter behavior and server authorization; per-row feedback gap remains"},
+        {"tests":["MN-EDITORS-FAIL-DIRTY","MN-CLASS-C-PARENTS"],"scope":"draft retention and parent gate; full screen save/error flow not tested"}
+      ],
+      "S21": [
+        {"tests":["MN-COIN-FEES-AUTH-OFF"],"scope":"server capability OFF; screen notice/navigation not tested"},
+        {"tests":["MN-COIN-FEES-AUTH-OFF"],"scope":"existing booking snapshots survive changes; screen notice not tested"},
+        {"tests":["MN-EDITORS-PAISE-UNITS"],"scope":"rupee/basis-point parsing; adjacent stored-unit UI preview missing"},
+        {"tests":["MN-EDITORS-PAISE-UNITS","MN-EDITORS-FAIL-DIRTY"],"scope":"diff and dirty model; ON review currently follows Save"},
+        {"tests":["MN-READBACK-LATEST-KEY","MN-EDITORS-FAIL-DIRTY"],"scope":"readback controller and dirty preservation; screen save/readback flow not tested"}
+      ],
+      "S24": [
+        {"tests":["MN-PAYOUT-QUEUE-PLACEMENT","MN-ADMIN-STALE-TRANSFER-READ-ONLY"],"scope":"stale UI and backend queue inclusion"},
+        {"tests":["MN-ADMIN-BANK-UNCERTAINTY"],"scope":"payout/transfer identity, amount and recorded status"},
+        {"tests":["MN-ADMIN-BANK-UNCERTAINTY","MN-PAYOUT-QUEUE-PLACEMENT"],"scope":"rail/gateway, references, processing age and bank uncertainty"},
+        {"tests":["MN-PAYOUT-ROW-ERROR","MN-PAYOUT-RETRY-GUARDS"],"scope":"failed-only retry, reason and row-specific errors"},
+        {"tests":["MN-PAYOUT-QUEUE-PLACEMENT"],"scope":"queued retry invokes reread without optimistic settlement"},
+        {"tests":["MN-PAYOUT-QUEUE-PLACEMENT"],"scope":"queue before audit and read-error distinction"}
+      ],
+      "S26": [
+        {"tests":["MN-REFUND-QUEUE-PLACEMENT"],"scope":"ON problems before settings; legacy order retained"},
+        {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN-ADMIN-PARENT-XOR"],"scope":"refund/payment references, parent types and backend parent projection"},
+        {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN-REFUND-RETRY-CAP","MN-REFUND-RETRY-ALLOW","MN04-RETRY-VS-RETRY-PG"],"scope":"failed-only retry and capacity; queue/webhook/claim races pending owner validation"},
+        {"tests":["MN-REFUND-QUEUE-PLACEMENT"],"scope":"processing timestamp, refresh and no retry"},
+        {"tests":["MN-REFUND-QUEUE-PLACEMENT"],"scope":"transfer state/time and payout triage link"},
+        {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN-READBACK-LATEST-KEY"],"scope":"settings order, row error and latest-key readback"}
+      ],
+      "S44": [
+        {"tests":["MN-STATEMENT-PLACEMENT","MN-READBACK-LATEST-KEY"],"scope":"UTC range, month changes, caller/range key and latest-read guard"},
+        {"tests":["MN-STATEMENT-PLACEMENT","MN-STATEMENT-NET-CURRENT","MN-STATEMENT-FULL-REVERSAL"],"scope":"current totals and non-additive reversal history"},
+        {"tests":["MN-STATEMENT-PLACEMENT","MN-DEMO-SESSION-ONESHOT","MN-DEMO-PACK-SESSION"],"scope":"demo exclusions and writer classification"},
+        {"tests":["MN-STATEMENT-PLACEMENT"],"scope":"ON current/operational totals before deductions and OFF order"},
+        {"tests":["MN-STATEMENT-PLACEMENT"],"scope":"payout details route and read-only notice"},
+        {"tests":["MN-STATEMENT-PLACEMENT"],"scope":"full transfer/UTR and qualified prior transfer time"},
+        {"tests":["MN-STATEMENT-PLACEMENT","MN-READBACK-FOCUS-OFF"],"scope":"statement capability OFF and error versus empty"}
+      ],
+      "S67": [
+        {"tests":["MN-RECEIPT-BRAND-ISSUER","MN-RECEIPT-DISCLOSURE-ORDER"],"scope":"display brand versus immutable issuer/snapshot"},
+        {"tests":["MN-RECEIPT-DISCLOSURE-ORDER"],"scope":"original receipt number and issue context"},
+        {"tests":["MN-RECEIPT-DISCLOSURE-ORDER"],"scope":"booking context and supported route"},
+        {"tests":["MN-RECEIPT-DISCLOSURE-ORDER","MN-RECEIPT-BRAND-ISSUER"],"scope":"original items/total and formatting"},
+        {"tests":["MN-RECEIPT-DISCLOSURE-ORDER"],"scope":"earlier payments, paid-now and balance at issue"},
+        {"tests":["MN-RECEIPT-DISCLOSURE-ORDER","MN-RECEIPT-REFUNDED-LINK"],"scope":"current versus historical refunds and captured-state receipt links"},
+        {"tests":["MN-RECEIPT-DISCLOSURE-ORDER"],"scope":"current status before non-tax notice, Not issued and booking action"},
+        {"tests":["MN-RECEIPT-DISCLOSURE-ORDER","MN-RECEIPT-READBACK-ERROR"],"scope":"receipt OFF and error distinct from unavailable"}
+      ]
+    },
+    "behavioralTestSources": {
+      "MN-PROVIDER-PLACEMENT": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-PROVIDER-ATTENTION-SCROLL": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-PAYOUT-SHARED-MODEL": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-AUDIT-PLACEMENT": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-ADMIN-BOOKING-PLACEMENT": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-ADMIN-PAYMENT-PROJECTION": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-BOOKING-LIST-PLACEMENT": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-BOOKING-CLEAR-FILTER": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-PAYOUT-QUEUE-PLACEMENT": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-ADMIN-BANK-UNCERTAINTY": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-PAYOUT-ROW-ERROR": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-REFUND-QUEUE-PLACEMENT": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-STATEMENT-PLACEMENT": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-RECEIPT-DISCLOSURE-ORDER": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-STATEMENT-NET-CURRENT": "supabase/tests/oorva_o32_payout.test.mjs",
+      "MN-STATEMENT-FULL-REVERSAL": "supabase/tests/oorva_o32_payout.test.mjs",
+      "MN-DEMO-SESSION-ONESHOT": "supabase/tests/oorva_o32_mn02.test.mjs",
+      "MN-DEMO-PACK-SESSION": "supabase/tests/oorva_o32_mn02.test.mjs",
+      "MN-ADMIN-STALE-TRANSFER-READ-ONLY": "supabase/tests/oorva_o32_mn08.test.mjs",
+      "MN01-SUBMISSION-IS-NOT-COMPLETION": "supabase/tests/oorva_o32_mn01.test.mjs",
+      "MN01-PROCESSED-REPLAY-IS-IDEMPOTENT": "supabase/tests/oorva_o32_mn01.test.mjs",
+      "MN04-RETRY-VS-RETRY-PG": "supabase/tests-postgres/o32_mn04.pg.test.mjs::export async function run(context)",
+      "COIN-SUMMARY": "supabase/tests/coins_config.test.mjs::admin summary reports wallet liability",
+      "COIN-FEATURES": "supabase/tests/coins_config.test.mjs::coins_earning off suppresses server-side credits",
+      "MN-EDITORS-PAISE-UNITS": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-EDITORS-FAIL-DIRTY": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-CATEGORY-OVERRIDES-SEARCH": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-COIN-FEES-AUTH-OFF": "supabase/tests/oorva_o32_mn13.test.mjs"
+    },
     "mn12TraceConvention": "For each screen, array index is the zero-based placement index. The frozen current, target and testCase are screens[id=<screen>].placement[index].current/target/testCase in source. Each entry below gives exact substrings to locate current candidate code in the named host. proposedTests resolve via testLocations; unlocatedNamedTests remain explicitly unresolved. No candidate anchor implies target completion or runtime verification.",
     "mn12Trace": {
       "S10": {
@@ -197,10 +330,10 @@
       "MN-REFUND-RETRY-CONCURRENT": "supabase/tests-postgres/o32_mn04.pg.test.mjs exercises overlapping retry-versus-retry and a simulated child lock, but does not execute retry-versus-_queue_refund or actual webhook/claim contention."
     },
     "ownerValidation": {
-      "MN01-pending-no-second-POST": "PENDING_OWNER_VALIDATION: actual HTTP call count on the pending path is not directly tested.",
+      "MN01-pending-no-second-POST": "PENDING_OWNER_VALIDATION / NOT_VERIFIED: actual HTTP call count on the pending path is not directly tested.",
       "MN04-queue-webhook-claim-races": "PENDING_OWNER_VALIDATION: the coordinator reports a separate MN04-owned test-only PostgreSQL correction in progress."
     },
-    "uiCorrections": "S10[2], S10[7], S15[4], S24[2], S24[3], and S67[6] have candidate implementations and focused interaction tests. S10[7] now uses one normalized payout presenter in both layouts; S24[2] explicitly states that bank confirmation is unavailable. Actual device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "uiCorrections": "S10 uses compact ON period/readiness composition and a shared payout model; S14 adds contextual audit, refund states and transfer/receivable evidence; S24 puts the ON queue before audit; S26 offers processing refresh without retry; S44 explicitly labels the statement read-only. Focused screen tests are included but NOT_RUN_FOR_CANDIDATE until exact-head CI. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
     "testTraceStatus": "Named source locations are trace links, not per-placement coverage certification. SQL and worker tests are outside the app-only Lane CI selection. Related unlabelled tests are not claimed to have run here or to cover the pending owner validations."
   },
   "validation": {
@@ -208,23 +341,23 @@
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
     "laneCi": "PENDING_EXACT_HEAD",
     "previousLaneCi": {
-      "runId": "47176150122",
-      "headSha": "fbc7bdee0ac248999322b0ae88324f784c5cb5d8",
+      "runId": "47179344214",
+      "headSha": "f4b23090c5ad92a877cc82c76c360377f2c2e1cd",
       "result": "SUCCESS",
       "appSuites": "191 passed of 191",
-      "appCases": "1354 passed, 1 skipped of 1355",
+      "appCases": "1356 passed, 1 skipped of 1357",
       "matchingFileCount": 1,
-      "matchingFileExecutedCases": 23,
-      "caseCountEvidence": "The suite self-reported 23 executed cases in its log; the workflow ran the full Jest suite, not a filtered Jest command."
+      "matchingFileExecutedCases": 25,
+      "caseCountEvidence": "The suite self-reported 25 executed cases in its log; the workflow ran the full Jest suite, not a filtered Jest command."
     },
     "selector": "src.features.money.__tests__.transactionPresentation[.]test[.]ts$",
     "selectorEvidence": "The full Lane CI Jest run executes the suite without a Jest selector argument. The suite logs whether the prescribed regex matches its executed file and its executed case count; this does not claim that Lane CI invoked Jest with the selector.",
     "moneyReview": {
       "result": "MONEY_PASS",
       "reviewerId": "13dc4d79-41d7-453c-b10c-e05c655fbc6d",
-      "reviewedHeadSha": "fbc7bdee0ac248999322b0ae88324f784c5cb5d8",
+      "reviewedHeadSha": "f4b23090c5ad92a877cc82c76c360377f2c2e1cd",
       "status": "HISTORICAL_ONLY_NEW_CODE_REVIEW_PENDING",
-      "limitation": "Reviewer passed the earlier head; this subsequent S10/S24 delta requires independent MONEY review."
+      "limitation": "Reviewer passed S10/S24 on f4b23090; subsequent placement corrections require independent MONEY review."
     },
     "batchAndPrivateE2e": "NOT_VERIFIED",
     "webPassAB": "NOT_VERIFIED",

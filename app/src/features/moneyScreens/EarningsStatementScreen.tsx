@@ -44,7 +44,9 @@ const shiftMonth = (month: Date, amount: number) =>
 const fmtDate = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const fmtWhen = (value: string) =>
-  new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  new Date(value).toLocaleString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  });
 
 export default function EarningsStatement() {
   const t = useTheme();
@@ -168,6 +170,7 @@ export default function EarningsStatement() {
 
               <View style={{ gap: t.spacing.sm }}>
                 <Text variant="title3" accessibilityRole="header">Payout rows</Text>
+                <Text variant="caption" color="muted">Payout records are read-only; opening a booking does not change them.</Text>
                 {rows.length === 0 ? (
                   <EmptyState title="No payouts this month" message="Payout records for this month will appear here." />
                 ) : rows.map((row) => moneyLayoutEnabled ? <StatementTransaction key={row.payout_id} row={row} /> : <StatementRow key={row.payout_id} row={row} />)}

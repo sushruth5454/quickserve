@@ -38,7 +38,9 @@ import { payoutAttentionScrollTarget, presentMoneyTransaction } from '../money/t
 
 const DAY = 24 * 60 * 60 * 1000;
 const fmtDay = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-const fmtWhen = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const fmtWhen = (iso: string) => new Date(iso).toLocaleString('en-IN', {
+  day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+});
 
 function startOfDay(d: Date) {
   const x = new Date(d);
@@ -191,7 +193,7 @@ export default function Earnings() {
         </View>
       ) : null}
 
-      <Card variant="elevated" gap={t.spacing.lg}>
+      <Card variant={moneyLayoutEnabled ? 'outlined' : 'elevated'} gap={moneyLayoutEnabled ? t.spacing.md : t.spacing.lg}>
         <SegmentedControl<Period>
           options={[
             { value: 'week', label: 'This week' },
@@ -214,9 +216,9 @@ export default function Earnings() {
           <Text variant="footnote" color="textSecondary" tabular>
             {sel ? `${sel.long} · ${formatINR(sel.value)}` : ' '}
           </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 96, gap: 6 }} accessibilityRole="adjustable" accessibilityLabel="Earnings chart">
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: moneyLayoutEnabled ? 56 : 96, gap: 6 }} accessibilityRole="adjustable" accessibilityLabel="Earnings chart">
             {bars.map((b, i) => {
-              const h = b.value > 0 ? Math.max(8, Math.round((b.value / max) * 88)) : 4;
+              const h = b.value > 0 ? Math.max(8, Math.round((b.value / max) * (moneyLayoutEnabled ? 48 : 88))) : 4;
               const isSel = i === selected;
               return (
                 <Pressable
@@ -284,6 +286,7 @@ export default function Earnings() {
               value={verification.label}
               detail={verification.detail}
               tone={verification.tone}
+              actionLabel={moneyLayoutEnabled ? 'Manage payout details' : undefined}
               onPress={() => router.push('/onboarding')}
             />
             <Divider inset={t.spacing.lg + 32 + t.spacing.md} />
@@ -536,6 +539,7 @@ function InfoLine(props: {
   title: string;
   value: string;
   detail?: string;
+  actionLabel?: string;
   tone?: 'success' | 'warning' | 'danger' | 'neutral';
   onPress?: () => void;
 }) {
@@ -545,7 +549,7 @@ function InfoLine(props: {
       disabled={!props.onPress}
       onPress={props.onPress}
       accessibilityRole={props.onPress ? 'button' : 'text'}
-      accessibilityLabel={`${props.title}: ${props.value}${props.detail ? `. ${props.detail}` : ''}`}
+      accessibilityLabel={`${props.title}: ${props.value}${props.detail ? `. ${props.detail}` : ''}${props.actionLabel ? `. ${props.actionLabel}` : ''}`}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'flex-start',
@@ -574,6 +578,7 @@ function InfoLine(props: {
           {props.value}
         </Text>
         {props.detail ? <Text variant="caption" color="muted" critical>{props.detail}</Text> : null}
+        {props.actionLabel ? <Text variant="captionStrong" color="primaryText" critical>{props.actionLabel}</Text> : null}
       </View>
       {props.onPress ? <Ionicons name="chevron-forward" size={16} color={t.colors.subtle} /> : null}
     </Pressable>

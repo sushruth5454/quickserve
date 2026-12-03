@@ -108,7 +108,7 @@ export default function AdminPayoutsScreen() {
       onRefresh={load}
     >
       {moneyLayoutEnabled ? <Text variant="calloutStrong">Current payout problems: {payouts?.length ?? 'loading'}</Text> : null}
-      <Button title="Audit log" variant="outline" onPress={() => router.push('/admin/audit')} />
+      {!moneyLayoutEnabled ? <Button title="Audit log" variant="outline" onPress={() => router.push('/admin/audit')} /> : null}
       {actions.error && !payouts?.some((payout) => payout.id === actions.error?.payoutId) ? (
         <Card gap={t.spacing.sm}>
           <Text variant="caption" color="muted" critical>Payout {actions.error.payoutId} retry result</Text>
@@ -216,6 +216,7 @@ export default function AdminPayoutsScreen() {
           </Card>
         );
       })}
+      {moneyLayoutEnabled ? <Button title="Audit log" variant="outline" onPress={() => router.push('/admin/audit')} /> : null}
     </Screen>
   );
 }

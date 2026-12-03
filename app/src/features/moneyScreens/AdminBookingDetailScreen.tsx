@@ -173,8 +173,10 @@ export default function AdminBookingDetailScreen() {
   const navigation = (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
       <Button title="Payout problems" variant="outline" onPress={() => router.push('/admin/payouts')} />
-      <Button title="Audit log" variant="outline"
-        onPress={() => router.push({ pathname: '/admin/audit', params: { target: id } })} />
+      {!moneyLayoutEnabled ? (
+        <Button title="Audit log" variant="outline"
+          onPress={() => router.push({ pathname: '/admin/audit', params: { target: id } })} />
+      ) : null}
     </View>
   );
   return (
@@ -199,6 +201,10 @@ export default function AdminBookingDetailScreen() {
           {data.customer.phone ?? 'No customer phone'} · {data.address?.line1}, {data.address?.city}
         </Text>
         <PriceRow label="Booking total" amount={b.total_amount ?? b.visit_fee ?? 0} emphasis="total" />
+        {moneyLayoutEnabled ? (
+          <Button title="Audit log" variant="outline"
+            onPress={() => router.push({ pathname: '/admin/audit', params: { target: id } })} />
+        ) : null}
       </Card>
       {moneyLayoutEnabled ? disputePanel : null}
       {moneyLayoutEnabled ? navigation : null}
@@ -234,7 +240,7 @@ export default function AdminBookingDetailScreen() {
           <View key={refund.id} style={{ gap: 2 }}>
             <Text variant="caption" color="muted" critical>Refund {refund.id} · Payment {refund.payment_id}</Text>
             <Text variant="footnoteStrong">
-              {formatINR(refund.amount)} · {refund.status === 'failed' ? 'failed attempt' : refund.status}
+              {formatINR(refund.amount)} · {refund.status === 'failed' ? 'failed attempt' : refund.status === 'pending' ? 'queued' : refund.status === 'refunded' ? 'processed' : refund.status}
             </Text>
             <Text variant="caption" color="muted">
               {refund.attempts} attempts · {refund.last_error || 'No recorded error'}
@@ -275,6 +281,11 @@ export default function AdminBookingDetailScreen() {
             <Text variant="caption" color="muted" critical>
               Rail {transfer.rail || 'unknown'} · Gateway {transfer.gateway_status || 'unknown'}
             </Text>
+            {transfer.transferred_at ? (
+              <Text variant="caption" color="muted" critical>
+                {transfer.status === 'transferred' ? 'Transfer recorded at' : 'Prior transfer recorded at'} {new Date(transfer.transferred_at).toLocaleString('en-IN')}
+              </Text>
+            ) : null}
             {transfer.last_error ? <Text variant="caption" color="dangerText">{transfer.last_error}</Text> : null}
           </View>
         )) : <EmptyState compact title="No transfers" icon="swap-horizontal-outline" />}
@@ -282,7 +293,7 @@ export default function AdminBookingDetailScreen() {
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Reversals</Text>
         {data.reversals.length ? data.reversals.map((reversal) => (
-          <Text key={reversal.id} variant="footnote">
+          <Text key={reversal.id} variant="footnote" critical>
             Reversal {reversal.id} · Transfer {reversal.payout_transfer_id} ·
             {formatINR(reversal.amount)} · {reversal.status} · {reversal.attempts} attempts
             {reversal.last_error ? ` · ${reversal.last_error}` : ''}
@@ -292,8 +303,8 @@ export default function AdminBookingDetailScreen() {
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Provider receivables</Text>
         {data.receivables.length ? data.receivables.map((receivable) => (
-          <Text key={receivable.id} variant="footnote">
-            {formatINR(receivable.amount - receivable.recovered)} outstanding · {receivable.status} · {receivable.reason}
+          <Text key={receivable.id} variant="footnote" critical>
+            Receivable {receivable.id} · {formatINR(receivable.amount - receivable.recovered)} outstanding · {receivable.status} · {receivable.reason}
           </Text>
         )) : <EmptyState compact title="No receivables" icon="wallet-outline" />}
       </Card>
