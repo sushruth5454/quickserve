@@ -123,20 +123,22 @@ export default function AdminCommissionScreen() {
       return;
     }
     setSavingConfig(true);
+    let saved: AdminCommissionConfig;
     try {
-      const saved = await setCommissionConfig(config);
-      setServerConfig(saved);
-      setDraft(commissionConfigToDraft(saved));
-      draftDirtyRef.current = false;
-      setDraftDirty(categoryDirtyRef.current.size > 0);
-      setSavedNotice('Commission policy saved.');
-      toast({ message: 'Commission policy saved', tone: 'success' });
-      await load();
+      saved = await setCommissionConfig(config);
     } catch (e) {
       setFormError((e as Error).message);
-    } finally {
       setSavingConfig(false);
+      return;
     }
+    setServerConfig(saved);
+    setDraft(commissionConfigToDraft(saved));
+    draftDirtyRef.current = false;
+    setDraftDirty(categoryDirtyRef.current.size > 0);
+    setSavedNotice('Commission policy saved.');
+    toast({ message: 'Commission policy saved', tone: 'success' });
+    setSavingConfig(false);
+    await load();
   };
 
   const saveCategory = async (category: AdminCommissionCategory) => {
@@ -152,17 +154,18 @@ export default function AdminCommissionScreen() {
     setSavedNotice(null);
     try {
       await setCategoryCommission(category.id, bp);
-      setCategories((rows) => rows?.map((row) => row.id === category.id ? { ...row, commission_bp: bp } : row) ?? null);
-      categoryDirtyRef.current.delete(category.id);
-      setDraftDirty(draftDirtyRef.current || categoryDirtyRef.current.size > 0);
-      setSavedNotice(`${category.name} commission saved.`);
-      toast({ message: `${category.name} commission saved`, tone: 'success' });
-      await load();
     } catch (e) {
-      setCategoryError((e as Error).message);
-    } finally {
+      setCategoryError(`${category.name}: ${(e as Error).message}`);
       setSavingCategory(null);
+      return;
     }
+    setCategories((rows) => rows?.map((row) => row.id === category.id ? { ...row, commission_bp: bp } : row) ?? null);
+    categoryDirtyRef.current.delete(category.id);
+    setDraftDirty(draftDirtyRef.current || categoryDirtyRef.current.size > 0);
+    setSavedNotice(`${category.name} commission saved.`);
+    toast({ message: `${category.name} commission saved`, tone: 'success' });
+    setSavingCategory(null);
+    await load();
   };
 
   let configDiff: ReturnType<typeof diffAdminMoneyConfig> | null = null;
@@ -213,6 +216,7 @@ export default function AdminCommissionScreen() {
             <Input
               label="Founding period (days)"
               keyboardType="number-pad"
+              editable={!savingConfig}
               value={draft.foundingDays}
               onChangeText={(foundingDays) => {
                 markDraftDirty();
@@ -228,6 +232,7 @@ export default function AdminCommissionScreen() {
                   <Input
                     label="Minimum jobs"
                     keyboardType="number-pad"
+                    editable={!savingConfig}
                     value={tier.minJobs}
                     containerStyle={{ flex: 1 }}
                     onChangeText={(minJobs) => {
@@ -241,6 +246,7 @@ export default function AdminCommissionScreen() {
                   <Input
                     label="Rate (bp)"
                     keyboardType="number-pad"
+                    editable={!savingConfig}
                     value={tier.bp}
                     containerStyle={{ flex: 1 }}
                     onChangeText={(bp) => {
@@ -255,7 +261,7 @@ export default function AdminCommissionScreen() {
                     title="Remove"
                     variant="ghost"
                     size="sm"
-                    disabled={draft.tiers.length === 1}
+                    disabled={savingConfig || draft.tiers.length === 1}
                     onPress={() => {
                       markDraftDirty();
                       setDraft((current) => current ? { ...current, tiers: current.tiers.filter((item) => item.id !== tier.id) } : current);
@@ -267,7 +273,7 @@ export default function AdminCommissionScreen() {
                 title="Add tier"
                 variant="outline"
                 size="sm"
-                disabled={draft.tiers.length >= 10}
+                disabled={savingConfig || draft.tiers.length >= 10}
                 onPress={() => {
                   markDraftDirty();
                   setDraft((current) => current ? { ...current, tiers: [...current.tiers, { id: `new-${++nextTierId}`, minJobs: '', bp: '' }] } : current);
@@ -280,6 +286,7 @@ export default function AdminCommissionScreen() {
               <Input
                 label="One-off session (bp)"
                 keyboardType="number-pad"
+                editable={!savingConfig}
                 value={draft.timeBasedOneOffBp}
                 onChangeText={(timeBasedOneOffBp) => {
                   markDraftDirty();
@@ -289,6 +296,7 @@ export default function AdminCommissionScreen() {
               <Input
                 label="Recurring session (bp)"
                 keyboardType="number-pad"
+                editable={!savingConfig}
                 value={draft.timeBasedRecurringBp}
                 onChangeText={(timeBasedRecurringBp) => {
                   markDraftDirty();
@@ -300,6 +308,7 @@ export default function AdminCommissionScreen() {
             <Input
               label="Repeat customer discount (bp)"
               keyboardType="number-pad"
+              editable={!savingConfig}
               value={draft.repeatDiscountBp}
               onChangeText={(repeatDiscountBp) => {
                 markDraftDirty();
@@ -309,6 +318,7 @@ export default function AdminCommissionScreen() {
             <Input
               label="Repeat customer floor (bp)"
               keyboardType="number-pad"
+              editable={!savingConfig}
               value={draft.repeatFloorBp}
               onChangeText={(repeatFloorBp) => {
                 markDraftDirty();
@@ -326,6 +336,7 @@ export default function AdminCommissionScreen() {
                           <Input
                             label="Minimum jobs"
                             keyboardType="number-pad"
+                            editable={!savingConfig}
                             value={tier.minJobs}
                             containerStyle={{ flex: 1 }}
                             onChangeText={(minJobs) => {
@@ -341,6 +352,7 @@ export default function AdminCommissionScreen() {
                           <Input
                             label="Rate (bp)"
                             keyboardType="number-pad"
+                            editable={!savingConfig}
                             value={tier.bp}
                             containerStyle={{ flex: 1 }}
                             onChangeText={(bp) => {
@@ -357,7 +369,7 @@ export default function AdminCommissionScreen() {
                             title="Remove"
                             variant="ghost"
                             size="sm"
-                            disabled={fixedTiers.length === 1}
+                            disabled={savingConfig || fixedTiers.length === 1}
                             onPress={() => {
                               markDraftDirty();
                               setDraft((current) => current?.fixed ? {
@@ -372,7 +384,7 @@ export default function AdminCommissionScreen() {
                         title="Add fixed tier"
                         variant="outline"
                         size="sm"
-                        disabled={fixedTiers.length >= 10}
+                        disabled={savingConfig || fixedTiers.length >= 10}
                         onPress={() => {
                           markDraftDirty();
                           setDraft((current) => current?.fixed ? {
@@ -399,6 +411,7 @@ export default function AdminCommissionScreen() {
                       <Input
                         label="Proposal commission rate (bp)"
                         keyboardType="number-pad"
+                        editable={!savingConfig}
                         value={draft.proposal.bp}
                         onChangeText={(bp) => {
                           markDraftDirty();
@@ -411,6 +424,7 @@ export default function AdminCommissionScreen() {
                       <Input
                         label="Proposal commission cap (paise)"
                         keyboardType="number-pad"
+                        editable={!savingConfig}
                         value={draft.proposal.capPaise}
                         onChangeText={(capPaise) => {
                           markDraftDirty();
@@ -426,6 +440,9 @@ export default function AdminCommissionScreen() {
                   )}
                 </View>
               </View>
+            ) : null}
+            {savingConfig ? (
+              <Text variant="footnote" color="muted">Saving commission policy. Editing is paused until the write completes.</Text>
             ) : null}
             <InlineAlert message={formError} />
             <Button title="Save commission policy" loading={savingConfig} onPress={() => void saveConfig()} />
@@ -468,6 +485,7 @@ export default function AdminCommissionScreen() {
                     label="Commission (bp)"
                     placeholder="Default policy"
                     keyboardType="number-pad"
+                    editable={savingCategory !== category.id}
                     value={categoryValues[category.id] ?? ''}
                     containerStyle={{ flex: 1 }}
                     onChangeText={(value) => {
@@ -485,6 +503,9 @@ export default function AdminCommissionScreen() {
                     onPress={() => void saveCategory(category)}
                   />
                 </View>
+                {savingCategory === category.id ? (
+                  <Text variant="caption" color="muted">Saving this category override…</Text>
+                ) : null}
               </View>
             ))}
             <InlineAlert message={categoryError} />

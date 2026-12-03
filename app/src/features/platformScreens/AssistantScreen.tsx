@@ -241,7 +241,7 @@ export default function AssistantScreen() {
     const key = conversationGeneration.current();
     void listConversations()
       .then((list) => {
-        if (!conversationGeneration.isCurrent(key)) return;
+        if (!conversationGeneration.isCurrent(key) || skipAutoResume.current) return;
         const last = list[0];
         if (last && Date.now() - Date.parse(last.updatedAt) < RESUME_WINDOW_MS) void openConversation(last.id, true);
       })
@@ -256,6 +256,7 @@ export default function AssistantScreen() {
   const send = useCallback(
     async (input: Retry) => {
       if (!aiCapabilityRef.current || !canStartAiWork || busy) return;
+      skipAutoResume.current = true;
       const key = conversationGeneration.current();
       const userId = nextId();
       const started = Date.now();
