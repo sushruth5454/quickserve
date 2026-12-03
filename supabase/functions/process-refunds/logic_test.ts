@@ -6,6 +6,7 @@ import {
   recordRefundSubmission,
   refundRequest,
   type RazorpayRefund,
+  type RefundWorkerPorts,
   type StaleRefund,
 } from "./logic.ts";
 
@@ -332,95 +333,218 @@ Deno.test("demo refund completes without a gateway lookup", async () => {
 Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the refund processing", async () => {
   for (const gatewayStatus of ["pending", "unexpected", undefined]) {
     const refund = row({ amount: 12500, is_full: false });
-    const persisted = {
-      status: "pending" as "pending" | "processing" | "refunded",
+    const databaseRefund: {
+      status: "pending" | "processing" | "refunded" | "failed";
+      paymentStatus: "paid" | "refund_processing" | "refund_pending" | "refunded";
+      paymentAmountPaise: number;
+      refundAmountPaise: number;
+      attempts: number;
+      nextAttemptAt: number | null;
+      processingStartedAt: number | null;
+      gatewayRefundId: string | null;
+    } = {
+      status: "pending" as "pending" | "processing" | "refunded" | "failed",
       paymentStatus: "paid",
       paymentAmountPaise: 20000,
+      refundAmountPaise: 12500,
+      attempts: 0,
+      nextAttemptAt: null as number | null,
+      processingStartedAt: null as number | null,
       gatewayRefundId: null as string | null,
     };
+    const gatewayRefundsByPayment = new Map<string, RazorpayRefund[]>();
+    let nowMs = 0;
     let postCalls = 0;
-    let lookups = 0;
+    const submittedPaymentIds: string[] = [];
+    const lookupPaymentIds: string[] = [];
+    const staleLogMessages: string[] = [];
+    let dueClaimCount = 0;
+    let dueRowsClaimed = 0;
+    let staleRowsClaimed = 0;
     let submissionWrites = 0;
     let terminalStatusCallbacks = 0;
     let completionCallbacks = 0;
     let notificationWrites = 0;
     let staleRequeues = 0;
+    let failRefundCalls = 0;
 
-    const worker = {
-      claimStaleRefunds: async () => ({
-        data: persisted.status === "processing" && persisted.gatewayRefundId
-          ? [refund]
-          : [],
-        error: null,
-      }),
+    const worker: RefundWorkerPorts = {
+      claimStaleRefunds: async () => {
+        const stale = databaseRefund.status === "processing"
+          && databaseRefund.processingStartedAt !== null
+          && databaseRefund.processingStartedAt <= nowMs - 30 * 60 * 1000
+          && (databaseRefund.nextAttemptAt === null || databaseRefund.nextAttemptAt <= nowMs);
+        if (!stale) return { data: [], error: null };
+        databaseRefund.nextAttemptAt = nowMs + 30 * 60 * 1000;
+        staleRowsClaimed++;
+        return { data: [refund], error: null };
+      },
       loadSubmissionState: async () => ({
         data: {
-          razorpay_refund_id: persisted.gatewayRefundId,
+          razorpay_refund_id: databaseRefund.gatewayRefundId,
           gateway_retry_key: null,
         },
         error: null,
       }),
-      getRefunds: async () => {
-        lookups++;
-        return [{
-          id: persisted.gatewayRefundId!,
-          ...(gatewayStatus ? { status: gatewayStatus } : {}),
-          notes: { refund_id: refund.refund_id },
-        }];
+      getRefunds: async (paymentId) => {
+        lookupPaymentIds.push(paymentId);
+        return gatewayRefundsByPayment.get(paymentId) ?? [];
       },
-      recordGatewayStatus: async (_refundId: string, _gatewayId: string, status: string) => {
+      recordGatewayStatus: async (_refundId, _gatewayId, status) => {
         terminalStatusCallbacks++;
-        if (status === "processed") completionCallbacks++;
-        return { error: null };
-      },
-      requeueStaleRefund: async () => {
-        staleRequeues++;
-        return { error: null };
-      },
-      claimDueRefunds: async () => {
-        if (persisted.status !== "pending") return { data: [], error: null };
-        persisted.status = "processing";
-        return { data: [refund], error: null };
-      },
-      submitRefund: async (request: ReturnType<typeof refundRequest>) => {
-        postCalls++;
-        assertEquals(request.path, "/payments/pay-1/refund");
-        assertEquals(request.body.amount, 12500);
-        assertEquals(request.headers["X-Refund-Idempotency"], refund.refund_id);
-        return { id: "rfnd-pending", ...(gatewayStatus ? { status: gatewayStatus } : {}) };
-      },
-      recordSubmission: async (_refundId: string, gatewayId: string, _status: string | null) => {
-        submissionWrites++;
-        persisted.gatewayRefundId = gatewayId;
-        if (_status === "processed") {
-          persisted.status = "refunded";
-          persisted.paymentStatus = "refunded";
+        if (status === "processed") {
+          databaseRefund.status = "refunded";
+          databaseRefund.paymentStatus = "refunded";
           completionCallbacks++;
           notificationWrites++;
         }
         return { error: null };
       },
-      failRefund: async () => ({ error: null }),
+      requeueStaleRefund: async () => {
+        staleRequeues++;
+        if (
+          databaseRefund.status === "processing"
+          && databaseRefund.nextAttemptAt !== null
+          && databaseRefund.nextAttemptAt > nowMs
+        ) {
+          databaseRefund.status = "pending";
+          databaseRefund.nextAttemptAt = nowMs;
+          databaseRefund.processingStartedAt = null;
+          if (databaseRefund.paymentStatus === "refund_processing") {
+            databaseRefund.paymentStatus = "refund_pending";
+          }
+        }
+        return { error: null };
+      },
+      claimDueRefunds: async () => {
+        dueClaimCount++;
+        if (
+          databaseRefund.status !== "pending"
+          || (databaseRefund.nextAttemptAt !== null && databaseRefund.nextAttemptAt > nowMs)
+        ) return { data: [], error: null };
+        databaseRefund.status = "processing";
+        databaseRefund.processingStartedAt = nowMs;
+        databaseRefund.nextAttemptAt = null;
+        dueRowsClaimed++;
+        return { data: [refund], error: null };
+      },
+      submitRefund: async (request) => {
+        postCalls++;
+        const paymentId = request.path.split("/")[2];
+        submittedPaymentIds.push(paymentId);
+        assertEquals(paymentId, refund.razorpay_payment_id);
+        assertEquals(request.body.amount, 12500);
+        assertEquals(request.headers["X-Refund-Idempotency"], refund.refund_id);
+
+        const externalGatewayRefund: RazorpayRefund = {
+          id: "rfnd-pending",
+          ...(gatewayStatus ? { status: gatewayStatus } : {}),
+          notes: { refund_id: refund.refund_id },
+        };
+        gatewayRefundsByPayment.set(paymentId, [externalGatewayRefund]);
+        return { id: externalGatewayRefund.id, ...(gatewayStatus ? { status: gatewayStatus } : {}) };
+      },
+      recordSubmission: async (_refundId, gatewayId, status) => {
+        submissionWrites++;
+        databaseRefund.gatewayRefundId = gatewayId;
+        if (status === "processed") {
+          databaseRefund.status = "refunded";
+          databaseRefund.paymentStatus = "refunded";
+          completionCallbacks++;
+          notificationWrites++;
+        } else if (status === "failed") {
+          databaseRefund.attempts++;
+          databaseRefund.status = databaseRefund.attempts >= 5 ? "failed" : "pending";
+          databaseRefund.nextAttemptAt = nowMs
+            + 5 * 2 ** (databaseRefund.attempts - 1) * 60 * 1000;
+          databaseRefund.processingStartedAt = null;
+          if (databaseRefund.paymentStatus === "refund_processing") {
+            databaseRefund.paymentStatus = "refund_pending";
+          }
+        }
+        return { error: null };
+      },
+      failRefund: async (_refundId, message) => {
+        failRefundCalls++;
+        if (databaseRefund.status === "processing") {
+          databaseRefund.attempts++;
+          databaseRefund.status = databaseRefund.attempts >= 5 ? "failed" : "pending";
+          databaseRefund.nextAttemptAt = nowMs
+            + 5 * 2 ** (databaseRefund.attempts - 1) * 60 * 1000;
+          databaseRefund.processingStartedAt = null;
+          if (databaseRefund.paymentStatus === "refund_processing") {
+            databaseRefund.paymentStatus = "refund_pending";
+          }
+          assertEquals(message.length > 0, true);
+        }
+        return { error: null };
+      },
+      logStaleRefundDeferred: (result) => {
+        staleLogMessages.push(`${result.refund_id}:${result.error ?? result.gateway_status ?? ""}`);
+      },
     };
 
     const firstCycle = await processRefundWorkerCycle(worker);
+    nowMs += 31 * 60 * 1000;
     const secondCycle = await processRefundWorkerCycle(worker);
 
     assertEquals(firstCycle.results.map((result) => result.action), ["deferred"]);
     assertEquals(secondCycle.stale_results.map((result) => result.action), ["deferred"]);
     assertEquals(secondCycle.results, []);
     assertEquals(postCalls, 1);
-    assertEquals(lookups, 1);
+    assertEquals(submittedPaymentIds, [refund.razorpay_payment_id]);
+    assertEquals(lookupPaymentIds, [refund.razorpay_payment_id]);
+    assertEquals(dueClaimCount, 2);
+    assertEquals(dueRowsClaimed, 1);
+    assertEquals(staleRowsClaimed, 1);
     assertEquals(submissionWrites, 1);
     assertEquals(terminalStatusCallbacks, 0);
     assertEquals(completionCallbacks, 0);
     assertEquals(notificationWrites, 0);
     assertEquals(staleRequeues, 0);
-    assertEquals(persisted, {
+    assertEquals(failRefundCalls, 0);
+    assertEquals(staleLogMessages.length, 1);
+    assertEquals(databaseRefund, {
       status: "processing",
       paymentStatus: "paid",
       paymentAmountPaise: 20000,
+      refundAmountPaise: 12500,
+      attempts: 0,
+      nextAttemptAt: nowMs + 30 * 60 * 1000,
+      processingStartedAt: 0,
       gatewayRefundId: "rfnd-pending",
     });
   }
+});
+
+Deno.test("stale refund failures are logged before a later due-claim error returns", async () => {
+  const refund = row({ razorpay_refund_id: "rfnd-lookup-failed" });
+  const events: string[] = [];
+  const ports: RefundWorkerPorts = {
+    claimStaleRefunds: async () => ({ data: [refund], error: null }),
+    loadSubmissionState: async () => ({
+      data: { razorpay_refund_id: "rfnd-lookup-failed", gateway_retry_key: null },
+      error: null,
+    }),
+    getRefunds: async () => {
+      throw new Error("gateway lookup failed");
+    },
+    recordGatewayStatus: async () => ({ error: null }),
+    requeueStaleRefund: async () => ({ error: null }),
+    claimDueRefunds: async () => {
+      events.push("due-claim");
+      return { data: null, error: { message: "due claim failed" } };
+    },
+    submitRefund: async () => ({ id: "unused" }),
+    recordSubmission: async () => ({ error: null }),
+    failRefund: async () => ({ error: null }),
+    logStaleRefundDeferred: (result) => {
+      events.push(`stale-log:${result.error}`);
+    },
+  };
+
+  const result = await processRefundWorkerCycle(ports);
+  assertEquals(result.error, "due claim failed");
+  assertEquals(result.stale_results[0]?.action, "deferred");
+  assertEquals(events, ["stale-log:gateway lookup failed", "due-claim"]);
 });
