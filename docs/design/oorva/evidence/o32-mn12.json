@@ -28,28 +28,35 @@
     "mn12RowCount": 54,
     "mn13RowCount": 17,
     "mn13Dependency": {
-      "ownership": "All 17 S17/S18/S21 rows remain MN13-owned; only S18 category search was corrected in Batch137.",
-      "status": "S18_CORRECTION_TESTED_AND_MAIN_PROMOTED",
-      "mainCommit": "90f563db3179965d67e7dc754fad24d5e9746cd0",
-      "ancestry": "Verified 90f563db is an ancestor of origin/main 8da255fc, and 7526759d is an ancestor of 90f563db. The MN13 correction files are disjoint from MN12; no overlapping SQL/migration functions.",
-      "batchLaneCi": "47170409928 SUCCESS at 90f563db",
-      "batchPrivateE2e": "47170410118 SUCCESS at 90f563db",
-      "moneyReview": "MN13 evidence records MONEY_PASS for correction head a61f38136635ac4a0f353b6cec47a9b728906a6b.",
-      "limitation": "S18 search is tested/promoted; this does not certify every MN13 placement row or MN12 combined acceptance."
+      "ownership": "All 17 S17/S18/S21 rows remain MN13-owned. The five owner-correction outcomes below were promoted in Batch140.",
+      "status": "PLACEMENT_CORRECTION_TESTED_AND_MAIN_PROMOTED",
+      "mainCommit": "421ed9eaa806532d293737716984fa6c2a59d55b",
+      "ancestry": "Verified reviewed MN13 head 7527b428 and Batch138 head 8da255fc are ancestors of Batch140. The incoming nine files are disjoint from MN12; no incoming SQL/migration functions.",
+      "ownerLaneCi": "47201977684 SUCCESS at 7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
+      "batchLaneCi": "47204082082 SUCCESS at 421ed9ea",
+      "batchPrivateE2e": "47204081133 SUCCESS at 421ed9ea",
+      "moneyReview": "MN13 evidence records MONEY_PASS by reviewer f030c051-f4a8-4bcd-9a08-a37a2fcf938b on 7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1.",
+      "webPasses": {
+        "passA": "144 screens; 0 failed/soft-failed; 2 skipped; 2 console errors.",
+        "passB": "200 screens; 0 failed/soft-failed; 2 skipped; 3 console errors.",
+        "skips": "Local backend has no AI provider key; assistant draft and subsequent review steps were skipped.",
+        "scope": "Batch140 main only; not a combined MN12 batch or native/text-scale verification."
+      },
+      "limitation": "Promoted correction and selected tests do not certify every clause of every MN13 row or the combined MN12 acceptance."
     },
     "batch138Main": {
       "mainCommit": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
       "incomingFiles": ["e2e/all-services.mjs"],
-      "comparison": "Verified incoming file is disjoint from the 12 MN12-owned files and contains no SQL/migration change. Merge into the existing lane is pending at evidence authoring."
+      "comparison": "Verified incoming file is disjoint from the 12 MN12-owned files and contains no SQL/migration change; integrated by merge cd7c1db55f16d1a118728aab300a9188716e0946."
     },
-    "mn13OwnerGaps": [
-      "S17[2] PENDING_OWNER_CORRECTION: owner verified a presentation gap in the per-value conversion.",
-      "S17[3] PENDING_OWNER_CORRECTION: owner verified a presentation gap in the labelled input groups.",
-      "S18[4] PENDING_OWNER_CORRECTION: owner confirms the row behavior exists; focused search/draft/save/readback integration coverage is absent.",
-      "S21[2] PENDING_OWNER_CORRECTION: owner confirms unit behavior is tested; adjacent rendered preview has not been independently verified here.",
-      "S21[3] PENDING_OWNER_CORRECTION: owner verified that the ON save action precedes the review."
+    "mn13OwnerOutcomes": [
+      "S17[2] TESTED_MAIN_PROMOTED: paise/INR and bp/percent previews; MN-COIN-PAISE-BP-PREVIEWS and MN-COINS-GROUPED-PREVIEW.",
+      "S17[3] TESTED_MAIN_PROMOTED: labelled denomination, earning, redemption and expiry/budget groups, legacy layout and save/readback tests.",
+      "S18[4] TESTED_MAIN_PROMOTED: filter/draft/save/readback integration, row pending lock and failure/readback recovery tests.",
+      "S21[2] TESTED_MAIN_PROMOTED_ASPECT: MN-EDITORS-PAISE-UNITS verifies conversion; MN-FEES-DIFF-BEFORE-SAVE verifies changed stored-unit values in the review card. An adjacent preview beside every individual input is not directly asserted.",
+      "S21[3] TESTED_MAIN_PROMOTED: the review precedes Save in ON, with legacy/OFF and save/readback recovery tests."
     ],
-    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 owner corrections and integration-coverage limits are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references and are not claimed run by the app-only lane. The app suite including route assertions passed at f9b01287 in Lane CI 47185128789; subsequent changes are evidence-only. Runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 correction and remaining coverage limits are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references and are not claimed run by the app-only lane. The MN12 app suite passed at cd7c1db5 in Lane CI 47187855451 attempt 2; MN13 selected tests passed in Batch140. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
     "behavioralCoverage": {
       "S10": [
         {"tests":["MN-PROVIDER-PLACEMENT"],"scope":"period selection, compact ON versus legacy OFF and all-time context"},
@@ -87,27 +94,27 @@
         {"tests":["MN-BOOKING-LIST-PLACEMENT"],"scope":"card navigation and 200-row scope"}
       ],
       "S17": [
-        {"tests":["COIN-SUMMARY"],"scope":"server liability and budget; screen stale/as-of UI not tested"},
-        {"tests":["COIN-FEATURES"],"scope":"server earning/redemption off behavior; switch feedback UI not tested"},
-        {"tests":["MN-EDITORS-PAISE-UNITS"],"scope":"denomination and unit parsing; adjacent conversion UI missing"},
-        {"tests":["MN-EDITORS-PAISE-UNITS"],"scope":"draft units; separately labelled UI groups missing"},
-        {"tests":["MN-EDITORS-FAIL-DIRTY"],"scope":"dirty draft and failed refresh controller; screen save/readback flow not tested"},
-        {"tests":["MN-EDITORS-FAIL-DIRTY","MN-CLASS-C-PARENTS"],"scope":"dirty retention and effective parent model; keyboard/device not tested"}
+        {"tests":["COIN-SUMMARY","MN-COIN-SAVE-PENDING-READBACK"],"scope":"server liability/budget plus saved and failed summary-read feedback"},
+        {"tests":["COIN-FEATURES","MN-COINS-LEGACY-COMPOSITION"],"scope":"server earning/redemption off behavior and legacy switch section; switch-toggle interaction not directly asserted"},
+        {"tests":["MN-COIN-PAISE-BP-PREVIEWS","MN-COINS-GROUPED-PREVIEW"],"scope":"read-only paise/INR and bp/percent previews"},
+        {"tests":["MN-COINS-GROUPED-PREVIEW","MN-COINS-LEGACY-COMPOSITION"],"scope":"ON labelled denomination/earning/redemption/expiry-budget groups and legacy composition"},
+        {"tests":["MN-COIN-SAVE-PENDING-READBACK","MN-COIN-SAVE-REJECTION-RECOVERABLE"],"scope":"save, failed summary read, write rejection and retained draft"},
+        {"tests":["MN-COIN-POST-WRITE-EDIT-PRESERVED","MN-COINS-LEGACY-COMPOSITION"],"scope":"dirty edits during readback and effective-parent legacy layout; keyboard/device not tested"}
       ],
       "S18": [
         {"tests":["MN-COMMISSION-PRESERVE-EXTENSIONS"],"scope":"existing policy draft roundtrip; scope-labelled UI summary not tested"},
         {"tests":["MN-EDITORS-PAISE-UNITS"],"scope":"unit conversion and diff; grouped UI not tested"},
         {"tests":["MN-COMMISSION-PRESERVE-EXTENSIONS","MN-COIN-FEES-AUTH-OFF"],"scope":"fixed/proposal roundtrip and legacy omission"},
         {"tests":["MN-COMMISSION-PRESERVE-EXTENSIONS"],"scope":"session/repeat values retained; grouping UI not tested"},
-        {"tests":["MN-CATEGORY-OVERRIDES-SEARCH","MN-COIN-FEES-AUTH-OFF"],"scope":"filter behavior and server authorization; owner confirms row behavior, while search/draft/save/readback integration coverage is pending"},
-        {"tests":["MN-EDITORS-FAIL-DIRTY","MN-CLASS-C-PARENTS"],"scope":"draft retention and parent gate; full screen save/error flow not tested"}
+        {"tests":["MN-CATEGORY-OVERRIDES-INTEGRATION","MN-CATEGORY-PENDING-ROW-LOCK","MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"],"scope":"search/draft/save/reread, row-specific pending lock and write/read failure recovery"},
+        {"tests":["MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY","MN-COMMISSION-POLICY-REJECTION-RECOVERABLE"],"scope":"policy/category draft retention and screen save/readback failure recovery"}
       ],
       "S21": [
-        {"tests":["MN-COIN-FEES-AUTH-OFF"],"scope":"server capability OFF; screen notice/navigation not tested"},
+        {"tests":["MN-COIN-FEES-AUTH-OFF","MN-FEES-POLICY-OFF"],"scope":"server capability OFF and screen notice/hidden editor; Features action navigation not directly asserted"},
         {"tests":["MN-COIN-FEES-AUTH-OFF"],"scope":"existing booking snapshots survive changes; screen notice not tested"},
-        {"tests":["MN-EDITORS-PAISE-UNITS"],"scope":"owner confirms unit behavior is tested; adjacent rendered preview not independently verified here"},
-        {"tests":["MN-EDITORS-PAISE-UNITS","MN-EDITORS-FAIL-DIRTY"],"scope":"diff and dirty model; ON review currently follows Save"},
-        {"tests":["MN-READBACK-LATEST-KEY","MN-EDITORS-FAIL-DIRTY"],"scope":"readback controller and dirty preservation; screen save/readback flow not tested"}
+        {"tests":["MN-EDITORS-PAISE-UNITS","MN-FEES-DIFF-BEFORE-SAVE"],"scope":"rupee/bp conversion and changed stored-unit values in the review card; adjacent preview beside each input is not directly asserted"},
+        {"tests":["MN-FEES-DIFF-BEFORE-SAVE","MN-FEES-LEGACY-COMPOSITION"],"scope":"ON read-only diff before Save and parent-OFF legacy composition"},
+        {"tests":["MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE","MN-FEES-POST-WRITE-EDIT-PRESERVED"],"scope":"save failure/readback failure and post-write dirty edits"}
       ],
       "S24": [
         {"tests":["MN-PAYOUT-QUEUE-PLACEMENT","MN-ADMIN-STALE-TRANSFER-READ-ONLY"],"scope":"stale UI and backend queue inclusion"},
@@ -173,6 +180,22 @@
       "MN-EDITORS-PAISE-UNITS": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
       "MN-EDITORS-FAIL-DIRTY": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
       "MN-CATEGORY-OVERRIDES-SEARCH": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-COIN-PAISE-BP-PREVIEWS": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-COINS-GROUPED-PREVIEW": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-COINS-LEGACY-COMPOSITION": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-COIN-SAVE-PENDING-READBACK": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-COIN-SAVE-REJECTION-RECOVERABLE": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-COIN-POST-WRITE-EDIT-PRESERVED": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-FEES-DIFF-BEFORE-SAVE": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-FEES-LEGACY-COMPOSITION": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-FEES-POLICY-OFF": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-FEES-POST-WRITE-EDIT-PRESERVED": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-CATEGORY-OVERRIDES-INTEGRATION": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-CATEGORY-PENDING-ROW-LOCK": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
       "MN-COIN-FEES-AUTH-OFF": "supabase/tests/oorva_o32_mn13.test.mjs"
     },
     "mn12TraceConvention": "For each screen, array index is the zero-based placement index. The frozen current, target and testCase are screens[id=<screen>].placement[index].current/target/testCase in source. Each entry below gives exact substrings to locate current candidate code in the named host. proposedTests resolve via testLocations; unlocatedNamedTests remain explicitly unresolved. No candidate anchor implies target completion or runtime verification.",
@@ -362,9 +385,10 @@
       "matchingFileExecutedCases": 32,
       "caseCountEvidence": "The suite self-reported 32 executed cases in its log; the workflow ran the full Jest suite, not a filtered Jest command."
     },
-    "latestPriorEvidenceOnlyCi": {
-      "runId": "47187141905",
-      "headSha": "728670f395e68d10d207a1066a8ee305420fd172",
+    "latestPriorDisjointMergeLaneCi": {
+      "runId": "47187855451",
+      "headSha": "cd7c1db55f16d1a118728aab300a9188716e0946",
+      "attempt": 2,
       "result": "SUCCESS",
       "appSuites": "191 passed of 191",
       "appCases": "1363 passed, 1 skipped of 1364",
@@ -377,8 +401,8 @@
       "result": "MONEY_PASS",
       "reviewerId": "13dc4d79-41d7-453c-b10c-e05c655fbc6d",
       "reviewedHeadSha": "f9b0128792a6b4dfd42aafc2ee730870d5aef331",
-      "status": "REVIEWED_CODE_HEAD_EVIDENCE_ONLY_FOLLOWUP",
-      "limitation": "Independent review passed the code at f9b01287; it does not certify the full 71-row acceptance or pending owner validations."
+      "status": "MN12_OWNED_CODE_UNCHANGED_AFTER_DISJOINT_MAIN_MERGE",
+      "limitation": "Independent review passed MN12 code at f9b01287; the 11 MN12-owned app files are unchanged after integrating Batch140. It does not certify the full 71-row acceptance or pending owner validations."
     },
     "batchAndPrivateE2e": "NOT_VERIFIED",
     "webPassAB": "NOT_VERIFIED",
