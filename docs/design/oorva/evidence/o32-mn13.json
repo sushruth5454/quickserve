@@ -46,7 +46,7 @@
       "sourceAcceptance": "MN-T12 all-71-placement acceptance; MN-F12 rows S17[2-3], S18[4], S21[2-3]",
       "correctionBaseSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
       "correctionBranch": "lane/oorva-o32-mn13-placements-90f563db",
-      "status": "CANDIDATE",
+      "status": "VALIDATED_CI_MONEY_REVIEW_PENDING",
       "mainCatchUp": {
         "headSha": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
         "changedPath": "e2e/all-services.mjs",
@@ -117,7 +117,7 @@
         ],
         "correction": "Coin and fee inputs lock for their write and unlock before readback; commission policy inputs/tier controls lock for only their own write, then release before readback; category input is disabled only for its saving row. Dirty-draft reconciliation preserves post-write edits, and readback failures retain retryable drafts.",
         "reReviewStatus": "PENDING_SAME_REVIEWER",
-        "reReviewTargetHeadSha": "PENDING_CORRECTION_CI"
+        "reReviewTargetHeadSha": "f1ba0d33126514c41a7ce0ac4257a839f8b9761a"
       },
       "writeStateGuards": "Coin and fee forms disable during their config RPC and re-enable on success or rejection; successful writes release the lock before readback. Commission policy controls use a separate config-write lock; category edits remain independent, and only the submitted category input is disabled during its row RPC.",
       "commissionPolicyWriteGuard": {
@@ -207,7 +207,7 @@
     "moneyReview": "MONEY_BLOCKED_PENDING_RE_REVIEW",
     "currentMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "currentMoneyReviewHeadSha": "b1572bb3e2079207eb86de3f77df2c5fae354ed8",
-    "moneyReviewPendingReReviewHeadSha": "b6201a053aab7a92b3698107ea6e39b13d9d776c",
+    "moneyReviewPendingReReviewHeadSha": "f1ba0d33126514c41a7ce0ac4257a839f8b9761a",
     "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
@@ -283,35 +283,58 @@
       }
     },
     "placementCorrectionLaneCi": {
-      "status": "PASS",
+      "status": "PASS_CI_MONEY_REVIEW_PENDING",
       "workflowId": "422887280",
-      "runId": "47196001929",
-      "validatedHeadSha": "2c4690a9dd2b07ca1d37b6e23979f87b84922275",
+      "runId": "47199957317",
+      "validatedHeadSha": "f1ba0d33126514c41a7ce0ac4257a839f8b9761a",
       "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
       "app": {
         "uiLint": "PASS",
         "typecheck": "PASS",
         "unitTestSuitesPassed": 191,
         "unitTestSuitesTotal": 191,
-        "testsPassed": 1347,
+        "testsPassed": 1351,
         "testsSkipped": 1,
-        "testsTotal": 1348,
+        "testsTotal": 1352,
         "selectedCases": [
           "MN-COIN-PAISE-BP-PREVIEWS",
           "MN-COINS-GROUPED-PREVIEW",
           "MN-COINS-LEGACY-COMPOSITION",
           "MN-COIN-SAVE-PENDING-READBACK",
           "MN-COIN-SAVE-REJECTION-RECOVERABLE",
+          "MN-COIN-POST-WRITE-EDIT-PRESERVED",
           "MN-FEES-DIFF-BEFORE-SAVE",
           "MN-FEES-LEGACY-COMPOSITION",
           "MN-FEES-POLICY-OFF",
           "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
+          "MN-FEES-POST-WRITE-EDIT-PRESERVED",
+          "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
+          "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE",
           "MN-CATEGORY-OVERRIDES-INTEGRATION",
           "MN-CATEGORY-PENDING-ROW-LOCK",
           "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
         ]
       },
       "sql": "SKIPPED_NO_SQL_FILES_CHANGED",
+      "previousLaneCiRuns": [
+        {
+          "runId": "47197428289",
+          "headSha": "5f3f1275548164dcfd52479ff9983add6f1242fe",
+          "result": "SUCCESS",
+          "unitTestSuitesPassed": 191,
+          "testsPassed": 1347,
+          "testsSkipped": 1,
+          "note": "Baseline before the policy-control and stalled-readback correction recorded in the current run."
+        },
+        {
+          "runId": "47196001929",
+          "headSha": "2c4690a9dd2b07ca1d37b6e23979f87b84922275",
+          "result": "SUCCESS",
+          "unitTestSuitesPassed": 191,
+          "testsPassed": 1347,
+          "testsSkipped": 1
+        }
+      ],
       "priorPassingRun": {
         "runId": "47191203028",
         "headSha": "af9d97a997a2abbc79ec80202e650d673bdcbd70",
