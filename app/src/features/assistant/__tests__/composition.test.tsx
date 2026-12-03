@@ -26,6 +26,7 @@ const mockRuntime: {
 const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), push: jest.fn(), replace: jest.fn() };
 const mockSendToAssistant = jest.fn();
 const mockListConversations = jest.fn();
+const mockLoadConversation = jest.fn();
 const mockThemeFor = (variant: string) => {
   const base = {
     colors: new Proxy(
@@ -198,7 +199,7 @@ jest.mock('../../../lib/assistant/client', () => ({
 jest.mock('../../../lib/assistant/history', () => ({
   HISTORY_LIMIT: 20,
   listConversations: (...args: unknown[]) => mockListConversations(...args),
-  loadConversation: jest.fn(),
+  loadConversation: (...args: unknown[]) => mockLoadConversation(...args),
   photoUrl: jest.fn(),
   setFeedback: jest.fn(),
 }));
@@ -250,12 +251,33 @@ function resetRuntime() {
   mockRouter.replace.mockClear();
   mockSendToAssistant.mockClear();
   mockListConversations.mockReset().mockResolvedValue([]);
+  mockLoadConversation.mockReset().mockResolvedValue([]);
 }
 
 function render<T>(screen: () => T): T {
   mockRuntime.hookIndex = 0;
   if (mockRuntime.collectEffects) mockRuntime.effects = [];
   return screen();
+}
+
+function runEffects() {
+  const effects = mockRuntime.effects;
+  mockRuntime.effects = [];
+  effects.forEach((effect) => void effect());
+}
+
+async function settlePromises() {
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+}
+
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
 }
 
 function elements(node: unknown, type: unknown): Array<React.ReactElement<Record<string, any>>> {
@@ -340,6 +362,95 @@ describe('O36C assistant conversation and history composition', () => {
     render(() => AssistantScreen());
     await onSend?.('The kitchen tap is leaking');
     expect(mockSendToAssistant).not.toHaveBeenCalled();
+  });
+
+  it('keeps an explicit send when the pending automatic resume lookup completes later', async () => {
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_ai_ux: true, archetypes: {} };
+    const historyLookup = deferred<Array<{ id: string; title: string; updatedAt: string }>>();
+    const sendReply = deferred<ReturnType<typeof parseAssistantReply>>();
+    mockListConversations.mockReturnValue(historyLookup.promise);
+    mockSendToAssistant.mockReturnValue(sendReply.promise);
+    mockRuntime.collectEffects = true;
+
+    const initial = render(() => AssistantScreen());
+    runEffects();
+
+    expect(mockListConversations).toHaveBeenCalledTimes(1);
+    const onSend = elements(initial, 'Composer')[0]?.props.onSend as ((text: string) => void) | undefined;
+    onSend?.('A new question from this chat');
+    expect(mockSendToAssistant).toHaveBeenCalledTimes(1);
+    const requestOptions = mockSendToAssistant.mock.calls[0]?.[1] as { signal: AbortSignal };
+    expect(requestOptions.signal.aborted).toBe(false);
+
+    historyLookup.resolve([
+      { id: 'recent-conversation', title: 'Earlier chat', updatedAt: new Date().toISOString() },
+    ]);
+    await settlePromises();
+
+    const abortedWhenLookupSettled = requestOptions.signal.aborted;
+    sendReply.resolve(parseAssistantReply({ reply_text: 'The current send completed', cards: [] }));
+    await settlePromises();
+    expect(abortedWhenLookupSettled).toBe(false);
+    expect(requestOptions.signal.aborted).toBe(false);
+    expect(mockLoadConversation).not.toHaveBeenCalled();
+    const completed = render(() => AssistantScreen());
+    expect(elements(completed, 'UserBubble').some((item) => item.props.text === 'A new question from this chat')).toBe(true);
+    expect(elements(completed, 'AssistantBubble').some((item) => item.props.text === 'The current send completed')).toBe(true);
+    expect(mockLoadConversation).not.toHaveBeenCalled();
+  });
+
+  it('still auto-resumes recent history without a send, and preserves explicit history and New chat', async () => {
+    const turns = [
+      { id: 41, role: 'user', text: 'An earlier question' },
+      { id: 42, role: 'assistant', text: 'An earlier answer', cards: [], quickReplies: [], language: 'en' },
+    ];
+    const recent = [{ id: 'recent-conversation', title: 'Earlier chat', updatedAt: new Date().toISOString() }];
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_ai_ux: true, archetypes: {} };
+    mockListConversations.mockResolvedValue(recent);
+    mockLoadConversation.mockResolvedValue(turns);
+    mockRuntime.collectEffects = true;
+
+    render(() => AssistantScreen());
+    runEffects();
+    await settlePromises();
+    const resumed = render(() => AssistantScreen());
+    expect(mockLoadConversation).toHaveBeenCalledWith('recent-conversation');
+    expect(elements(resumed, 'UserBubble').some((item) => item.props.text === 'An earlier question')).toBe(true);
+    expect(elements(resumed, 'Text').some((item) => item.props.children === 'Continuing your last chat')).toBe(true);
+
+    const resumedHeader = elements(resumed, 'Header')[0];
+    const newChat = elements(resumedHeader?.props.right, 'IconButton').find((item) => item.props.accessibilityLabel === 'New chat');
+    newChat?.props.onPress();
+    const freshChat = render(() => AssistantScreen());
+    runEffects();
+    await settlePromises();
+    expect(mockListConversations).toHaveBeenCalledTimes(1);
+    expect(elements(freshChat, 'UserBubble')).toHaveLength(0);
+    expect(elements(freshChat, 'Text').some((item) => item.props.children === 'Continuing your last chat')).toBe(false);
+
+    resetRuntime();
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_ai_ux: true, archetypes: {} };
+    mockRuntime.params = { conversation: 'explicit-history-id' };
+    mockLoadConversation.mockResolvedValue(turns);
+    mockRuntime.collectEffects = true;
+    render(() => AssistantScreen());
+    runEffects();
+    await settlePromises();
+    const explicitHistory = render(() => AssistantScreen());
+    expect(mockLoadConversation).toHaveBeenCalledWith('explicit-history-id');
+    expect(mockListConversations).not.toHaveBeenCalled();
+    expect(elements(explicitHistory, 'UserBubble').some((item) => item.props.text === 'An earlier question')).toBe(true);
+
+    const explicitHeader = elements(explicitHistory, 'Header')[0];
+    const explicitNewChat = elements(explicitHeader?.props.right, 'IconButton').find((item) => item.props.accessibilityLabel === 'New chat');
+    explicitNewChat?.props.onPress();
+    mockRuntime.params = {};
+    const explicitFreshChat = render(() => AssistantScreen());
+    runEffects();
+    await settlePromises();
+    expect(mockRouter.replace).toHaveBeenCalledWith('/assistant');
+    expect(mockListConversations).not.toHaveBeenCalled();
+    expect(elements(explicitFreshChat, 'UserBubble')).toHaveLength(0);
   });
 
   it('retains entered text across theme changes and uses the semantic primary foreground', () => {
