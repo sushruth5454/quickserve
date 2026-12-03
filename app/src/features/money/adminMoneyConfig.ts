@@ -1,6 +1,7 @@
 import type { CommissionTier } from '../../lib/apiTypes';
 import type { AdminCommissionCategory, AdminCommissionConfig, AdminPlatformFees } from '../../lib/adminApi';
 import type { CoinsConfig } from '../../lib/coins';
+import { formatINR } from '../../lib/money';
 import { parseRupees } from '../../lib/onboarding/validation';
 
 export interface CoinsDraft {
@@ -45,6 +46,22 @@ export interface AdminMoneyDiffEntry {
   label: string;
   current: string;
   draft: string;
+}
+
+export function formatPaisePreview(value: string): string | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const paise = Number(trimmed);
+  if (!Number.isSafeInteger(paise)) return null;
+  return `${paise} paise = ${formatINR(paise)}`;
+}
+
+export function formatBasisPointsPreview(value: string): string | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const basisPoints = Number(trimmed);
+  if (!Number.isSafeInteger(basisPoints)) return null;
+  return `${basisPoints} bp = ${(basisPoints / 100).toFixed(2)}%`;
 }
 
 export function filterCommissionCategories(

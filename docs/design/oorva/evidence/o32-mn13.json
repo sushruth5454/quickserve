@@ -42,6 +42,111 @@
     "composition": "Grouped money view and diff use the existing oorva_admin_money_ux leaf under oorva_brand; its existing registry entry is default OFF. Existing legacy screens remain available when the composition is OFF.",
     "switchesAndSaveState": "Coin earning/redemption switches remain immediate and separate from configuration Save. Existing pending, dirty, saved, error, and readback-warning behavior is retained; saved notice is set after successful write before summary reread.",
     "categoryOverrideSearch": "S18 follow-up: category overrides can be searched by category name, normalized service type, and active/inactive status. Filtering is presentation-only; category-keyed drafts, per-row saves, and authoritative list rereads remain unchanged.",
+    "ownerPlacementCorrection": {
+      "sourceAcceptance": "MN-T12 all-71-placement acceptance; MN-F12 rows S17[2-3], S18[4], S21[2-3]",
+      "correctionBaseSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
+      "correctionBranch": "lane/oorva-o32-mn13-placements-90f563db",
+      "status": "VALIDATED_MONEY_PASS",
+      "mainCatchUp": {
+        "headSha": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
+        "changedPath": "e2e/all-services.mjs",
+        "comparisonBaseSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
+        "overlapWithMN13CorrectionFiles": false,
+        "integration": "MERGED_WITHOUT_CONFLICT"
+      },
+      "subsequentMainCatchUp": {
+        "batch": "Batch139",
+        "fromHeadSha": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
+        "headSha": "e6f04612ae69e3e888b426b62883f82179612ea3",
+        "changedPaths": [
+          "app/src/features/assistant/__tests__/composition.test.tsx",
+          "app/src/features/platformScreens/AssistantScreen.tsx",
+          "docs/design/oorva/evidence/o36c.json"
+        ],
+        "overlapWithMN13CorrectionFiles": false,
+        "integration": "MERGED_WITHOUT_CONFLICT",
+        "mergeCommitSha": "ba3f4f701cf6015130cf3b5c1a2deadd5aaa2739"
+      },
+      "changedFiles": [
+        "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
+        "app/src/features/moneyScreens/AdminFeesScreen.tsx",
+        "app/src/features/moneyScreens/AdminCommissionScreen.tsx",
+        "app/src/features/money/adminMoneyConfig.ts",
+        "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+        "docs/design/oorva/evidence/o32-mn13.json"
+      ],
+      "coverage": [
+        {
+          "row": "S17[2]",
+          "implementation": "Read-only paise-to-INR and bp-to-percent previews beside grouped coin fields; saved values remain paise/bp.",
+          "tests": ["MN-COIN-PAISE-BP-PREVIEWS", "MN-COINS-GROUPED-PREVIEW"]
+        },
+        {
+          "row": "S17[3]",
+          "implementation": "Separate denomination, earning, redemption, and expiry/budget sections; immediate switches remain separate from Save; inputs lock only during the write and dirty edits made during later readback remain intact; legacy composition remains unchanged.",
+          "tests": [
+            "MN-COINS-GROUPED-PREVIEW",
+            "MN-COINS-LEGACY-COMPOSITION",
+            "MN-COIN-SAVE-PENDING-READBACK",
+            "MN-COIN-SAVE-REJECTION-RECOVERABLE",
+            "MN-COIN-POST-WRITE-EDIT-PRESERVED"
+          ]
+        },
+        {
+          "row": "S18[4]",
+          "implementation": "Integrated tests cover filtering, category-ID-keyed drafts, per-row pending lock, preservation of other drafts, rejection recovery, and authoritative reread recovery.",
+          "tests": [
+            "MN-CATEGORY-OVERRIDES-INTEGRATION",
+            "MN-CATEGORY-PENDING-ROW-LOCK",
+            "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
+          ]
+        },
+        {
+          "row": "S21[2]",
+          "implementation": "Existing grouped fee fields and stored-unit diff remain unchanged.",
+          "tests": ["MN-EDITORS-PAISE-UNITS"]
+        },
+        {
+          "row": "S21[3]",
+          "implementation": "Grouped fee diff is rendered before Save; inputs unlock after the successful write while readback is pending so newer dirty edits are reconciled; OFF layout remains legacy.",
+          "tests": [
+            "MN-FEES-DIFF-BEFORE-SAVE",
+            "MN-FEES-LEGACY-COMPOSITION",
+            "MN-FEES-POLICY-OFF",
+            "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
+            "MN-FEES-POST-WRITE-EDIT-PRESERVED"
+          ]
+        }
+      ],
+      "independentDirtyDraftReview": {
+        "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+        "result": "MONEY_BLOCKED",
+        "reviewedHeadSha": "b1572bb3e2079207eb86de3f77df2c5fae354ed8",
+        "findings": [
+          "Commission category input remained editable during its row save; a post-submit edit could be cleared before authoritative readback.",
+          "Coins and platform-fee settings inputs remained editable during full-config writes; newer drafts could be replaced after the response.",
+          "Commission policy inputs and tier controls remained editable during policy save; later edits could be overwritten by the response.",
+          "Config inputs remained locked until readback settled; a stalled refresh could leave the form unrecoverably locked."
+        ],
+        "correction": "Coin and fee inputs lock for their write and unlock before readback; commission policy inputs/tier controls lock for only their own write, then release before readback; category input is disabled only for its saving row. Dirty-draft reconciliation preserves post-write edits, and readback failures retain retryable drafts.",
+        "reReviewStatus": "MONEY_PASS",
+        "reReviewTargetHeadSha": "7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
+        "reReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_PASS",
+          "reviewedHeadSha": "7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1"
+        }
+      },
+      "writeStateGuards": "Coin and fee forms disable during their config RPC and re-enable on success or rejection; successful writes release the lock before readback. Commission policy controls use a separate config-write lock; category edits remain independent, and only the submitted category input is disabled during its row RPC.",
+      "commissionPolicyWriteGuard": {
+        "implementation": "All commission policy inputs and fixed/standard tier Add/Remove controls lock only for the policy RPC; category override search and category-keyed drafts remain independent. Successful writes unlock before authoritative readback, which reconciles any newer dirty policy/category edits.",
+        "tests": [
+          "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
+          "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE"
+        ]
+      },
+      "scope": "Only the six coordinator-locked files; no policy, RPC, authorization, schema, registry, locale, activation, or hosted-data changes."
+    },
     "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
     "database": "No SQL function, schema, or migration edits; migrationClaims is empty.",
     "ciFollowUp": "Corrected the nullable fixed-tier TypeScript narrowing and the SQL test fixture; the registered PGlite suite confirms existing fee snapshots remain unchanged. The successful exact-head Lane CI is recorded below. Existing F7 tests cover new-booking fee application.",
@@ -84,7 +189,23 @@
       "MN-COMMISSION-PRESERVE-EXTENSIONS",
       "MN-EDITORS-FAIL-DIRTY",
       "MN-CLASS-C-PARENTS",
-      "MN-CATEGORY-OVERRIDES-SEARCH"
+      "MN-CATEGORY-OVERRIDES-SEARCH",
+      "MN-COIN-PAISE-BP-PREVIEWS",
+      "MN-COINS-GROUPED-PREVIEW",
+      "MN-COINS-LEGACY-COMPOSITION",
+      "MN-COIN-SAVE-PENDING-READBACK",
+      "MN-COIN-SAVE-REJECTION-RECOVERABLE",
+      "MN-COIN-POST-WRITE-EDIT-PRESERVED",
+      "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
+      "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE",
+      "MN-FEES-DIFF-BEFORE-SAVE",
+      "MN-FEES-LEGACY-COMPOSITION",
+      "MN-FEES-POLICY-OFF",
+      "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
+      "MN-FEES-POST-WRITE-EDIT-PRESERVED",
+      "MN-CATEGORY-OVERRIDES-INTEGRATION",
+      "MN-CATEGORY-PENDING-ROW-LOCK",
+      "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
     ],
     "supabaseFile": "supabase/tests/oorva_o32_mn13.test.mjs",
     "supabaseRequiredCases": ["MN-COIN-FEES-AUTH-OFF"],
@@ -102,8 +223,10 @@
     "E1": "LATER_TESTED_BATCH_MAIN_PROMOTION_ONLY",
     "reviewRequired": ["MONEY"],
     "moneyReview": "MONEY_PASS",
-    "moneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
-    "moneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
+    "currentMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+    "currentMoneyReviewHeadSha": "7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
+    "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+    "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "migrationClaims": []
   },
@@ -174,6 +297,154 @@
         "uiLint": "PASS",
         "typecheck": "PASS",
         "deno": "PASS"
+      }
+    },
+    "placementCorrectionLaneCi": {
+      "status": "PASS",
+      "workflowId": "422887280",
+      "runId": "47201977684",
+      "validatedHeadSha": "7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
+      "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "app": {
+        "uiLint": "PASS",
+        "typecheck": "PASS",
+        "unitTestSuitesPassed": 191,
+        "unitTestSuitesTotal": 191,
+        "testsPassed": 1353,
+        "testsSkipped": 1,
+        "testsTotal": 1354,
+        "selectedCases": [
+          "MN-COIN-PAISE-BP-PREVIEWS",
+          "MN-COINS-GROUPED-PREVIEW",
+          "MN-COINS-LEGACY-COMPOSITION",
+          "MN-COIN-SAVE-PENDING-READBACK",
+          "MN-COIN-SAVE-REJECTION-RECOVERABLE",
+          "MN-COIN-POST-WRITE-EDIT-PRESERVED",
+          "MN-FEES-DIFF-BEFORE-SAVE",
+          "MN-FEES-LEGACY-COMPOSITION",
+          "MN-FEES-POLICY-OFF",
+          "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
+          "MN-FEES-POST-WRITE-EDIT-PRESERVED",
+          "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
+          "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE",
+          "MN-CATEGORY-OVERRIDES-INTEGRATION",
+          "MN-CATEGORY-PENDING-ROW-LOCK",
+          "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
+        ]
+      },
+      "sql": "SKIPPED_NO_SQL_FILES_CHANGED",
+      "previousLaneCiRuns": [
+        {
+          "runId": "47201457990",
+          "headSha": "58f27c0c7e9675f957e652e47d91b5794982c18d",
+          "result": "SUCCESS",
+          "unitTestSuitesPassed": 191,
+          "testsPassed": 1353,
+          "testsSkipped": 1,
+          "note": "Post-Batch139 code validation before the evidence-head run."
+        },
+        {
+          "runId": "47200656537",
+          "headSha": "b529ea1f87f852b0b680f36491a0f2bf2c51786c",
+          "result": "SUCCESS",
+          "unitTestSuitesPassed": 191,
+          "testsPassed": 1351,
+          "testsSkipped": 1,
+          "note": "Validated before conflict-free Batch139 integration."
+        },
+        {
+          "runId": "47199957317",
+          "headSha": "f1ba0d33126514c41a7ce0ac4257a839f8b9761a",
+          "result": "SUCCESS",
+          "unitTestSuitesPassed": 191,
+          "testsPassed": 1351,
+          "testsSkipped": 1
+        },
+        {
+          "runId": "47197428289",
+          "headSha": "5f3f1275548164dcfd52479ff9983add6f1242fe",
+          "result": "SUCCESS",
+          "unitTestSuitesPassed": 191,
+          "testsPassed": 1347,
+          "testsSkipped": 1,
+          "note": "Baseline before the policy-control and stalled-readback correction recorded in the current run."
+        },
+        {
+          "runId": "47196001929",
+          "headSha": "2c4690a9dd2b07ca1d37b6e23979f87b84922275",
+          "result": "SUCCESS",
+          "unitTestSuitesPassed": 191,
+          "testsPassed": 1347,
+          "testsSkipped": 1
+        }
+      ],
+      "priorPassingRun": {
+        "runId": "47191203028",
+        "headSha": "af9d97a997a2abbc79ec80202e650d673bdcbd70",
+        "result": "SUCCESS",
+        "unitTestSuitesPassed": 191,
+        "testsPassed": 1342,
+        "testsSkipped": 1,
+        "note": "Predates dirty-draft save safeguards; not final validation."
+      },
+      "priorAttempts": [
+        {
+          "runId": "47188913398",
+          "attempt": 1,
+          "headSha": "813af2059c36c77127f6851a955c66b516ec15ae",
+          "result": "FAILURE",
+          "testsPassed": 1340,
+          "testsFailed": 2,
+          "testsSkipped": 1,
+          "rootCause": "DOM test input changes did not reach React-controlled input state."
+        },
+        {
+          "runId": "47189592579",
+          "attempt": 1,
+          "headSha": "f34d3e214e2055a10f084bcaff8beef15129328f",
+          "result": "FAILURE",
+          "rootCause": "npm registry idle timeout during app dependency install; typecheck and unit tests did not run."
+        },
+        {
+          "runId": "47189592579",
+          "attempt": 2,
+          "headSha": "f34d3e214e2055a10f084bcaff8beef15129328f",
+          "result": "FAILURE",
+          "testsPassed": 1341,
+          "testsFailed": 1,
+          "testsSkipped": 1,
+          "rootCause": "Category save feedback test expected abbreviated category name; screen rendered full name."
+        },
+        {
+          "runId": "47195268205",
+          "headSha": "5f292626be302097a2d1432dd7666261acce1572",
+          "result": "FAILURE",
+          "unitTestSuites": { "passed": 190, "failed": 1, "total": 191 },
+          "tests": { "passed": 1346, "failed": 1, "skipped": 1, "total": 1348 },
+          "failure": "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE showed the RPC rejection message without identifying its category row.",
+          "fix": "Prefix the row-specific RPC error with the category name; preserve the asserted failure/recovery behavior."
+        }
+      ],
+      "priorAttempt": {
+        "runId": "47188913398",
+        "headSha": "813af2059c36c77127f6851a955c66b516ec15ae",
+        "result": "FAILURE",
+        "appUiLint": "PASS",
+        "appTypecheck": "PASS",
+        "unitTestSuites": { "passed": 190, "failed": 1, "total": 191 },
+        "tests": { "passed": 1340, "failed": 2, "skipped": 1, "total": 1343 },
+        "failures": [
+          "MN-FEES-DIFF-BEFORE-SAVE: controlled test input changes did not reach React state, so the diff remained empty.",
+          "MN-CATEGORY-OVERRIDES-INTEGRATION: controlled search input changes did not reach React state, so the unfiltered category remained visible."
+        ],
+        "fix": "Test input helper now uses the HTMLInputElement prototype value setter before dispatching input; assertions and production behavior are unchanged."
+      },
+      "integrationAssertionRetry": {
+        "runId": "47189592579",
+        "headSha": "f34d3e214e2055a10f084bcaff8beef15129328f",
+        "result": "FAILURE",
+        "failure": "MN-CATEGORY-OVERRIDES-INTEGRATION expected an abbreviated saved message; screen correctly included the full category name.",
+        "fix": "Assert the full 'Yoga Session commission saved.' feedback; no behavior assertion removed."
       }
     },
     "e2eLocalWorkflowId": "424250315",
