@@ -61,13 +61,50 @@
       "path": "supabase\\tests-postgres\\o32_mn04.pg.test.mjs",
       "cases": [
         "MN-REFUND-RETRY-CONCURRENT",
-        "MN-REFUND-RETRY-CHILD-LOCK-CONTENTION"
+        "MN-REFUND-RETRY-CHILD-LOCK-CONTENTION",
+        "MN-REFUND-RETRY-VS-QUEUE-QUEUE-FIRST",
+        "MN-REFUND-RETRY-VS-QUEUE-RETRY-FIRST",
+        "MN-REFUND-RETRY-VS-CLAIM",
+        "MN-REFUND-RETRY-VS-WEBHOOK-STATUS"
       ],
-      "status": "PASS_LANE_CI",
-      "result": "PASS o32_mn04.pg.test.mjs; 9 discovered private PostgreSQL tests passed in the disposable lane stack.",
+      "status": "NOT_RUN_PRIOR_TO_CORRECTION_CI",
+      "result": "Prior test version passed in Lane CI 45970016515 at 6c0b43badb0ebffe57123cc95e42ad6445076969. The added queue, claim, and webhook/status concurrency cases are NOT RUN as of this evidence update.",
       "executionGate": "O37A private job against disposable stack only; requires overlapping transactions and distinct backend PIDs."
     }
   ],
+  "concurrencyCoverageCorrection": {
+    "sourceRequirement": "docs\\design\\oorva\\audit\\money.json:6801-6808 (MN-REFUND-RETRY-CONCURRENT)",
+    "sourceBaseSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
+    "status": "NOT_RUN_PRIOR_TO_CI",
+    "cases": [
+      {
+        "name": "MN-REFUND-RETRY-CONCURRENT",
+        "coverage": "Preserved two-retry contention: distinct PostgreSQL backend PIDs, payment-row lock barrier, competing admin_retry_refund calls, single capacity-safe success and single audit."
+      },
+      {
+        "name": "MN-REFUND-RETRY-VS-QUEUE-QUEUE-FIRST",
+        "coverage": "Actual _queue_refund reserves first; second admin_retry_refund blocks on the same payment row, then rejects stale capacity without audit."
+      },
+      {
+        "name": "MN-REFUND-RETRY-VS-QUEUE-RETRY-FIRST",
+        "coverage": "Actual admin_retry_refund reserves first; actual _queue_refund blocks on the same payment row and queues only the remaining captured capacity."
+      },
+      {
+        "name": "MN-REFUND-RETRY-VS-CLAIM",
+        "coverage": "Actual claim_due_refunds locks the isolated pending sibling and blocks on the retry-held payment row; bounded claim result and both final refund states are asserted."
+      },
+      {
+        "name": "MN-REFUND-RETRY-VS-WEBHOOK-STATUS",
+        "coverage": "Actual record_refund_status locks/updates the refund then blocks on the retry-held payment row; retry must return P0001/refund-is-changing, after which gateway completion, financial event, and notification must each persist once."
+      }
+    ],
+    "barriers": "Every new race uses context.withTwoClients, asserts distinct pg_backend_pid values, observes wait_event_type=Lock and pg_blocking_pids identifying the opposing PID before proceeding, and records barrier diagnostics in CI output.",
+    "fixtureIsolationAndCleanup": "All IDs are synthetic/random. Tests use the private loopback PostgreSQL stack only. Open transactions are rolled back in finally; fixture cleanup removes notification/audit/financial/status-event rows before deleting payment/refund, booking, address/package/service/category/provider/admin/user rows, then restores the original archetype_flags value.",
+    "execution": {
+      "testedHead": "NOT_RUN",
+      "result": "NOT RUN before correction Lane CI; no Windows test/build or package installation."
+    }
+  },
   "placements": [
     {
       "id": "PA-S26-01-problem-priority-order",
@@ -164,6 +201,12 @@
       }
     },
     "privatePostgres": "PASS_DISPOSABLE_LANE_CI",
+    "ownerStageCorrection": {
+      "status": "NOT_RUN_PRIOR_TO_CI",
+      "sourceBaseSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
+      "testedHead": "NOT_RUN",
+      "laneCi": "NOT RUN"
+    },
     "privatePostgresHistory": {
       "firstRun": {
         "runId": 45968978099,

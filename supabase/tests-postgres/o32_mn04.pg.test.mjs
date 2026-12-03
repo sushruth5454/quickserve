@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 let nextSlot = 0;
+const fixtures = [];
 
 async function bookingFixtureState(client, categoryId, providerId, serviceId, addressId, slot) {
   return (await client.query(`
@@ -84,12 +85,25 @@ async function makeUser(client) {
 }
 
 async function makePaymentFixture(client) {
-  const customerId = await makeUser(client);
-  const providerId = await makeUser(client);
-  const adminId = await makeUser(client);
+  const fixture = {
+    customerId: null,
+    providerId: null,
+    adminId: null,
+    categoryId: null,
+    serviceId: null,
+    packageId: null,
+    addressId: null,
+    bookingId: null,
+    paymentId: null,
+    refundIds: [],
+  };
+  fixtures.push(fixture);
+  fixture.customerId = await makeUser(client);
+  fixture.providerId = await makeUser(client);
+  fixture.adminId = await makeUser(client);
   await client.query(
     'insert into public.admins (user_id) values ($1::uuid)',
-    [adminId],
+    [fixture.adminId],
   );
   const city = `MN04 PostgreSQL ${randomUUID().slice(0, 8)}`;
   await client.query(`
@@ -100,8 +114,8 @@ async function makePaymentFixture(client) {
       $1::uuid, $2::text, 'verified', $3::timestamptz, 'approved',
       true, false, false, $4::text
     )
-  `, [providerId, city, '2035-01-01T00:00:00Z', `acc_mn04_${providerId.slice(0, 8)}`]);
-  const categoryId = (await client.query(`
+  `, [fixture.providerId, city, '2035-01-01T00:00:00Z', `acc_mn04_${fixture.providerId.slice(0, 8)}`]);
+  fixture.categoryId = (await client.query(`
     insert into public.categories (
       slug, name, pricing_mode, active, archetype, intake_schema, config_version,
       max_lead_days, recurrence_allowed, allowed_frequencies, recurring_discount_bp
@@ -114,20 +128,20 @@ async function makePaymentFixture(client) {
   await client.query(`
     insert into public.category_cities (category_id, city, live, launched_at)
     values ($1::uuid, $2::text, true, $3::timestamptz)
-  `, [categoryId, city, '2035-01-01T00:00:00Z']);
+  `, [fixture.categoryId, city, '2035-01-01T00:00:00Z']);
   await client.query(`
     insert into public.app_config (key, value)
     values ('archetype_flags', '{"time_based":true}'::jsonb)
     on conflict (key) do update
       set value = public.app_config.value || excluded.value
   `);
-  const serviceId = (await client.query(`
+  fixture.serviceId = (await client.query(`
     insert into public.provider_services (
       provider_id, category_id, visit_fee, labour_rate, active
     ) values ($1::uuid, $2::uuid, 0, 10000, true)
     returning id
-  `, [providerId, categoryId])).rows[0].id;
-  const packageId = (await client.query(`
+  `, [fixture.providerId, fixture.categoryId])).rows[0].id;
+  fixture.packageId = (await client.query(`
     insert into public.service_packages (
       provider_service_id, title, description, price_type, price, price_min,
       price_max, unit, qty_min, qty_max, duration_min, active
@@ -135,26 +149,25 @@ async function makePaymentFixture(client) {
       $1::uuid, 'Single session', '', 'fixed', 20000, 20000,
       20000, 'session', 1, 1, 60, true
     ) returning id
-  `, [serviceId])).rows[0].id;
-  const addressId = (await client.query(`
+  `, [fixture.serviceId])).rows[0].id;
+  fixture.addressId = (await client.query(`
     insert into public.addresses (user_id, label, line1, city, lat, lng)
     values ($1::uuid, 'Home', '1 MN04 Test Road', $2::text, 16.5, 80.6)
     returning id
-  `, [customerId, city])).rows[0].id;
+  `, [fixture.customerId, city])).rows[0].id;
   nextSlot += 1;
   const slotDate = new Date();
   slotDate.setUTCDate(slotDate.getUTCDate() + 14 + nextSlot);
   slotDate.setUTCHours(10, 0, 0, 0);
   const slot = slotDate.toISOString();
   const fixtureState = await bookingFixtureState(
-    client, categoryId, providerId, serviceId, addressId, slot,
+    client, fixture.categoryId, fixture.providerId, fixture.serviceId, fixture.addressId, slot,
   );
   if (!fixtureState?.bookability_checks?.is_bookable) {
     throw new Error(`booking fixture is not bookable; actual=${JSON.stringify(fixtureState)}`);
   }
-  let bookingId;
   try {
-    bookingId = (await client.query(`
+    fixture.bookingId = (await client.query(`
       insert into public.bookings (
         customer_id, provider_id, category_id, provider_service_id, address_id,
         description, scheduled_at, service_window, status, visit_fee, platform_fee,
@@ -166,12 +179,13 @@ async function makePaymentFixture(client) {
         tstzrange($6::timestamptz, $6::timestamptz + interval '1 hour', '[)'),
         'completion_requested', 0, 0, 20000, 'time_based', true, 60, $7::uuid, 1000
       ) returning id
-    `, [customerId, providerId, categoryId, serviceId, addressId, slot, packageId])).rows[0].id;
+    `, [fixture.customerId, fixture.providerId, fixture.categoryId, fixture.serviceId,
+      fixture.addressId, slot, fixture.packageId])).rows[0].id;
   } catch (error) {
     let actual;
     try {
       actual = await bookingFixtureState(
-        client, categoryId, providerId, serviceId, addressId, slot,
+        client, fixture.categoryId, fixture.providerId, fixture.serviceId, fixture.addressId, slot,
       );
     } catch (diagnosticError) {
       actual = { diagnostic_error: diagnosticError?.message ?? String(diagnosticError) };
@@ -185,22 +199,137 @@ async function makePaymentFixture(client) {
     };
     throw new Error(`booking insert failed; actual=${JSON.stringify(failure)}`, { cause: error });
   }
-  const paymentId = (await client.query(`
+  fixture.paymentId = (await client.query(`
     insert into public.payments (
       booking_id, purpose, amount, status, razorpay_payment_id, paid_at
     ) values (
       $1::uuid, 'balance', 20000, 'paid', $2::text, $3::timestamptz
     ) returning id
-  `, [bookingId, `mn04-${randomUUID()}`, slot])).rows[0].id;
-  return { adminId, paymentId };
+  `, [fixture.bookingId, `mn04-${randomUUID()}`, slot])).rows[0].id;
+  return fixture;
 }
 
 async function makeRefund(client, paymentId, amount) {
-  return (await client.query(`
+  const refundId = (await client.query(`
     insert into public.refunds (payment_id, amount, status, attempts, last_error)
     values ($1::uuid, $2::int, 'failed', 3, 'concurrent retry fixture')
     returning id
   `, [paymentId, amount])).rows[0].id;
+  fixtures.find((fixture) => fixture.paymentId === paymentId)?.refundIds.push(refundId);
+  return refundId;
+}
+
+async function makePendingRefund(client, paymentId, amount, createdAt) {
+  const refundId = (await client.query(`
+    insert into public.refunds (payment_id, amount, status, attempts, created_at)
+    values ($1::uuid, $2::int, 'pending', 0, $3::timestamptz)
+    returning id
+  `, [paymentId, amount, createdAt])).rows[0].id;
+  fixtures.find((fixture) => fixture.paymentId === paymentId)?.refundIds.push(refundId);
+  return refundId;
+}
+
+async function makeProcessingRefund(client, paymentId, amount) {
+  const refundId = await makeRefund(client, paymentId, amount);
+  await client.query(`
+    update public.refunds
+       set status = 'processing', processing_started_at = now()
+     where id = $1::uuid
+  `, [refundId]);
+  await client.query(`
+    update public.payments set status = 'refund_processing'
+     where id = $1::uuid
+  `, [paymentId]);
+  return refundId;
+}
+
+async function cleanupFixture(client, fixture) {
+  await client.query('begin');
+  try {
+    if (fixture.paymentId) {
+      await client.query(`
+        delete from public.notifications
+         where booking_id = $1::uuid
+            or data ->> 'payment_id' = $2::text
+      `, [fixture.bookingId, fixture.paymentId]);
+      await client.query(`
+        delete from public.admin_audit_log
+         where action = 'admin_retry_refund'
+           and target_id in (
+             select id from public.refunds where payment_id = $1::uuid
+           )
+      `, [fixture.paymentId]);
+      await client.query(`
+        delete from public.financial_events
+         where payment_id = $1::uuid or booking_id = $2::uuid
+      `, [fixture.paymentId, fixture.bookingId]);
+      await client.query(`
+        delete from public.refund_gateway_status_events
+         where refund_id in (
+           select id from public.refunds where payment_id = $1::uuid
+         )
+      `, [fixture.paymentId]);
+      await client.query('delete from public.payments where id = $1::uuid', [fixture.paymentId]);
+    }
+    if (fixture.bookingId) {
+      await client.query('delete from public.bookings where id = $1::uuid', [fixture.bookingId]);
+    }
+    if (fixture.addressId) {
+      await client.query('delete from public.addresses where id = $1::uuid', [fixture.addressId]);
+    }
+    if (fixture.packageId) {
+      await client.query('delete from public.service_packages where id = $1::uuid', [fixture.packageId]);
+    }
+    if (fixture.serviceId) {
+      await client.query('delete from public.provider_services where id = $1::uuid', [fixture.serviceId]);
+    }
+    if (fixture.categoryId) {
+      await client.query('delete from public.category_cities where category_id = $1::uuid', [fixture.categoryId]);
+      await client.query('delete from public.categories where id = $1::uuid', [fixture.categoryId]);
+    }
+    if (fixture.providerId) {
+      await client.query('delete from public.providers where id = $1::uuid', [fixture.providerId]);
+    }
+    if (fixture.adminId) {
+      await client.query('delete from public.admins where user_id = $1::uuid', [fixture.adminId]);
+    }
+    const userIds = [fixture.customerId, fixture.providerId, fixture.adminId].filter(Boolean);
+    if (userIds.length > 0) {
+      await client.query('delete from auth.users where id = any($1::uuid[])', [userIds]);
+    }
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined);
+    throw error;
+  }
+}
+
+async function cleanupFixtures(context, originalArchetypeFlags) {
+  const errors = [];
+  for (const fixture of fixtures.splice(0)) {
+    try {
+      await context.withClient((client) => cleanupFixture(client, fixture));
+    } catch (error) {
+      errors.push(new Error(`MN04 synthetic fixture cleanup failed: ${error?.message ?? error}`, { cause: error }));
+    }
+  }
+  try {
+    await context.withClient(async (client) => {
+      if (originalArchetypeFlags) {
+        await client.query(
+          `update public.app_config set value = $1::jsonb where key = 'archetype_flags'`,
+          [JSON.stringify(originalArchetypeFlags.value)],
+        );
+      } else {
+        await client.query(`delete from public.app_config where key = 'archetype_flags'`);
+      }
+    });
+  } catch (error) {
+    errors.push(new Error(`MN04 archetype flag restoration failed: ${error?.message ?? error}`, { cause: error }));
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, `MN04 cleanup had ${errors.length} error(s)`);
+  }
 }
 
 async function prepareAs(client, uid) {
@@ -220,7 +349,12 @@ async function as(client, uid, sql, params = []) {
   }
 }
 
-async function waitForLockWait(observer, blockedPid, timeoutMs = 5000) {
+async function waitForLockWait(
+  observer,
+  blockedPid,
+  queryPattern = /admin_retry_refund/i,
+  timeoutMs = 5000,
+) {
   const deadline = Date.now() + timeoutMs;
   let actual = null;
   while (Date.now() < deadline) {
@@ -232,7 +366,7 @@ async function waitForLockWait(observer, blockedPid, timeoutMs = 5000) {
     `, [blockedPid])).rows[0] ?? null;
     if (
       actual?.wait_event_type === 'Lock'
-      && /admin_retry_refund/i.test(actual.query ?? '')
+      && queryPattern.test(actual.query ?? '')
     ) return actual;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
@@ -325,6 +459,7 @@ async function runChildLockContention(context) {
         `contended retry must not write an audit row: ${JSON.stringify({ diagnostics, after })}`);
       assert.equal(after.payment?.status, 'paid',
         `the worker contention fixture must roll back without changing payment state: ${JSON.stringify({ diagnostics, after })}`);
+      console.log(`PASS MN-REFUND-RETRY-CHILD-LOCK-CONTENTION ${JSON.stringify({ diagnostics, after })}`);
     } finally {
       if (retryTransactionOpen) {
         await retry.query('rollback').catch(() => undefined);
@@ -338,7 +473,479 @@ async function runChildLockContention(context) {
   });
 }
 
-export async function run(context) {
+async function fixtureMoneyState(client, paymentId) {
+  return (await client.query(`
+    select p.amount::int as captured,
+           coalesce(sum(r.amount) filter (where r.status <> 'failed'), 0)::bigint as reserved,
+           coalesce(jsonb_agg(jsonb_build_object(
+             'id', r.id, 'amount', r.amount, 'status', r.status::text
+           ) order by r.id) filter (where r.id is not null), '[]'::jsonb) as refunds
+      from public.payments p
+      left join public.refunds r on r.payment_id = p.id
+     where p.id = $1::uuid
+     group by p.amount
+  `, [paymentId])).rows[0];
+}
+
+function assertLockBarrier(blocked, blockerPid, queryPattern, label, diagnostics) {
+  assert.equal(blocked?.wait_event_type, 'Lock',
+    `${label} must overlap at a PostgreSQL lock barrier: ${JSON.stringify(diagnostics)}`);
+  assert.match(blocked?.query ?? '', queryPattern,
+    `${label} must block inside the actual database function: ${JSON.stringify(diagnostics)}`);
+  assert.ok(
+    (blocked?.blockers ?? []).map(Number).includes(blockerPid),
+    `${label} blocker PID must match the opposing transaction: ${JSON.stringify(diagnostics)}`,
+  );
+}
+
+async function runRetryVersusQueueQueueFirst(context) {
+  const fixture = await context.withClient((client) => makePaymentFixture(client));
+  const targetId = await context.withClient((client) => makeRefund(client, fixture.paymentId, 12000));
+  await context.withTwoClients(async (queue, retry) => {
+    const queuePid = Number((await queue.query('select pg_backend_pid() as pid')).rows[0].pid);
+    const retryPid = Number((await retry.query('select pg_backend_pid() as pid')).rows[0].pid);
+    const pids = { queuePid, retryPid };
+    assert.notEqual(queuePid, retryPid,
+      `queue/retry race requires distinct PostgreSQL backends: ${JSON.stringify(pids)}`);
+    await queue.query(`set statement_timeout = '15000ms'`);
+    await retry.query(`set statement_timeout = '15000ms'`);
+
+    let queueTransactionOpen = false;
+    let retryTransactionOpen = false;
+    let retryPromise = null;
+    let retryRoleSet = false;
+    try {
+      await queue.query('begin');
+      queueTransactionOpen = true;
+      await queue.query(`
+        select p.id from public.payments p where p.id = $1::uuid for update
+      `, [fixture.paymentId]);
+
+      await retry.query('begin');
+      retryTransactionOpen = true;
+      await prepareAs(retry, fixture.adminId);
+      retryRoleSet = true;
+      retryPromise = capture(retry.query(`
+        select public.admin_retry_refund($1::uuid) as result
+      `, [targetId]));
+
+      const blocked = await waitForLockWait(queue, retryPid, /admin_retry_refund/i);
+      const barrier = { ...pids, blocked, targetId, paymentId: fixture.paymentId };
+      assertLockBarrier(blocked, queuePid, /admin_retry_refund/i,
+        'retry behind actual _queue_refund reservation lock', barrier);
+
+      const queueOutcome = await queue.query(`
+        select public._queue_refund($1::uuid, $2::int, $3::text) as queued
+      `, [fixture.paymentId, 12000, 'MN04 concurrent queue-first fixture']);
+      await queue.query('commit');
+      queueTransactionOpen = false;
+
+      const retryOutcome = await retryPromise;
+      await retry.query('rollback');
+      retryTransactionOpen = false;
+      await retry.query('reset role');
+      retryRoleSet = false;
+
+      const after = await fixtureMoneyState(queue, fixture.paymentId);
+      const audit = (await queue.query(`
+        select a.target_id
+          from public.admin_audit_log a
+         where a.action = 'admin_retry_refund'
+           and a.target_id in (
+             select r.id from public.refunds r where r.payment_id = $1::uuid
+           )
+      `, [fixture.paymentId])).rows;
+      const diagnostics = {
+        ...barrier,
+        queued: queueOutcome.rows[0]?.queued,
+        retryOutcome,
+        after,
+        audit,
+      };
+      assert.equal(Number(queueOutcome.rows[0]?.queued), 12000,
+        `actual _queue_refund should reserve the requested amount first: ${JSON.stringify(diagnostics)}`);
+      assert.equal(retryOutcome.ok, false,
+        `retry must reject capacity already reserved by _queue_refund: ${JSON.stringify(diagnostics)}`);
+      assert.match(retryOutcome.message?.toLowerCase() ?? '', /capacity/,
+        `queue-first retry conflict must be explicit: ${JSON.stringify(diagnostics)}`);
+      assert.equal(after.refunds.find((refund) => refund.id === targetId)?.status, 'failed',
+        `rejected retry target must remain failed: ${JSON.stringify(diagnostics)}`);
+      assert.equal(Number(after.reserved), 12000,
+        `queue-first reservation must remain within captured funds: ${JSON.stringify(diagnostics)}`);
+      assert.ok(Number(after.reserved) <= Number(after.captured),
+        `queue-first reservation must not exceed captured funds: ${JSON.stringify(diagnostics)}`);
+      assert.equal(audit.length, 0,
+        `rejected retry must not write an audit row: ${JSON.stringify(diagnostics)}`);
+      console.log(`PASS MN-REFUND-RETRY-VS-QUEUE-QUEUE-FIRST ${JSON.stringify(diagnostics)}`);
+    } finally {
+      if (queueTransactionOpen) {
+        await queue.query('rollback').catch(() => undefined);
+      }
+      if (retryPromise && retryTransactionOpen) {
+        await retryPromise;
+        await retry.query('rollback').catch(() => undefined);
+      } else if (retryTransactionOpen) {
+        await retry.query('rollback').catch(() => undefined);
+      }
+      await queue.query('reset role').catch(() => undefined);
+      if (retryRoleSet || retryTransactionOpen) {
+        await retry.query('reset role').catch(() => undefined);
+      }
+    }
+  });
+}
+
+async function runRetryVersusQueueRetryFirst(context) {
+  const fixture = await context.withClient((client) => makePaymentFixture(client));
+  const targetId = await context.withClient((client) => makeRefund(client, fixture.paymentId, 12000));
+  await context.withTwoClients(async (retry, queue) => {
+    const retryPid = Number((await retry.query('select pg_backend_pid() as pid')).rows[0].pid);
+    const queuePid = Number((await queue.query('select pg_backend_pid() as pid')).rows[0].pid);
+    const pids = { retryPid, queuePid };
+    assert.notEqual(retryPid, queuePid,
+      `retry/queue race requires distinct PostgreSQL backends: ${JSON.stringify(pids)}`);
+    await retry.query(`set statement_timeout = '15000ms'`);
+    await queue.query(`set statement_timeout = '15000ms'`);
+
+    let retryTransactionOpen = false;
+    let queueTransactionOpen = false;
+    let queuePromise = null;
+    let retryRoleSet = false;
+    try {
+      await retry.query('begin');
+      retryTransactionOpen = true;
+      await retry.query(`
+        select p.id from public.payments p where p.id = $1::uuid for update
+      `, [fixture.paymentId]);
+
+      await queue.query('begin');
+      queueTransactionOpen = true;
+      queuePromise = capture(queue.query(`
+        select public._queue_refund($1::uuid, $2::int, $3::text) as queued
+      `, [fixture.paymentId, 12000, 'MN04 concurrent retry-first fixture']));
+
+      const blocked = await waitForLockWait(retry, queuePid, /_queue_refund/i);
+      const barrier = { ...pids, blocked, targetId, paymentId: fixture.paymentId };
+      assertLockBarrier(blocked, retryPid, /_queue_refund/i,
+        '_queue_refund behind actual admin_retry_refund reservation lock', barrier);
+
+      await prepareAs(retry, fixture.adminId);
+      retryRoleSet = true;
+      const retryOutcome = await retry.query(`
+        select public.admin_retry_refund($1::uuid) as result
+      `, [targetId]);
+      await retry.query('reset role');
+      retryRoleSet = false;
+      await retry.query('commit');
+      retryTransactionOpen = false;
+
+      const queueOutcome = await queuePromise;
+      await queue.query('commit');
+      queueTransactionOpen = false;
+      await queue.query('reset role');
+
+      const after = await fixtureMoneyState(retry, fixture.paymentId);
+      const audit = (await retry.query(`
+        select a.target_id
+          from public.admin_audit_log a
+         where a.action = 'admin_retry_refund'
+           and a.target_id in (
+             select r.id from public.refunds r where r.payment_id = $1::uuid
+           )
+      `, [fixture.paymentId])).rows;
+      const diagnostics = {
+        ...barrier,
+        retryOutcome: retryOutcome.rows[0]?.result,
+        queued: queueOutcome.rows[0]?.queued,
+        after,
+        audit,
+      };
+      assert.equal(retryOutcome.rows[0]?.result?.refund_id, targetId,
+        `retry-first operation must preserve the target PK: ${JSON.stringify(diagnostics)}`);
+      assert.equal(Number(queueOutcome.rows[0]?.queued), 8000,
+        `actual _queue_refund must clamp only to remaining captured capacity: ${JSON.stringify(diagnostics)}`);
+      assert.equal(after.refunds.find((refund) => refund.id === targetId)?.status, 'pending',
+        `successful retry target must remain pending: ${JSON.stringify(diagnostics)}`);
+      assert.equal(Number(after.reserved), 20000,
+        `retry-first reservation total must equal, not exceed, captured funds: ${JSON.stringify(diagnostics)}`);
+      assert.ok(Number(after.reserved) <= Number(after.captured),
+        `retry-first reservation must not exceed captured funds: ${JSON.stringify(diagnostics)}`);
+      assert.equal(audit.length, 1,
+        `successful retry must write exactly one audit row: ${JSON.stringify(diagnostics)}`);
+      assert.equal(audit[0]?.target_id, targetId,
+        `retry audit must identify the retried target: ${JSON.stringify(diagnostics)}`);
+      console.log(`PASS MN-REFUND-RETRY-VS-QUEUE-RETRY-FIRST ${JSON.stringify(diagnostics)}`);
+    } finally {
+      if (retryTransactionOpen) {
+        await retry.query('rollback').catch(() => undefined);
+      }
+      if (queuePromise && queueTransactionOpen) {
+        await queuePromise;
+        await queue.query('rollback').catch(() => undefined);
+      } else if (queueTransactionOpen) {
+        await queue.query('rollback').catch(() => undefined);
+      }
+      if (retryRoleSet || retryTransactionOpen) {
+        await retry.query('reset role').catch(() => undefined);
+      }
+    }
+  });
+}
+
+async function runRetryVersusClaim(context) {
+  const fixture = await context.withClient((client) => makePaymentFixture(client));
+  const targetId = await context.withClient((client) => makeRefund(client, fixture.paymentId, 12000));
+  const claimId = await context.withClient(async (client) => {
+    const id = await makePendingRefund(
+      client, fixture.paymentId, 8000, '1900-01-01T00:00:00Z',
+    );
+    await client.query(`
+      update public.payments set status = 'refund_pending'
+       where id = $1::uuid
+    `, [fixture.paymentId]);
+    return id;
+  });
+  const firstDue = await context.withClient(async (client) => (await client.query(`
+    select id
+      from public.refunds
+     where status = 'pending'
+       and (next_attempt_at is null or next_attempt_at <= now())
+     order by created_at
+     limit 1
+  `)).rows[0]?.id);
+  assert.equal(firstDue, claimId,
+    `claim fixture must be the first eligible refund so the bounded claim cannot touch unrelated rows: ${JSON.stringify({
+      paymentId: fixture.paymentId, claimId, firstDue,
+    })}`);
+
+  await context.withTwoClients(async (retry, claim) => {
+    const retryPid = Number((await retry.query('select pg_backend_pid() as pid')).rows[0].pid);
+    const claimPid = Number((await claim.query('select pg_backend_pid() as pid')).rows[0].pid);
+    const pids = { retryPid, claimPid };
+    assert.notEqual(retryPid, claimPid,
+      `retry/claim race requires distinct PostgreSQL backends: ${JSON.stringify(pids)}`);
+    await retry.query(`set statement_timeout = '15000ms'`);
+    await claim.query(`set statement_timeout = '15000ms'`);
+
+    let retryTransactionOpen = false;
+    let claimTransactionOpen = false;
+    let claimPromise = null;
+    let retryRoleSet = false;
+    try {
+      await retry.query('begin');
+      retryTransactionOpen = true;
+      await retry.query(`
+        select p.id from public.payments p where p.id = $1::uuid for update
+      `, [fixture.paymentId]);
+
+      await claim.query('set role service_role');
+      await claim.query('begin');
+      claimTransactionOpen = true;
+      claimPromise = capture(claim.query(
+        'select * from public.claim_due_refunds($1::int)',
+        [1],
+      ));
+
+      const blocked = await waitForLockWait(retry, claimPid, /claim_due_refunds/i);
+      const barrier = { ...pids, blocked, targetId, claimId, paymentId: fixture.paymentId };
+      assertLockBarrier(blocked, retryPid, /claim_due_refunds/i,
+        'claim_due_refunds behind retry reservation lock', barrier);
+
+      await prepareAs(retry, fixture.adminId);
+      retryRoleSet = true;
+      const retryOutcome = await retry.query(`
+        select public.admin_retry_refund($1::uuid) as result
+      `, [targetId]);
+      await retry.query('reset role');
+      retryRoleSet = false;
+      await retry.query('commit');
+      retryTransactionOpen = false;
+
+      const claimOutcome = await claimPromise;
+      await claim.query('commit');
+      claimTransactionOpen = false;
+      await claim.query('reset role');
+
+      const after = await fixtureMoneyState(retry, fixture.paymentId);
+      const audit = (await retry.query(`
+        select a.target_id
+          from public.admin_audit_log a
+         where a.action = 'admin_retry_refund'
+           and a.target_id in (
+             select r.id from public.refunds r where r.payment_id = $1::uuid
+           )
+      `, [fixture.paymentId])).rows;
+      const diagnostics = {
+        ...barrier,
+        retryOutcome: retryOutcome.rows[0]?.result,
+        claimOutcome,
+        after,
+        audit,
+      };
+      assert.equal(retryOutcome.rows[0]?.result?.refund_id, targetId,
+        `retry must complete while a real claim waits on the payment reservation lock: ${JSON.stringify(diagnostics)}`);
+      assert.equal(claimOutcome.ok, true,
+        `actual claim_due_refunds must finish after retry releases the parent lock: ${JSON.stringify(diagnostics)}`);
+      assert.equal(claimOutcome.rows.length, 1,
+        `bounded claim must process only the isolated oldest test refund: ${JSON.stringify(diagnostics)}`);
+      assert.equal(claimOutcome.rows[0]?.refund_id, claimId,
+        `actual claim must preserve the designated sibling refund: ${JSON.stringify(diagnostics)}`);
+      assert.equal(after.refunds.find((refund) => refund.id === targetId)?.status, 'pending',
+        `retried target remains pending and was not silently claimed: ${JSON.stringify(diagnostics)}`);
+      assert.equal(after.refunds.find((refund) => refund.id === claimId)?.status, 'processing',
+        `claim completes its own selected refund: ${JSON.stringify(diagnostics)}`);
+      assert.equal(Number(after.reserved), 20000,
+        `retry plus claim reservations must equal the captured 20000 without exceeding it: ${JSON.stringify(diagnostics)}`);
+      assert.ok(Number(after.reserved) <= Number(after.captured),
+        `claim/retry total must not exceed captured funds: ${JSON.stringify(diagnostics)}`);
+      assert.equal(audit.length, 1,
+        `only the successful retry writes its audit row: ${JSON.stringify(diagnostics)}`);
+      assert.equal(audit[0]?.target_id, targetId,
+        `retry audit must identify the retried target: ${JSON.stringify(diagnostics)}`);
+      console.log(`PASS MN-REFUND-RETRY-VS-CLAIM ${JSON.stringify(diagnostics)}`);
+    } finally {
+      if (retryTransactionOpen) {
+        await retry.query('rollback').catch(() => undefined);
+      }
+      if (claimPromise && claimTransactionOpen) {
+        await claimPromise;
+        await claim.query('rollback').catch(() => undefined);
+      } else if (claimTransactionOpen) {
+        await claim.query('rollback').catch(() => undefined);
+      }
+      if (retryRoleSet || retryTransactionOpen) {
+        await retry.query('reset role').catch(() => undefined);
+      }
+      await claim.query('reset role').catch(() => undefined);
+    }
+  });
+}
+
+async function runRetryVersusWebhookStatus(context) {
+  const fixture = await context.withClient((client) => makePaymentFixture(client));
+  const targetId = await context.withClient((client) =>
+    makeProcessingRefund(client, fixture.paymentId, 20000));
+  const gatewayRefundId = `rfnd_mn04_${randomUUID().replace(/-/g, '')}`;
+
+  await context.withTwoClients(async (retry, webhook) => {
+    const retryPid = Number((await retry.query('select pg_backend_pid() as pid')).rows[0].pid);
+    const webhookPid = Number((await webhook.query('select pg_backend_pid() as pid')).rows[0].pid);
+    const pids = { retryPid, webhookPid };
+    assert.notEqual(retryPid, webhookPid,
+      `retry/webhook race requires distinct PostgreSQL backends: ${JSON.stringify(pids)}`);
+    await retry.query(`set statement_timeout = '15000ms'`);
+    await webhook.query(`set statement_timeout = '15000ms'`);
+
+    let retryTransactionOpen = false;
+    let webhookTransactionOpen = false;
+    let webhookPromise = null;
+    let retryRoleSet = false;
+    try {
+      await retry.query('begin');
+      retryTransactionOpen = true;
+      await retry.query(`
+        select p.id from public.payments p where p.id = $1::uuid for update
+      `, [fixture.paymentId]);
+
+      await webhook.query('set role service_role');
+      await webhook.query('begin');
+      webhookTransactionOpen = true;
+      webhookPromise = capture(webhook.query(`
+        select public.record_refund_status(
+          $1::text, 'processed'::text, $2::uuid
+        )
+      `, [gatewayRefundId, targetId]));
+
+      const blocked = await waitForLockWait(retry, webhookPid, /record_refund_status/i);
+      const barrier = { ...pids, blocked, targetId, paymentId: fixture.paymentId, gatewayRefundId };
+      assertLockBarrier(blocked, retryPid, /record_refund_status/i,
+        'actual record_refund_status waiting on retry-held payment row', barrier);
+
+      await prepareAs(retry, fixture.adminId);
+      retryRoleSet = true;
+      const retryOutcome = await capture(retry.query(`
+        select public.admin_retry_refund($1::uuid) as result
+      `, [targetId]));
+      assert.equal(retryOutcome.ok, false,
+        `retry must return a retryable conflict while actual webhook status owns the child row: ${JSON.stringify({
+          ...barrier, retryOutcome,
+        })}`);
+      assert.equal(retryOutcome.code, 'P0001',
+        `webhook contention must map to the retryable application error: ${JSON.stringify({
+          ...barrier, retryOutcome,
+        })}`);
+      assert.match(retryOutcome.message?.toLowerCase() ?? '', /refund is changing/,
+        `webhook contention must remain explicit: ${JSON.stringify({ ...barrier, retryOutcome })}`);
+
+      await retry.query('rollback');
+      retryTransactionOpen = false;
+      await retry.query('reset role');
+      retryRoleSet = false;
+
+      const webhookOutcome = await webhookPromise;
+      await webhook.query('commit');
+      webhookTransactionOpen = false;
+      await webhook.query('reset role');
+
+      const final = (await webhook.query(`
+        select r.status::text as refund_status,
+               r.razorpay_refund_id,
+               p.status::text as payment_status,
+               (select count(*)::int
+                  from public.refund_gateway_status_events e
+                 where e.refund_id = r.id
+                   and e.razorpay_refund_id = $2::text
+                   and e.status = 'processed') as gateway_events,
+               (select count(*)::int
+                  from public.financial_events e
+                 where e.refund_id = r.id and e.kind = 'refund_processed') as processed_events,
+               (select count(*)::int
+                  from public.notifications n
+                 where n.collapse_key = 'refund-completed:' || r.id::text) as completion_notifications,
+               (select count(*)::int
+                  from public.admin_audit_log a
+                 where a.action = 'admin_retry_refund' and a.target_id = r.id) as retry_audits
+          from public.refunds r
+          join public.payments p on p.id = r.payment_id
+         where r.id = $1::uuid
+      `, [targetId, gatewayRefundId])).rows[0];
+      const diagnostics = { ...barrier, retryOutcome, webhookOutcome, final };
+      assert.equal(webhookOutcome.ok, true,
+        `actual gateway status recorder must complete after retry releases the payment lock: ${JSON.stringify(diagnostics)}`);
+      assert.equal(final.refund_status, 'refunded',
+        `completed gateway state must remain recorded on the refund: ${JSON.stringify(diagnostics)}`);
+      assert.equal(final.razorpay_refund_id, gatewayRefundId,
+        `completed gateway identity must be preserved: ${JSON.stringify(diagnostics)}`);
+      assert.equal(final.payment_status, 'refunded',
+        `full gateway completion must update its payment: ${JSON.stringify(diagnostics)}`);
+      assert.equal(final.gateway_events, 1,
+        `gateway completion event must be recorded once: ${JSON.stringify(diagnostics)}`);
+      assert.equal(final.processed_events, 1,
+        `financial completion must be recorded once: ${JSON.stringify(diagnostics)}`);
+      assert.equal(final.completion_notifications, 1,
+        `completion notice must be recorded once: ${JSON.stringify(diagnostics)}`);
+      assert.equal(final.retry_audits, 0,
+        `rejected retry must not write an audit row: ${JSON.stringify(diagnostics)}`);
+      console.log(`PASS MN-REFUND-RETRY-VS-WEBHOOK-STATUS ${JSON.stringify(diagnostics)}`);
+    } finally {
+      if (retryTransactionOpen) {
+        await retry.query('rollback').catch(() => undefined);
+      }
+      if (webhookPromise && webhookTransactionOpen) {
+        await webhookPromise;
+        await webhook.query('rollback').catch(() => undefined);
+      } else if (webhookTransactionOpen) {
+        await webhook.query('rollback').catch(() => undefined);
+      }
+      if (retryRoleSet || retryTransactionOpen) {
+        await retry.query('reset role').catch(() => undefined);
+      }
+      await webhook.query('reset role').catch(() => undefined);
+    }
+  });
+}
+
+async function runCases(context) {
   const fixture = await context.withClient((client) => makePaymentFixture(client));
   const targetA = await context.withClient((client) => makeRefund(client, fixture.paymentId, 12000));
   const targetB = await context.withClient((client) => makeRefund(client, fixture.paymentId, 12000));
@@ -442,6 +1049,7 @@ export async function run(context) {
         `only the successful retry may create an audit row: ${JSON.stringify(diagnostics)}`);
       assert.equal(audit[0]?.target_id, targetA,
         `the audit row must point to the successful target: ${JSON.stringify(diagnostics)}`);
+      console.log(`PASS MN-REFUND-RETRY-CONCURRENT ${JSON.stringify(diagnostics)}`);
     } finally {
       if (firstTransactionOpen) {
         await first.query('rollback').catch(() => undefined);
@@ -455,4 +1063,34 @@ export async function run(context) {
     }
   });
   await runChildLockContention(context);
+  await runRetryVersusQueueQueueFirst(context);
+  await runRetryVersusQueueRetryFirst(context);
+  await runRetryVersusClaim(context);
+  await runRetryVersusWebhookStatus(context);
+}
+
+export async function run(context) {
+  const originalArchetypeFlags = await context.withClient(async (client) => (
+    (await client.query(`
+      select value from public.app_config where key = 'archetype_flags'
+    `)).rows[0] ?? null
+  ));
+  let runError;
+  try {
+    await runCases(context);
+  } catch (error) {
+    runError = error;
+  }
+
+  let cleanupError;
+  try {
+    await cleanupFixtures(context, originalArchetypeFlags);
+  } catch (error) {
+    cleanupError = error;
+  }
+  if (runError && cleanupError) {
+    throw new AggregateError([runError, cleanupError], 'MN04 test run and synthetic fixture cleanup failed');
+  }
+  if (runError) throw runError;
+  if (cleanupError) throw cleanupError;
 }
