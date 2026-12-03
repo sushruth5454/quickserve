@@ -103,8 +103,8 @@
         },
         {
           "row": "S21[2]",
-          "implementation": "Existing grouped fee fields and stored-unit diff remain unchanged.",
-          "tests": ["MN-EDITORS-PAISE-UNITS"]
+          "implementation": "Each grouped rupee/percent fee input displays its existing parser-derived paise/bp value immediately beside the field; previews update with valid draft edits and are hidden when the grouped layout is off. No fee calculation or policy changed.",
+          "tests": ["MN-EDITORS-PAISE-UNITS", "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS", "MN-FEES-LEGACY-COMPOSITION"]
         },
         {
           "row": "S21[3]",
@@ -144,6 +144,45 @@
           "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
           "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE"
         ]
+      },
+      "adjacentStoredUnitPreviewFollowUp": {
+        "deltaId": "d-o32-mn13-adjacent-421ed9ea",
+        "sourceTaskId": "MN-T13",
+        "sourceFindingId": "S21[2]",
+        "sourceRef": "docs/design/oorva/audit/money.json:1390-1395",
+        "baseSha": "421ed9eaa806532d293737716984fa6c2a59d55b",
+        "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+        "status": "VALIDATED_CI_PENDING_COORDINATOR_REVIEW",
+        "candidateHeadSha": "0d472a21cfed60aa44daa1e297b6f1b085b58f93",
+        "implementation": "Grouped fee fields use parseFeesDraft's existing stored paise/bp values and the existing display formatters for immediately adjacent previews. The grouped-layout flag guards previews; existing parsing, fee diff, save, server validation, and legacy composition remain unchanged.",
+        "tests": [
+          "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS",
+          "MN-FEES-LEGACY-COMPOSITION"
+        ],
+        "laneCi": {
+          "workflowId": "422887280",
+          "runId": "47211357486",
+          "headSha": "0d472a21cfed60aa44daa1e297b6f1b085b58f93",
+          "result": "SUCCESS",
+          "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "selectedCase": "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS",
+          "app": {
+            "uiLint": "PASS",
+            "typecheck": "PASS",
+            "unitTestSuitesPassed": 191,
+            "unitTestSuitesTotal": 191,
+            "testsPassed": 1354,
+            "testsSkipped": 1,
+            "testsTotal": 1355
+          },
+          "sql": "SKIPPED_NO_SQL_FILES_CHANGED"
+        },
+        "changedFiles": [
+          "app/src/features/moneyScreens/AdminFeesScreen.tsx",
+          "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "docs/design/oorva/evidence/o32-mn13.json"
+        ],
+        "reviewStatus": "PENDING_COORDINATOR_REVIEW"
       },
       "scope": "Only the six coordinator-locked files; no policy, RPC, authorization, schema, registry, locale, activation, or hosted-data changes."
     },
@@ -199,6 +238,7 @@
       "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
       "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE",
       "MN-FEES-DIFF-BEFORE-SAVE",
+      "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS",
       "MN-FEES-LEGACY-COMPOSITION",
       "MN-FEES-POLICY-OFF",
       "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
@@ -228,6 +268,7 @@
     "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
+    "pendingDeltaMoneyReview": "d-o32-mn13-adjacent-421ed9ea",
     "migrationClaims": []
   },
   "validation": {
