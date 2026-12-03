@@ -1,17 +1,312 @@
+import React from 'react';
 import {
   commissionConfigToDraft,
   diffAdminMoneyConfig,
   filterCommissionCategories,
   feesConfigToDraft,
+  formatBasisPointsPreview,
+  formatPaisePreview,
   parseCommissionDraft,
   parseFeesDraft,
   parseCoinsDraft,
   coinsConfigToDraft,
 } from '../adminMoneyConfig';
-import type { AdminCommissionConfig, AdminPlatformFees } from '../../../lib/adminApi';
+import type { AdminCommissionCategory, AdminCommissionConfig, AdminPlatformFees } from '../../../lib/adminApi';
 import type { CoinsConfig } from '../../../lib/coins';
 import { isFeatureOn } from '../../../lib/featureFlagModel';
 import { MoneyReadbackController, reconcileMoneyDraft } from '../moneyReadback';
+
+const mockDom = new (require('jsdom').JSDOM)('<!doctype html><html><body></body></html>');
+Object.defineProperty(globalThis, 'window', { configurable: true, value: mockDom.window });
+Object.defineProperty(globalThis, 'document', { configurable: true, value: mockDom.window.document });
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: mockDom.window.navigator });
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mockToast = jest.fn();
+const mockSetCategoryCommission = jest.fn();
+const mockListCommissionCategories = jest.fn();
+const mockGetCommissionConfig = jest.fn();
+const mockSetCommissionConfig = jest.fn();
+const mockGetPlatformFees = jest.fn();
+const mockSetPlatformFees = jest.fn();
+const mockGetAdminCoinsConfig = jest.fn();
+const mockGetAdminCoinSummary = jest.fn();
+const mockSetAdminCoinsConfig = jest.fn();
+const mockSetCoinsFeature = jest.fn();
+const mockFlags: Record<string, boolean> = {};
+let mockReadbackData: unknown;
+let mockCommissionConfig: AdminCommissionConfig;
+let mockServerCategories: AdminCommissionCategory[];
+let mockFeesConfig: AdminPlatformFees;
+let mockCoinsConfig: CoinsConfig;
+let mockReadbackReloadCount = 0;
+let mockCategoryReadbackOverride: { id: string; commission_bp: number | null } | null = null;
+
+jest.doMock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.doMock('react-native', () => {
+  const ReactModule = require('react') as typeof React;
+  return {
+    View: 'div',
+    Switch: ({ value, disabled, onValueChange }: {
+      value: boolean;
+      disabled?: boolean;
+      onValueChange: (value: boolean) => void;
+    }) => ReactModule.createElement('input', {
+      type: 'checkbox',
+      checked: value,
+      disabled,
+      onChange: (event: { currentTarget: { checked: boolean } }) => onValueChange(event.currentTarget.checked),
+    }),
+  };
+});
+jest.doMock('../../../components/ui', () => {
+  const ReactModule = require('react') as typeof React;
+  return {
+    Button: ({ title, onPress, disabled, loading }: {
+      title: string;
+      onPress?: () => void;
+      disabled?: boolean;
+      loading?: boolean;
+    }) => ReactModule.createElement('button', {
+      type: 'button',
+      'aria-label': title,
+      disabled: Boolean(disabled || loading),
+      onClick: onPress,
+    }, title),
+    Card: ({ children }: { children: React.ReactNode }) => ReactModule.createElement('section', null, children),
+    EmptyState: ({ title, message }: { title: string; message?: string }) =>
+      ReactModule.createElement('section', null, title, message),
+    ErrorState: ({ message, onRetry }: { message: string; onRetry?: () => void }) =>
+      ReactModule.createElement('section', null, message,
+        onRetry ? ReactModule.createElement('button', { type: 'button', onClick: onRetry }, 'Retry') : null),
+    Header: ({ title }: { title: string }) => ReactModule.createElement('header', null, title),
+    InlineAlert: ({ message }: { message?: string | null }) =>
+      message ? ReactModule.createElement('div', { role: 'alert' }, message) : null,
+    Input: ({ label, value, placeholder, onChangeText }: {
+      label: string;
+      value?: string;
+      placeholder?: string;
+      onChangeText?: (value: string) => void;
+    }) => ReactModule.createElement('label', null, label,
+      ReactModule.createElement('input', {
+        'aria-label': label,
+        placeholder,
+        value: value ?? '',
+        onChange: (event: { currentTarget: { value: string } }) => onChangeText?.(event.currentTarget.value),
+      })),
+    Screen: ({ children, header }: { children: React.ReactNode; header?: React.ReactNode }) =>
+      ReactModule.createElement('main', null, header, children),
+    Skeleton: () => ReactModule.createElement('div', null, 'Loading'),
+    Text: ({ children }: { children: React.ReactNode }) => ReactModule.createElement('span', null, children),
+    useToast: () => mockToast,
+  };
+});
+jest.doMock('../../../lib/adminApi', () => ({
+  getCommissionConfig: () => mockGetCommissionConfig(),
+  listCommissionCategories: () => mockListCommissionCategories(),
+  setCategoryCommission: (id: string, bp: number | null) => mockSetCategoryCommission(id, bp),
+  setCommissionConfig: (config: AdminCommissionConfig) => mockSetCommissionConfig(config),
+  getPlatformFees: () => mockGetPlatformFees(),
+  setPlatformFees: (config: AdminPlatformFees) => mockSetPlatformFees(config),
+}));
+jest.doMock('../../../lib/coinsConfigApi', () => ({
+  getAdminCoinSummary: () => mockGetAdminCoinSummary(),
+  getAdminCoinsConfig: () => mockGetAdminCoinsConfig(),
+  setAdminCoinsConfig: (config: CoinsConfig) => mockSetAdminCoinsConfig(config),
+  setCoinsFeature: (key: string, enabled: boolean) => mockSetCoinsFeature(key, enabled),
+}));
+jest.doMock('../../../lib/featureFlags', () => ({
+  useAppFeatureFlags: () => ({
+    isOn: (key: string) => key === 'oorva_admin_money_ux'
+      ? mockFlags[key] === true && mockFlags.oorva_brand === true
+      : mockFlags[key] === true,
+  }),
+}));
+jest.doMock('../../../lib/auth', () => ({
+  useAuth: () => ({ userId: 'admin-test', activeRole: 'admin' }),
+}));
+jest.doMock('../../../theme', () => ({
+  useTheme: () => ({ spacing: { xs: 4, sm: 8, md: 12, lg: 16 }, radii: { lg: 12 } }),
+}));
+jest.doMock('../useMoneyReadback', () => {
+  const ReactModule = require('react') as typeof React;
+  return {
+    useMoneyReadback: ({
+      key,
+      enabled,
+      read,
+    }: {
+      key: string;
+      enabled: boolean;
+      read: () => Promise<unknown>;
+    }) => {
+      const [snapshot, setSnapshot] = ReactModule.useState(() => ({
+        data: mockReadbackData,
+        hasData: mockReadbackData != null,
+        loading: false,
+        refreshing: false,
+        error: null as string | null,
+        lastSuccessfulAt: mockReadbackData == null ? null : 1,
+      }));
+      const reload = ReactModule.useCallback(async () => {
+        if (!enabled) return;
+        const data = await read();
+        mockReadbackReloadCount += 1;
+        setSnapshot({
+          data,
+          hasData: true,
+          loading: false,
+          refreshing: false,
+          error: null,
+          lastSuccessfulAt: 2,
+        });
+      }, [enabled, read]);
+      return { ...snapshot, key, enabled, reload };
+    },
+  };
+});
+
+const AdminCoinsScreen =
+  require('../../moneyScreens/AdminCoinsScreen').default as React.ComponentType;
+const AdminFeesScreen =
+  require('../../moneyScreens/AdminFeesScreen').default as React.ComponentType;
+const AdminCommissionScreen =
+  require('../../moneyScreens/AdminCommissionScreen').default as React.ComponentType;
+const { createRoot } = require('react-dom/client') as {
+  createRoot: (container: Element) => { render: (node: React.ReactElement) => void; unmount: () => void };
+};
+const testAct = require('react').act as (callback: () => void | Promise<void>) => Promise<void>;
+
+const adminCommissionConfig: AdminCommissionConfig = {
+  founding_days: 30,
+  tiers: [{ min_jobs: 0, bp: 1200 }],
+  repeat_discount_bp: 400,
+  repeat_floor_bp: 500,
+  time_based: { one_off_bp: 1000, recurring_bp: 800 },
+  fixed: { tiers: [{ min_jobs: 0, bp: 1500 }] },
+  proposal: { bp: 800, cap_paise: 500000 },
+};
+const adminCommissionCategories: AdminCommissionCategory[] = [
+  { id: 'air', name: 'Air Repair', archetype: 'inspect_quote', active: true, commission_bp: 400 },
+  { id: 'yoga', name: 'Yoga Session', archetype: 'time_based', active: true, commission_bp: null },
+];
+const adminCoinsConfig: CoinsConfig = {
+  coin_paise: 10,
+  earn_rate_bp: 100,
+  per_txn_cap_paise: null,
+  first_txn_bonus_paise: 1000,
+  monthly_cap_paise: 100000,
+  redeem_cap_bp: 1000,
+  expiry_months: 6,
+  pilot_budget_paise: 1000000,
+};
+const adminCoinSummary = {
+  issued_paise: 1000,
+  redeemed_paise: 0,
+  expired_paise: 0,
+  outstanding_paise: 1000,
+  budget_paise: 1000000,
+  budget_left_paise: 999000,
+};
+const adminPlatformFees: AdminPlatformFees = {
+  inspect_quote: 2900,
+  time_based_session: 2900,
+  pack: 4900,
+  proposal: { bp: 100, min: 9900, max: 49900 },
+};
+
+type TestRoot = { render: (node: React.ReactElement) => void; unmount: () => void };
+let testRoot: TestRoot | undefined;
+let testContainer: HTMLDivElement | undefined;
+
+async function flushMoneyScreen() {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+async function mountMoneyScreen(ScreenComponent: React.ComponentType) {
+  testContainer = document.createElement('div');
+  document.body.appendChild(testContainer);
+  testRoot = createRoot(testContainer);
+  await testAct(async () => {
+    testRoot?.render(React.createElement(ScreenComponent));
+    await flushMoneyScreen();
+  });
+}
+
+async function changeMoneyInput(label: string, value: string) {
+  const input = testContainer?.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+  if (!input) throw new Error(`Missing input ${label}; DOM=${testContainer?.textContent}`);
+  await testAct(async () => {
+    input.value = value;
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await flushMoneyScreen();
+  });
+}
+
+async function pressMoneyButton(label: string) {
+  const button = testContainer?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  if (!button) throw new Error(`Missing button ${label}; DOM=${testContainer?.textContent}`);
+  await testAct(async () => {
+    button.click();
+    await flushMoneyScreen();
+  });
+}
+
+function categoryRow(name: string): HTMLElement | null {
+  const label = [...(testContainer?.querySelectorAll('span') ?? [])]
+    .find((element) => element.textContent === name);
+  return label?.parentElement?.parentElement ?? null;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockFlags.oorva_admin_money_ux = true;
+  mockFlags.oorva_brand = true;
+  mockFlags.platform_fee_settings = true;
+  mockReadbackData = { config: adminCommissionConfig, rows: adminCommissionCategories };
+  mockCommissionConfig = adminCommissionConfig;
+  mockServerCategories = adminCommissionCategories.map((row) => ({ ...row }));
+  mockFeesConfig = adminPlatformFees;
+  mockCoinsConfig = adminCoinsConfig;
+  mockReadbackReloadCount = 0;
+  mockCategoryReadbackOverride = null;
+  mockGetCommissionConfig.mockImplementation(async () => mockCommissionConfig);
+  mockListCommissionCategories.mockImplementation(async () => mockServerCategories.map((row) => ({ ...row })));
+  mockSetCategoryCommission.mockImplementation(async (id: string, bp: number | null) => {
+    const readbackOverride = mockCategoryReadbackOverride;
+    mockServerCategories = mockServerCategories.map((row) => row.id === id
+      ? { ...row, commission_bp: readbackOverride?.id === id
+        ? readbackOverride.commission_bp
+        : bp }
+      : row);
+  });
+  mockSetCommissionConfig.mockImplementation(async (config: AdminCommissionConfig) => config);
+  mockGetPlatformFees.mockImplementation(async () => mockFeesConfig);
+  mockSetPlatformFees.mockImplementation(async (config: AdminPlatformFees) => config);
+  mockGetAdminCoinsConfig.mockImplementation(async () => mockCoinsConfig);
+  mockGetAdminCoinSummary.mockImplementation(async () => adminCoinSummary);
+  mockSetAdminCoinsConfig.mockImplementation(async (config: CoinsConfig) => config);
+  mockSetCoinsFeature.mockResolvedValue(undefined);
+});
+
+afterEach(async () => {
+  if (testRoot) {
+    await testAct(async () => {
+      testRoot?.unmount();
+      await flushMoneyScreen();
+    });
+  }
+  testContainer?.remove();
+  testRoot = undefined;
+  testContainer = undefined;
+  document.body.innerHTML = '';
+});
+
+afterAll(() => mockDom.window.close());
 
 describe('admin money configuration editors', () => {
   it('MN-CATEGORY-OVERRIDES-SEARCH filters names, service types and status without changing row identity', () => {
@@ -30,6 +325,117 @@ describe('admin money configuration editors', () => {
     expect(filterCommissionCategories(categories, '   ')).toEqual(categories);
     expect(filterCommissionCategories(categories, 'no such category')).toEqual([]);
     expect(categories.map((category) => category.id)).toEqual(['air', 'yoga', 'plumbing']);
+  });
+
+  it('MN-COIN-PAISE-BP-PREVIEWS converts stored units only for display', () => {
+    expect(formatPaisePreview('10')).toBe('10 paise = ₹0.10');
+    expect(formatPaisePreview('1000')).toBe('1000 paise = ₹10');
+    expect(formatPaisePreview('')).toBeNull();
+    expect(formatPaisePreview('1.5')).toBeNull();
+    expect(formatBasisPointsPreview('100')).toBe('100 bp = 1.00%');
+    expect(formatBasisPointsPreview('1000')).toBe('1000 bp = 10.00%');
+    expect(formatBasisPointsPreview('')).toBeNull();
+    expect(parseCoinsDraft(coinsConfigToDraft(adminCoinsConfig))).toEqual(adminCoinsConfig);
+  });
+
+  it('MN-COINS-GROUPED-PREVIEW shows denomination, earning, redemption and expiry/budget sections', async () => {
+    mockReadbackData = { config: adminCoinsConfig, summary: adminCoinSummary };
+    await mountMoneyScreen(AdminCoinsScreen);
+
+    const text = testContainer?.textContent ?? '';
+    const sections = [
+      'Coin denomination settings',
+      'Earning settings',
+      'Redemption settings',
+      'Expiry and budget',
+    ].map((title) => text.indexOf(title));
+    expect(sections.every((position) => position >= 0)).toBe(true);
+    expect(sections).toEqual([...sections].sort((a, b) => a - b));
+    expect(text).toContain('10 paise = ₹0.10');
+    expect(text).toContain('100 bp = 1.00%');
+    expect(text).toContain('No cap');
+    expect(text.indexOf('Current → draft · review only')).toBeLessThan(text.indexOf('Save coins configuration'));
+  });
+
+  it('MN-COINS-LEGACY-COMPOSITION keeps settings and immediate switches when the brand parent is off', async () => {
+    mockFlags.oorva_brand = false;
+    mockFlags.oorva_admin_money_ux = true;
+    mockReadbackData = { config: adminCoinsConfig, summary: adminCoinSummary };
+    await mountMoneyScreen(AdminCoinsScreen);
+
+    const text = testContainer?.textContent ?? '';
+    expect(text).toContain('Feature switches');
+    expect(text).toContain('Earning, redemption and expiry');
+    expect(testContainer?.querySelector('input[aria-label="Coin denomination (paise; 1, 10 or 100)"]')).not.toBeNull();
+    expect(text).not.toContain('Coin denomination settings');
+    expect(text).not.toContain('Current → draft · review only');
+  });
+
+  it('MN-FEES-DIFF-BEFORE-SAVE shows stored units before the save action in the grouped layout', async () => {
+    mockReadbackData = adminPlatformFees;
+    await mountMoneyScreen(AdminFeesScreen);
+    await changeMoneyInput('Inspect booking platform fee (₹)', '29.99');
+    await changeMoneyInput('Proposal fee rate (%)', '1.25');
+
+    const text = testContainer?.textContent ?? '';
+    const diffPosition = text.indexOf('Current → draft · review only');
+    const savePosition = text.indexOf('Save fee settings');
+    expect(diffPosition).toBeGreaterThanOrEqual(0);
+    expect(diffPosition).toBeLessThan(savePosition);
+    expect(text).toContain('Current: 100 bp · Draft: 125 bp');
+    expect(text).toContain('Current: 2900 paise · Draft: 2999 paise');
+  });
+
+  it('MN-FEES-LEGACY-COMPOSITION keeps the editor without the grouped diff when branding is off', async () => {
+    mockFlags.oorva_brand = false;
+    mockFlags.oorva_admin_money_ux = true;
+    mockReadbackData = adminPlatformFees;
+    await mountMoneyScreen(AdminFeesScreen);
+
+    const text = testContainer?.textContent ?? '';
+    expect(testContainer?.querySelector('input[aria-label="Inspect booking platform fee (₹)"]')).not.toBeNull();
+    expect(text).toContain('Save fee settings');
+    expect(text).not.toContain('Current → draft · review only');
+  });
+
+  it('MN-FEES-POLICY-OFF keeps current fees active while hiding admin edits', async () => {
+    mockFlags.platform_fee_settings = false;
+    mockReadbackData = adminPlatformFees;
+    await mountMoneyScreen(AdminFeesScreen);
+
+    const text = testContainer?.textContent ?? '';
+    expect(text).toContain('Fee settings are off');
+    expect(text).toContain('Current fees continue to apply.');
+    expect(testContainer?.querySelector('input[aria-label="Inspect booking platform fee (₹)"]')).toBeNull();
+    expect(text).not.toContain('Save fee settings');
+  });
+
+  it('MN-CATEGORY-OVERRIDES-INTEGRATION preserves category drafts through filtering and uses row save plus readback', async () => {
+    mockReadbackData = { config: adminCommissionConfig, rows: adminCommissionCategories };
+    mockServerCategories = adminCommissionCategories.map((row) => ({ ...row }));
+    // Simulate a concurrent canonical value arriving between the void write and reread.
+    mockCategoryReadbackOverride = { id: 'yoga', commission_bp: 1500 };
+    await mountMoneyScreen(AdminCommissionScreen);
+
+    await changeMoneyInput('Search category overrides', 'Yoga');
+    expect(categoryRow('Yoga Session')).not.toBeNull();
+    expect(categoryRow('Air Repair')).toBeNull();
+    await changeMoneyInput('Commission (bp)', '0');
+
+    await changeMoneyInput('Search category overrides', 'Air');
+    await changeMoneyInput('Commission (bp)', '700');
+    await changeMoneyInput('Search category overrides', 'Yoga');
+    expect(categoryRow('Yoga Session')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]')?.value).toBe('0');
+
+    await pressMoneyButton('Save');
+    expect(mockSetCategoryCommission).toHaveBeenCalledWith('yoga', 0);
+    expect(mockListCommissionCategories).toHaveBeenCalledTimes(1);
+    expect(mockReadbackReloadCount).toBe(1);
+    expect(categoryRow('Yoga Session')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]')?.value).toBe('1500');
+    expect(testContainer?.textContent).toContain('Yoga commission saved.');
+
+    await changeMoneyInput('Search category overrides', 'Air');
+    expect(categoryRow('Air Repair')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]')?.value).toBe('700');
   });
 
   it('MN-EDITORS-PAISE-UNITS preserves exact paise, basis-point and null semantics', () => {

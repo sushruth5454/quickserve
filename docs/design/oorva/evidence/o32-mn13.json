@@ -42,6 +42,47 @@
     "composition": "Grouped money view and diff use the existing oorva_admin_money_ux leaf under oorva_brand; its existing registry entry is default OFF. Existing legacy screens remain available when the composition is OFF.",
     "switchesAndSaveState": "Coin earning/redemption switches remain immediate and separate from configuration Save. Existing pending, dirty, saved, error, and readback-warning behavior is retained; saved notice is set after successful write before summary reread.",
     "categoryOverrideSearch": "S18 follow-up: category overrides can be searched by category name, normalized service type, and active/inactive status. Filtering is presentation-only; category-keyed drafts, per-row saves, and authoritative list rereads remain unchanged.",
+    "ownerPlacementCorrection": {
+      "sourceAcceptance": "MN-T12 all-71-placement acceptance; MN-F12 rows S17[2-3], S18[4], S21[2-3]",
+      "correctionBaseSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
+      "correctionBranch": "lane/oorva-o32-mn13-placements-90f563db",
+      "status": "IMPLEMENTED_VALIDATION_PENDING",
+      "changedFiles": [
+        "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
+        "app/src/features/moneyScreens/AdminFeesScreen.tsx",
+        "app/src/features/money/adminMoneyConfig.ts",
+        "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+        "docs/design/oorva/evidence/o32-mn13.json"
+      ],
+      "coverage": [
+        {
+          "row": "S17[2]",
+          "implementation": "Read-only paise-to-INR and bp-to-percent previews beside grouped coin fields; saved values remain paise/bp.",
+          "tests": ["MN-COIN-PAISE-BP-PREVIEWS", "MN-COINS-GROUPED-PREVIEW"]
+        },
+        {
+          "row": "S17[3]",
+          "implementation": "Separate denomination, earning, redemption, and expiry/budget sections; immediate switches remain separate from Save; legacy composition remains unchanged.",
+          "tests": ["MN-COINS-GROUPED-PREVIEW", "MN-COINS-LEGACY-COMPOSITION"]
+        },
+        {
+          "row": "S18[4]",
+          "implementation": "Integrated test filters categories, retains separate category-ID-keyed dirty values across filtering and reread, invokes the selected row save, and verifies the authoritative category reread.",
+          "tests": ["MN-CATEGORY-OVERRIDES-INTEGRATION"]
+        },
+        {
+          "row": "S21[2]",
+          "implementation": "Existing grouped fee fields and stored-unit diff remain unchanged.",
+          "tests": ["MN-EDITORS-PAISE-UNITS"]
+        },
+        {
+          "row": "S21[3]",
+          "implementation": "Grouped fee diff is rendered before Save; OFF layout remains legacy.",
+          "tests": ["MN-FEES-DIFF-BEFORE-SAVE", "MN-FEES-LEGACY-COMPOSITION", "MN-FEES-POLICY-OFF"]
+        }
+      ],
+      "scope": "Only the six coordinator-locked files; no policy, RPC, authorization, schema, registry, locale, activation, or hosted-data changes."
+    },
     "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
     "database": "No SQL function, schema, or migration edits; migrationClaims is empty.",
     "ciFollowUp": "Corrected the nullable fixed-tier TypeScript narrowing and the SQL test fixture; the registered PGlite suite confirms existing fee snapshots remain unchanged. The successful exact-head Lane CI is recorded below. Existing F7 tests cover new-booking fee application.",
@@ -84,7 +125,14 @@
       "MN-COMMISSION-PRESERVE-EXTENSIONS",
       "MN-EDITORS-FAIL-DIRTY",
       "MN-CLASS-C-PARENTS",
-      "MN-CATEGORY-OVERRIDES-SEARCH"
+      "MN-CATEGORY-OVERRIDES-SEARCH",
+      "MN-COIN-PAISE-BP-PREVIEWS",
+      "MN-COINS-GROUPED-PREVIEW",
+      "MN-COINS-LEGACY-COMPOSITION",
+      "MN-FEES-DIFF-BEFORE-SAVE",
+      "MN-FEES-LEGACY-COMPOSITION",
+      "MN-FEES-POLICY-OFF",
+      "MN-CATEGORY-OVERRIDES-INTEGRATION"
     ],
     "supabaseFile": "supabase/tests/oorva_o32_mn13.test.mjs",
     "supabaseRequiredCases": ["MN-COIN-FEES-AUTH-OFF"],
@@ -101,9 +149,9 @@
     "D01": "APPROVED",
     "E1": "LATER_TESTED_BATCH_MAIN_PROMOTION_ONLY",
     "reviewRequired": ["MONEY"],
-    "moneyReview": "MONEY_PASS",
-    "moneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
-    "moneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
+    "moneyReview": "PENDING_PLACEMENT_DELTA",
+    "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+    "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "migrationClaims": []
   },
@@ -175,6 +223,12 @@
         "typecheck": "PASS",
         "deno": "PASS"
       }
+    },
+    "placementCorrectionLaneCi": {
+      "status": "PENDING_EXACT_HEAD",
+      "workflowId": "422887280",
+      "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "sql": "NO_SQL_FILES_CHANGED"
     },
     "e2eLocalWorkflowId": "424250315",
     "windowsTestsBuildsOrPackages": "NOT_RUN_PER_INSTRUCTION",

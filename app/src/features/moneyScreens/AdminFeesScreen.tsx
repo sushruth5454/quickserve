@@ -170,7 +170,6 @@ export default function AdminFeesScreen() {
                 <Text variant="footnote" color="muted">Rates are percentages; minimum and maximum are rupee amounts. The server validates and applies the fee.</Text>
                 {proposalFeeFields}
                 <InlineAlert message={formError} />
-                <Button title="Save fee settings" onPress={() => void save()} loading={saving} />
               </Card>
               <Card gap={t.spacing.sm}>
                 <Text variant="title3">Current → draft · review only</Text>
@@ -184,6 +183,9 @@ export default function AdminFeesScreen() {
                     <Text variant="footnote" color="muted">Current: {item.current} · Draft: {item.draft}</Text>
                   </View>
                 ))}
+              </Card>
+              <Card gap={t.spacing.md}>
+                <Button title="Save fee settings" onPress={() => void save()} loading={saving} />
               </Card>
             </>
           ) : (
