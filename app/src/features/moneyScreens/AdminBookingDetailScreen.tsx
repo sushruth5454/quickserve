@@ -10,8 +10,8 @@ import { useTheme } from '../../theme';
 import { formatMoneyReadAt, MoneyActionScope } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
-
-const CAPTURED_PAYMENT_STATUSES = new Set(['paid', 'refund_pending', 'refund_processing', 'refunded']);
+import { TransactionCard } from '../../components/money/TransactionCard';
+import { adminPaymentFundingLabel, presentMoneyTransaction } from '../money/transactionPresentation';
 
 interface AdminBookingActionState {
   busy: string | null;
@@ -22,21 +22,6 @@ interface AdminBookingActionState {
 
 function emptyActionState(): AdminBookingActionState {
   return { busy: null, refundRupees: '', refundNote: '', refundError: null };
-}
-
-function paymentFundingLabel(payment: AdminBookingDetail['payments'][number]) {
-  const captured = CAPTURED_PAYMENT_STATUSES.has(payment.status);
-  const gatewayId = payment.gateway_id?.trim() ?? '';
-  if (payment.funding_source === 'coins') return captured ? 'Coins applied' : 'Coins payment not captured';
-  if (payment.funding_source === 'customer' && captured && gatewayId.startsWith('pay_demo_')) return 'Demo captured';
-  if (
-    payment.funding_source === 'customer'
-    && captured
-    && gatewayId.length > 0
-    && !gatewayId.startsWith('pay_demo_')
-  ) return 'Cash captured';
-  if (payment.funding_source === 'customer') return 'Customer funding; capture not confirmed';
-  return 'Funding source not recorded';
 }
 
 export default function AdminBookingDetailScreen() {
@@ -219,11 +204,20 @@ export default function AdminBookingDetailScreen() {
       {moneyLayoutEnabled ? navigation : null}
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Payments</Text>
-        {data.payments.length ? data.payments.map((p) => (
+        {data.payments.length ? data.payments.map((p) => moneyLayoutEnabled ? (() => {
+          const transaction = presentMoneyTransaction({
+            kind: 'admin-payment', actor: 'admin', parent: { kind: 'service', id: b.id },
+            payment: {
+              id: p.id, purpose: p.purpose, amount: p.amount, status: p.status,
+              paid_at: p.paid_at, gateway_id: p.gateway_id, funding_source: p.funding_source,
+            },
+          });
+          return transaction ? <TransactionCard key={p.id} transaction={transaction} /> : null;
+        })() : (
           <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Text variant="footnote">{p.purpose} · {p.status}</Text>
-              <Text variant="caption" color="muted">{paymentFundingLabel(p)}</Text>
+              <Text variant="caption" color="muted">{adminPaymentFundingLabel(p)}</Text>
               <Text variant="caption" color="muted" critical>Payment {p.id}{p.gateway_id ? ` · Gateway ${p.gateway_id}` : ''}</Text>
             </View>
             <Text variant="footnoteStrong">{formatINR(p.amount)}</Text>

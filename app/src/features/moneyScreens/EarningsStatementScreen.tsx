@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -29,7 +29,7 @@ import { useAuth } from '../../lib/auth';
 import { formatMoneyReadAt } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
 import { TransactionCard } from '../../components/money/TransactionCard';
-import { presentMoneyTransaction } from '../money/transactionPresentation';
+import { presentMoneyTransaction, statementTotalsOrder } from '../money/transactionPresentation';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 const monthRange = (month: Date) => {
@@ -125,31 +125,42 @@ export default function EarningsStatement() {
             <>
               <Card gap={t.spacing.sm}>
                 <Text variant="title3">Statement totals</Text>
-                <AmountLine label="Provider bill" value={totals.gross} />
-                <AmountLine label="Commission" value={-totals.commission} />
-                <AmountLine label="GST on commission" value={-totals.gstOnCommission} />
-                {totals.reversedAmount > 0 ? (
-                  <>
-                    <AmountLine label="Recorded transfer reversals" value={totals.reversedAmount} />
-                    <Text variant="caption" color="muted" critical>
-                      Reversal history is a separate, non-additive measure; it is not deducted again from the current payout amount.
-                    </Text>
-                  </>
-                ) : null}
-                {totals.demo > 0 ? (
-                  <>
-                    <AmountLine label="Demo-only rows (excluded)" value={totals.demo} />
-                    <Text variant="caption" color="muted">
-                      Demo-only amounts are simulated and are not bank transfers; they are excluded from statement totals.
-                    </Text>
-                  </>
-                ) : null}
-                <Divider />
-                <AmountLine label="Current payout amount recorded" value={totals.net} strong />
-                <Divider />
-                <AmountLine label="Pending transfer" value={totals.pending} />
-                <AmountLine label="On hold · dispute" value={totals.frozen} />
-                <AmountLine label="Payment problem" value={totals.failed} />
+                {statementTotalsOrder(moneyLayoutEnabled).map((section, index) => (
+                  <Fragment key={section}>
+                    {index > 0 ? <Divider /> : null}
+                    {section === 'current' ? (
+                      <>
+                        <AmountLine label="Current payout amount recorded" value={totals.net} strong />
+                        <Divider />
+                        <AmountLine label="Pending transfer" value={totals.pending} />
+                        <AmountLine label="On hold · dispute" value={totals.frozen} />
+                        <AmountLine label="Payment problem" value={totals.failed} />
+                      </>
+                    ) : (
+                      <>
+                        <AmountLine label="Provider bill" value={totals.gross} />
+                        <AmountLine label="Commission" value={-totals.commission} />
+                        <AmountLine label="GST on commission" value={-totals.gstOnCommission} />
+                        {totals.reversedAmount > 0 ? (
+                          <>
+                            <AmountLine label="Recorded transfer reversals" value={totals.reversedAmount} />
+                            <Text variant="caption" color="muted" critical>
+                              Reversal history is a separate, non-additive measure; it is not deducted again from the current payout amount.
+                            </Text>
+                          </>
+                        ) : null}
+                        {totals.demo > 0 ? (
+                          <>
+                            <AmountLine label="Demo-only rows (excluded)" value={totals.demo} />
+                            <Text variant="caption" color="muted">
+                              Demo-only amounts are simulated and are not bank transfers; they are excluded from statement totals.
+                            </Text>
+                          </>
+                        ) : null}
+                      </>
+                    )}
+                  </Fragment>
+                ))}
                 <Text variant="caption" color="muted">
                   Statutory deductions, if any, will be shown here. Customer platform fees are not part of your provider bill.
                 </Text>

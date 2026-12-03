@@ -7,8 +7,9 @@
   "branch": "lane/oorva-o32-mn12-rebased-7526759d",
   "placementEvidence": {
     "source": "docs/design/oorva/audit/money.json",
+    "frozenAuditSourceSha": "2f1e4638b145185b9e58c4c62e58f5c6dd491fa1",
     "pointerConvention": "screens[id=<screen>].placement[zero-based-index]; each source row contains its current, target and proposed testCase.",
-    "status": "INCOMPLETE: source rows are inventoried, not certified as passing. Matching tests and runtime evidence must be verified for every row before stage acceptance.",
+    "status": "SOURCE_AND_TEST_TRACE_RECORDED_NOT_ACCEPTANCE: each row's frozen current/target and proposed tests are linked below to candidate-source anchors and test-source locations. An anchor or test name is not proof that the full target is implemented or covered.",
     "mn12Hosts": {
       "S10": ["Period selector, hero and chart", "Pending / paid summaries", "Hold and problem summaries", "Commission terms", "Payout verification row", "Next payout amount and release time", "Statement entry", "Payout transaction rows and refresh errors"],
       "S13": ["Target UUID filter", "Action heading", "Actor and timestamp", "Target and details", "Loading, empty, error and filter readback"],
@@ -26,15 +27,168 @@
     },
     "mn12RowCount": 54,
     "mn13RowCount": 17,
-    "mn13Gap": "S18 placement[4] classifies filterable category rows as a required-design-change. AdminCommissionScreen currently maps unfiltered categories. MN-T13 does not separately enumerate filtering in its steps. Coordinator must route this gap to the MN13 owner; MN12 does not own that host."
+    "mn13Dependency": "All 17 S17/S18/S21 rows remain MN13-owned. The coordinator reports that the S18 filtering correction is CODE_GREEN and Batch137 is running; this lane is based on 7526759d and does not contain or validate that correction. Combined acceptance remains pending.",
+    "mn12TraceConvention": "For each screen, array index is the zero-based placement index. The frozen current, target and testCase are screens[id=<screen>].placement[index].current/target/testCase in source. Each entry below gives exact substrings to locate current candidate code in the named host. proposedTests resolve via testLocations; unlocatedNamedTests remain explicitly unresolved. No candidate anchor implies target completion or runtime verification.",
+    "mn12Trace": {
+      "S10": {
+        "host": "app/src/features/moneyScreens/ProviderEarningsScreen.tsx",
+        "anchors": [
+          ["accessibilityLabel=\"Earnings period\""],
+          ["Transfer recorded / offset", "summary.transferred"],
+          ["On hold · dispute", "Payment problem"],
+          ["<TierCard"],
+          ["title=\"Payout verification\"", "payoutVerificationCopy"],
+          ["title=\"Next payout\"", "summary.nextRelease.release_after"],
+          ["title=\"Monthly statement\"", "statementEnabled"],
+          ["groups.map((g)", "presentMoneyTransaction", "Refresh failed"]
+        ]
+      },
+      "S13": {
+        "host": "app/src/features/moneyScreens/AdminAuditScreen.tsx",
+        "anchors": [
+          ["listAudit(normalized || null, 100)", "Target ID (optional)"],
+          ["row.action.replaceAll"],
+          ["row.admin_name", "row.created_at", "row.admin_id"],
+          ["row.target_id", "JSON.stringify(row.details)"],
+          ["admin-audit:${userId", "No audit entries", "readback.error"]
+        ]
+      },
+      "S14": {
+        "host": "app/src/features/moneyScreens/AdminBookingDetailScreen.tsx",
+        "anchors": [
+          ["Booking {b.id}", "Audit log", "moneyLayoutEnabled ? disputePanel"],
+          ["data.customer.name", "Booking total"],
+          ["kind: 'admin-payment'", "adminPaymentFundingLabel(p)"],
+          ["data.events.map", "moneyLayoutEnabled ? timeline : disputePanel"],
+          ["data.refunds.map", "failed attempts, not returned cash"],
+          ["data.payouts.map", "data.transfers.map", "Rail {transfer.rail", "Gateway {transfer.gateway_status"],
+          ["data.reversals.map", "data.receivables.map"],
+          ["partialRefundLimitPaise(data)", "partial_refund", "refundNote.trim()"]
+        ]
+      },
+      "S15": {
+        "host": "app/src/features/moneyScreens/AdminBookingsScreen.tsx",
+        "anchors": [
+          ["label=\"Search\"", "admin-bookings:${userId"],
+          ["SegmentedControl", "Active filter:"],
+          ["Booking {b.id}", "b.status.replaceAll"],
+          ["Cash captured", "Coins applied", "Net held"],
+          ["No bookings", "readback.error", "Retry bookings refresh"],
+          ["latest 200 bookings", "pathname: '/admin/booking/[id]'"]
+        ]
+      },
+      "S24": {
+        "host": "app/src/features/moneyScreens/AdminPayoutsScreen.tsx",
+        "anchors": [
+          ["listProblemPayouts()", "STALE_TRANSFER_MS"],
+          ["Current payout amount recorded", "Payout {payout.id}"],
+          ["Transfer amount recorded", "Rail {transfer.rail", "Gateway {transfer.gateway_status"],
+          ["canRetry", "Retry note (required)", "Retry payout"],
+          ["Payout retry queued", "await load()"],
+          ["Audit log", "No payout problems", "readback.error"]
+        ]
+      },
+      "S26": {
+        "host": "app/src/features/moneyScreens/AdminRefundsScreen.tsx",
+        "anchors": [
+          ["Refunds needing attention", "moneyLayoutEnabled ? settings : null"],
+          ["kind: 'refund'", "Payment {refund.payment_id}", "getAdminMoneyParent(refund)"],
+          ["refund.status === 'failed' ? (", "Retry refund"],
+          ["Processing since", "scheduled worker will reconcile this processing refund"],
+          ["Transfers needing attention", "Open payout problems"],
+          ["Closed-booking dispute window", "refundActionErrors", "readback.error"]
+        ]
+      },
+      "S44": {
+        "host": "app/src/features/moneyScreens/EarningsStatementScreen.tsx",
+        "anchors": [
+          ["monthRange(month)", "range.from}:${range.to}", "UTC"],
+          ["Current payout amount recorded", "Recorded transfer reversals", "not deducted again"],
+          ["Demo-only rows (excluded)", "summarizeProviderStatement"],
+          ["statementTotalsOrder(moneyLayoutEnabled).map", "Pending transfer", "On hold · dispute", "Payment problem"],
+          ["StatementTransaction", "presentMoneyTransaction", "row.payout_id"],
+          ["row.razorpay_transfer_id", "row.utr", "payoutTransferTimestampLabel"],
+          ["provider_earnings_statement", "readback.error", "moneyLayoutEnabled"]
+        ]
+      },
+      "S67": {
+        "host": "app/src/features/moneyScreens/ReceiptDetailScreen.tsx",
+        "anchors": [
+          ["formatted.displayBrandName", "useBrandIdentity"],
+          ["Original receipt", "formatted.receiptNumber", "formatted.issuedAt"],
+          ["formatted.bookingRef", "formatted.providerDisplayName", "formatted.customerName"],
+          ["formatted.items", "formatted.platformFee", "formatted.coinsDiscount", "formatted.total"],
+          ["formatted.priorPayments", "formatted.paidNow", "formatted.balanceDueAtIssue"],
+          ["CurrentReceiptStatus", "formatted.currentRefunds", "formatted.refundsAtIssue"],
+          ["not a tax invoice", "terms stored for this booking", "bookingAction"],
+          ["payment_receipts", "Receipt refresh failed", "Receipt unavailable"]
+        ]
+      }
+    },
+    "supplementalTestCases": {
+      "S14[2]": ["MN-ADMIN-PAYMENT-PROJECTION"],
+      "S26[1]": ["MN-REFUND-STALE-STATUS"],
+      "S26[3]": ["MN-REFUND-STALE-STATUS"],
+      "S44[3]": ["MN-STATEMENT-HIERARCHY"]
+    },
+    "testLocations": {
+      "MN-ADMIN-CAPTURE-REFUND-COIN": "supabase/tests/oorva_o32_mn08.test.mjs",
+      "MN-ADMIN-PARENT-XOR": "supabase/tests/oorva_o32_mn08.test.mjs",
+      "MN-ADMIN-URGENCY-ORDER": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-ADMIN-PAYMENT-PROJECTION": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-AUDIT-IMMUTABLE": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-CARD-REFERENCE-WRAP": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-CLASS-C-PARENTS": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-COMMISSION-PRESERVE-EXTENSIONS": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-DEMO-PACK-SESSION": "supabase/tests/oorva_o32_mn02.test.mjs",
+      "MN-DEMO-SESSION-ONESHOT": "supabase/tests/oorva_o32_mn02.test.mjs",
+      "MN-PARTIAL-CAP-PAYOUT": "app/src/lib/__tests__/adminMoney.test.ts",
+      "MN-PARTIAL-NOTE-ROLE": "supabase/tests/oorva_o32_mn07.test.mjs",
+      "MN-PAYOUT-NETTED-NOT-BANK": "supabase/tests/oorva_o32_payout.test.mjs",
+      "MN-PAYOUT-POSTFAIL-TIMESTAMP": "app/src/lib/__tests__/providerInsights.statement.test.ts",
+      "MN-PAYOUT-QUEUED-NOT-BANK": "app/src/lib/__tests__/providerInsights.statement.test.ts",
+      "MN-PAYOUT-RETRY-GUARDS": "supabase/tests/oorva_o32_mn08.test.mjs",
+      "MN-READBACK-EARNINGS-ERROR": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+      "MN-READBACK-FOCUS-OFF": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+      "MN-READBACK-LATEST-KEY": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+      "MN-READINESS-RAILS": "app/src/lib/__tests__/providerInsights.statement.test.ts",
+      "MN-RECEIPT-BRAND-ISSUER": "app/src/features/receipts/__tests__/formatReceipt.test.ts",
+      "MN-RECEIPT-POST-ISSUE-REFUND": "app/src/features/receipts/__tests__/formatReceipt.test.ts",
+      "MN-RECEIPT-READBACK-ERROR": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+      "MN-RECEIPT-REFUNDED-LINK": "app/src/features/receipts/__tests__/formatReceipt.test.ts",
+      "MN-REFUND-RETRY-ALLOW": "supabase/tests/oorva_o32_mn04.test.mjs",
+      "MN-REFUND-RETRY-CAP": "supabase/tests/oorva_o32_mn04.test.mjs",
+      "MN-REFUND-STALE-STATUS": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-ROLES-SAME-PK": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-STATEMENT-FULL-REVERSAL": "supabase/tests/oorva_o32_payout.test.mjs",
+      "MN-STATEMENT-NET-CURRENT": "supabase/tests/oorva_o32_payout.test.mjs",
+      "MN-STATEMENT-PERIOD-ACCESS": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-STATEMENT-HIERARCHY": "app/src/features/money/__tests__/transactionPresentation.test.ts"
+    },
+    "unlocatedNamedTests": [
+      "MN-REFUND-RETRY-CONCURRENT",
+      "MN-REFUND-SUBMIT-PENDING",
+      "MN-REFUND-SUBMIT-PROCESSED"
+    ],
+    "relatedUnlabelledTests": {
+      "MN-REFUND-SUBMIT-PENDING": "supabase/functions/process-refunds/logic_test.ts: fresh gateway submission with missing status is saved and deferred; stale pending, unknown, and missing gateway statuses are deferred without a resend",
+      "MN-REFUND-SUBMIT-PROCESSED": "supabase/functions/process-refunds/logic_test.ts: fresh processed submission is routed once through the submission recorder"
+    },
+    "knownCandidateGaps": [
+      "S10[2]: hold/problem MiniStat cards do not provide the proposed contextual scroll link.",
+      "S15[4]: the empty booking result has no explicit clear-filter action.",
+      "S24[3]: payout retry error is displayed globally rather than beside the affected card.",
+      "S67[6]: in the ON composition tax/release disclosures precede the separate current-status card."
+    ],
+    "testTraceStatus": "Named source locations are trace links, not per-placement coverage certification. SQL and worker tests are outside the app-only Lane CI selection. Related unlabelled worker tests are not claimed equivalent to every named acceptance. The three unlocated named cases remain open for their owning stages; do not claim them run or passed."
   },
   "validation": {
     "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
     "laneCi": "PENDING_EXACT_HEAD",
     "previousLaneCi": {
-      "runId": "47168650045",
-      "headSha": "044ea2a2f188e28f18cc86ea9029b9f969a56427",
+      "runId": "47169520594",
+      "headSha": "ba359145d46c564158864d71dfa90347c8337c5a",
       "result": "SUCCESS",
       "appSuites": "191 passed of 191",
       "appCases": "1341 passed, 1 skipped of 1342",

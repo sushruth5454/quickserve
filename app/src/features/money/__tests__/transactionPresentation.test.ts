@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { presentMoneyTransaction } from '../transactionPresentation';
+import { presentMoneyTransaction, statementTotalsOrder, type AdminPaymentProjection } from '../transactionPresentation';
 import { isFeatureOn } from '../../../lib/featureFlagModel';
 
 const providerEarningsSource = readFileSync(
@@ -20,6 +20,7 @@ const adminPayoutsSource = readFileSync(
   'utf8',
 );
 const adminRefundsSource = readFileSync(join(__dirname, '..', '..', 'moneyScreens', 'AdminRefundsScreen.tsx'), 'utf8');
+const adminAuditSource = readFileSync(join(__dirname, '..', '..', 'moneyScreens', 'AdminAuditScreen.tsx'), 'utf8');
 const receiptSource = readFileSync(join(__dirname, '..', '..', 'moneyScreens', 'ReceiptDetailScreen.tsx'), 'utf8');
 const cardSource = readFileSync(join(__dirname, '..', '..', '..', 'components', 'money', 'TransactionCard.tsx'), 'utf8');
 const prescribedSelector = 'src.features.money.__tests__.transactionPresentation[.]test[.]ts$';
@@ -126,6 +127,28 @@ describe('money screen text presentation', () => {
       expect(transfer.qualifiers.join(' ')).toMatch(/bank confirmation is not available/i);
     });
 
+    it('MN-REFUND-STALE-STATUS keeps processing read-only and distinguishes it from a failed attempt', () => {
+      const base = {
+        kind: 'refund' as const, actor: 'admin' as const, parent,
+        id: 'refund-id', paymentId: 'payment-id', amount: 1250, at: '2026-01-01',
+      };
+      const processing = presentMoneyTransaction({ ...base, status: 'processing' })!;
+      const failed = presentMoneyTransaction({ ...base, status: 'failed' })!;
+      expect(processing.statusLabel).toBe('processing');
+      expect(processing.actions.map((action) => action.kind)).toEqual(['open']);
+      expect(failed.qualifiers).toEqual(['Failed attempt, not returned cash.']);
+      expect(adminRefundsSource).toContain("refund.status === 'failed' ? (");
+      expect(adminRefundsSource).toContain('The scheduled worker will reconcile this processing refund.');
+    });
+
+    it('MN-AUDIT-IMMUTABLE keeps the scoped read and evidence disclosure free of mutation controls', () => {
+      expect(adminAuditSource).toContain('listAudit(normalized || null, 100)');
+      expect(adminAuditSource).toContain('admin-audit:${userId');
+      expect(adminAuditSource).toContain("const [expanded, setExpanded] = useState(false)");
+      expect(adminAuditSource).toContain('JSON.stringify(row.details)');
+      expect(adminAuditSource).not.toMatch(/supabase\.(?:rpc|from)|\b(?:deleteAudit|updateAudit|insertAudit)\b/);
+    });
+
     it('uses the existing payment label and refund status helpers without changing captured amounts', () => {
       const payment = {
         id: 'payment-full-id', booking_id: parent.id, quote_id: null, purpose: 'advance' as const,
@@ -142,6 +165,63 @@ describe('money screen text presentation', () => {
         kind: 'payment', actor: 'customer', parent,
         payment: { ...payment, status: 'failed', cancel_link_pending: true }, schedules: [],
       })).toBeNull();
+    });
+
+    it('MN-ADMIN-PAYMENT-PROJECTION preserves real fields without inventing timestamps or capture', () => {
+      const payment: AdminPaymentProjection = {
+        id: 'payment-full-id', purpose: 'advance', amount: 12550, status: 'refund_processing',
+        paid_at: '2026-03-04T05:06:07Z', gateway_id: 'pay_real_full_reference', funding_source: 'customer',
+      };
+      const view = presentMoneyTransaction({ kind: 'admin-payment', actor: 'admin', parent, payment })!;
+      expect(view).toMatchObject({
+        title: 'Payment · advance', amountText: '₹125.50', statusLabel: 'refund processing',
+        qualifiers: ['Cash captured'],
+      });
+      expect(view.metadataRows).toEqual(expect.arrayContaining([
+        { label: 'Payment', value: payment.id },
+        { label: 'Paid at', value: payment.paid_at },
+        { label: 'Gateway reference', value: payment.gateway_id },
+      ]));
+      expect(view.metadataRows.some((row) => row.label === 'Created at')).toBe(false);
+      const unknown = presentMoneyTransaction({
+        kind: 'admin-payment', actor: 'admin', parent,
+        payment: { ...payment, status: 'new_gateway_state', paid_at: null },
+      })!;
+      expect(unknown.statusLabel).toBe('new gateway state');
+      expect(unknown.qualifiers).toEqual(['Customer funding; capture not confirmed']);
+      expect(unknown.metadataRows.some((row) => / at$/.test(row.label))).toBe(false);
+      const demo = presentMoneyTransaction({
+        kind: 'admin-payment', actor: 'admin', parent,
+        payment: { ...payment, status: 'paid', gateway_id: 'pay_demo_123' },
+      })!;
+      expect(demo.qualifiers).toEqual(['Demo captured']);
+      const coins = presentMoneyTransaction({
+        kind: 'admin-payment', actor: 'admin', parent,
+        payment: { ...payment, status: 'paid', funding_source: 'coins' },
+      })!;
+      expect(coins.qualifiers).toEqual(['Coins applied']);
+      expect(adminBookingSource).toContain("kind: 'admin-payment'");
+      expect(adminBookingSource).toContain('moneyLayoutEnabled ? (() =>');
+      expect(adminBookingSource).toContain('adminPaymentFundingLabel(p)');
+    });
+
+    it('MN-STATEMENT-HIERARCHY places current totals before details only under the effective provider leaf', () => {
+      const on = isFeatureOn({ oorva_brand: true, oorva_provider_ux: true }, 'oorva_provider_ux');
+      const parentOff = isFeatureOn({ oorva_brand: false, oorva_provider_ux: true }, 'oorva_provider_ux');
+      const off = isFeatureOn({ oorva_brand: true, oorva_provider_ux: false }, 'oorva_provider_ux');
+      expect(statementTotalsOrder(on)).toEqual(['current', 'details']);
+      expect(statementTotalsOrder(parentOff)).toEqual(['details', 'current']);
+      expect(statementTotalsOrder(off)).toEqual(['details', 'current']);
+      expect(earningsStatementSource).toContain('statementTotalsOrder(moneyLayoutEnabled).map');
+      expect(earningsStatementSource).toContain("flags.isOn('provider_earnings_statement')");
+      expect(earningsStatementSource).toContain('summarizeProviderStatement(rows');
+    });
+
+    it('MN-STATEMENT-PERIOD-ACCESS retains the capability gate and caller-period read key', () => {
+      expect(earningsStatementSource).toContain("flags.isOn('provider_earnings_statement')");
+      expect(earningsStatementSource).toContain('enabled: enabled && Boolean(userId)');
+      expect(earningsStatementSource).toContain('${activeRole}:${range.from}:${range.to}');
+      expect(earningsStatementSource).toContain('getProviderStatement(range.from, range.to)');
     });
   });
 

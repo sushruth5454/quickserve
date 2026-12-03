@@ -1,6 +1,7 @@
 import { paymentRefundPresentation, paymentRowLabel, shouldShowPaymentRow } from '../bookingDetail/model';
 import { formatINR } from '../../lib/money';
 import { payoutStatusCopy, payoutTransferTimestampLabel } from '../../lib/providerInsights';
+import type { AdminBookingDetail } from '../../lib/adminApi';
 import type { Payment, PaymentSchedule, PayoutStatus } from '../../lib/types';
 
 export type MoneyActor = 'customer' | 'provider_owner' | 'manager' | 'staff' | 'admin';
@@ -12,8 +13,11 @@ export type MoneyOpenTarget =
   | { kind: 'admin-service' | 'admin-sports'; id: string };
 type MoneyRow = { label: string; value: string };
 type Common = { actor: MoneyActor; parent: MoneyParent; readAt?: string | null };
+export type AdminPaymentProjection = Pick<AdminBookingDetail['payments'][number],
+  'id' | 'purpose' | 'amount' | 'status' | 'paid_at' | 'gateway_id' | 'funding_source'>;
 export type MoneyTransactionInput =
   | (Common & { kind: 'payment'; payment: Payment; schedules: Pick<PaymentSchedule, 'payment_id' | 'label'>[] })
+  | (Omit<Common, 'actor'> & { kind: 'admin-payment'; actor: 'admin'; payment: AdminPaymentProjection })
   | (Common & { kind: 'refund'; id: string; paymentId: string; amount: number; status: NonNullable<Payment['refunds']>[number]['status']; at: string | null })
   | (Common & { kind: 'payout'; id: string; amount: number; status: PayoutStatus; gross: number; commission: number; gst?: number; reversal?: number; createdAt?: string; releaseAfter?: string; transferredAt?: string | null; transferRef?: string | null; utr?: string | null })
   | (Common & { kind: 'transfer'; id: string; amount: number; status: 'pending' | 'processing' | 'transferred' | 'failed'; rail?: string | null; gatewayStatus?: string | null; at?: string | null; recoveredAmount?: number; reversedAmount?: number });
@@ -28,6 +32,20 @@ export interface MoneyTransactionView {
   metadataRows: MoneyRow[];
   openTarget: MoneyOpenTarget | null;
   actions: { kind: 'open'; target: MoneyOpenTarget }[];
+}
+
+export function adminPaymentFundingLabel(payment: AdminPaymentProjection): string {
+  const captured = ['paid', 'refund_pending', 'refund_processing', 'refunded'].includes(payment.status);
+  const gatewayId = payment.gateway_id?.trim() ?? '';
+  if (payment.funding_source === 'coins') return captured ? 'Coins applied' : 'Coins payment not captured';
+  if (payment.funding_source === 'customer' && captured && gatewayId.startsWith('pay_demo_')) return 'Demo captured';
+  if (payment.funding_source === 'customer' && captured && gatewayId.length > 0) return 'Cash captured';
+  if (payment.funding_source === 'customer') return 'Customer funding; capture not confirmed';
+  return 'Funding source not recorded';
+}
+
+export function statementTotalsOrder(moneyLayoutEnabled: boolean): readonly ('current' | 'details')[] {
+  return moneyLayoutEnabled ? ['current', 'details'] : ['details', 'current'];
 }
 
 function openTarget(parent: MoneyParent, actor: MoneyActor): MoneyOpenTarget | null {
@@ -49,6 +67,20 @@ export function presentMoneyTransaction(input: MoneyTransactionInput): MoneyTran
     openTarget: target,
     actions: target ? [{ kind: 'open' as const, target }] : [],
   };
+  if (input.kind === 'admin-payment') {
+    const { payment } = input;
+    metadataRows.push({ label: 'Payment', value: payment.id });
+    if (payment.paid_at) metadataRows.push({ label: 'Paid at', value: payment.paid_at });
+    if (payment.gateway_id) metadataRows.push({ label: 'Gateway reference', value: payment.gateway_id });
+    return {
+      ...base,
+      title: `Payment · ${payment.purpose.replaceAll('_', ' ')}`,
+      amountText: formatINR(payment.amount),
+      statusLabel: payment.status.replaceAll('_', ' '),
+      tone: payment.status === 'failed' ? 'danger' : 'neutral',
+      qualifiers: [adminPaymentFundingLabel(payment)],
+    };
+  }
   if (input.kind === 'payment') {
     const { payment } = input;
     if (!shouldShowPaymentRow(payment)) return null;
