@@ -83,6 +83,15 @@ select id from auth.users where coalesce(raw_user_meta_data ->> 'demo_city', '')
 
 do $$
 begin
+  -- F6 (0078) refund gateway events restrict refund deletion, which cascades from these bookings.
+  if to_regclass('public.refund_gateway_status_events') is not null then
+    execute $sql$
+      delete from public.refund_gateway_status_events e
+       using public.refunds r, public.payments p, public.bookings b
+       where r.id = e.refund_id and p.id = r.payment_id and b.id = p.booking_id
+         and b.provider_id in (select id from sg_ids)
+    $sql$;
+  end if;
   -- B2 (0084) receipts reference bookings without cascade; remove these demo providers' receipts first.
   if to_regclass('public.payment_receipts') is not null then
     execute $sql$

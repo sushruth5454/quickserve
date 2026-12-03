@@ -41,8 +41,29 @@ $$;
 
 -- Reset rows owned by this script. Order matters because 0022 pack/session rows have restrictive FKs.
 -- B2 (0084) receipts reference bookings without cascade; remove demo-booking receipts first.
+-- F6 (0078) refund gateway events restrict refund deletion, which cascades from demo payments/bookings.
 do $$
 begin
+  if to_regclass('public.refund_gateway_status_events') is not null then
+    execute $sql$
+      delete from public.refund_gateway_status_events e
+       using public.refunds r, public.payments p
+       where r.id = e.refund_id
+         and p.id = r.payment_id
+         and (coalesce(p.razorpay_link_id, '') like 'plink_demo_all_%'
+              or coalesce(p.razorpay_payment_id, '') like 'pay_demo_all_%'
+              or exists (
+                select 1 from public.bookings b
+                 where b.id = p.booking_id
+                   and (b.description like '[DEMO ONLY]%'
+                        or exists (
+                          select 1 from auth.users u
+                           where u.id = b.provider_id
+                             and coalesce(u.raw_user_meta_data ->> 'demo_only', '') = 'true'
+                        ))
+              ))
+    $sql$;
+  end if;
   if to_regclass('public.payment_receipts') is not null then
     execute $sql$
       delete from public.payment_receipts r

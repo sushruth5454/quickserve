@@ -154,6 +154,10 @@ def cleanup_qa_rows():
                   and n.created_at >= m.created_at
              )
         );
+    delete from public.refund_gateway_status_events e
+     using public.refunds r, public.payments p
+     where r.id = e.refund_id and p.id = r.payment_id
+       and p.booking_id in (select id from qa_bookings);
     delete from public.payment_receipts where booking_id in (select id from qa_bookings);
     delete from public.bookings where id in (select id from qa_bookings);
     delete from public.service_requests where id in (select id from qa_requests);
