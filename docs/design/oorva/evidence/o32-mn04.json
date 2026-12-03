@@ -75,6 +75,7 @@
   "concurrencyCoverageCorrection": {
     "sourceRequirement": "docs\\design\\oorva\\audit\\money.json:6801-6808 (MN-REFUND-RETRY-CONCURRENT)",
     "sourceBaseSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
+    "integratedMainSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
     "status": "CLEANUP_FIX_NOT_RUN",
     "cases": [
       {
@@ -99,7 +100,7 @@
       }
     ],
     "barriers": "Every new race uses context.withTwoClients, asserts distinct pg_backend_pid values, observes wait_event_type=Lock and pg_blocking_pids identifying the opposing PID before proceeding, and records barrier diagnostics in CI output.",
-    "fixtureIsolationAndCleanup": "All IDs are synthetic/random. Cleanup requires PRIVATE_TEST_STACK=true and a loopback PostgreSQL URL via assertPrivateTestStack; the cleanup connection must be the financial_events table owner or a superuser. Open transactions roll back in finally. For synthetic financial_events only, cleanup asserts the append-only row trigger is enabled, disables only financial_events_no_update_delete inside the cleanup transaction, deletes rows matching this fixture's payment/booking/refund IDs, reenables and verifies the trigger before commit; transaction rollback restores DDL and data on any failure. Other notification/audit/status-event/payment/refund/booking/address/package/service/category/provider/admin/user rows are deleted by fixture IDs, and archetype_flags is restored. Source: migrations/0077_f5_webhook_log_financial_journal.sql:71-76; cleanup: tests-postgres/o32_mn04.pg.test.mjs:265-415.",
+    "fixtureIsolationAndCleanup": "All IDs are synthetic/random. Cleanup requires PRIVATE_TEST_STACK=true and a loopback PostgreSQL URL via assertPrivateTestStack; the cleanup connection must be the financial_events table owner or a superuser. Open transactions roll back in finally. For synthetic financial_events only, cleanup asserts the append-only row trigger is enabled, disables only financial_events_no_update_delete inside the cleanup transaction, deletes rows matching this fixture's payment/booking/refund IDs, reenables and verifies the trigger before commit; transaction rollback restores DDL and data on any failure. A post-commit readback asserts all fixture payments/refunds/events/notifications/audits/bookings/addresses/packages/services/categories/providers/admins/users are absent and the guard remains enabled. archetype_flags is restored. Source: migrations/0077_f5_webhook_log_financial_journal.sql:71-76; cleanup: tests-postgres/o32_mn04.pg.test.mjs:265-442.",
     "execution": {
       "firstAttemptHead": "91aabd8f9cf5a3cf7a4e33068d44ea759321cdbb",
       "firstAttemptRunId": 47176281728,
@@ -113,7 +114,7 @@
         {"case": "MN-REFUND-RETRY-VS-WEBHOOK-STATUS", "pids": [418, 419], "blockedPid": 419, "blockerPid": 418, "retryConflict": "P0001 refund is changing"}
       ],
       "cleanupFailureDiagnosis": "Run 47176281728 emitted only MN04 cleanup had 1 error(s), without nested cause. The old cleanup attempted a DELETE on public.financial_events; migration 0077 installs financial_events_no_update_delete (before update or delete). This is a source-backed likely cause, not a confirmed inner exception.",
-      "cleanupFix": "IMPLEMENTED_NOT_RUN: assertPrivateTestStack enforces PRIVATE_TEST_STACK=true and a loopback PostgreSQL URL; cleanup also asserts the connection is table owner or superuser. A transaction disables only financial_events_no_update_delete, deletes rows restricted to the fixture payment/booking/refund IDs, reenables and verifies the trigger before commit; any error rolls back, then verifies the trigger is enabled. No truncate or session_replication_role change. Cleanup errors include nested AggregateError/cause chains and PostgreSQL code/detail/where/schema/table/column/constraint.",
+      "cleanupFix": "IMPLEMENTED_NOT_RUN: assertPrivateTestStack enforces PRIVATE_TEST_STACK=true and a loopback PostgreSQL URL; cleanup also asserts the connection is table owner or superuser. A transaction disables only financial_events_no_update_delete, deletes rows restricted to the fixture payment/booking/refund IDs, reenables and verifies the trigger before commit; any error rolls back, then verifies the trigger is enabled. A post-commit readback asserts all fixture rows are absent. No truncate or session_replication_role change. Cleanup errors include nested AggregateError/cause chains and PostgreSQL code/detail/where/schema/table/column/constraint.",
       "windowsTestsBuildsOrInstalls": "NOT RUN by instruction."
     }
   },
@@ -216,6 +217,7 @@
     "ownerStageCorrection": {
       "status": "CLEANUP_FIX_NOT_RUN",
       "sourceBaseSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
+      "integratedMainSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
       "firstAttemptHead": "91aabd8f9cf5a3cf7a4e33068d44ea759321cdbb",
       "firstAttemptRunId": 47176281728,
       "firstAttempt": "Race assertions all PASS; private-postgres failed during cleanup with one error and suppressed nested cause.",

@@ -296,6 +296,7 @@ async function cleanupFixture(client, fixture, context) {
   });
   await assertFinancialEventsCleanupPrivilege(client);
   await client.query('begin');
+  let cleanupCommitted = false;
   try {
     if (fixture.paymentId) {
       await client.query(`
@@ -363,8 +364,67 @@ async function cleanupFixture(client, fixture, context) {
       await client.query('delete from auth.users where id = any($1::uuid[])', [userIds]);
     }
     await client.query('commit');
+    cleanupCommitted = true;
+    const remaining = (await client.query(`
+      select jsonb_build_object(
+        'payments', (select count(*)::int from public.payments where id = $1::uuid),
+        'refunds', (select count(*)::int from public.refunds where payment_id = $1::uuid),
+        'financial_events', (
+          select count(*)::int
+            from public.financial_events
+           where payment_id = $1::uuid
+              or booking_id = $2::uuid
+              or refund_id = any($7::uuid[])
+        ),
+        'refund_status_events', (
+          select count(*)::int
+            from public.refund_gateway_status_events
+           where refund_id = any($7::uuid[])
+        ),
+        'notifications', (
+          select count(*)::int
+            from public.notifications
+           where booking_id = $2::uuid
+              or data ->> 'payment_id' = $1::text
+        ),
+        'retry_audits', (
+          select count(*)::int
+            from public.admin_audit_log
+           where action = 'admin_retry_refund'
+             and details ->> 'payment_id' = $1::text
+        ),
+        'bookings', (select count(*)::int from public.bookings where id = $2::uuid),
+        'addresses', (select count(*)::int from public.addresses where id = $10::uuid),
+        'service_packages', (select count(*)::int from public.service_packages where id = $3::uuid),
+        'provider_services', (select count(*)::int from public.provider_services where id = $4::uuid),
+        'category_cities', (select count(*)::int from public.category_cities where category_id = $5::uuid),
+        'categories', (select count(*)::int from public.categories where id = $5::uuid),
+        'providers', (select count(*)::int from public.providers where id = $6::uuid),
+        'admins', (select count(*)::int from public.admins where user_id = $8::uuid),
+        'auth_users', (select count(*)::int from auth.users where id = any($9::uuid[]))
+      ) as remaining
+    `, [
+      fixture.paymentId,
+      fixture.bookingId,
+      fixture.packageId,
+      fixture.serviceId,
+      fixture.categoryId,
+      fixture.providerId,
+      fixture.refundIds,
+      fixture.adminId,
+      userIds,
+      fixture.addressId,
+    ])).rows[0]?.remaining;
+    const emptyFixture = Object.fromEntries(
+      Object.keys(remaining ?? {}).map((key) => [key, 0]),
+    );
+    assert.deepEqual(remaining, emptyFixture,
+      `synthetic fixture cleanup must leave no fixture rows: ${JSON.stringify({ fixture, remaining })}`);
+    await assertFinancialEventsDeleteGuard(client);
   } catch (error) {
-    await client.query('rollback').catch(() => undefined);
+    if (!cleanupCommitted) {
+      await client.query('rollback').catch(() => undefined);
+    }
     try {
       await assertFinancialEventsDeleteGuard(client);
     } catch (restoreError) {
@@ -374,7 +434,7 @@ async function cleanupFixture(client, fixture, context) {
       );
     }
     throw new Error(
-      `fixture ${fixture.paymentId ?? '<partial>'}: cleanup transaction rolled back; ${formatFailure(error)}`,
+      `fixture ${fixture.paymentId ?? '<partial>'}: ${cleanupCommitted ? 'post-commit cleanup verification failed' : 'cleanup transaction rolled back'}; ${formatFailure(error)}`,
       { cause: error },
     );
   }
