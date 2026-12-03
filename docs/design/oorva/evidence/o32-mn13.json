@@ -103,6 +103,18 @@
           ]
         }
       ],
+      "independentDirtyDraftReview": {
+        "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+        "result": "MONEY_BLOCKED",
+        "reviewedHeadSha": "b1572bb3e2079207eb86de3f77df2c5fae354ed8",
+        "findings": [
+          "Commission category input remained editable during its row save; a post-submit edit could be cleared before authoritative readback.",
+          "Coins and platform-fee settings inputs remained editable during full-config writes; newer drafts could be replaced after the response."
+        ],
+        "correction": "Inputs for the submitted configuration are disabled while writes are pending and re-enabled in finally; category input is disabled only for its saving row, with row-specific progress text.",
+        "reReviewStatus": "PENDING_SAME_REVIEWER",
+        "reReviewTargetHeadSha": "b6201a053aab7a92b3698107ea6e39b13d9d776c"
+      },
       "scope": "Only the six coordinator-locked files; no policy, RPC, authorization, schema, registry, locale, activation, or hosted-data changes."
     },
     "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
@@ -176,7 +188,10 @@
     "D01": "APPROVED",
     "E1": "LATER_TESTED_BATCH_MAIN_PROMOTION_ONLY",
     "reviewRequired": ["MONEY"],
-    "moneyReview": "PENDING_PLACEMENT_DELTA",
+    "moneyReview": "MONEY_BLOCKED_PENDING_RE_REVIEW",
+    "currentMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+    "currentMoneyReviewHeadSha": "b1572bb3e2079207eb86de3f77df2c5fae354ed8",
+    "moneyReviewPendingReReviewHeadSha": "b6201a053aab7a92b3698107ea6e39b13d9d776c",
     "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
