@@ -129,5 +129,55 @@
     "Native/device runtime remains NOT_VERIFIED; owner-declared non-gating follow-up.",
     "Combined integration Batch116 E2E remains PENDING/NOT_VERIFIED; not PASS."
   ],
-  "promotionBlockers": []
+  "promotionBlockers": [],
+  "ownerCorrections": [
+    {
+      "id": "d-o36c-resume-send-8da255fc",
+      "status": "CODE_GREEN",
+      "branch": "lane/oorva-o36c-resume-race-8da255fc",
+      "base": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
+      "planningCommit": "b40e3ac3da80dc7dba677457413180bca6070222",
+      "decision": "An explicit user send takes precedence over a still-pending automatic resume lookup. No change to explicit history selection, already-started conversation loads, New chat, or AI/parent/leaf feature gates.",
+      "files": [
+        "app\\src\\features\\platformScreens\\AssistantScreen.tsx",
+        "app\\src\\features\\assistant\\__tests__\\composition.test.tsx",
+        "docs\\design\\oorva\\evidence\\o36c.json"
+      ],
+      "implementation": {
+        "sourceHead": "5b9d3d3f0b967635f73e93db9e8f55217ade6587",
+        "change": "After existing aiOn/canStartAiWork/busy guards pass, send marks skipAutoResume. The asynchronous listConversations continuation checks that intent before calling openConversation. The existing conversation generation is not advanced and tracked request controllers are not aborted."
+      },
+      "tests": [
+        {
+          "name": "keeps an explicit send when the pending automatic resume lookup completes later",
+          "result": "PASS",
+          "assertions": "A deferred listConversations resolves after send begins; the request AbortSignal remains un-aborted, loadConversation is not called, and the user's message plus completed reply remain rendered."
+        },
+        {
+          "name": "still auto-resumes recent history without a send, and preserves explicit history and New chat",
+          "result": "PASS",
+          "assertions": "Recent history loads when no send takes precedence; explicit conversation parameters load that exact history; New chat clears the current turns and suppresses automatic resume."
+        }
+      ],
+      "validation": {
+        "testFirstRed": {
+          "runId": 47194711255,
+          "headSha": "590d86c9f18eeed78ab1fe4fd97d0c37b249d71f",
+          "result": "EXPECTED_FAILURE",
+          "detail": "The new send-vs-late-resume test failed on the original code because the tracked request signal was aborted. UI lint and typecheck passed."
+        },
+        "laneCi": {
+          "runId": 47195408486,
+          "headSha": "5b9d3d3f0b967635f73e93db9e8f55217ade6587",
+          "result": "PASS",
+          "url": "https://github.com/sushruth5454/quickserve/actions/runs/47195408486",
+          "checks": "UI lint, typecheck, unit tests passed; the exact assistant composition suite was selected and passed.",
+          "unitTests": "191 suites passed; 1,337 tests passed, 1 skipped."
+        },
+        "codespace": "NOT RUN; HTTP 402 reported, not retried.",
+        "windowsTestsBuildsOrInstalls": "NOT RUN."
+      },
+      "hostedE2eRootCause": "UNVERIFIED. This correction addresses the source-proven pending-resume/send race; no hosted E2E rerun was performed."
+    }
+  ]
 }
