@@ -44,7 +44,7 @@
       "S21[2]: AdminFeesScreen groups fixed and proposal inputs but does not show a stored-unit preview beside each field.",
       "S21[3]: AdminFeesScreen's ON save button precedes its current-to-draft review card, rather than following the review."
     ],
-    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 UI grouping and per-row feedback gaps are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references and are not claimed run by the app-only lane. The app suite including route assertions passed at c30afc31 in Lane CI 47184471899; the subsequent change is evidence-only. Runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 UI grouping and per-row feedback gaps are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references and are not claimed run by the app-only lane. The app suite including route assertions passed at f9b01287 in Lane CI 47185128789; the subsequent change is evidence-only. Runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
     "behavioralCoverage": {
       "S10": [
         {"tests":["MN-PROVIDER-PLACEMENT"],"scope":"period selection, compact ON versus legacy OFF and all-time context"},
@@ -340,7 +340,7 @@
         "limitation": "Corrected tests, re-review and tested integration remain pending; the correction is not claimed integrated or promoted into this lane."
       }
     },
-    "uiCorrections": "S10 uses compact ON period/readiness composition and a shared payout model; S14 adds contextual audit, refund states and transfer/receivable evidence; S24 puts the ON queue before audit; S26 offers processing refresh without retry; S44 explicitly labels the statement read-only. The app suite including service/sports/pack route assertions passed at c30afc31 in Lane CI 47184471899. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "uiCorrections": "S10 uses compact ON period/readiness composition and a shared payout model; S14 adds contextual audit, refund states and transfer/receivable evidence; S24 puts the ON queue before audit; S26 offers processing refresh without retry; S44 explicitly labels the statement read-only. The app suite including service/sports/pack route assertions passed at f9b01287 in Lane CI 47185128789. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
     "testTraceStatus": "Named source locations are trace links, not per-placement coverage certification. SQL and worker tests are outside the app-only Lane CI selection. Related unlabelled tests are not claimed to have run here or to cover the pending owner validations."
   },
   "validation": {
@@ -348,8 +348,8 @@
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
     "laneCi": "PENDING_EXACT_HEAD",
     "previousLaneCi": {
-      "runId": "47184471899",
-      "headSha": "c30afc31b1d7cb9a3092c8cb6ff9da829a284f3f",
+      "runId": "47185128789",
+      "headSha": "f9b0128792a6b4dfd42aafc2ee730870d5aef331",
       "result": "SUCCESS",
       "appSuites": "191 passed of 191",
       "appCases": "1363 passed, 1 skipped of 1364",
@@ -362,9 +362,9 @@
     "moneyReview": {
       "result": "MONEY_PASS",
       "reviewerId": "13dc4d79-41d7-453c-b10c-e05c655fbc6d",
-      "reviewedHeadSha": "f4b23090c5ad92a877cc82c76c360377f2c2e1cd",
-      "status": "HISTORICAL_ONLY_NEW_CODE_REVIEW_PENDING",
-      "limitation": "Reviewer passed S10/S24 on f4b23090; subsequent placement corrections require independent MONEY review."
+      "reviewedHeadSha": "f9b0128792a6b4dfd42aafc2ee730870d5aef331",
+      "status": "REVIEWED_CODE_HEAD_EVIDENCE_ONLY_FOLLOWUP",
+      "limitation": "Independent review passed the code at f9b01287; it does not certify the full 71-row acceptance or pending owner validations."
     },
     "batchAndPrivateE2e": "NOT_VERIFIED",
     "webPassAB": "NOT_VERIFIED",
