@@ -63,6 +63,49 @@
       "app/src/features/bookingDetail/__tests__/model.test.ts",
       "supabase/tests/oorva_o32_mn01.test.mjs"
     ],
+    "workerPostCountFollowup": {
+      "deltaId": "d-o32-mn01-post-count-421ed9ea",
+      "baseSha": "421ed9eaa806532d293737716984fa6c2a59d55b",
+      "branch": "lane/oorva-mn01-post-count-421ed9ea",
+      "test": "MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the refund processing",
+      "testScope": "Invokes the production worker-cycle orchestration used by process-refunds/index.ts with mocked transport and persisted state for a 20,000-paise payment and 12,500-paise refund; covers pending, unknown, and missing status responses across submission and stale-reconciliation cycles.",
+      "moneyReview": "Not reviewed for this follow-up delta; coordinator independent review required.",
+      "integration": "Not performed; coordinator-owned.",
+      "redRun": {
+        "runId": "47210860530",
+        "headSha": "d889016f7910bdf871bc289039a86d0320728071",
+        "result": "EXPECTED_DENO_TYPECHECK_FAILURE",
+        "finding": "The test first failed because the production worker-cycle orchestration seam did not yet exist."
+      }
+    },
+    "reviewer2Followup": {
+      "reviewer": "2b4ba0ab",
+      "result": "MONEY_BLOCKED",
+      "reviewedHead": "9b865f01ede5e1194745d2551205bb442cf4a7ed",
+      "findings": [
+        "The worker-cycle test tied gateway lookup results to database state and used a no-op failRefund mock; it did not model payment-keyed gateway state, retry backoff or elapsed time.",
+        "Stale reconciliation logs could be lost when the subsequent due-claim RPC failed."
+      ],
+      "correction": "Implemented: gateway refund state is payment-keyed and independent of persisted refund state; fake failRefund and stale-requeue transitions model retry timing; exact lookup/submission payment IDs are asserted; stale deferrals are logged before due-claim errors return.",
+      "reReview": "Pending independent reviewer 2."
+    },
+    "mainSync": {
+      "mainHead": "ee08fe27c8b251110ed631e6836ce6010e3dd0b0",
+      "mergeCommit": "90d031a3e6b20ba4eb48445cc64f49c44960669f",
+      "result": "Merged cleanly before lane push; actual main delta was disjoint from MN01 locks.",
+      "mainChangedFiles": [
+        "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+        "app/src/features/moneyScreens/AdminFeesScreen.tsx",
+        "docs/design/oorva/evidence/o32-mn13.json"
+      ],
+      "lockedFileOverlap": []
+    },
+    "reviewer2RedRun": {
+      "runId": "47216054512",
+      "headSha": "4b4889787ac6c46fd23fdbea71e4f196ab62a448",
+      "result": "EXPECTED_DENO_TYPECHECK_FAILURE",
+      "finding": "The focused log-order regression first failed because RefundWorkerPorts lacked the stale-deferred logging callback."
+    },
     "retryContractTests": [
       "MN01-FAILED-RETRY-ROTATES-KEY-AND-PROCESSES-ONCE verifies timeout key stability, terminal-failure key rotation, duplicate failed replay recovery, and a single processed event/notification.",
       "MN01-ADMIN-RETRY-AFTER-FIFTH-FAILURE-RECONCILES-STALE-REPLAY verifies fifth failure, admin retry, stale failed-event replay, and eventual processing without recounting attempts.",
@@ -171,6 +214,37 @@
       ]
     },
     "checkpoint": "MONEY review passed for code head fefc103d; no main promotion is claimed or authorized here.",
-    "push": "feature lane only; no main push or deploy"
+    "push": "feature lane only; no main push or deploy",
+    "postCountFollowupValidation": {
+      "finalLaneCi": {
+        "runId": "47212224999",
+        "headSha": "60ccb2806350e820e5fa29e401ec3b8d42b6424d",
+        "result": "SUCCESS",
+        "jobSelection": {
+          "changes": "success",
+          "deno": "success",
+          "sql": "success",
+          "app": "skipped",
+          "tooling": "skipped",
+          "private-postgres": "skipped"
+        },
+        "denoEvidence": "175 passed, 0 failed; process-refunds/index.ts typechecked; MN-REFUND-SUBMIT-PENDING two-worker-cycle test passed."
+      },
+      "reviewer2CorrectedLaneCi": {
+        "runId": "47218530752",
+        "headSha": "90d031a3e6b20ba4eb48445cc64f49c44960669f",
+        "result": "SUCCESS",
+        "jobSelection": {
+          "changes": "success",
+          "deno": "success",
+          "sql": "success",
+          "app": "skipped",
+          "tooling": "skipped",
+          "private-postgres": "skipped"
+        },
+        "denoEvidence": "176 passed, 0 failed; process-refunds/index.ts typechecked; MN-REFUND-SUBMIT-PENDING worker-cycle regression passed."
+      },
+      "localTestsBuildInstall": "not run by instruction"
+    }
   }
 }
