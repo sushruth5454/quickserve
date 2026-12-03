@@ -42,6 +42,23 @@
         "skips": "Local backend has no AI provider key; assistant draft and subsequent review steps were skipped.",
         "scope": "Batch140 main only; not a combined MN12 batch or native/text-scale verification."
       },
+      "adjacentPreviewFollowUp": {
+        "status": "TESTED_MAIN_PROMOTED",
+        "sourceTaskId": "MN-T13",
+        "placement": "S21[2]",
+        "implementationCommit": "0d472a21cfed60aa44daa1e297b6f1b085b58f93",
+        "ownerLaneCi": "47211357486 SUCCESS at 0d472a21cfed60aa44daa1e297b6f1b085b58f93",
+        "batchCommit": "ee08fe27c8b251110ed631e6836ce6010e3dd0b0",
+        "batchLaneCi": "47213818057 SUCCESS at ee08fe27c8b251110ed631e6836ce6010e3dd0b0",
+        "batchPrivateE2e": "47213817730 SUCCESS at ee08fe27c8b251110ed631e6836ce6010e3dd0b0",
+        "moneyReview": {
+          "result": "MONEY_PASS",
+          "reviewerId": "f030c051",
+          "reviewedHeadSha": "NOT_PROVIDED",
+          "provenance": "Coordinator confirmation. The owner evidence at Batch142 still marks this follow-up review pending; do not infer the reviewed SHA."
+        },
+        "scope": "Six ON input-adjacent paise/bp previews are asserted before and after edits; parent-OFF legacy test asserts previews absent. Native/text-scale behavior is not verified."
+      },
       "limitation": "Promoted correction and selected tests do not certify every clause of every MN13 row or the combined MN12 acceptance."
     },
     "batch138Main": {
@@ -53,10 +70,10 @@
       "S17[2] TESTED_MAIN_PROMOTED: paise/INR and bp/percent previews; MN-COIN-PAISE-BP-PREVIEWS and MN-COINS-GROUPED-PREVIEW.",
       "S17[3] TESTED_MAIN_PROMOTED: labelled denomination, earning, redemption and expiry/budget groups, legacy layout and save/readback tests.",
       "S18[4] TESTED_MAIN_PROMOTED: filter/draft/save/readback integration, row pending lock and failure/readback recovery tests.",
-      "S21[2] TESTED_MAIN_PROMOTED_ASPECT: MN-EDITORS-PAISE-UNITS verifies conversion; MN-FEES-DIFF-BEFORE-SAVE verifies changed stored-unit values in the review card. An adjacent preview beside every individual input is not directly asserted.",
+      "S21[2] TESTED_MAIN_PROMOTED: MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS asserts all six initial and edited previews adjacent to their grouped inputs; parent-OFF legacy test asserts previews absent.",
       "S21[3] TESTED_MAIN_PROMOTED: the review precedes Save in ON, with legacy/OFF and save/readback recovery tests."
     ],
-    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 correction and remaining coverage limits are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references and are not claimed run by the app-only lane. The MN12 app suite passed at cd7c1db5 in Lane CI 47187855451 attempt 2; MN13 selected tests passed in Batch140. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 correction and remaining coverage limits are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references, with Batch142 worker evidence recorded separately. The MN12 app suite passed at c9aa6167 in Lane CI 47209137235; MN13 selected tests passed in Batch140 and the adjacent-preview test in Batch141. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
     "behavioralCoverage": {
       "S10": [
         {"tests":["MN-PROVIDER-PLACEMENT"],"scope":"period selection, compact ON versus legacy OFF and all-time context"},
@@ -80,7 +97,7 @@
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN-ADMIN-PAYMENT-PROJECTION"],"scope":"booking amount/parties and narrow payment projection"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN-ADMIN-CAPTURE-REFUND-COIN"],"scope":"captured payment and separate refunds; coin/demo classification has additional SQL coverage"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT"],"scope":"timeline follows current sections in ON and retains actor order"},
-        {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN01-SUBMISSION-IS-NOT-COMPLETION","MN01-PROCESSED-REPLAY-IS-IDEMPOTENT"],"scope":"distinct child states; pending HTTP-call count remains unverified"},
+        {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN01-SUBMISSION-IS-NOT-COMPLETION","MN01-PROCESSED-REPLAY-IS-IDEMPOTENT","MN-REFUND-SUBMIT-PENDING"],"scope":"distinct child states; production worker-cycle test asserts one mocked submission across two cycles, not a live gateway call"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT"],"scope":"payout/transfer references, rail/gateway and retained timestamp"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT"],"scope":"reversal and receivable references, status and recorded amounts"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN-PARTIAL-CAP-PAYOUT","MN-PARTIAL-NOTE-ROLE"],"scope":"partial cap, note, confirmation and busy controls"}
@@ -112,7 +129,7 @@
       "S21": [
         {"tests":["MN-COIN-FEES-AUTH-OFF","MN-FEES-POLICY-OFF"],"scope":"server capability OFF and screen notice/hidden editor; Features action navigation not directly asserted"},
         {"tests":["MN-COIN-FEES-AUTH-OFF"],"scope":"existing booking snapshots survive changes; screen notice not tested"},
-        {"tests":["MN-EDITORS-PAISE-UNITS","MN-FEES-DIFF-BEFORE-SAVE"],"scope":"rupee/bp conversion and changed stored-unit values in the review card; adjacent preview beside each input is not directly asserted"},
+        {"tests":["MN-EDITORS-PAISE-UNITS","MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS","MN-FEES-LEGACY-COMPOSITION"],"scope":"all six grouped fee inputs show adjacent stored-unit values before and after edits; parent-OFF legacy preview is absent"},
         {"tests":["MN-FEES-DIFF-BEFORE-SAVE","MN-FEES-LEGACY-COMPOSITION"],"scope":"ON read-only diff before Save and parent-OFF legacy composition"},
         {"tests":["MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE","MN-FEES-POST-WRITE-EDIT-PRESERVED"],"scope":"save failure/readback failure and post-write dirty edits"}
       ],
@@ -174,6 +191,7 @@
       "MN-ADMIN-STALE-TRANSFER-READ-ONLY": "supabase/tests/oorva_o32_mn08.test.mjs",
       "MN01-SUBMISSION-IS-NOT-COMPLETION": "supabase/tests/oorva_o32_mn01.test.mjs",
       "MN01-PROCESSED-REPLAY-IS-IDEMPOTENT": "supabase/tests/oorva_o32_mn01.test.mjs",
+      "MN-REFUND-SUBMIT-PENDING": "supabase/functions/process-refunds/logic_test.ts",
       "MN04-RETRY-VS-RETRY-PG": "supabase/tests-postgres/o32_mn04.pg.test.mjs::export async function run(context)",
       "COIN-SUMMARY": "supabase/tests/coins_config.test.mjs::admin summary reports wallet liability",
       "COIN-FEATURES": "supabase/tests/coins_config.test.mjs::coins_earning off suppresses server-side credits",
@@ -187,6 +205,7 @@
       "MN-COIN-SAVE-REJECTION-RECOVERABLE": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
       "MN-COIN-POST-WRITE-EDIT-PRESERVED": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
       "MN-FEES-DIFF-BEFORE-SAVE": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
       "MN-FEES-LEGACY-COMPOSITION": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
       "MN-FEES-POLICY-OFF": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
       "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
@@ -340,6 +359,7 @@
       "MN-RECEIPT-REFUNDED-LINK": "app/src/features/receipts/__tests__/formatReceipt.test.ts",
       "MN-REFUND-RETRY-ALLOW": "supabase/tests/oorva_o32_mn04.test.mjs",
       "MN-REFUND-RETRY-CAP": "supabase/tests/oorva_o32_mn04.test.mjs",
+      "MN-REFUND-SUBMIT-PENDING": "supabase/functions/process-refunds/logic_test.ts",
       "MN-REFUND-STALE-STATUS": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-ROLES-SAME-PK": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-STATEMENT-FULL-REVERSAL": "supabase/tests/oorva_o32_payout.test.mjs",
@@ -349,27 +369,42 @@
     },
     "unlocatedNamedTests": [
       "MN-REFUND-RETRY-CONCURRENT",
-      "MN-REFUND-SUBMIT-PENDING",
       "MN-REFUND-SUBMIT-PROCESSED"
     ],
-    "relatedUnlabelledTests": {
-      "MN-REFUND-SUBMIT-PENDING": "supabase/tests/oorva_o32_mn01.test.mjs: MN01-SUBMISSION-IS-NOT-COMPLETION asserts the 12500/20000 missing/unknown-status submission stays processing without notification. process-refunds/logic_test.ts covers missing-status deferral; bookingDetail/__tests__/model.test.ts checks Refund arranged. Actual HTTP POST count on the pending path is not directly asserted.",
-      "MN-REFUND-SUBMIT-PROCESSED": "supabase/tests/oorva_o32_mn01.test.mjs: MN01-PROCESSED-REPLAY-IS-IDEMPOTENT asserts one event and notification and no new due claim; MN01-WORKER-RPC-IS-SERVICE-ONLY checks roles. process-refunds/index.ts posts only claimed rows and migration 0076 claim_due_refunds selects pending rows. This supports the processed replay path but does not measure HTTP POST count.",
+    "relatedBackendTests": {
+      "MN-REFUND-SUBMIT-PENDING": "The named test invokes processRefundWorkerCycle twice with mocked transport and state for a 20000-paise payment and 12500-paise refund; pending, unknown and missing gateway statuses each assert one mocked submit call, zero completion/notification callbacks and processing retained. index.ts binds submitRefund to the real POST helper. No live gateway request is made or claimed.",
+      "MN-REFUND-SUBMIT-PROCESSED": "supabase/tests/oorva_o32_mn01.test.mjs: MN01-PROCESSED-REPLAY-IS-IDEMPOTENT asserts one event and notification and no new due claim; MN01-WORKER-RPC-IS-SERVICE-ONLY checks roles. The worker-cycle seam submits claimed rows, index.ts binds its submit port to POST, and migration 0076 claim_due_refunds selects pending rows. The processed replay SQL test does not measure HTTP POST count.",
       "MN-REFUND-RETRY-CONCURRENT": "The version in this lane exercises overlapping retry-versus-retry and a simulated child lock, but not retry-versus-_queue_refund or actual webhook/claim contention. A separate test-only head exercises those paths; its independent review and integration remain pending."
     },
     "ownerValidation": {
-      "MN01-pending-no-second-POST": "PENDING_OWNER_VALIDATION / NOT_VERIFIED: actual HTTP call count on the pending path is not directly tested.",
+      "MN01-pending-no-second-POST": {
+        "status": "TESTED_MOCK_TRANSPORT_MAIN_PROMOTED",
+        "sourceTaskId": "MN-T01",
+        "test": "supabase/functions/process-refunds/logic_test.ts::MN-REFUND-SUBMIT-PENDING",
+        "assertions": "Production worker-cycle seam runs twice with mocked ports for pending, unknown and missing statuses; each case asserts one mocked submission, no completion/notification and retained processing.",
+        "ownerLaneCi": "47218530752 SUCCESS at 90d031a3e6b20ba4eb48445cc64f49c44960669f",
+        "batchCommit": "468357eb3c4afd438092613212d6d16bd78c45f3",
+        "batchLaneCi": "47221469050 SUCCESS at 468357eb3c4afd438092613212d6d16bd78c45f3: Deno 176/176; SQL 227/227.",
+        "batchPrivateE2e": "47221468643 SUCCESS at 468357eb3c4afd438092613212d6d16bd78c45f3",
+        "moneyReview": {
+          "result": "MONEY_PASS",
+          "reviewerId": "2b4ba0ab",
+          "reviewedHeadSha": "NOT_PROVIDED",
+          "provenance": "Coordinator confirmation. The owner evidence at Batch142 still marks re-review pending; do not infer the reviewed SHA."
+        },
+        "limitation": "The transport/state ports are mocked; no live HTTP call or hosted money action was made or is claimed."
+      },
       "MN04-queue-webhook-claim-races": {
         "status": "PENDING_OWNER_VALIDATION / NOT_VERIFIED",
         "testOnlyHead": "bb889e5db76d13ca81397614ebfaf39d1b856c4f",
         "priorLaneCi": "47182205330 SUCCESS at the test-only head; not accepted as final validation.",
         "priorPrivatePostgres": "13 integration files passed; log reports retry/retry, child-lock, queue-first, retry-first, claim and webhook/status scenarios.",
-        "independentReview": "CONCURRENCY_BLOCKED: owner is correcting isolated target protection, cleanup diagnostics, transaction snapshot polling, safe flag restoration and queue error reporting.",
-        "limitation": "Corrected tests, re-review and tested integration remain pending; the correction is not claimed integrated or promoted into this lane."
+        "independentReview": "CONCURRENCY_BLOCKED: coordinator reports that the pinned CLI bootstraps before target attestation and isolated runner prerequisites remain unresolved.",
+        "limitation": "O37A independent safety review, corrected tests, re-review and tested isolated integration remain pending; the correction is not claimed integrated or promoted into this lane."
       }
     },
     "uiCorrections": "S10 uses compact ON period/readiness composition and a shared payout model; S14 adds contextual audit, refund states and transfer/receivable evidence; S24 puts the ON queue before audit; S26 offers processing refresh without retry; S44 explicitly labels the statement read-only. The app suite including service/sports/pack route assertions passed at f9b01287 in Lane CI 47185128789. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
-    "testTraceStatus": "Named source locations are trace links, not per-placement coverage certification. SQL and worker tests are outside the app-only Lane CI selection. Related unlabelled tests are not claimed to have run here or to cover the pending owner validations."
+    "testTraceStatus": "Named source locations are trace links, not per-placement coverage certification. SQL and worker tests are outside this app-only lane; the Batch142 worker/SQL results are recorded separately. MN04 isolated race validation remains pending."
   },
   "validation": {
     "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
@@ -386,12 +421,11 @@
       "caseCountEvidence": "The suite self-reported 32 executed cases in its log; the workflow ran the full Jest suite, not a filtered Jest command."
     },
     "latestPriorDisjointMergeLaneCi": {
-      "runId": "47187855451",
-      "headSha": "cd7c1db55f16d1a118728aab300a9188716e0946",
-      "attempt": 2,
+      "runId": "47209137235",
+      "headSha": "c9aa6167a29b1d2ab7cb7feebca5d38c92954552",
       "result": "SUCCESS",
       "appSuites": "191 passed of 191",
-      "appCases": "1363 passed, 1 skipped of 1364",
+      "appCases": "1381 passed, 1 skipped of 1382",
       "matchingFileCount": 1,
       "caseCountEvidence": "The selected suite self-reported 32 executed cases; the workflow ran full Jest without a selector argument."
     },
@@ -402,7 +436,7 @@
       "reviewerId": "13dc4d79-41d7-453c-b10c-e05c655fbc6d",
       "reviewedHeadSha": "f9b0128792a6b4dfd42aafc2ee730870d5aef331",
       "status": "MN12_OWNED_CODE_UNCHANGED_AFTER_DISJOINT_MAIN_MERGE",
-      "limitation": "Independent review passed MN12 code at f9b01287; the 11 MN12-owned app files are unchanged after integrating Batch140. It does not certify the full 71-row acceptance or pending owner validations."
+      "limitation": "Independent review passed MN12 code at f9b01287; the 11 MN12-owned app files are unchanged after integrating Batch142. It does not certify the full 71-row acceptance or pending owner validations."
     },
     "batchAndPrivateE2e": "NOT_VERIFIED",
     "webPassAB": "NOT_VERIFIED",
