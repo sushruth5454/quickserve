@@ -20,6 +20,40 @@ export interface RefundRpcResult {
   error: { message: string } | null;
 }
 
+export interface RefundWorkerRows<T> {
+  data: T[] | null;
+  error: { message: string } | null;
+}
+
+export interface RefundSubmissionState {
+  razorpay_refund_id: string | null;
+  gateway_retry_key: string | null;
+}
+
+export interface RefundWorkerPorts {
+  claimStaleRefunds: () => Promise<RefundWorkerRows<StaleRefund>>;
+  loadSubmissionState: (
+    refundId: string,
+  ) => Promise<{ data: RefundSubmissionState | null; error: { message: string } | null }>;
+  getRefunds: (paymentId: string) => Promise<RazorpayRefund[]>;
+  recordGatewayStatus: (
+    refundId: string,
+    gatewayRefundId: string,
+    status: "processed" | "failed",
+  ) => Promise<RefundRpcResult>;
+  requeueStaleRefund: (refundId: string) => Promise<RefundRpcResult>;
+  claimDueRefunds: () => Promise<RefundWorkerRows<StaleRefund>>;
+  submitRefund: (
+    request: ReturnType<typeof refundRequest>,
+  ) => Promise<{ id: string; status?: string }>;
+  recordSubmission: (
+    refundId: string,
+    gatewayRefundId: string,
+    status: string | null,
+  ) => Promise<RefundRpcResult>;
+  failRefund: (refundId: string, error: string) => Promise<RefundRpcResult>;
+}
+
 export type RefundResolution = {
   refund_id: string;
   ok: boolean;
@@ -170,4 +204,96 @@ export async function reconcileStaleRefund(
     "requeued",
     () => requeue(refund.refund_id),
   );
+}
+
+export interface RefundWorkerCycleResult {
+  error?: string;
+  stale_results: RefundResolution[];
+  results: RefundResolution[];
+}
+
+export async function processRefundWorkerCycle(
+  ports: RefundWorkerPorts,
+): Promise<RefundWorkerCycleResult> {
+  const { data: stale, error: staleError } = await ports.claimStaleRefunds();
+  if (staleError) {
+    return { error: staleError.message, stale_results: [], results: [] };
+  }
+
+  const staleResults: RefundResolution[] = [];
+  for (const refund of (stale ?? [])) {
+    const { data: submissionState, error } = await ports.loadSubmissionState(refund.refund_id);
+    if (error || !submissionState) {
+      staleResults.push({
+        refund_id: refund.refund_id,
+        ok: false,
+        action: "deferred",
+        error: error?.message ?? "refund submission state unavailable",
+      });
+      continue;
+    }
+
+    staleResults.push(await reconcileStaleRefund(
+      { ...refund, ...submissionState },
+      ports.getRefunds,
+      ports.recordGatewayStatus,
+      ports.requeueStaleRefund,
+    ));
+  }
+
+  const { data: due, error: dueError } = await ports.claimDueRefunds();
+  if (dueError) {
+    return {
+      error: dueError.message,
+      stale_results: staleResults,
+      results: [],
+    };
+  }
+
+  const results: RefundResolution[] = [];
+  for (const refund of (due ?? [])) {
+    if (isDemoRefund(refund)) {
+      results.push(await recordRefundSubmission(
+        refund.refund_id,
+        `rfnd_demo_${refund.refund_id.slice(0, 20)}`,
+        "processed",
+        ports.recordSubmission,
+      ));
+      continue;
+    }
+
+    const { data: submissionState, error } = await ports.loadSubmissionState(refund.refund_id);
+    if (error || !submissionState) {
+      results.push({
+        refund_id: refund.refund_id,
+        ok: false,
+        action: "deferred",
+        error: error?.message ?? "refund submission state unavailable",
+      });
+      continue;
+    }
+
+    let response: { id: string; status?: string };
+    try {
+      const request = refundRequest({ ...refund, ...submissionState });
+      response = await ports.submitRefund(request);
+      if (!response.id) throw new Error("no refund id in response");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("refund attempt failed", refund.refund_id, message);
+      const failed = await ports.failRefund(refund.refund_id, message);
+      if (failed.error) console.error("fail_refund", failed.error);
+      results.push({ refund_id: refund.refund_id, ok: false, action: "deferred", error: message });
+      continue;
+    }
+
+    results.push(await recordRefundSubmission(
+      refund.refund_id,
+      response.id,
+      response.status,
+      ports.recordSubmission,
+    ));
+  }
+
+  return { stale_results: staleResults, results };
 }

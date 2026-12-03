@@ -63,6 +63,21 @@
       "app/src/features/bookingDetail/__tests__/model.test.ts",
       "supabase/tests/oorva_o32_mn01.test.mjs"
     ],
+    "workerPostCountFollowup": {
+      "deltaId": "d-o32-mn01-post-count-421ed9ea",
+      "baseSha": "421ed9eaa806532d293737716984fa6c2a59d55b",
+      "branch": "lane/oorva-mn01-post-count-421ed9ea",
+      "test": "MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the refund processing",
+      "testScope": "Invokes the production worker-cycle orchestration used by process-refunds/index.ts with mocked transport and persisted state for a 20,000-paise payment and 12,500-paise refund; covers pending, unknown, and missing status responses across submission and stale-reconciliation cycles.",
+      "moneyReview": "Not reviewed for this follow-up delta; coordinator independent review required.",
+      "integration": "Not performed; coordinator-owned.",
+      "redRun": {
+        "runId": "47210860530",
+        "headSha": "d889016f7910bdf871bc289039a86d0320728071",
+        "result": "EXPECTED_DENO_TYPECHECK_FAILURE",
+        "finding": "The test first failed because the production worker-cycle orchestration seam did not yet exist."
+      }
+    },
     "retryContractTests": [
       "MN01-FAILED-RETRY-ROTATES-KEY-AND-PROCESSES-ONCE verifies timeout key stability, terminal-failure key rotation, duplicate failed replay recovery, and a single processed event/notification.",
       "MN01-ADMIN-RETRY-AFTER-FIFTH-FAILURE-RECONCILES-STALE-REPLAY verifies fifth failure, admin retry, stale failed-event replay, and eventual processing without recounting attempts.",
@@ -171,6 +186,10 @@
       ]
     },
     "checkpoint": "MONEY review passed for code head fefc103d; no main promotion is claimed or authorized here.",
-    "push": "feature lane only; no main push or deploy"
+    "push": "feature lane only; no main push or deploy",
+    "postCountFollowupValidation": {
+      "finalLaneCi": "pending",
+      "localTestsBuildInstall": "not run by instruction"
+    }
   }
 }

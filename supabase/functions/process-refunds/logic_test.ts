@@ -335,11 +335,13 @@ Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the re
     const persisted = {
       status: "pending" as "pending" | "processing" | "refunded",
       paymentStatus: "paid",
+      paymentAmountPaise: 20000,
       gatewayRefundId: null as string | null,
     };
     let postCalls = 0;
     let lookups = 0;
     let submissionWrites = 0;
+    let terminalStatusCallbacks = 0;
     let completionCallbacks = 0;
     let notificationWrites = 0;
     let staleRequeues = 0;
@@ -367,6 +369,7 @@ Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the re
         }];
       },
       recordGatewayStatus: async (_refundId: string, _gatewayId: string, status: string) => {
+        terminalStatusCallbacks++;
         if (status === "processed") completionCallbacks++;
         return { error: null };
       },
@@ -409,12 +412,14 @@ Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the re
     assertEquals(postCalls, 1);
     assertEquals(lookups, 1);
     assertEquals(submissionWrites, 1);
+    assertEquals(terminalStatusCallbacks, 0);
     assertEquals(completionCallbacks, 0);
     assertEquals(notificationWrites, 0);
     assertEquals(staleRequeues, 0);
     assertEquals(persisted, {
       status: "processing",
       paymentStatus: "paid",
+      paymentAmountPaise: 20000,
       gatewayRefundId: "rfnd-pending",
     });
   }
