@@ -228,7 +228,21 @@
       "status": "PENDING_EXACT_HEAD",
       "workflowId": "422887280",
       "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
-      "sql": "NO_SQL_FILES_CHANGED"
+      "sql": "NO_SQL_FILES_CHANGED",
+      "priorAttempt": {
+        "runId": "47188913398",
+        "headSha": "813af2059c36c77127f6851a955c66b516ec15ae",
+        "result": "FAILURE",
+        "appUiLint": "PASS",
+        "appTypecheck": "PASS",
+        "unitTestSuites": { "passed": 190, "failed": 1, "total": 191 },
+        "tests": { "passed": 1340, "failed": 2, "skipped": 1, "total": 1343 },
+        "failures": [
+          "MN-FEES-DIFF-BEFORE-SAVE: controlled test input changes did not reach React state, so the diff remained empty.",
+          "MN-CATEGORY-OVERRIDES-INTEGRATION: controlled search input changes did not reach React state, so the unfiltered category remained visible."
+        ],
+        "fix": "Test input helper now uses the HTMLInputElement prototype value setter before dispatching input; assertions and production behavior are unchanged."
+      }
     },
     "e2eLocalWorkflowId": "424250315",
     "windowsTestsBuildsOrPackages": "NOT_RUN_PER_INSTRUCTION",

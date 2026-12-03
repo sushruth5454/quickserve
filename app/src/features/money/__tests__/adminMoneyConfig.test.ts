@@ -241,7 +241,8 @@ async function changeMoneyInput(label: string, value: string) {
   const input = testContainer?.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
   if (!input) throw new Error(`Missing input ${label}; DOM=${testContainer?.textContent}`);
   await testAct(async () => {
-    input.value = value;
+    const valueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+    valueSetter?.call(input, value);
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
     await flushMoneyScreen();
   });
