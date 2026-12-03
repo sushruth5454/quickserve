@@ -31,11 +31,16 @@
       "ownership": "All 17 S17/S18/S21 rows remain MN13-owned; only S18 category search was corrected in Batch137.",
       "status": "S18_CORRECTION_TESTED_AND_MAIN_PROMOTED",
       "mainCommit": "90f563db3179965d67e7dc754fad24d5e9746cd0",
-      "ancestry": "Verified 90f563db is origin/main and 7526759d is its ancestor. Incoming four files are disjoint from MN12; no incoming SQL/migrations or overlapping functions.",
+      "ancestry": "Verified 90f563db is an ancestor of origin/main 8da255fc, and 7526759d is an ancestor of 90f563db. The MN13 correction files are disjoint from MN12; no overlapping SQL/migration functions.",
       "batchLaneCi": "47170409928 SUCCESS at 90f563db",
       "batchPrivateE2e": "47170410118 SUCCESS at 90f563db",
       "moneyReview": "MN13 evidence records MONEY_PASS for correction head a61f38136635ac4a0f353b6cec47a9b728906a6b.",
       "limitation": "S18 search is tested/promoted; this does not certify every MN13 placement row or MN12 combined acceptance."
+    },
+    "batch138Main": {
+      "mainCommit": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
+      "incomingFiles": ["e2e/all-services.mjs"],
+      "comparison": "Verified incoming file is disjoint from the 12 MN12-owned files and contains no SQL/migration change. Merge into the existing lane is pending at evidence authoring."
     },
     "mn13OwnerGaps": [
       "S17[2] PENDING_OWNER_CORRECTION: owner verified a presentation gap in the per-value conversion.",
@@ -358,8 +363,8 @@
       "caseCountEvidence": "The suite self-reported 32 executed cases in its log; the workflow ran the full Jest suite, not a filtered Jest command."
     },
     "latestPriorEvidenceOnlyCi": {
-      "runId": "47186449820",
-      "headSha": "6dee463ce03a09009920b24d6b3fd9208e6ffc84",
+      "runId": "47187141905",
+      "headSha": "728670f395e68d10d207a1066a8ee305420fd172",
       "result": "SUCCESS",
       "appSuites": "191 passed of 191",
       "appCases": "1363 passed, 1 skipped of 1364",
