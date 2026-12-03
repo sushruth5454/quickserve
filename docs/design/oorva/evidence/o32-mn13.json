@@ -57,6 +57,7 @@
       "changedFiles": [
         "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
         "app/src/features/moneyScreens/AdminFeesScreen.tsx",
+        "app/src/features/moneyScreens/AdminCommissionScreen.tsx",
         "app/src/features/money/adminMoneyConfig.ts",
         "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
         "docs/design/oorva/evidence/o32-mn13.json"

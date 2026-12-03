@@ -468,6 +468,7 @@ export default function AdminCommissionScreen() {
                     label="Commission (bp)"
                     placeholder="Default policy"
                     keyboardType="number-pad"
+                    editable={savingCategory !== category.id}
                     value={categoryValues[category.id] ?? ''}
                     containerStyle={{ flex: 1 }}
                     onChangeText={(value) => {
@@ -485,6 +486,9 @@ export default function AdminCommissionScreen() {
                     onPress={() => void saveCategory(category)}
                   />
                 </View>
+                {savingCategory === category.id ? (
+                  <Text variant="caption" color="muted">Saving this category override…</Text>
+                ) : null}
               </View>
             ))}
             <InlineAlert message={categoryError} />
