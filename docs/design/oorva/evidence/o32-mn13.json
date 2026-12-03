@@ -46,7 +46,7 @@
       "sourceAcceptance": "MN-T12 all-71-placement acceptance; MN-F12 rows S17[2-3], S18[4], S21[2-3]",
       "correctionBaseSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
       "correctionBranch": "lane/oorva-o32-mn13-placements-90f563db",
-      "status": "IMPLEMENTED_VALIDATION_PENDING",
+      "status": "VALIDATED",
       "mainCatchUp": {
         "headSha": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
         "changedPath": "e2e/all-services.mjs",
@@ -252,9 +252,35 @@
       }
     },
     "placementCorrectionLaneCi": {
-      "status": "PENDING_EXACT_HEAD",
+      "status": "PASS",
       "workflowId": "422887280",
+      "runId": "47196001929",
+      "validatedHeadSha": "2c4690a9dd2b07ca1d37b6e23979f87b84922275",
       "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "app": {
+        "uiLint": "PASS",
+        "typecheck": "PASS",
+        "unitTestSuitesPassed": 191,
+        "unitTestSuitesTotal": 191,
+        "testsPassed": 1347,
+        "testsSkipped": 1,
+        "testsTotal": 1348,
+        "selectedCases": [
+          "MN-COIN-PAISE-BP-PREVIEWS",
+          "MN-COINS-GROUPED-PREVIEW",
+          "MN-COINS-LEGACY-COMPOSITION",
+          "MN-COIN-SAVE-PENDING-READBACK",
+          "MN-COIN-SAVE-REJECTION-RECOVERABLE",
+          "MN-FEES-DIFF-BEFORE-SAVE",
+          "MN-FEES-LEGACY-COMPOSITION",
+          "MN-FEES-POLICY-OFF",
+          "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
+          "MN-CATEGORY-OVERRIDES-INTEGRATION",
+          "MN-CATEGORY-PENDING-ROW-LOCK",
+          "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
+        ]
+      },
+      "sql": "SKIPPED_NO_SQL_FILES_CHANGED",
       "priorPassingRun": {
         "runId": "47191203028",
         "headSha": "af9d97a997a2abbc79ec80202e650d673bdcbd70",
