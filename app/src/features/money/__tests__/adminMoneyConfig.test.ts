@@ -550,6 +550,36 @@ describe('admin money configuration editors', () => {
     expect(text).toContain('Current: 2900 paise · Draft: 2999 paise');
   });
 
+  it('MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS shows and updates paise/bp beside every grouped fee input', async () => {
+    mockReadbackData = adminPlatformFees;
+    await mountMoneyScreen(AdminFeesScreen);
+    const adjacentPreview = (label: string) => {
+      const input = testContainer?.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+      return input?.closest('label')?.nextElementSibling?.textContent;
+    };
+
+    expect(adjacentPreview('Inspect booking platform fee (₹)')).toBe('2900 paise = ₹29');
+    expect(adjacentPreview('Time-based session fee (₹)')).toBe('2900 paise = ₹29');
+    expect(adjacentPreview('Session pack fee (₹)')).toBe('4900 paise = ₹49');
+    expect(adjacentPreview('Proposal fee rate (%)')).toBe('100 bp = 1.00%');
+    expect(adjacentPreview('Proposal fee minimum (₹)')).toBe('9900 paise = ₹99');
+    expect(adjacentPreview('Proposal fee maximum (₹)')).toBe('49900 paise = ₹499');
+
+    await changeMoneyInput('Inspect booking platform fee (₹)', '29.99');
+    await changeMoneyInput('Time-based session fee (₹)', '30.50');
+    await changeMoneyInput('Session pack fee (₹)', '50.01');
+    await changeMoneyInput('Proposal fee rate (%)', '1.25');
+    await changeMoneyInput('Proposal fee minimum (₹)', '99.50');
+    await changeMoneyInput('Proposal fee maximum (₹)', '500.01');
+
+    expect(adjacentPreview('Inspect booking platform fee (₹)')).toBe('2999 paise = ₹29.99');
+    expect(adjacentPreview('Time-based session fee (₹)')).toBe('3050 paise = ₹30.50');
+    expect(adjacentPreview('Session pack fee (₹)')).toBe('5001 paise = ₹50.01');
+    expect(adjacentPreview('Proposal fee rate (%)')).toBe('125 bp = 1.25%');
+    expect(adjacentPreview('Proposal fee minimum (₹)')).toBe('9950 paise = ₹99.50');
+    expect(adjacentPreview('Proposal fee maximum (₹)')).toBe('50001 paise = ₹500.01');
+  });
+
   it('MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE locks the form while saving and distinguishes write/read failures', async () => {
     mockReadbackData = adminPlatformFees;
     mockSetPlatformFees.mockRejectedValueOnce(new Error('fee write refused'));
@@ -637,6 +667,8 @@ describe('admin money configuration editors', () => {
     expect(testContainer?.querySelector('input[aria-label="Inspect booking platform fee (₹)"]')).not.toBeNull();
     expect(text).toContain('Save fee settings');
     expect(text).not.toContain('Current → draft · review only');
+    expect(text).not.toContain('2900 paise = ₹29');
+    expect(text).not.toContain('100 bp = 1.00%');
   });
 
   it('MN-FEES-POLICY-OFF keeps current fees active while hiding admin edits', async () => {
