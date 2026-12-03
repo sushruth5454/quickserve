@@ -1,6 +1,6 @@
 /** Pure provider-side derivations (commission tier progress, acceptance/completion rates). */
 import type { CommissionTerms } from './apiTypes';
-import type { BookingStatus, PayoutStatus, ProviderStatementRow } from './types';
+import type { BookingStatus, KycStatus, PayoutStatus, ProviderStatementRow } from './types';
 
 export interface ProviderStatementTotals {
   gross: number;
@@ -66,13 +66,47 @@ export function payoutStatusCopy(status: PayoutStatus): PayoutStatusCopy {
     case 'failed':
       return { label: 'Payment problem', detail: 'A payout transfer failed; the full payout is not confirmed as paid.', tone: 'danger' };
     case 'transferred':
-      return { label: 'Paid', detail: 'The payout was transferred.', tone: 'success' };
+      return {
+        label: 'Transfer recorded',
+        detail: 'A transfer or offset was recorded; bank confirmation is not available here.',
+        tone: 'neutral',
+      };
     case 'reversed':
       return { label: 'Reversed', detail: 'This payout was reversed.', tone: 'neutral' };
     case 'partially_reversed':
       return { label: 'Partly reversed', detail: 'Part of this payout was reversed; see the adjustment amount.', tone: 'neutral' };
     case 'demo':
       return { label: 'Demo only', detail: 'This simulated payout will not be transferred to a bank.', tone: 'neutral' };
+  }
+}
+
+export function payoutTransferTimestampLabel(status: PayoutStatus, transferredAt: string | null): string | null {
+  if (!transferredAt) return null;
+  return status === 'transferred' ? 'Transfer recorded at' : 'Prior transfer recorded at';
+}
+
+export interface PayoutVerificationCopy {
+  label: string;
+  detail: string;
+  tone: 'warning' | 'danger' | 'success' | 'neutral';
+}
+
+export function payoutVerificationCopy(status: KycStatus | null): PayoutVerificationCopy {
+  switch (status) {
+    case 'pending':
+      return { label: 'Verification pending', detail: 'Payout verification has not completed.', tone: 'warning' };
+    case 'under_review':
+      return { label: 'Under review', detail: 'Payout verification is under review.', tone: 'warning' };
+    case 'needs_clarification':
+      return { label: 'Needs clarification', detail: 'Payout verification needs clarification.', tone: 'warning' };
+    case 'verified':
+      return { label: 'Verified', detail: 'Payout verification is complete.', tone: 'success' };
+    case 'rejected':
+      return { label: 'Rejected', detail: 'Payout verification was rejected.', tone: 'danger' };
+    case 'suspended':
+      return { label: 'Suspended', detail: 'Payout verification is suspended.', tone: 'danger' };
+    default:
+      return { label: 'Unavailable', detail: 'Payout verification status is unavailable.', tone: 'neutral' };
   }
 }
 

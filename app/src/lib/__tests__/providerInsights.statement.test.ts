@@ -1,5 +1,10 @@
-import { payoutStatusCopy, summarizeProviderStatement } from '../providerInsights';
-import type { ProviderStatementRow } from '../types';
+import {
+  payoutStatusCopy,
+  payoutTransferTimestampLabel,
+  payoutVerificationCopy,
+  summarizeProviderStatement,
+} from '../providerInsights';
+import type { KycStatus, ProviderStatementRow } from '../types';
 
 const row = (overrides: Partial<ProviderStatementRow>): ProviderStatementRow => ({
   payout_id: 'payout-1',
@@ -64,5 +69,61 @@ describe('provider statement summaries', () => {
       label: 'Demo only',
       detail: 'This simulated payout will not be transferred to a bank.',
     });
+  });
+
+  it('MN-PAYOUT-QUEUED-NOT-BANK: does not present a recorded transfer as confirmed bank credit', () => {
+    expect(payoutStatusCopy('transferred')).toMatchObject({
+      label: 'Transfer recorded',
+      detail: expect.stringContaining('bank confirmation is not available here'),
+      tone: 'neutral',
+    });
+  });
+
+  it('MN-PAYOUT-POSTFAIL-TIMESTAMP: qualifies a retained transfer timestamp by current payout state', () => {
+    expect(payoutTransferTimestampLabel('transferred', '2030-11-06T12:00:00Z')).toBe('Transfer recorded at');
+    expect(payoutTransferTimestampLabel('failed', '2030-11-06T12:00:00Z')).toBe('Prior transfer recorded at');
+    expect(payoutTransferTimestampLabel('pending', null)).toBeNull();
+  });
+
+  it('MN-READINESS-RAILS: shows each verification state without inferring route readiness', () => {
+    const statuses: KycStatus[] = [
+      'pending',
+      'under_review',
+      'needs_clarification',
+      'verified',
+      'rejected',
+      'suspended',
+    ];
+    const copies = statuses.map(payoutVerificationCopy);
+
+    expect(copies.map(({ label }) => label)).toEqual([
+      'Verification pending',
+      'Under review',
+      'Needs clarification',
+      'Verified',
+      'Rejected',
+      'Suspended',
+    ]);
+    expect(payoutVerificationCopy(null)).toMatchObject({
+      label: 'Unavailable',
+      tone: 'neutral',
+    });
+    expect(payoutVerificationCopy('unknown' as unknown as KycStatus)).toMatchObject({
+      label: 'Unavailable',
+      tone: 'neutral',
+    });
+    expect(payoutVerificationCopy('verified').tone).toBe('success');
+  });
+
+  it('keeps current payout amounts separate from historical reversal totals', () => {
+    const partial = summarizeProviderStatement([
+      row({ net: 7820, reversed_amount: 1000, status: 'partially_reversed' }),
+    ]);
+    const full = summarizeProviderStatement([
+      row({ net: 0, reversed_amount: 8820, status: 'reversed' }),
+    ]);
+
+    expect(partial).toMatchObject({ net: 7820, reversedAmount: 1000 });
+    expect(full).toMatchObject({ net: 0, reversedAmount: 8820 });
   });
 });
