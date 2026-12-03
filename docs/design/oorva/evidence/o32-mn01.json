@@ -188,7 +188,20 @@
     "checkpoint": "MONEY review passed for code head fefc103d; no main promotion is claimed or authorized here.",
     "push": "feature lane only; no main push or deploy",
     "postCountFollowupValidation": {
-      "finalLaneCi": "pending",
+      "finalLaneCi": {
+        "runId": "47212224999",
+        "headSha": "60ccb2806350e820e5fa29e401ec3b8d42b6424d",
+        "result": "SUCCESS",
+        "jobSelection": {
+          "changes": "success",
+          "deno": "success",
+          "sql": "success",
+          "app": "skipped",
+          "tooling": "skipped",
+          "private-postgres": "skipped"
+        },
+        "denoEvidence": "175 passed, 0 failed; process-refunds/index.ts typechecked; MN-REFUND-SUBMIT-PENDING two-worker-cycle test passed."
+      },
       "localTestsBuildInstall": "not run by instruction"
     }
   }
