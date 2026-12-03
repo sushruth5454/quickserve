@@ -46,7 +46,14 @@
       "sourceAcceptance": "MN-T12 all-71-placement acceptance; MN-F12 rows S17[2-3], S18[4], S21[2-3]",
       "correctionBaseSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
       "correctionBranch": "lane/oorva-o32-mn13-placements-90f563db",
-      "status": "IMPLEMENTED_VALIDATION_PENDING",
+      "status": "VALIDATED",
+      "mainCatchUp": {
+        "headSha": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
+        "changedPath": "e2e/all-services.mjs",
+        "comparisonBaseSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
+        "overlapWithMN13CorrectionFiles": false,
+        "integration": "MERGED_WITHOUT_CONFLICT"
+      },
       "changedFiles": [
         "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
         "app/src/features/moneyScreens/AdminFeesScreen.tsx",
@@ -225,10 +232,59 @@
       }
     },
     "placementCorrectionLaneCi": {
-      "status": "PENDING_EXACT_HEAD",
+      "status": "PASS",
       "workflowId": "422887280",
+      "runId": "47191203028",
+      "validatedHeadSha": "af9d97a997a2abbc79ec80202e650d673bdcbd70",
       "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
-      "sql": "NO_SQL_FILES_CHANGED",
+      "app": {
+        "uiLint": "PASS",
+        "typecheck": "PASS",
+        "unitTestSuitesPassed": 191,
+        "unitTestSuitesTotal": 191,
+        "testsPassed": 1342,
+        "testsSkipped": 1,
+        "testsTotal": 1343,
+        "selectedCases": [
+          "MN-COIN-PAISE-BP-PREVIEWS",
+          "MN-COINS-GROUPED-PREVIEW",
+          "MN-COINS-LEGACY-COMPOSITION",
+          "MN-FEES-DIFF-BEFORE-SAVE",
+          "MN-FEES-LEGACY-COMPOSITION",
+          "MN-FEES-POLICY-OFF",
+          "MN-CATEGORY-OVERRIDES-INTEGRATION"
+        ]
+      },
+      "sql": "SKIPPED_NO_SQL_FILES_CHANGED",
+      "priorAttempts": [
+        {
+          "runId": "47188913398",
+          "attempt": 1,
+          "headSha": "813af2059c36c77127f6851a955c66b516ec15ae",
+          "result": "FAILURE",
+          "testsPassed": 1340,
+          "testsFailed": 2,
+          "testsSkipped": 1,
+          "rootCause": "DOM test input changes did not reach React-controlled input state."
+        },
+        {
+          "runId": "47189592579",
+          "attempt": 1,
+          "headSha": "f34d3e214e2055a10f084bcaff8beef15129328f",
+          "result": "FAILURE",
+          "rootCause": "npm registry idle timeout during app dependency install; typecheck and unit tests did not run."
+        },
+        {
+          "runId": "47189592579",
+          "attempt": 2,
+          "headSha": "f34d3e214e2055a10f084bcaff8beef15129328f",
+          "result": "FAILURE",
+          "testsPassed": 1341,
+          "testsFailed": 1,
+          "testsSkipped": 1,
+          "rootCause": "Category save feedback test expected abbreviated category name; screen rendered full name."
+        }
+      ],
       "priorAttempt": {
         "runId": "47188913398",
         "headSha": "813af2059c36c77127f6851a955c66b516ec15ae",
