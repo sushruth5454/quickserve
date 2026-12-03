@@ -1,5 +1,5 @@
 import type { CommissionTier } from '../../lib/apiTypes';
-import type { AdminCommissionConfig, AdminPlatformFees } from '../../lib/adminApi';
+import type { AdminCommissionCategory, AdminCommissionConfig, AdminPlatformFees } from '../../lib/adminApi';
 import type { CoinsConfig } from '../../lib/coins';
 import { parseRupees } from '../../lib/onboarding/validation';
 
@@ -45,6 +45,23 @@ export interface AdminMoneyDiffEntry {
   label: string;
   current: string;
   draft: string;
+}
+
+export function filterCommissionCategories(
+  categories: readonly AdminCommissionCategory[],
+  query: string,
+): AdminCommissionCategory[] {
+  const terms = normalizeCategorySearch(query).split(' ').filter(Boolean);
+  if (terms.length === 0) return [...categories];
+
+  return categories.filter((category) => {
+    const searchableWords = normalizeCategorySearch([
+      category.name,
+      category.archetype,
+    ].join(' ')).split(' ');
+    const status = category.active ? 'active' : 'inactive';
+    return terms.every((term) => status === term || searchableWords.some((word) => word.includes(term)));
+  });
 }
 
 export function coinsConfigToDraft(config: CoinsConfig): CoinsDraft {
@@ -234,6 +251,10 @@ function percentBp(value: string): number {
 
 function paiseToRupees(paise: number): string {
   return (paise / 100).toFixed(2);
+}
+
+function normalizeCategorySearch(value: string): string {
+  return value.trim().toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ');
 }
 
 function flattenMoneyConfig(value: unknown, path = ''): Map<string, unknown> {
