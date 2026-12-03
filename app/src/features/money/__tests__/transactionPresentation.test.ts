@@ -122,7 +122,11 @@ describe('MN12 screen interaction regressions', () => {
     }));
     jest.doMock('../../../components/money/TransactionCard', () => ({
       TransactionCard: ({ transaction }: any) =>
-        React.createElement('article', null, transaction.title, transaction.amountText, transaction.statusLabel),
+        React.createElement('article', null,
+          transaction.title, transaction.amountText, transaction.statusLabel,
+          ...transaction.qualifiers,
+          ...transaction.breakdownRows.map((row: any) => `${row.label}: ${row.value}`),
+          ...transaction.metadataRows.map((row: any) => `${row.label}: ${row.value}`)),
     }));
     jest.doMock('../../../lib/api', () => ({
       getCommissionTerms: jest.fn(), getMyProvider: jest.fn(), listMyPayouts: jest.fn(), getReceipt: jest.fn(),
@@ -226,6 +230,47 @@ describe('MN12 screen interaction regressions', () => {
       button.getAttribute('aria-label')?.includes('View affected payouts'))).toBe(false);
   });
 
+  it('MN-PAYOUT-SHARED-MODEL renders the same current payout truth in ON and legacy layouts', async () => {
+    const payout = {
+      id: 'payout-full-id', status: 'partially_reversed', booking_id: 'booking-full-id', sports_booking_id: null,
+      amount: 12550, gross: 20000, commission: 3000, gst_on_commission: 450, reversed_amount: 2000,
+      release_after: '2026-03-04T05:06:07Z', created_at: '2026-03-04T05:06:07Z',
+      transferred_at: '2026-03-05T05:06:07Z', razorpay_transfer_id: 'transfer-full-id', utr: 'utr-full-id',
+    };
+    ui.flags = { oorva_brand: true, oorva_provider_ux: true };
+    ui.data = { payouts: [payout], provider: null };
+    await render(ProviderScreen);
+    const onText = container.textContent ?? '';
+    expect(onText).toContain('₹125.50');
+    expect(onText).toContain('Partly reversed');
+    expect(onText).toContain('Provider bill: ₹200');
+    expect(onText).toContain('Commission: ₹30');
+    expect(onText).toContain('GST on commission: ₹4.50');
+    expect(onText).toContain('Recorded transfer reversals (not deducted again): ₹20');
+    expect(onText).toContain('Prior transfer recorded at');
+    expect(onText).toContain('transfer-full-id');
+    expect(onText).toContain('utr-full-id');
+
+    for (const flags of [
+      { oorva_brand: false, oorva_provider_ux: true },
+      { oorva_brand: true, oorva_provider_ux: false },
+    ]) {
+      ui.flags = flags;
+      await render(ProviderScreen);
+      const legacyRow = [...container.querySelectorAll('button')].find((button) =>
+        button.getAttribute('aria-label')?.includes('booking-full-id'));
+      expect(legacyRow).toBeTruthy();
+      expect(legacyRow?.getAttribute('aria-label')).toContain('₹125.50');
+      expect(legacyRow?.textContent).toContain('Partly reversed');
+      expect(legacyRow?.textContent).toContain('Billed ₹200 · Commission −₹30 · GST −₹4.50');
+      expect(legacyRow?.textContent).toContain('Net payout ₹125.50');
+      expect(legacyRow?.textContent).toContain('Prior transfer recorded at');
+      expect(legacyRow?.textContent).toContain('transfer-full-id');
+      expect(legacyRow?.textContent).toContain('utr-full-id');
+    }
+    expect(providerEarningsSource.match(/const transaction = presentProviderPayout\(p\)/g)).toHaveLength(2);
+  });
+
   it('MN-BOOKING-CLEAR-FILTER resets search and status and offers a same-key retry', async () => {
     ui.flags = { oorva_brand: true, oorva_admin_money_ux: true };
     ui.data = [];
@@ -273,6 +318,38 @@ describe('MN12 screen interaction regressions', () => {
     ui.userId = 'user-b';
     await render(PayoutsScreen);
     expect(container.textContent).not.toContain('server capacity changed');
+  });
+
+  it('MN-ADMIN-BANK-UNCERTAINTY keeps transfer diagnostics without implying bank confirmation', async () => {
+    ui.flags = { oorva_brand: true, oorva_admin_money_ux: true };
+    ui.data = [{
+      id: 'payout-full-id', status: 'failed', provider_name: 'Provider', booking_id: 'booking-full-id',
+      sports_booking_id: null, amount: 9000, gross: 10000, commission: 1000,
+      transfers: [
+        { id: 'transfer-recorded-full-id', status: 'transferred', amount: 5000, attempts: 1,
+          booking_id: 'booking-full-id', sports_booking_id: null, pack_purchase_id: null,
+          rail: 'route', gateway_status: 'processed', processing_started_at: null, last_error: null },
+        { id: 'transfer-processing-full-id', status: 'processing', amount: 4000, attempts: 1,
+          booking_id: 'booking-full-id', sports_booking_id: null, pack_purchase_id: null,
+          rail: 'route', gateway_status: 'pending', processing_started_at: null, last_error: null },
+      ],
+    }];
+    for (const flags of [
+      { oorva_brand: true, oorva_admin_money_ux: true },
+      { oorva_brand: false, oorva_admin_money_ux: true },
+    ]) {
+      ui.flags = flags;
+      await render(PayoutsScreen);
+      const text = container.textContent ?? '';
+      expect(text).toContain('Transfer recorded / offset');
+      expect(text).toContain('transfer-recorded-full-id');
+      expect(text).toContain('transfer-processing-full-id');
+      expect(text).toContain('Gateway processed');
+      expect(text).toContain('Bank confirmation is not available here.');
+      expect(text).not.toMatch(/paid to bank/i);
+      expect(buttonNamed('Retry payout')).toBeUndefined();
+    }
+    expect(ui.retry).not.toHaveBeenCalled();
   });
 
   it('MN-PAYOUT-ROW-ERROR discards a late retry failure after the actor changes', async () => {

@@ -181,6 +181,7 @@ export default function AdminPayoutsScreen() {
                   <Text variant="caption" color="muted" critical>
                     {transferParent} · Rail {transfer.rail || 'unknown'} · Gateway {transfer.gateway_status || 'unknown'}
                   </Text>
+                  <Text variant="caption" color="muted" critical>Bank confirmation is not available here.</Text>
                   {transfer.processing_started_at ? (
                     <Text variant="caption" color={staleProcessing ? 'dangerText' : 'muted'} critical>
                       {staleProcessing ? 'Stale processing (30+ minutes)' : 'Processing since'} · {new Date(transfer.processing_started_at).toLocaleString('en-IN')}

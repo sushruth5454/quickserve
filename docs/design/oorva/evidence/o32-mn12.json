@@ -49,7 +49,7 @@
           ["title=\"Payout verification\"", "payoutVerificationCopy"],
           ["title=\"Next payout\"", "summary.nextRelease.release_after"],
           ["title=\"Monthly statement\"", "statementEnabled"],
-          ["groups.map((g)", "presentMoneyTransaction", "Refresh failed"]
+          ["groups.map((g)", "presentProviderPayout(p)", "presentMoneyTransaction", "Refresh failed"]
         ]
       },
       "S13": {
@@ -91,7 +91,7 @@
         "anchors": [
           ["listProblemPayouts()", "STALE_TRANSFER_MS"],
           ["Current payout amount recorded", "Payout {payout.id}"],
-          ["Transfer amount recorded", "Rail {transfer.rail", "Gateway {transfer.gateway_status"],
+          ["Transfer amount recorded", "Rail {transfer.rail", "Gateway {transfer.gateway_status", "Bank confirmation is not available here."],
           ["canRetryPayout", "Retry note (required)", "Retry payout", "actions.error?.payoutId === payout.id"],
           ["Payout retry queued", "await load()"],
           ["Audit log", "No payout problems", "readback.error"]
@@ -136,9 +136,11 @@
     },
     "supplementalTestCases": {
       "S10[2]": ["MN-PROVIDER-ATTENTION-SCROLL"],
+      "S10[7]": ["MN-PAYOUT-SHARED-MODEL"],
       "S14[2]": ["MN-ADMIN-PAYMENT-PROJECTION"],
       "S15[4]": ["MN-BOOKING-CLEAR-FILTER"],
       "S24[3]": ["MN-PAYOUT-ROW-ERROR"],
+      "S24[2]": ["MN-ADMIN-BANK-UNCERTAINTY"],
       "S26[1]": ["MN-REFUND-STALE-STATUS"],
       "S26[3]": ["MN-REFUND-STALE-STATUS"],
       "S44[3]": ["MN-STATEMENT-HIERARCHY"],
@@ -146,6 +148,7 @@
     },
     "testLocations": {
       "MN-ADMIN-CAPTURE-REFUND-COIN": "supabase/tests/oorva_o32_mn08.test.mjs",
+      "MN-ADMIN-BANK-UNCERTAINTY": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-ADMIN-PARENT-XOR": "supabase/tests/oorva_o32_mn08.test.mjs",
       "MN-ADMIN-URGENCY-ORDER": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-ADMIN-PAYMENT-PROJECTION": "app/src/features/money/__tests__/transactionPresentation.test.ts",
@@ -163,6 +166,7 @@
       "MN-PAYOUT-QUEUED-NOT-BANK": "app/src/lib/__tests__/providerInsights.statement.test.ts",
       "MN-PAYOUT-RETRY-GUARDS": "supabase/tests/oorva_o32_mn08.test.mjs",
       "MN-PAYOUT-ROW-ERROR": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-PAYOUT-SHARED-MODEL": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-PROVIDER-ATTENTION-SCROLL": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-READBACK-EARNINGS-ERROR": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
       "MN-READBACK-FOCUS-OFF": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
@@ -196,7 +200,7 @@
       "MN01-pending-no-second-POST": "PENDING_OWNER_VALIDATION: actual HTTP call count on the pending path is not directly tested.",
       "MN04-queue-webhook-claim-races": "PENDING_OWNER_VALIDATION: the coordinator reports a separate MN04-owned test-only PostgreSQL correction in progress."
     },
-    "uiCorrections": "S10[2], S15[4], S24[3], and S67[6] have candidate implementations and focused interaction tests. Actual device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "uiCorrections": "S10[2], S10[7], S15[4], S24[2], S24[3], and S67[6] have candidate implementations and focused interaction tests. S10[7] now uses one normalized payout presenter in both layouts; S24[2] explicitly states that bank confirmation is unavailable. Actual device, keyboard and text-scale behavior remains NOT_VERIFIED.",
     "testTraceStatus": "Named source locations are trace links, not per-placement coverage certification. SQL and worker tests are outside the app-only Lane CI selection. Related unlabelled tests are not claimed to have run here or to cover the pending owner validations."
   },
   "validation": {
@@ -204,17 +208,24 @@
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
     "laneCi": "PENDING_EXACT_HEAD",
     "previousLaneCi": {
-      "runId": "47172045593",
-      "headSha": "6b2b9d4e77d1fa5d2f64a7911bb11d40caa53181",
+      "runId": "47176150122",
+      "headSha": "fbc7bdee0ac248999322b0ae88324f784c5cb5d8",
       "result": "SUCCESS",
       "appSuites": "191 passed of 191",
-      "appCases": "1346 passed, 1 skipped of 1347",
+      "appCases": "1354 passed, 1 skipped of 1355",
       "matchingFileCount": 1,
-      "matchingFileExecutedCases": 16
+      "matchingFileExecutedCases": 23,
+      "caseCountEvidence": "The suite self-reported 23 executed cases in its log; the workflow ran the full Jest suite, not a filtered Jest command."
     },
     "selector": "src.features.money.__tests__.transactionPresentation[.]test[.]ts$",
     "selectorEvidence": "The full Lane CI Jest run executes the suite without a Jest selector argument. The suite logs whether the prescribed regex matches its executed file and its executed case count; this does not claim that Lane CI invoked Jest with the selector.",
-    "moneyReview": "PENDING_INDEPENDENT_COORDINATOR_REVIEW",
+    "moneyReview": {
+      "result": "MONEY_PASS",
+      "reviewerId": "13dc4d79-41d7-453c-b10c-e05c655fbc6d",
+      "reviewedHeadSha": "fbc7bdee0ac248999322b0ae88324f784c5cb5d8",
+      "status": "HISTORICAL_ONLY_NEW_CODE_REVIEW_PENDING",
+      "limitation": "Reviewer passed the earlier head; this subsequent S10/S24 delta requires independent MONEY review."
+    },
     "batchAndPrivateE2e": "NOT_VERIFIED",
     "webPassAB": "NOT_VERIFIED",
     "deviceKeyboardAndTextScale": "NOT_VERIFIED_NON_GATE_PER_OWNER",

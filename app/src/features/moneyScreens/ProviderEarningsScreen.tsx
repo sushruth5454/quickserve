@@ -23,7 +23,6 @@ import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { haptics } from '../../lib/haptics';
 import { formatINR } from '../../lib/money';
 import {
-  payoutStatusCopy,
   payoutTransferTimestampLabel,
   payoutVerificationCopy,
   tierProgress,
@@ -53,6 +52,18 @@ function dayLabel(d: Date) {
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Yesterday';
   return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+function presentProviderPayout(p: Payout) {
+  const parent = p.sports_booking_id
+    ? { kind: 'sports' as const, id: p.sports_booking_id }
+    : p.booking_id ? { kind: 'service' as const, id: p.booking_id } : null;
+  return presentMoneyTransaction({
+    kind: 'payout', actor: 'provider_owner', parent, id: p.id, amount: p.amount,
+    status: p.status, gross: p.gross, commission: p.commission, gst: p.gst_on_commission,
+    reversal: p.reversed_amount, createdAt: p.created_at, releaseAfter: p.release_after,
+    transferredAt: p.transferred_at, transferRef: p.razorpay_transfer_id, utr: p.utr,
+  });
 }
 
 type Period = 'week' | 'month';
@@ -325,15 +336,7 @@ export default function Earnings() {
                 {g.label}
               </Text>
               {moneyLayoutEnabled ? g.items.map((p) => {
-                const parent = p.sports_booking_id
-                  ? { kind: 'sports' as const, id: p.sports_booking_id }
-                  : p.booking_id ? { kind: 'service' as const, id: p.booking_id } : null;
-                const transaction = presentMoneyTransaction({
-                  kind: 'payout', actor: 'provider_owner', parent, id: p.id, amount: p.amount,
-                  status: p.status, gross: p.gross, commission: p.commission, gst: p.gst_on_commission,
-                  reversal: p.reversed_amount, createdAt: p.created_at, releaseAfter: p.release_after,
-                  transferredAt: p.transferred_at, transferRef: p.razorpay_transfer_id, utr: p.utr,
-                });
+                const transaction = presentProviderPayout(p);
                 return transaction ? (
                   <View key={p.id} onLayout={(event) => {
                     attentionLayout.current.rows[p.id] = { group: g.key, y: event.nativeEvent.layout.y };
@@ -346,13 +349,18 @@ export default function Earnings() {
                 ) : null;
               }) : <Card padding={0} gap={0} style={{ overflow: 'hidden' }}>
                 {g.items.map((p, i) => {
-                  const status = payoutStatusCopy(p.status);
+                  const transaction = presentProviderPayout(p);
+                  if (!transaction) return null;
+                  const billed = transaction.breakdownRows.find((row) => row.label === 'Provider bill')?.value ?? formatINR(p.gross);
+                  const commission = transaction.breakdownRows.find((row) => row.label === 'Commission')?.value ?? formatINR(p.commission);
+                  const gst = transaction.breakdownRows.find((row) => row.label === 'GST on commission')?.value ?? formatINR(p.gst_on_commission);
+                  const detail = transaction.qualifiers[0] ?? '';
                   return (
                     <Fragment key={p.id}>
                       {i > 0 ? <Divider inset={t.spacing.lg} /> : null}
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`${bookingRef(p.sports_booking_id ?? p.booking_id ?? p.id)}, ${formatINR(p.amount)}, ${status.label}, ${status.detail}`}
+                        accessibilityLabel={`${bookingRef(p.sports_booking_id ?? p.booking_id ?? p.id)}, ${transaction.amountText}, ${transaction.statusLabel}, ${detail}`}
                         onPress={() => {
                           if (p.sports_booking_id) {
                             router.push({ pathname: '/sports-booking/[id]', params: { id: p.sports_booking_id } });
@@ -369,18 +377,18 @@ export default function Earnings() {
                       >
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
                           <Text variant="bodyStrong" tabular critical style={{ flexShrink: 1 }}>
-                            {formatINR(p.amount)}
+                            {transaction.amountText}
                           </Text>
-                          <Badge label={status.label} tone={status.tone} dot />
+                          <Badge label={transaction.statusLabel} tone={transaction.tone} dot />
                         </View>
                         <Text variant="caption" color={p.status === 'failed' ? 'dangerText' : 'muted'} critical>
-                          {status.detail}
+                          {detail}
                         </Text>
                         <Text variant="footnote" color="muted" tabular critical>
-                          {`Billed ${formatINR(p.gross)} · Commission −${formatINR(p.commission)} · GST −${formatINR(p.gst_on_commission)}`}
+                          {`Billed ${billed} · Commission −${commission} · GST −${gst}`}
                         </Text>
                         <Text variant="footnote" color="muted" tabular critical>
-                          {`Net payout ${formatINR(p.amount)}`}
+                          {`Net payout ${transaction.amountText}`}
                         </Text>
                         <Text variant="footnote" color="muted" critical>
                           {bookingRef(p.sports_booking_id ?? p.booking_id ?? p.id)}
