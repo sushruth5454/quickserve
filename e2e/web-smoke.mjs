@@ -199,7 +199,8 @@ async function assertBrandAppearance(screen, target = page) {
     if (screen === 'welcome') {
       await target.getByText(ROLE_WELCOME_TEXT, { exact: true }).waitFor({ state: 'visible' });
     } else if (screen === 'login' || screen === 'admin') {
-      await target.getByText('QuickServe', { exact: true }).waitFor({ state: 'visible' });
+      // Router keeps the previous screen mounted, so the brand label can appear twice; wait for a visible one.
+      await target.getByText('QuickServe', { exact: true }).locator('visible=true').first().waitFor({ state: 'visible' });
     }
     return;
   }
