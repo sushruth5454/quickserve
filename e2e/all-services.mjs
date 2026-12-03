@@ -167,23 +167,33 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
         waitError: String(error?.message ?? error),
       })}`);
     }
-    const slots = page.locator('text=/^\\d{1,2}( am| pm)?–\\d{1,2} (am|pm)$/ >> visible=true');
+    const dayCount = await days.count();
+    const futureDays = [];
+    for (let index = 2; index < dayCount; index++) {
+      if (await days.nth(index).isEnabled()) futureDays.push(index);
+    }
+    if (!futureDays.length) {
+      throw new Error(`no enabled later dates available: ${JSON.stringify({ dayCount, actual: await scheduleActual() })}`);
+    }
+    const slots = page.getByRole('button', { name: /^\d{1,2}( am| pm)?–\d{1,2} (am|pm)$/ });
     const checkout = page.getByText('Secure checkout', { exact: true }).first();
     const slotConflictMessage = 'provider_unavailable: service window overlaps another booking';
     const maxAttempts = 5;
     let slotConflictCount = 0;
     let checkoutReady = false;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const dayCount = await days.count();
-      const futureDayCount = dayCount - 2;
-      if (futureDayCount <= 0) {
-        throw new Error(`no later dates available: ${JSON.stringify({ dayCount, actual: await scheduleActual() })}`);
-      }
-      const dayIndex = 2 + (attempt % futureDayCount);
+      const dayIndex = futureDays[attempt % futureDays.length];
       await days.nth(dayIndex).click();
       const slotCount = await slots.count();
-      if (!slotCount) throw new Error(`no visible slots: ${JSON.stringify({ dayIndex, slotCount })}`);
-      const slotIndex = attempt % slotCount;
+      const availableSlots = [];
+      for (let index = 0; index < slotCount; index++) {
+        const slot = slots.nth(index);
+        if (await slot.isVisible() && await slot.isEnabled()) availableSlots.push(index);
+      }
+      if (!availableSlots.length) {
+        throw new Error(`no enabled slots: ${JSON.stringify({ dayIndex, slotCount, actual: await scheduleActual() })}`);
+      }
+      const slotIndex = availableSlots[attempt % availableSlots.length];
       await slots.nth(slotIndex).click();
       await page.getByText('To pay now', { exact: true }).last().waitFor({ state: 'visible' });
       const footerButton = page.getByRole('button', { name: 'Pay & book', exact: true }).last();
