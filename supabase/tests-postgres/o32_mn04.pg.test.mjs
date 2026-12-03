@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { assertPrivateTestStack } from './helpers.mjs';
 
 let nextSlot = 0;
 const fixtures = [];
@@ -243,7 +244,57 @@ async function makeProcessingRefund(client, paymentId, amount) {
   return refundId;
 }
 
-async function cleanupFixture(client, fixture) {
+function formatFailure(error, seen = new Set()) {
+  if (!error || (typeof error !== 'object' && typeof error !== 'function')) {
+    return String(error);
+  }
+  if (seen.has(error)) return '[circular error cause]';
+  seen.add(error);
+  if (error instanceof AggregateError) {
+    const nested = [...error.errors].map((item) => formatFailure(item, seen)).join(' | ');
+    return `${error.name}: ${error.message}${nested ? `; nested=[${nested}]` : ''}`;
+  }
+  const details = ['code', 'detail', 'where', 'schema', 'table', 'column', 'constraint']
+    .filter((key) => error[key] !== undefined && error[key] !== null && error[key] !== '')
+    .map((key) => `${key}=${String(error[key])}`);
+  const cause = error.cause ? `; cause=[${formatFailure(error.cause, seen)}]` : '';
+  return `${error.name ?? 'Error'}: ${error.message ?? String(error)}`
+    + `${details.length ? ` (${details.join('; ')})` : ''}${cause}`;
+}
+
+async function assertFinancialEventsDeleteGuard(client) {
+  const trigger = (await client.query(`
+    select tgenabled
+      from pg_trigger
+     where tgrelid = 'public.financial_events'::regclass
+       and tgname = 'financial_events_no_update_delete'
+       and not tgisinternal
+  `)).rows[0];
+  assert.equal(trigger?.tgenabled, 'O',
+    `financial_events append-only delete guard must be enabled outside fixture cleanup: ${JSON.stringify(trigger)}`);
+}
+
+async function assertFinancialEventsCleanupPrivilege(client) {
+  const role = (await client.query(`
+    select current_user as role_name,
+           r.rolsuper as is_superuser,
+           c.relowner = r.oid as owns_table,
+           pg_get_userbyid(c.relowner) as table_owner
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      join pg_roles r on r.rolname = current_user
+     where n.nspname = 'public' and c.relname = 'financial_events'
+  `)).rows[0];
+  assert.ok(role?.is_superuser || role?.owns_table,
+    `fixture cleanup requires the private stack owner/superuser for financial_events: ${JSON.stringify(role)}`);
+}
+
+async function cleanupFixture(client, fixture, context) {
+  assertPrivateTestStack({
+    connectionString: context.connectionString,
+    privateTestStack: process.env.PRIVATE_TEST_STACK,
+  });
+  await assertFinancialEventsCleanupPrivilege(client);
   await client.query('begin');
   try {
     if (fixture.paymentId) {
@@ -259,10 +310,24 @@ async function cleanupFixture(client, fixture) {
              select id from public.refunds where payment_id = $1::uuid
            )
       `, [fixture.paymentId]);
+      await assertFinancialEventsDeleteGuard(client);
+      await client.query(`
+        alter table public.financial_events
+        disable trigger financial_events_no_update_delete
+      `);
       await client.query(`
         delete from public.financial_events
-         where payment_id = $1::uuid or booking_id = $2::uuid
+         where payment_id = $1::uuid
+            or booking_id = $2::uuid
+            or refund_id in (
+              select id from public.refunds where payment_id = $1::uuid
+            )
       `, [fixture.paymentId, fixture.bookingId]);
+      await client.query(`
+        alter table public.financial_events
+        enable trigger financial_events_no_update_delete
+      `);
+      await assertFinancialEventsDeleteGuard(client);
       await client.query(`
         delete from public.refund_gateway_status_events
          where refund_id in (
@@ -300,7 +365,18 @@ async function cleanupFixture(client, fixture) {
     await client.query('commit');
   } catch (error) {
     await client.query('rollback').catch(() => undefined);
-    throw error;
+    try {
+      await assertFinancialEventsDeleteGuard(client);
+    } catch (restoreError) {
+      throw new AggregateError(
+        [error, restoreError],
+        `fixture ${fixture.paymentId ?? '<partial>'}: cleanup rollback did not restore the append-only guard`,
+      );
+    }
+    throw new Error(
+      `fixture ${fixture.paymentId ?? '<partial>'}: cleanup transaction rolled back; ${formatFailure(error)}`,
+      { cause: error },
+    );
   }
 }
 
@@ -308,9 +384,12 @@ async function cleanupFixtures(context, originalArchetypeFlags) {
   const errors = [];
   for (const fixture of fixtures.splice(0)) {
     try {
-      await context.withClient((client) => cleanupFixture(client, fixture));
+      await context.withClient((client) => cleanupFixture(client, fixture, context));
     } catch (error) {
-      errors.push(new Error(`MN04 synthetic fixture cleanup failed: ${error?.message ?? error}`, { cause: error }));
+      errors.push(new Error(
+        `MN04 synthetic fixture ${fixture.paymentId ?? '<partial>'} cleanup failed: ${formatFailure(error)}`,
+        { cause: error },
+      ));
     }
   }
   try {
@@ -325,10 +404,16 @@ async function cleanupFixtures(context, originalArchetypeFlags) {
       }
     });
   } catch (error) {
-    errors.push(new Error(`MN04 archetype flag restoration failed: ${error?.message ?? error}`, { cause: error }));
+    errors.push(new Error(
+      `MN04 archetype flag restoration failed: ${formatFailure(error)}`,
+      { cause: error },
+    ));
   }
   if (errors.length > 0) {
-    throw new AggregateError(errors, `MN04 cleanup had ${errors.length} error(s)`);
+    throw new AggregateError(
+      errors,
+      `MN04 cleanup had ${errors.length} error(s): ${errors.map(formatFailure).join(' | ')}`,
+    );
   }
 }
 
@@ -1089,7 +1174,10 @@ export async function run(context) {
     cleanupError = error;
   }
   if (runError && cleanupError) {
-    throw new AggregateError([runError, cleanupError], 'MN04 test run and synthetic fixture cleanup failed');
+    throw new AggregateError(
+      [runError, cleanupError],
+      `MN04 test run failed: ${formatFailure(runError)}; cleanup failed: ${formatFailure(cleanupError)}`,
+    );
   }
   if (runError) throw runError;
   if (cleanupError) throw cleanupError;

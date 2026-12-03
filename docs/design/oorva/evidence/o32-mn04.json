@@ -67,15 +67,15 @@
         "MN-REFUND-RETRY-VS-CLAIM",
         "MN-REFUND-RETRY-VS-WEBHOOK-STATUS"
       ],
-      "status": "NOT_RUN_PRIOR_TO_CORRECTION_CI",
-      "result": "Prior test version passed in Lane CI 45970016515 at 6c0b43badb0ebffe57123cc95e42ad6445076969. The added queue, claim, and webhook/status concurrency cases are NOT RUN as of this evidence update.",
+      "status": "FIRST_CORRECTION_CI_FAILED_DURING_CLEANUP; CLEANUP_FIX_NOT_RUN",
+      "result": "Prior test version passed in Lane CI 45970016515 at 6c0b43badb0ebffe57123cc95e42ad6445076969. On first correction CI 47176281728, all six named race assertions logged PASS, but the file failed during fixture cleanup; the bounded cleanup fix is implemented but NOT RUN.",
       "executionGate": "O37A private job against disposable stack only; requires overlapping transactions and distinct backend PIDs."
     }
   ],
   "concurrencyCoverageCorrection": {
     "sourceRequirement": "docs\\design\\oorva\\audit\\money.json:6801-6808 (MN-REFUND-RETRY-CONCURRENT)",
     "sourceBaseSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
-    "status": "NOT_RUN_PRIOR_TO_CI",
+    "status": "CLEANUP_FIX_NOT_RUN",
     "cases": [
       {
         "name": "MN-REFUND-RETRY-CONCURRENT",
@@ -99,10 +99,22 @@
       }
     ],
     "barriers": "Every new race uses context.withTwoClients, asserts distinct pg_backend_pid values, observes wait_event_type=Lock and pg_blocking_pids identifying the opposing PID before proceeding, and records barrier diagnostics in CI output.",
-    "fixtureIsolationAndCleanup": "All IDs are synthetic/random. Tests use the private loopback PostgreSQL stack only. Open transactions are rolled back in finally; fixture cleanup removes notification/audit/financial/status-event rows before deleting payment/refund, booking, address/package/service/category/provider/admin/user rows, then restores the original archetype_flags value.",
+    "fixtureIsolationAndCleanup": "All IDs are synthetic/random. Cleanup requires PRIVATE_TEST_STACK=true and a loopback PostgreSQL URL via assertPrivateTestStack; the cleanup connection must be the financial_events table owner or a superuser. Open transactions roll back in finally. For synthetic financial_events only, cleanup asserts the append-only row trigger is enabled, disables only financial_events_no_update_delete inside the cleanup transaction, deletes rows matching this fixture's payment/booking/refund IDs, reenables and verifies the trigger before commit; transaction rollback restores DDL and data on any failure. Other notification/audit/status-event/payment/refund/booking/address/package/service/category/provider/admin/user rows are deleted by fixture IDs, and archetype_flags is restored. Source: migrations/0077_f5_webhook_log_financial_journal.sql:71-76; cleanup: tests-postgres/o32_mn04.pg.test.mjs:265-415.",
     "execution": {
-      "testedHead": "NOT_RUN",
-      "result": "NOT RUN before correction Lane CI; no Windows test/build or package installation."
+      "firstAttemptHead": "91aabd8f9cf5a3cf7a4e33068d44ea759321cdbb",
+      "firstAttemptRunId": 47176281728,
+      "firstAttemptResult": "FAILURE: all six case assertions logged PASS; private PostgreSQL runner then reported MN04 cleanup had 1 error(s). The runner's AggregateError message omitted its nested cause.",
+      "firstAttemptBarriers": [
+        {"case": "MN-REFUND-RETRY-CONCURRENT", "pids": [395, 396], "blockedPid": 396, "blockerPid": 395},
+        {"case": "MN-REFUND-RETRY-CHILD-LOCK-CONTENTION", "pids": [399, 400], "retryConflict": "P0001 refund is changing"},
+        {"case": "MN-REFUND-RETRY-VS-QUEUE-QUEUE-FIRST", "pids": [404, 405], "blockedPid": 405, "blockerPid": 404},
+        {"case": "MN-REFUND-RETRY-VS-QUEUE-RETRY-FIRST", "pids": [408, 409], "blockedPid": 409, "blockerPid": 408},
+        {"case": "MN-REFUND-RETRY-VS-CLAIM", "pids": [414, 415], "blockedPid": 415, "blockerPid": 414},
+        {"case": "MN-REFUND-RETRY-VS-WEBHOOK-STATUS", "pids": [418, 419], "blockedPid": 419, "blockerPid": 418, "retryConflict": "P0001 refund is changing"}
+      ],
+      "cleanupFailureDiagnosis": "Run 47176281728 emitted only MN04 cleanup had 1 error(s), without nested cause. The old cleanup attempted a DELETE on public.financial_events; migration 0077 installs financial_events_no_update_delete (before update or delete). This is a source-backed likely cause, not a confirmed inner exception.",
+      "cleanupFix": "IMPLEMENTED_NOT_RUN: assertPrivateTestStack enforces PRIVATE_TEST_STACK=true and a loopback PostgreSQL URL; cleanup also asserts the connection is table owner or superuser. A transaction disables only financial_events_no_update_delete, deletes rows restricted to the fixture payment/booking/refund IDs, reenables and verifies the trigger before commit; any error rolls back, then verifies the trigger is enabled. No truncate or session_replication_role change. Cleanup errors include nested AggregateError/cause chains and PostgreSQL code/detail/where/schema/table/column/constraint.",
+      "windowsTestsBuildsOrInstalls": "NOT RUN by instruction."
     }
   },
   "placements": [
@@ -202,10 +214,15 @@
     },
     "privatePostgres": "PASS_DISPOSABLE_LANE_CI",
     "ownerStageCorrection": {
-      "status": "NOT_RUN_PRIOR_TO_CI",
+      "status": "CLEANUP_FIX_NOT_RUN",
       "sourceBaseSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
-      "testedHead": "NOT_RUN",
-      "laneCi": "NOT RUN"
+      "firstAttemptHead": "91aabd8f9cf5a3cf7a4e33068d44ea759321cdbb",
+      "firstAttemptRunId": 47176281728,
+      "firstAttempt": "Race assertions all PASS; private-postgres failed during cleanup with one error and suppressed nested cause.",
+      "cleanupFailureCause": "NOT CONFIRMED: the runner omitted the nested error. The source-backed likely append-only-trigger conflict is recorded above.",
+      "cleanupGuardedFix": "IMPLEMENTED_NOT_RUN",
+      "testedHeadAfterCleanupFix": "NOT RUN",
+      "laneCiAfterCleanupFix": "NOT RUN"
     },
     "privatePostgresHistory": {
       "firstRun": {
