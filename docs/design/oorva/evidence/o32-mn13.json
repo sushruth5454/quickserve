@@ -54,6 +54,19 @@
         "overlapWithMN13CorrectionFiles": false,
         "integration": "MERGED_WITHOUT_CONFLICT"
       },
+      "subsequentMainCatchUp": {
+        "batch": "Batch139",
+        "fromHeadSha": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
+        "headSha": "e6f04612ae69e3e888b426b62883f82179612ea3",
+        "changedPaths": [
+          "app/src/features/assistant/__tests__/composition.test.tsx",
+          "app/src/features/platformScreens/AssistantScreen.tsx",
+          "docs/design/oorva/evidence/o36c.json"
+        ],
+        "overlapWithMN13CorrectionFiles": false,
+        "integration": "MERGED_WITHOUT_CONFLICT",
+        "mergeCommitSha": "ba3f4f701cf6015130cf3b5c1a2deadd5aaa2739"
+      },
       "changedFiles": [
         "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
         "app/src/features/moneyScreens/AdminFeesScreen.tsx",
@@ -117,7 +130,7 @@
         ],
         "correction": "Coin and fee inputs lock for their write and unlock before readback; commission policy inputs/tier controls lock for only their own write, then release before readback; category input is disabled only for its saving row. Dirty-draft reconciliation preserves post-write edits, and readback failures retain retryable drafts.",
         "reReviewStatus": "PENDING_SAME_REVIEWER",
-        "reReviewTargetHeadSha": "f1ba0d33126514c41a7ce0ac4257a839f8b9761a"
+        "reReviewTargetHeadSha": "ba3f4f701cf6015130cf3b5c1a2deadd5aaa2739"
       },
       "writeStateGuards": "Coin and fee forms disable during their config RPC and re-enable on success or rejection; successful writes release the lock before readback. Commission policy controls use a separate config-write lock; category edits remain independent, and only the submitted category input is disabled during its row RPC.",
       "commissionPolicyWriteGuard": {
@@ -207,7 +220,7 @@
     "moneyReview": "MONEY_BLOCKED_PENDING_RE_REVIEW",
     "currentMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "currentMoneyReviewHeadSha": "b1572bb3e2079207eb86de3f77df2c5fae354ed8",
-    "moneyReviewPendingReReviewHeadSha": "f1ba0d33126514c41a7ce0ac4257a839f8b9761a",
+    "moneyReviewPendingReReviewHeadSha": "ba3f4f701cf6015130cf3b5c1a2deadd5aaa2739",
     "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
@@ -283,10 +296,10 @@
       }
     },
     "placementCorrectionLaneCi": {
-      "status": "PASS_CI_MONEY_REVIEW_PENDING",
+      "status": "PASS_PRE_BATCH139",
       "workflowId": "422887280",
-      "runId": "47199957317",
-      "validatedHeadSha": "f1ba0d33126514c41a7ce0ac4257a839f8b9761a",
+      "runId": "47200656537",
+      "validatedHeadSha": "b529ea1f87f852b0b680f36491a0f2bf2c51786c",
       "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
       "app": {
         "uiLint": "PASS",
@@ -317,6 +330,14 @@
       },
       "sql": "SKIPPED_NO_SQL_FILES_CHANGED",
       "previousLaneCiRuns": [
+        {
+          "runId": "47199957317",
+          "headSha": "f1ba0d33126514c41a7ce0ac4257a839f8b9761a",
+          "result": "SUCCESS",
+          "unitTestSuitesPassed": 191,
+          "testsPassed": 1351,
+          "testsSkipped": 1
+        },
         {
           "runId": "47197428289",
           "headSha": "5f3f1275548164dcfd52479ff9983add6f1242fe",
