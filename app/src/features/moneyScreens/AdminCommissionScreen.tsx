@@ -159,7 +159,7 @@ export default function AdminCommissionScreen() {
       toast({ message: `${category.name} commission saved`, tone: 'success' });
       await load();
     } catch (e) {
-      setCategoryError((e as Error).message);
+      setCategoryError(`${category.name}: ${(e as Error).message}`);
     } finally {
       setSavingCategory(null);
     }

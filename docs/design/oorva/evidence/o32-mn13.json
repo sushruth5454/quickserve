@@ -291,6 +291,15 @@
           "testsFailed": 1,
           "testsSkipped": 1,
           "rootCause": "Category save feedback test expected abbreviated category name; screen rendered full name."
+        },
+        {
+          "runId": "47195268205",
+          "headSha": "5f292626be302097a2d1432dd7666261acce1572",
+          "result": "FAILURE",
+          "unitTestSuites": { "passed": 190, "failed": 1, "total": 191 },
+          "tests": { "passed": 1346, "failed": 1, "skipped": 1, "total": 1348 },
+          "failure": "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE showed the RPC rejection message without identifying its category row.",
+          "fix": "Prefix the row-specific RPC error with the category name; preserve the asserted failure/recovery behavior."
         }
       ],
       "priorAttempt": {
