@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { assertPrivateTestStack } from './helpers.mjs';
+import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { assertLoopbackHttpUrl, assertPrivateTestStack } from './helpers.mjs';
 
 let nextSlot = 0;
 const fixtures = [];
+const PgClient = pg.Client ?? pg.default?.Client;
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 async function bookingFixtureState(client, categoryId, providerId, serviceId, addressId, slot) {
   return (await client.query(`
@@ -262,6 +269,162 @@ function formatFailure(error, seen = new Set()) {
     + `${details.length ? ` (${details.join('; ')})` : ''}${cause}`;
 }
 
+function formatCleanupErrors(errors) {
+  return errors.map((error) => formatFailure(error)).join(' | ');
+}
+
+function statusEnvValue(output, key) {
+  const line = output.split(/\r?\n/).find((candidate) =>
+    new RegExp(`^(?:export\\s+)?${key}=`).test(candidate.trim()));
+  assert.ok(line, `supabase status did not provide ${key}`);
+  const raw = line.trim().slice(line.trim().indexOf('=') + 1).trim();
+  if (raw.startsWith('"') && raw.endsWith('"')) return JSON.parse(raw);
+  if (raw.startsWith("'") && raw.endsWith("'")) return raw.slice(1, -1);
+  assert.ok(raw.length > 0, `supabase status returned an empty ${key}`);
+  return raw;
+}
+
+function assertPrivateRunnerMarkers({ privateTestStack, githubActions, githubJob, githubRunId }) {
+  assert.equal(privateTestStack, 'true',
+    'PRIVATE_TEST_STACK=true is required before O32 fixture writes');
+  assert.equal(githubActions, 'true',
+    'O32 fixture writes are allowed only in the GitHub Actions private-stack job');
+  assert.equal(githubJob, 'private-postgres',
+    'O32 fixture writes are allowed only in the isolated private-postgres job');
+  assert.ok(githubRunId, 'GITHUB_RUN_ID is required to identify the disposable CI run');
+}
+
+function assertPrivateApiMatchesStatus(localApiUrl, statusApiUrl) {
+  const localApi = assertLoopbackHttpUrl(localApiUrl);
+  const statusApi = assertLoopbackHttpUrl(statusApiUrl);
+  assert.equal(localApi.origin, statusApi.origin,
+    'LOCAL_API_URL must match the Supabase CLI local-stack API endpoint');
+}
+
+function driverConnectionParameters(connectionString) {
+  assert.ok(PgClient, 'node-postgres Client is required to resolve effective connection parameters');
+  return new PgClient({ connectionString }).connectionParameters;
+}
+
+function assertEffectiveDbMatchesStatus(parameters, statusDbUrl) {
+  const statusDb = new URL(statusDbUrl);
+  const statusDatabase = decodeURIComponent(statusDb.pathname.replace(/^\/+/, ''));
+  const matches = typeof parameters.host === 'string'
+    && parameters.host.toLowerCase() === statusDb.hostname.toLowerCase()
+    && String(parameters.port) === String(statusDb.port || 5432)
+    && parameters.database === statusDatabase
+    && parameters.user === decodeURIComponent(statusDb.username)
+    && parameters.password === decodeURIComponent(statusDb.password);
+  assert.ok(matches,
+    'effective node-postgres host/port/database/user/password do not match the live local Supabase CLI DB_URL; refusing test writes');
+}
+
+function assertFinancialEventsCleanupAuthority(role) {
+  assert.ok(role?.is_superuser || role?.owns_table,
+    'fixture cleanup requires the financial_events table owner or a superuser');
+}
+
+function runPrivateTargetGuardRegressions(context, stack) {
+  const markers = {
+    privateTestStack: process.env.PRIVATE_TEST_STACK,
+    githubActions: process.env.GITHUB_ACTIONS,
+    githubJob: process.env.GITHUB_JOB,
+    githubRunId: process.env.GITHUB_RUN_ID,
+  };
+  assert.throws(
+    () => assertPrivateRunnerMarkers({ ...markers, privateTestStack: undefined }),
+    /PRIVATE_TEST_STACK=true/,
+  );
+  assert.throws(
+    () => assertPrivateRunnerMarkers({ ...markers, githubActions: 'false' }),
+    /GitHub Actions private-stack job/,
+  );
+  assert.throws(
+    () => assertPrivateRunnerMarkers({ ...markers, githubJob: 'sql' }),
+    /isolated private-postgres job/,
+  );
+  assert.throws(
+    () => assertPrivateRunnerMarkers({ ...markers, githubRunId: undefined }),
+    /GITHUB_RUN_ID/,
+  );
+  assert.throws(
+    () => assertPrivateApiMatchesStatus(context.localApiUrl, 'https://hosted.example.invalid'),
+    /loopback/,
+  );
+  assert.throws(
+    () => assertPrivateApiMatchesStatus(context.localApiUrl, 'http://127.0.0.1:1'),
+    /must match/,
+  );
+  const overrideUrl = new URL(context.connectionString);
+  overrideUrl.searchParams.set('host', '203.0.113.7');
+  const overridden = driverConnectionParameters(overrideUrl.toString());
+  assert.equal(overridden.host, '203.0.113.7',
+    'negative host-override fixture must exercise the node-postgres parser');
+  assert.throws(
+    () => assertEffectiveDbMatchesStatus(overridden, stack.dbUrl),
+    /do not match the live local Supabase CLI DB_URL/,
+  );
+  assert.throws(
+    () => assertFinancialEventsCleanupAuthority({ is_superuser: false, owns_table: false }),
+    /table owner or a superuser/,
+  );
+
+  const databaseError = Object.assign(new Error('synthetic cleanup constraint error'), {
+    code: '23503',
+    detail: 'fixture refund reference',
+    where: 'cleanupFixture',
+    constraint: 'refund_fixture_fk',
+  });
+  const diagnostic = formatCleanupErrors([
+    new AggregateError(
+      [new Error('fixture delete failed', { cause: databaseError })],
+      'fixture cleanup aggregate',
+    ),
+  ]);
+  for (const expected of ['fixture cleanup aggregate', '23503', 'fixture refund reference', 'cleanupFixture', 'refund_fixture_fk']) {
+    assert.ok(diagnostic.includes(expected),
+      `cleanup diagnostics must retain nested ${expected}: ${diagnostic}`);
+  }
+  console.log('PASS MN04-PRIVATE-TARGET-GUARD-REGRESSIONS');
+  console.log('PASS MN04-CLEANUP-ERROR-DIAGNOSTICS');
+}
+
+async function assertDisposableStackIdentity(context) {
+  assertPrivateTestStack({
+    connectionString: context.connectionString,
+    privateTestStack: process.env.PRIVATE_TEST_STACK,
+  });
+  assert.equal(process.env.GITHUB_ACTIONS, 'true',
+    'O32 fixture writes require the isolated GitHub Actions private-postgres job');
+  let output;
+  try {
+    output = execFileSync('supabase', ['status', '-o', 'env'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      timeout: 15000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch {
+    throw new Error('supabase status could not prove the disposable local stack; refusing fixture writes');
+  }
+  const stack = {
+    apiUrl: statusEnvValue(output, 'API_URL'),
+    dbUrl: statusEnvValue(output, 'DB_URL'),
+  };
+  assertPrivateRunnerMarkers({
+    privateTestStack: process.env.PRIVATE_TEST_STACK,
+    githubActions: process.env.GITHUB_ACTIONS,
+    githubJob: process.env.GITHUB_JOB,
+    githubRunId: process.env.GITHUB_RUN_ID,
+  });
+  assertPrivateApiMatchesStatus(context.localApiUrl, stack.apiUrl);
+  assertEffectiveDbMatchesStatus(
+    driverConnectionParameters(context.connectionString),
+    stack.dbUrl,
+  );
+  return stack;
+}
+
 async function assertFinancialEventsDeleteGuard(client) {
   const trigger = (await client.query(`
     select tgenabled
@@ -285,15 +448,11 @@ async function assertFinancialEventsCleanupPrivilege(client) {
       join pg_roles r on r.rolname = current_user
      where n.nspname = 'public' and c.relname = 'financial_events'
   `)).rows[0];
-  assert.ok(role?.is_superuser || role?.owns_table,
-    `fixture cleanup requires the private stack owner/superuser for financial_events: ${JSON.stringify(role)}`);
+  assertFinancialEventsCleanupAuthority(role);
 }
 
 async function cleanupFixture(client, fixture, context) {
-  assertPrivateTestStack({
-    connectionString: context.connectionString,
-    privateTestStack: process.env.PRIVATE_TEST_STACK,
-  });
+  await assertDisposableStackIdentity(context);
   await assertFinancialEventsCleanupPrivilege(client);
   await client.query('begin');
   let cleanupCommitted = false;
@@ -440,6 +599,87 @@ async function cleanupFixture(client, fixture, context) {
   }
 }
 
+async function restoreArchetypeFlagsCas(client, originalArchetypeFlags) {
+  const expectedValue = (await client.query(`
+    select case
+      when $1::boolean then $2::jsonb || '{"time_based":true}'::jsonb
+      else '{"time_based":true}'::jsonb
+    end as value
+  `, [
+    Boolean(originalArchetypeFlags),
+    originalArchetypeFlags ? JSON.stringify(originalArchetypeFlags.value) : null,
+  ])).rows[0].value;
+  const current = (await client.query(`
+    select value from public.app_config
+     where key = 'archetype_flags'
+     for update
+  `)).rows[0];
+  if (!isDeepStrictEqual(current?.value, expectedValue)) {
+    throw new Error('archetype_flags changed since MN04 fixture setup; refusing to overwrite the concurrent value');
+  }
+
+  const restored = originalArchetypeFlags
+    ? await client.query(`
+        update public.app_config
+           set value = $1::jsonb
+         where key = 'archetype_flags' and value = $2::jsonb
+        returning key
+      `, [JSON.stringify(originalArchetypeFlags.value), JSON.stringify(expectedValue)])
+    : await client.query(`
+        delete from public.app_config
+         where key = 'archetype_flags' and value = $1::jsonb
+        returning key
+      `, [JSON.stringify(expectedValue)]);
+  if (restored.rowCount !== 1) {
+    throw new Error('archetype_flags compare-and-swap failed; refusing to overwrite the concurrent value');
+  }
+}
+
+async function runArchetypeFlagsRestoreConflict(context, originalArchetypeFlags) {
+  await assertDisposableStackIdentity(context);
+  await context.withClient(async (client) => {
+    await client.query('begin');
+    let transactionOpen = true;
+    try {
+      const beforeRow = (await client.query(`
+        select value from public.app_config where key = 'archetype_flags'
+      `)).rows[0];
+      assert.ok(beforeRow, 'fixture setup must create archetype_flags before conflict regression');
+      const before = beforeRow.value;
+      const marker = `mn04_conflict_${randomUUID().replace(/-/g, '')}`;
+      await client.query(`
+        update public.app_config
+           set value = value || jsonb_build_object($1::text, 'sentinel'::text)
+         where key = 'archetype_flags'
+      `, [marker]);
+      const conflictValue = (await client.query(`
+        select value from public.app_config where key = 'archetype_flags'
+      `)).rows[0].value;
+
+      await assert.rejects(
+        () => restoreArchetypeFlagsCas(client, originalArchetypeFlags),
+        /changed since MN04 fixture setup/,
+      );
+      const afterRejectedRestore = (await client.query(`
+        select value from public.app_config where key = 'archetype_flags'
+      `)).rows[0].value;
+      assert.ok(isDeepStrictEqual(afterRejectedRestore, conflictValue),
+        'CAS conflict must leave the intervening config value unchanged');
+
+      await client.query('rollback');
+      transactionOpen = false;
+      const afterRollback = (await client.query(`
+        select value from public.app_config where key = 'archetype_flags'
+      `)).rows[0].value;
+      assert.ok(isDeepStrictEqual(afterRollback, before),
+        'negative CAS fixture must roll back its sentinel update');
+      console.log('PASS MN04-ARCHETYPE-FLAGS-RESTORE-CONFLICT');
+    } finally {
+      if (transactionOpen) await client.query('rollback').catch(() => undefined);
+    }
+  });
+}
+
 async function cleanupFixtures(context, originalArchetypeFlags) {
   const errors = [];
   for (const fixture of fixtures.splice(0)) {
@@ -454,13 +694,14 @@ async function cleanupFixtures(context, originalArchetypeFlags) {
   }
   try {
     await context.withClient(async (client) => {
-      if (originalArchetypeFlags) {
-        await client.query(
-          `update public.app_config set value = $1::jsonb where key = 'archetype_flags'`,
-          [JSON.stringify(originalArchetypeFlags.value)],
-        );
-      } else {
-        await client.query(`delete from public.app_config where key = 'archetype_flags'`);
+      await assertDisposableStackIdentity(context);
+      await client.query('begin');
+      try {
+        await restoreArchetypeFlagsCas(client, originalArchetypeFlags);
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback').catch(() => undefined);
+        throw new Error(`archetype_flags restore transaction rolled back; ${formatFailure(error)}`, { cause: error });
       }
     });
   } catch (error) {
@@ -472,7 +713,7 @@ async function cleanupFixtures(context, originalArchetypeFlags) {
   if (errors.length > 0) {
     throw new AggregateError(
       errors,
-      `MN04 cleanup had ${errors.length} error(s): ${errors.map(formatFailure).join(' | ')}`,
+      `MN04 cleanup had ${errors.length} error(s): ${formatCleanupErrors(errors)}`,
     );
   }
 }
@@ -503,6 +744,7 @@ async function waitForLockWait(
   const deadline = Date.now() + timeoutMs;
   let actual = null;
   while (Date.now() < deadline) {
+    await observer.query('select pg_stat_clear_snapshot()');
     actual = (await observer.query(`
       select pid, state, wait_event_type, wait_event, query,
              pg_blocking_pids(pid) as blockers
@@ -679,9 +921,13 @@ async function runRetryVersusQueueQueueFirst(context) {
       assertLockBarrier(blocked, queuePid, /admin_retry_refund/i,
         'retry behind actual _queue_refund reservation lock', barrier);
 
-      const queueOutcome = await queue.query(`
+      const queueOutcome = await capture(queue.query(`
         select public._queue_refund($1::uuid, $2::int, $3::text) as queued
-      `, [fixture.paymentId, 12000, 'MN04 concurrent queue-first fixture']);
+      `, [fixture.paymentId, 12000, 'MN04 concurrent queue-first fixture']));
+      assert.equal(queueOutcome.ok, true,
+        `actual _queue_refund failed queue-first; full barrier/result diagnostics: ${JSON.stringify({
+          ...barrier, queueOutcome,
+        })}`);
       await queue.query('commit');
       queueTransactionOpen = false;
 
@@ -785,6 +1031,10 @@ async function runRetryVersusQueueRetryFirst(context) {
       retryTransactionOpen = false;
 
       const queueOutcome = await queuePromise;
+      assert.equal(queueOutcome.ok, true,
+        `_queue_refund failed after retry-first barrier: ${JSON.stringify({
+          ...barrier, retryOutcome: retryOutcome.rows[0]?.result, queueOutcome,
+        })}`);
       await queue.query('commit');
       queueTransactionOpen = false;
       await queue.query('reset role');
@@ -1215,6 +1465,8 @@ async function runCases(context) {
 }
 
 export async function run(context) {
+  const stackIdentity = await assertDisposableStackIdentity(context);
+  runPrivateTargetGuardRegressions(context, stackIdentity);
   const originalArchetypeFlags = await context.withClient(async (client) => (
     (await client.query(`
       select value from public.app_config where key = 'archetype_flags'
@@ -1223,6 +1475,7 @@ export async function run(context) {
   let runError;
   try {
     await runCases(context);
+    await runArchetypeFlagsRestoreConflict(context, originalArchetypeFlags);
   } catch (error) {
     runError = error;
   }
