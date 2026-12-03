@@ -44,7 +44,7 @@
       "S21[2]: AdminFeesScreen groups fixed and proposal inputs but does not show a stored-unit preview beside each field.",
       "S21[3]: AdminFeesScreen's ON save button precedes its current-to-draft review card, rather than following the review."
     ],
-    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 UI grouping and per-row feedback gaps are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references and are not claimed run by the app-only lane. The app suite passed for code head af3df265 in Lane CI 47183611166; subsequent route assertions remain unverified until the final lane run. Runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to an existing test that exercises the described aspect, not necessarily every clause of the target. MN13 UI grouping and per-row feedback gaps are listed separately. App UI tests use mocked screen dependencies; SQL/worker cases are source references and are not claimed run by the app-only lane. The app suite including route assertions passed at c30afc31 in Lane CI 47184471899; the subsequent change is evidence-only. Runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
     "behavioralCoverage": {
       "S10": [
         {"tests":["MN-PROVIDER-PLACEMENT"],"scope":"period selection, compact ON versus legacy OFF and all-time context"},
@@ -332,14 +332,15 @@
     "ownerValidation": {
       "MN01-pending-no-second-POST": "PENDING_OWNER_VALIDATION / NOT_VERIFIED: actual HTTP call count on the pending path is not directly tested.",
       "MN04-queue-webhook-claim-races": {
-        "status": "PENDING_OWNER_VALIDATION",
+        "status": "PENDING_OWNER_VALIDATION / NOT_VERIFIED",
         "testOnlyHead": "bb889e5db76d13ca81397614ebfaf39d1b856c4f",
-        "laneCi": "47182205330 SUCCESS",
-        "privatePostgres": "13 integration files passed; log reports retry/retry, child-lock, queue-first, retry-first, claim and webhook/status scenarios.",
-        "limitation": "Independent concurrency review and isolated-cleanup review are pending; the correction is not claimed integrated or promoted into this lane."
+        "priorLaneCi": "47182205330 SUCCESS at the test-only head; not accepted as final validation.",
+        "priorPrivatePostgres": "13 integration files passed; log reports retry/retry, child-lock, queue-first, retry-first, claim and webhook/status scenarios.",
+        "independentReview": "CONCURRENCY_BLOCKED: owner is correcting isolated target protection, cleanup diagnostics, transaction snapshot polling, safe flag restoration and queue error reporting.",
+        "limitation": "Corrected tests, re-review and tested integration remain pending; the correction is not claimed integrated or promoted into this lane."
       }
     },
-    "uiCorrections": "S10 uses compact ON period/readiness composition and a shared payout model; S14 adds contextual audit, refund states and transfer/receivable evidence; S24 puts the ON queue before audit; S26 offers processing refresh without retry; S44 explicitly labels the statement read-only. The app suite passed at code head af3df265 in Lane CI 47183611166; later service/sports/pack route assertions await final validation. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "uiCorrections": "S10 uses compact ON period/readiness composition and a shared payout model; S14 adds contextual audit, refund states and transfer/receivable evidence; S24 puts the ON queue before audit; S26 offers processing refresh without retry; S44 explicitly labels the statement read-only. The app suite including service/sports/pack route assertions passed at c30afc31 in Lane CI 47184471899. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
     "testTraceStatus": "Named source locations are trace links, not per-placement coverage certification. SQL and worker tests are outside the app-only Lane CI selection. Related unlabelled tests are not claimed to have run here or to cover the pending owner validations."
   },
   "validation": {
@@ -347,8 +348,8 @@
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
     "laneCi": "PENDING_EXACT_HEAD",
     "previousLaneCi": {
-      "runId": "47183611166",
-      "headSha": "af3df265232feb8096d93c634dd6aaf32f07a590",
+      "runId": "47184471899",
+      "headSha": "c30afc31b1d7cb9a3092c8cb6ff9da829a284f3f",
       "result": "SUCCESS",
       "appSuites": "191 passed of 191",
       "appCases": "1363 passed, 1 skipped of 1364",
