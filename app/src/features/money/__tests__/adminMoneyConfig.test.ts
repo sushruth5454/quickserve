@@ -1,6 +1,7 @@
 import {
   commissionConfigToDraft,
   diffAdminMoneyConfig,
+  filterCommissionCategories,
   feesConfigToDraft,
   parseCommissionDraft,
   parseFeesDraft,
@@ -13,6 +14,24 @@ import { isFeatureOn } from '../../../lib/featureFlagModel';
 import { MoneyReadbackController, reconcileMoneyDraft } from '../moneyReadback';
 
 describe('admin money configuration editors', () => {
+  it('MN-CATEGORY-OVERRIDES-SEARCH filters names, service types and status without changing row identity', () => {
+    const categories = [
+      { id: 'air', name: 'Air-Conditioner Repair', archetype: 'inspect_quote', active: true, commission_bp: null },
+      { id: 'yoga', name: 'Yoga Session', archetype: 'time_based', active: true, commission_bp: 0 },
+      { id: 'plumbing', name: 'Plumbing', archetype: 'fixed', active: false, commission_bp: null },
+    ];
+
+    const nameMatches = filterCommissionCategories(categories, '  air conditioner  ');
+    expect(nameMatches).toEqual([categories[0]]);
+    expect(nameMatches[0]).toBe(categories[0]);
+    expect(filterCommissionCategories(categories, 'TIME BASED')).toEqual([categories[1]]);
+    expect(filterCommissionCategories(categories, 'active')).toEqual([categories[0], categories[1]]);
+    expect(filterCommissionCategories(categories, 'inactive')).toEqual([categories[2]]);
+    expect(filterCommissionCategories(categories, '   ')).toEqual(categories);
+    expect(filterCommissionCategories(categories, 'no such category')).toEqual([]);
+    expect(categories.map((category) => category.id)).toEqual(['air', 'yoga', 'plumbing']);
+  });
+
   it('MN-EDITORS-PAISE-UNITS preserves exact paise, basis-point and null semantics', () => {
     const coins: CoinsConfig = {
       coin_paise: 10,

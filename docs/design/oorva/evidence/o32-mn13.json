@@ -41,9 +41,41 @@
     "commissionExtensions": "Typed fixed.tiers and proposal.bp/cap_paise. Grouped layout roundtrips existing values and validates the server bounds. Legacy layout omits fixed/proposal so the existing server preserve-on-omission behavior retains stored subtrees.",
     "composition": "Grouped money view and diff use the existing oorva_admin_money_ux leaf under oorva_brand; its existing registry entry is default OFF. Existing legacy screens remain available when the composition is OFF.",
     "switchesAndSaveState": "Coin earning/redemption switches remain immediate and separate from configuration Save. Existing pending, dirty, saved, error, and readback-warning behavior is retained; saved notice is set after successful write before summary reread.",
+    "categoryOverrideSearch": "S18 follow-up: category overrides can be searched by category name, normalized service type, and active/inactive status. Filtering is presentation-only; category-keyed drafts, per-row saves, and authoritative list rereads remain unchanged.",
     "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
     "database": "No SQL function, schema, or migration edits; migrationClaims is empty.",
-    "ciFollowUp": "Corrected the nullable fixed-tier TypeScript narrowing and the SQL test fixture; the registered PGlite suite confirms existing fee snapshots remain unchanged. The successful exact-head Lane CI is recorded below. Existing F7 tests cover new-booking fee application."
+    "ciFollowUp": "Corrected the nullable fixed-tier TypeScript narrowing and the SQL test fixture; the registered PGlite suite confirms existing fee snapshots remain unchanged. The successful exact-head Lane CI is recorded below. Existing F7 tests cover new-booking fee application.",
+    "ownerCorrection": {
+      "sourceAcceptance": "MN-T12 all-71-placement acceptance; MN-F12 S18 searchable category override rows",
+      "correctionBaseSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
+      "correctionBranch": "lane/oorva-o32-mn13-search-7526759d",
+      "status": "VALIDATED",
+      "laneCi": {
+        "workflowId": "422887280",
+        "runId": "47168349619",
+        "headSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
+        "result": "SUCCESS",
+        "app": {
+          "uiLint": "PASS",
+          "typecheck": "PASS",
+          "unitTestSuitesPassed": 191,
+          "unitTestSuitesTotal": 191,
+          "testsPassed": 1335,
+          "testsSkipped": 1,
+          "testsTotal": 1336,
+          "selectedTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "selectedCase": "MN-CATEGORY-OVERRIDES-SEARCH"
+        },
+        "sql": "SKIPPED_NO_SQL_FILES_CHANGED"
+      },
+      "independentMoneyReview": {
+        "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+        "result": "MONEY_PASS",
+        "reviewedHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
+        "scope": "Read-only review; filtering changes rendered rows; drafts and saves remain category-ID keyed; no financial calculations, RPC targets, authorization or subtree preservation changes.",
+        "limitation": "Focused test covers filtering, not the integrated search/draft/save/readback flow."
+      }
+    }
   },
   "tests": {
     "appFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
@@ -51,7 +83,8 @@
       "MN-EDITORS-PAISE-UNITS",
       "MN-COMMISSION-PRESERVE-EXTENSIONS",
       "MN-EDITORS-FAIL-DIRTY",
-      "MN-CLASS-C-PARENTS"
+      "MN-CLASS-C-PARENTS",
+      "MN-CATEGORY-OVERRIDES-SEARCH"
     ],
     "supabaseFile": "supabase/tests/oorva_o32_mn13.test.mjs",
     "supabaseRequiredCases": ["MN-COIN-FEES-AUTH-OFF"],
@@ -68,7 +101,9 @@
     "D01": "APPROVED",
     "E1": "LATER_TESTED_BATCH_MAIN_PROMOTION_ONLY",
     "reviewRequired": ["MONEY"],
-    "moneyReview": "PENDING",
+    "moneyReview": "MONEY_PASS",
+    "moneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+    "moneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "migrationClaims": []
   },
@@ -104,9 +139,20 @@
       "screenEvidence": {
         "keyboard": "NOT_VERIFIED",
         "textScale": "NOT_VERIFIED",
+        "textScale130": "NOT_VERIFIED",
+        "textScale200": "NOT_VERIFIED",
         "deviceCapture": "NOT_VERIFIED",
-        "gate": "NON_GATE",
-        "ownerDecision": "Not required for O32-MN13 completion"
+        "gate": "NON_PROMOTION_GATE",
+        "ownerDecision": "Coordinator confirms these captures are not required for promotion"
+      },
+      "ownerCorrectionValidation": {
+        "status": "PASS",
+        "workflowId": "422887280",
+        "runId": "47168349619",
+        "validatedHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
+        "selectedTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+        "selectedCase": "MN-CATEGORY-OVERRIDES-SEARCH",
+        "sql": "SKIPPED_NO_SQL_FILES_CHANGED"
       },
       "previousAttempt": {
         "runId": "46865360851",
