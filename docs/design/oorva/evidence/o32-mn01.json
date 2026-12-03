@@ -86,8 +86,19 @@
         "The worker-cycle test tied gateway lookup results to database state and used a no-op failRefund mock; it did not model payment-keyed gateway state, retry backoff or elapsed time.",
         "Stale reconciliation logs could be lost when the subsequent due-claim RPC failed."
       ],
-      "correction": "Addressed in the pending follow-up: gateway refund state is payment-keyed and independent of persisted refund state; fake failure and stale requeue transitions model retry timing; exact lookup/submission payment IDs are asserted; stale deferrals are logged before due-claim errors return.",
+      "correction": "Implemented: gateway refund state is payment-keyed and independent of persisted refund state; fake failRefund and stale-requeue transitions model retry timing; exact lookup/submission payment IDs are asserted; stale deferrals are logged before due-claim errors return.",
       "reReview": "Pending independent reviewer 2."
+    },
+    "mainSync": {
+      "mainHead": "ee08fe27c8b251110ed631e6836ce6010e3dd0b0",
+      "mergeCommit": "90d031a3e6b20ba4eb48445cc64f49c44960669f",
+      "result": "Merged cleanly before lane push; actual main delta was disjoint from MN01 locks.",
+      "mainChangedFiles": [
+        "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+        "app/src/features/moneyScreens/AdminFeesScreen.tsx",
+        "docs/design/oorva/evidence/o32-mn13.json"
+      ],
+      "lockedFileOverlap": []
     },
     "reviewer2RedRun": {
       "runId": "47216054512",
@@ -219,7 +230,20 @@
         },
         "denoEvidence": "175 passed, 0 failed; process-refunds/index.ts typechecked; MN-REFUND-SUBMIT-PENDING two-worker-cycle test passed."
       },
-      "reviewer2CorrectedLaneCi": "pending",
+      "reviewer2CorrectedLaneCi": {
+        "runId": "47218530752",
+        "headSha": "90d031a3e6b20ba4eb48445cc64f49c44960669f",
+        "result": "SUCCESS",
+        "jobSelection": {
+          "changes": "success",
+          "deno": "success",
+          "sql": "success",
+          "app": "skipped",
+          "tooling": "skipped",
+          "private-postgres": "skipped"
+        },
+        "denoEvidence": "176 passed, 0 failed; process-refunds/index.ts typechecked; MN-REFUND-SUBMIT-PENDING worker-cycle regression passed."
+      },
       "localTestsBuildInstall": "not run by instruction"
     }
   }
