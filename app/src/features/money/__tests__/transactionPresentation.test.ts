@@ -660,6 +660,14 @@ describe('MN12 screen interaction regressions', () => {
     const failedCard = [...container.querySelectorAll('article')].reverse().find((node) =>
       node.textContent?.includes('Refund failed-service · Payment'));
     expect(failedCard).toBeTruthy();
+    await click(buttonNamed('Open details', failedCard));
+    expect(ui.route).toHaveBeenCalledWith({ pathname: '/admin/booking/[id]', params: { id: 'booking-1' } });
+    await click(buttonNamed('Open details', processingCard));
+    expect(ui.route).toHaveBeenCalledWith('/admin/sports');
+    const packCard = [...container.querySelectorAll('article')].reverse().find((node) =>
+      node.textContent?.includes('Refund failed-pack · Payment'));
+    expect(packCard).toBeTruthy();
+    expect(buttonNamed('Open details', packCard)).toBeUndefined();
     await click(buttonNamed('Retry refund', failedCard));
     expect(ui.rpc).toHaveBeenCalledWith('admin_retry_refund', { p_refund_id: 'failed-service' });
     expect(failedCard?.textContent).toContain('capacity changed');
