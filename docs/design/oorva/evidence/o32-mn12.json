@@ -27,7 +27,16 @@
     },
     "mn12RowCount": 54,
     "mn13RowCount": 17,
-    "mn13Dependency": "All 17 S17/S18/S21 rows remain MN13-owned. The coordinator reports that the S18 filtering correction is CODE_GREEN and Batch137 is running; this lane is based on 7526759d and does not contain or validate that correction. Combined acceptance remains pending.",
+    "mn13Dependency": {
+      "ownership": "All 17 S17/S18/S21 rows remain MN13-owned; only S18 category search was corrected in Batch137.",
+      "status": "S18_CORRECTION_TESTED_AND_MAIN_PROMOTED",
+      "mainCommit": "90f563db3179965d67e7dc754fad24d5e9746cd0",
+      "ancestry": "Verified 90f563db is origin/main and 7526759d is its ancestor. Incoming four files are disjoint from MN12; no incoming SQL/migrations or overlapping functions.",
+      "batchLaneCi": "47170409928 SUCCESS at 90f563db",
+      "batchPrivateE2e": "47170410118 SUCCESS at 90f563db",
+      "moneyReview": "MN13 evidence records MONEY_PASS for correction head a61f38136635ac4a0f353b6cec47a9b728906a6b.",
+      "limitation": "S18 search is tested/promoted; this does not certify every MN13 placement row or MN12 combined acceptance."
+    },
     "mn12TraceConvention": "For each screen, array index is the zero-based placement index. The frozen current, target and testCase are screens[id=<screen>].placement[index].current/target/testCase in source. Each entry below gives exact substrings to locate current candidate code in the named host. proposedTests resolve via testLocations; unlocatedNamedTests remain explicitly unresolved. No candidate anchor implies target completion or runtime verification.",
     "mn12Trace": {
       "S10": {
@@ -35,7 +44,7 @@
         "anchors": [
           ["accessibilityLabel=\"Earnings period\""],
           ["Transfer recorded / offset", "summary.transferred"],
-          ["On hold · dispute", "Payment problem"],
+          ["On hold · dispute", "Payment problem", "scrollToAttention('frozen')", "scrollToAttention('failed')"],
           ["<TierCard"],
           ["title=\"Payout verification\"", "payoutVerificationCopy"],
           ["title=\"Next payout\"", "summary.nextRelease.release_after"],
@@ -73,7 +82,7 @@
           ["SegmentedControl", "Active filter:"],
           ["Booking {b.id}", "b.status.replaceAll"],
           ["Cash captured", "Coins applied", "Net held"],
-          ["No bookings", "readback.error", "Retry bookings refresh"],
+          ["No matching bookings", "Clear filters", "Retry search", "readback.error", "Retry bookings refresh"],
           ["latest 200 bookings", "pathname: '/admin/booking/[id]'"]
         ]
       },
@@ -83,7 +92,7 @@
           ["listProblemPayouts()", "STALE_TRANSFER_MS"],
           ["Current payout amount recorded", "Payout {payout.id}"],
           ["Transfer amount recorded", "Rail {transfer.rail", "Gateway {transfer.gateway_status"],
-          ["canRetry", "Retry note (required)", "Retry payout"],
+          ["canRetryPayout", "Retry note (required)", "Retry payout", "actions.error?.payoutId === payout.id"],
           ["Payout retry queued", "await load()"],
           ["Audit log", "No payout problems", "readback.error"]
         ]
@@ -120,16 +129,20 @@
           ["formatted.items", "formatted.platformFee", "formatted.coinsDiscount", "formatted.total"],
           ["formatted.priorPayments", "formatted.paidNow", "formatted.balanceDueAtIssue"],
           ["CurrentReceiptStatus", "formatted.currentRefunds", "formatted.refundsAtIssue"],
-          ["not a tax invoice", "terms stored for this booking", "bookingAction"],
+          ["not a tax invoice", "terms stored for this booking", "bookingAction", "moneyLayoutEnabled ? disclosures"],
           ["payment_receipts", "Receipt refresh failed", "Receipt unavailable"]
         ]
       }
     },
     "supplementalTestCases": {
+      "S10[2]": ["MN-PROVIDER-ATTENTION-SCROLL"],
       "S14[2]": ["MN-ADMIN-PAYMENT-PROJECTION"],
+      "S15[4]": ["MN-BOOKING-CLEAR-FILTER"],
+      "S24[3]": ["MN-PAYOUT-ROW-ERROR"],
       "S26[1]": ["MN-REFUND-STALE-STATUS"],
       "S26[3]": ["MN-REFUND-STALE-STATUS"],
-      "S44[3]": ["MN-STATEMENT-HIERARCHY"]
+      "S44[3]": ["MN-STATEMENT-HIERARCHY"],
+      "S67[6]": ["MN-RECEIPT-DISCLOSURE-ORDER"]
     },
     "testLocations": {
       "MN-ADMIN-CAPTURE-REFUND-COIN": "supabase/tests/oorva_o32_mn08.test.mjs",
@@ -137,6 +150,7 @@
       "MN-ADMIN-URGENCY-ORDER": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-ADMIN-PAYMENT-PROJECTION": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-AUDIT-IMMUTABLE": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-BOOKING-CLEAR-FILTER": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-CARD-REFERENCE-WRAP": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-CLASS-C-PARENTS": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-COMMISSION-PRESERVE-EXTENSIONS": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
@@ -148,11 +162,14 @@
       "MN-PAYOUT-POSTFAIL-TIMESTAMP": "app/src/lib/__tests__/providerInsights.statement.test.ts",
       "MN-PAYOUT-QUEUED-NOT-BANK": "app/src/lib/__tests__/providerInsights.statement.test.ts",
       "MN-PAYOUT-RETRY-GUARDS": "supabase/tests/oorva_o32_mn08.test.mjs",
+      "MN-PAYOUT-ROW-ERROR": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN-PROVIDER-ATTENTION-SCROLL": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-READBACK-EARNINGS-ERROR": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
       "MN-READBACK-FOCUS-OFF": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
       "MN-READBACK-LATEST-KEY": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
       "MN-READINESS-RAILS": "app/src/lib/__tests__/providerInsights.statement.test.ts",
       "MN-RECEIPT-BRAND-ISSUER": "app/src/features/receipts/__tests__/formatReceipt.test.ts",
+      "MN-RECEIPT-DISCLOSURE-ORDER": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-RECEIPT-POST-ISSUE-REFUND": "app/src/features/receipts/__tests__/formatReceipt.test.ts",
       "MN-RECEIPT-READBACK-ERROR": "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
       "MN-RECEIPT-REFUNDED-LINK": "app/src/features/receipts/__tests__/formatReceipt.test.ts",
@@ -171,29 +188,29 @@
       "MN-REFUND-SUBMIT-PROCESSED"
     ],
     "relatedUnlabelledTests": {
-      "MN-REFUND-SUBMIT-PENDING": "supabase/functions/process-refunds/logic_test.ts: fresh gateway submission with missing status is saved and deferred; stale pending, unknown, and missing gateway statuses are deferred without a resend",
-      "MN-REFUND-SUBMIT-PROCESSED": "supabase/functions/process-refunds/logic_test.ts: fresh processed submission is routed once through the submission recorder"
+      "MN-REFUND-SUBMIT-PENDING": "supabase/tests/oorva_o32_mn01.test.mjs: MN01-SUBMISSION-IS-NOT-COMPLETION asserts the 12500/20000 missing/unknown-status submission stays processing without notification. process-refunds/logic_test.ts covers missing-status deferral; bookingDetail/__tests__/model.test.ts checks Refund arranged. Actual HTTP POST count on the pending path is not directly asserted.",
+      "MN-REFUND-SUBMIT-PROCESSED": "supabase/tests/oorva_o32_mn01.test.mjs: MN01-PROCESSED-REPLAY-IS-IDEMPOTENT asserts one event and notification and no new due claim; MN01-WORKER-RPC-IS-SERVICE-ONLY checks roles. process-refunds/index.ts posts only claimed rows and migration 0076 claim_due_refunds selects pending rows. This supports the processed replay path but does not measure HTTP POST count.",
+      "MN-REFUND-RETRY-CONCURRENT": "supabase/tests-postgres/o32_mn04.pg.test.mjs exercises overlapping retry-versus-retry and a simulated child lock, but does not execute retry-versus-_queue_refund or actual webhook/claim contention."
     },
-    "knownCandidateGaps": [
-      "S10[2]: hold/problem MiniStat cards do not provide the proposed contextual scroll link.",
-      "S15[4]: the empty booking result has no explicit clear-filter action.",
-      "S24[3]: payout retry error is displayed globally rather than beside the affected card.",
-      "S67[6]: in the ON composition tax/release disclosures precede the separate current-status card."
-    ],
-    "testTraceStatus": "Named source locations are trace links, not per-placement coverage certification. SQL and worker tests are outside the app-only Lane CI selection. Related unlabelled worker tests are not claimed equivalent to every named acceptance. The three unlocated named cases remain open for their owning stages; do not claim them run or passed."
+    "ownerValidation": {
+      "MN01-pending-no-second-POST": "PENDING_OWNER_VALIDATION: actual HTTP call count on the pending path is not directly tested.",
+      "MN04-queue-webhook-claim-races": "PENDING_OWNER_VALIDATION: the coordinator reports a separate MN04-owned test-only PostgreSQL correction in progress."
+    },
+    "uiCorrections": "S10[2], S15[4], S24[3], and S67[6] have candidate implementations and focused interaction tests. Actual device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "testTraceStatus": "Named source locations are trace links, not per-placement coverage certification. SQL and worker tests are outside the app-only Lane CI selection. Related unlabelled tests are not claimed to have run here or to cover the pending owner validations."
   },
   "validation": {
     "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
     "laneCi": "PENDING_EXACT_HEAD",
     "previousLaneCi": {
-      "runId": "47169520594",
-      "headSha": "ba359145d46c564158864d71dfa90347c8337c5a",
+      "runId": "47172045593",
+      "headSha": "6b2b9d4e77d1fa5d2f64a7911bb11d40caa53181",
       "result": "SUCCESS",
       "appSuites": "191 passed of 191",
-      "appCases": "1341 passed, 1 skipped of 1342",
+      "appCases": "1346 passed, 1 skipped of 1347",
       "matchingFileCount": 1,
-      "matchingFileExecutedCases": 11
+      "matchingFileExecutedCases": 16
     },
     "selector": "src.features.money.__tests__.transactionPresentation[.]test[.]ts$",
     "selectorEvidence": "The full Lane CI Jest run executes the suite without a Jest selector argument. The suite logs whether the prescribed regex matches its executed file and its executed case count; this does not claim that Lane CI invoked Jest with the selector.",

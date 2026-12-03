@@ -1,8 +1,8 @@
 import { paymentRefundPresentation, paymentRowLabel, shouldShowPaymentRow } from '../bookingDetail/model';
 import { formatINR } from '../../lib/money';
 import { payoutStatusCopy, payoutTransferTimestampLabel } from '../../lib/providerInsights';
-import type { AdminBookingDetail } from '../../lib/adminApi';
-import type { Payment, PaymentSchedule, PayoutStatus } from '../../lib/types';
+import type { AdminBookingDetail, AdminProblemPayout } from '../../lib/adminApi';
+import type { Payment, PaymentSchedule, Payout, PayoutStatus } from '../../lib/types';
 
 export type MoneyActor = 'customer' | 'provider_owner' | 'manager' | 'staff' | 'admin';
 export type MoneyParent =
@@ -46,6 +46,35 @@ export function adminPaymentFundingLabel(payment: AdminPaymentProjection): strin
 
 export function statementTotalsOrder(moneyLayoutEnabled: boolean): readonly ('current' | 'details')[] {
   return moneyLayoutEnabled ? ['current', 'details'] : ['details', 'current'];
+}
+
+export function payoutAttentionScrollTarget(
+  payouts: readonly Pick<Payout, 'id' | 'status'>[],
+  status: 'frozen' | 'failed',
+  layout: {
+    historyY: number | null;
+    groups: Readonly<Record<string, number>>;
+    rows: Readonly<Record<string, { group: string; y: number }>>;
+  },
+  inset: number,
+): { id: string; y: number } | null {
+  if (layout.historyY == null) return null;
+  for (const payout of payouts) {
+    if (payout.status !== status) continue;
+    const row = layout.rows[payout.id];
+    if (!row) continue;
+    const groupY = layout.groups[row.group];
+    if (groupY == null) continue;
+    return { id: payout.id, y: Math.max(0, layout.historyY + groupY + row.y - inset) };
+  }
+  return null;
+}
+
+export function canRetryPayout(payout: {
+  status: AdminProblemPayout['status'];
+  transfers: readonly Pick<AdminProblemPayout['transfers'][number], 'status'>[];
+}): boolean {
+  return payout.status === 'failed' && payout.transfers.some((transfer) => transfer.status === 'failed');
 }
 
 function openTarget(parent: MoneyParent, actor: MoneyActor): MoneyOpenTarget | null {

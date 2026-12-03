@@ -52,7 +52,23 @@ export default function AdminBookingsScreen() {
           {error ? <Button title="Retry bookings refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
         </Card>
       ) : null}
-      {rows?.length === 0 ? <EmptyState compact title="No bookings" message="No bookings match this filter." /> : null}
+      {rows?.length === 0 ? (
+        <EmptyState
+          compact
+          title={moneyLayoutEnabled ? 'No matching bookings' : 'No bookings'}
+          message="No bookings match this filter."
+          actionLabel={moneyLayoutEnabled ? 'Clear filters' : undefined}
+          onAction={moneyLayoutEnabled ? () => {
+            if (q === '' && filter === 'all') void load();
+            else {
+              setQ('');
+              setFilter('all');
+            }
+          } : undefined}
+          secondaryLabel={moneyLayoutEnabled ? 'Retry search' : undefined}
+          onSecondary={moneyLayoutEnabled ? () => void load() : undefined}
+        />
+      ) : null}
       {moneyLayoutEnabled && rows && rows.length >= 200 ? <Text variant="caption" color="muted">Showing up to the latest 200 bookings.</Text> : null}
       {rows?.map((b) => (
         <Card key={b.id} onPress={() => router.push({ pathname: '/admin/booking/[id]', params: { id: b.id } })}>

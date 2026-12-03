@@ -64,6 +64,24 @@ export default function ReceiptDetailScreen() {
     <Button title="Open booking" size="sm" variant="outline"
       onPress={() => router.push({ pathname: '/booking/[id]', params: { id: receipt.booking_id } })} />
   ) : null;
+  const disclosures = formatted ? (
+    <>
+      <Text variant="footnote" color="muted">
+        Release timing follows the terms stored for this booking.
+      </Text>
+      <Text variant="footnote" color="muted">This is a payment receipt, not a tax invoice.</Text>
+      {formatted.taxInvoiceUrl ? (
+        <Button
+          title={formatted.taxInvoiceLabel}
+          size="sm"
+          variant="outline"
+          onPress={() => void Linking.openURL(formatted.taxInvoiceUrl!)}
+        />
+      ) : (
+        <Text variant="footnote" color="muted">Tax invoice: {formatted.taxInvoiceLabel}</Text>
+      )}
+    </>
+  ) : null;
 
   return (
     <Screen
@@ -190,27 +208,14 @@ export default function ReceiptDetailScreen() {
             </View>
           ) : null}
 
-          <Text variant="footnote" color="muted">
-            Release timing follows the terms stored for this booking.
-          </Text>
-          <Text variant="footnote" color="muted">This is a payment receipt, not a tax invoice.</Text>
-
-          {formatted.taxInvoiceUrl ? (
-            <Button
-              title={formatted.taxInvoiceLabel}
-              size="sm"
-              variant="outline"
-              onPress={() => void Linking.openURL(formatted.taxInvoiceUrl!)}
-            />
-          ) : (
-            <Text variant="footnote" color="muted">Tax invoice: {formatted.taxInvoiceLabel}</Text>
-          )}
+          {!moneyLayoutEnabled ? disclosures : null}
           {!moneyLayoutEnabled ? bookingAction : null}
           </Card>
           {moneyLayoutEnabled ? (
             <Card gap={t.spacing.sm}>
               <Text variant="title3">Current payment and refunds</Text>
               <CurrentReceiptStatus formatted={formatted} />
+              {disclosures}
               {bookingAction}
             </Card>
           ) : null}

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { Fragment, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Fragment, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HeroAmount } from '../../components/Money';
 import {
@@ -35,7 +35,7 @@ import { useTheme } from '../../theme';
 import { formatMoneyReadAt } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
 import { TransactionCard } from '../../components/money/TransactionCard';
-import { presentMoneyTransaction } from '../money/transactionPresentation';
+import { payoutAttentionScrollTarget, presentMoneyTransaction } from '../money/transactionPresentation';
 
 const DAY = 24 * 60 * 60 * 1000;
 const fmtDay = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -65,6 +65,12 @@ export default function Earnings() {
   const moneyLayoutEnabled = flags.isOn('oorva_provider_ux');
   const [period, setPeriod] = useState<Period>('week');
   const [picked, setPicked] = useState<number | null>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const attentionLayout = useRef<{
+    historyY: number | null;
+    groups: Record<string, number>;
+    rows: Record<string, { group: string; y: number }>;
+  }>({ historyY: null, groups: {}, rows: {} });
 
   const readback = useMoneyReadback({
     key: `provider-earnings:${userId ?? 'signed-out'}:${activeRole}:${period}`,
@@ -152,6 +158,10 @@ export default function Earnings() {
     }
     return out;
   }, [payouts]);
+  const scrollToAttention = (status: 'frozen' | 'failed') => {
+    const target = payoutAttentionScrollTarget(payouts ?? [], status, attentionLayout.current, t.spacing.md);
+    if (target) scrollRef.current?.scrollTo({ y: target.y, animated: true });
+  };
 
   return (
     <Screen
@@ -159,6 +169,7 @@ export default function Earnings() {
       header={<Header title="Earnings" large back={false} />}
       refreshing={refreshing}
       onRefresh={load}
+      scrollRef={scrollRef}
     >
       {error && !readback.hasData ? <ErrorState message={error} onRetry={() => void load()} /> : null}
       {readback.hasData && readback.lastSuccessfulAt != null ? (
@@ -245,8 +256,10 @@ export default function Earnings() {
         <MiniStat label="Transfer recorded / offset" value={summary.transferred} loading={!payouts} />
       </View>
       <View style={{ flexDirection: 'row', gap: t.spacing.md, marginTop: -t.spacing.sm }}>
-        <MiniStat label="On hold · dispute" value={summary.frozen} loading={!payouts} />
-        <MiniStat label="Payment problem" value={summary.failed} loading={!payouts} />
+        <MiniStat label="On hold · dispute" value={summary.frozen} loading={!payouts}
+          onPress={moneyLayoutEnabled && payouts?.some((p) => p.status === 'frozen') ? () => scrollToAttention('frozen') : undefined} />
+        <MiniStat label="Payment problem" value={summary.failed} loading={!payouts}
+          onPress={moneyLayoutEnabled && payouts?.some((p) => p.status === 'failed') ? () => scrollToAttention('failed') : undefined} />
       </View>
 
       {!moneyLayoutEnabled ? (provider ? <TierCard provider={provider} terms={commissionTerms} error={commissionError} /> : providerLoaded ? null : <SkeletonCard avatar={false} lines={2} />) : null}
@@ -295,7 +308,8 @@ export default function Earnings() {
         {' '}Statutory deductions, if any, will be shown here.
       </Text>
 
-      <View style={{ gap: t.spacing.md }}>
+      <View style={{ gap: t.spacing.md }}
+        onLayout={moneyLayoutEnabled ? (event) => { attentionLayout.current.historyY = event.nativeEvent.layout.y; } : undefined}>
         <Text variant="title3" accessibilityRole="header">
           Jobs & payouts
         </Text>
@@ -305,7 +319,8 @@ export default function Earnings() {
           <EmptyState icon="wallet-outline" title="No payouts yet" message="Complete your first job to see earnings here." />
         ) : (
           groups.map((g) => (
-            <View key={g.key} style={{ gap: t.spacing.sm }}>
+            <View key={g.key} style={{ gap: t.spacing.sm }}
+              onLayout={moneyLayoutEnabled ? (event) => { attentionLayout.current.groups[g.key] = event.nativeEvent.layout.y; } : undefined}>
               <Text variant="overline" color="muted" style={{ paddingHorizontal: t.spacing.lg }}>
                 {g.label}
               </Text>
@@ -319,10 +334,16 @@ export default function Earnings() {
                   reversal: p.reversed_amount, createdAt: p.created_at, releaseAfter: p.release_after,
                   transferredAt: p.transferred_at, transferRef: p.razorpay_transfer_id, utr: p.utr,
                 });
-                return transaction ? <TransactionCard key={p.id} transaction={transaction} onOpen={(target) => {
-                  if (target.kind === 'sports') router.push({ pathname: '/sports-booking/[id]', params: { id: target.id } });
-                  else if (target.kind === 'service') router.push({ pathname: '/booking/[id]', params: { id: target.id } });
-                }} /> : null;
+                return transaction ? (
+                  <View key={p.id} onLayout={(event) => {
+                    attentionLayout.current.rows[p.id] = { group: g.key, y: event.nativeEvent.layout.y };
+                  }}>
+                    <TransactionCard transaction={transaction} onOpen={(target) => {
+                      if (target.kind === 'sports') router.push({ pathname: '/sports-booking/[id]', params: { id: target.id } });
+                      else if (target.kind === 'service') router.push({ pathname: '/booking/[id]', params: { id: target.id } });
+                    }} />
+                  </View>
+                ) : null;
               }) : <Card padding={0} gap={0} style={{ overflow: 'hidden' }}>
                 {g.items.map((p, i) => {
                   const status = payoutStatusCopy(p.status);
@@ -396,9 +417,10 @@ export default function Earnings() {
   );
 }
 
-function MiniStat({ label, value, loading }: { label: string; value: number; loading: boolean }) {
+function MiniStat({ label, value, loading, onPress }: { label: string; value: number; loading: boolean; onPress?: () => void }) {
   return (
-    <Card style={{ flex: 1 }} gap={4}>
+    <Card style={{ flex: 1 }} gap={4} onPress={onPress}
+      accessibilityLabel={onPress ? `${label}, ${formatINR(value)}. View affected payouts` : undefined}>
       <Text variant="footnote" color="muted" critical>
         {label}
       </Text>

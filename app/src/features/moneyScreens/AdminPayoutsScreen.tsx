@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
 import { listProblemPayouts, retryPayout, type AdminProblemPayout } from '../../lib/adminApi';
@@ -9,8 +9,19 @@ import { useTheme } from '../../theme';
 import { formatMoneyReadAt } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { canRetryPayout } from '../money/transactionPresentation';
 
 const STALE_TRANSFER_MS = 30 * 60 * 1000;
+
+interface PayoutActions {
+  notes: Record<string, string>;
+  error: { payoutId: string; message: string } | null;
+  retrying: string | null;
+}
+
+function emptyPayoutActions(): PayoutActions {
+  return { notes: {}, error: null, retrying: null };
+}
 
 function getPayoutParent(payout: AdminProblemPayout) {
   const packPurchaseId = payout.transfers.find((transfer) => transfer.pack_purchase_id)?.pack_purchase_id;
@@ -33,42 +44,61 @@ function useAdminPayoutsController() {
   const toast = useToast();
   const router = useRouter();
   const { userId, activeRole } = useAuth();
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [retrying, setRetrying] = useState<string | null>(null);
+  const scopeKey = `admin-payouts:${userId ?? 'signed-out'}:admin:${activeRole}:problem-payouts`;
+  const actionRef = useRef({ key: scopeKey, generation: 0, state: emptyPayoutActions() });
+  if (actionRef.current.key !== scopeKey) {
+    actionRef.current = { key: scopeKey, generation: actionRef.current.generation + 1, state: emptyPayoutActions() };
+  }
+  const [, forceActionRender] = useState(0);
+  const actions = actionRef.current.state;
+  const generation = actionRef.current.generation;
+  const updateActions = (expected: number, update: (state: PayoutActions) => PayoutActions) => {
+    if (actionRef.current.generation !== expected) return false;
+    actionRef.current.state = update(actionRef.current.state);
+    forceActionRender((current) => current + 1);
+    return true;
+  };
   const readback = useMoneyReadback<AdminProblemPayout[]>({
-    key: `admin-payouts:${userId ?? 'signed-out'}:admin:${activeRole}:problem-payouts`,
+    key: scopeKey,
     enabled: Boolean(userId),
     read: async () => (await listProblemPayouts()).payouts,
   });
   const payouts = readback.data ?? null;
   const load = readback.reload;
 
+  const setNote = (payoutId: string, value: string) => {
+    updateActions(generation, (state) => ({ ...state, notes: { ...state.notes, [payoutId]: value } }));
+  };
   const retry = async (payout: AdminProblemPayout) => {
-    const note = (notes[payout.id] ?? '').trim();
+    if (actionRef.current.generation !== generation || actionRef.current.state.retrying || !canRetryPayout(payout)) return;
+    const note = (actionRef.current.state.notes[payout.id] ?? '').trim();
     if (!note) {
-      setActionError('A note is required for every payout retry.');
+      updateActions(generation, (state) => ({
+        ...state, error: { payoutId: payout.id, message: 'A note is required for every payout retry.' },
+      }));
       return;
     }
-    setRetrying(payout.id);
-    setActionError(null);
+    updateActions(generation, (state) => ({ ...state, retrying: payout.id, error: null }));
     try {
       await retryPayout(payout.id, note);
-      setNotes((current) => ({ ...current, [payout.id]: '' }));
+      if (actionRef.current.generation !== generation) return;
+      updateActions(generation, (state) => ({ ...state, notes: { ...state.notes, [payout.id]: '' } }));
       toast({ message: 'Payout retry queued', tone: 'success' });
       await load();
     } catch (cause) {
-      setActionError((cause as Error).message);
+      updateActions(generation, (state) => ({
+        ...state, error: { payoutId: payout.id, message: (cause as Error).message },
+      }));
     } finally {
-      setRetrying(null);
+      updateActions(generation, (state) => ({ ...state, retrying: null }));
     }
   };
 
-  return { t, router, payouts, notes, setNotes, actionError, readback, retrying, load, retry };
+  return { t, router, payouts, actions, setNote, readback, load, retry };
 }
 
 export default function AdminPayoutsScreen() {
-  const { t, router, payouts, notes, setNotes, actionError, readback, retrying, load, retry } = useAdminPayoutsController();
+  const { t, router, payouts, actions, setNote, readback, load, retry } = useAdminPayoutsController();
   const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
 
   return (
@@ -79,7 +109,12 @@ export default function AdminPayoutsScreen() {
     >
       {moneyLayoutEnabled ? <Text variant="calloutStrong">Current payout problems: {payouts?.length ?? 'loading'}</Text> : null}
       <Button title="Audit log" variant="outline" onPress={() => router.push('/admin/audit')} />
-      {actionError ? <InlineAlert message={actionError} /> : null}
+      {actions.error && !payouts?.some((payout) => payout.id === actions.error?.payoutId) ? (
+        <Card gap={t.spacing.sm}>
+          <Text variant="caption" color="muted" critical>Payout {actions.error.payoutId} retry result</Text>
+          <InlineAlert message={actions.error.message} />
+        </Card>
+      ) : null}
       {readback.error && !readback.hasData ? <ErrorState message={readback.error} onRetry={load} /> : null}
       {!readback.hasData && !readback.error ? <Skeleton height={420} radius={t.radii.lg} /> : null}
       {readback.hasData && readback.lastSuccessfulAt != null ? (
@@ -93,7 +128,7 @@ export default function AdminPayoutsScreen() {
         <EmptyState compact title="No payout problems" message="Failed payouts, transfer errors and stale processing transfers will appear here." />
       ) : null}
       {payouts?.map((payout) => {
-        const canRetry = payout.status === 'failed' && payout.transfers.some((transfer) => transfer.status === 'failed');
+        const canRetry = canRetryPayout(payout);
         const parent = getPayoutParent(payout);
         const parentLabel = parent
           ? `${parent.kind === 'pack' ? 'Pack purchase' : parent.kind === 'sports' ? 'Sports booking' : 'Service booking'} ${parent.id}`
@@ -155,19 +190,20 @@ export default function AdminPayoutsScreen() {
                 </View>
               );
             })}
+            {actions.error?.payoutId === payout.id ? <InlineAlert message={actions.error.message} /> : null}
             {canRetry ? (
               <>
                 <Input
                   label="Retry note (required)"
-                  value={notes[payout.id] ?? ''}
-                  onChangeText={(value) => setNotes((current) => ({ ...current, [payout.id]: value }))}
+                  value={actions.notes[payout.id] ?? ''}
+                  onChangeText={(value) => setNote(payout.id, value)}
                   maxLength={500}
                 />
                 <Button
                   title="Retry payout"
                   variant="outline"
-                  loading={retrying === payout.id}
-                  disabled={retrying != null}
+                  loading={actions.retrying === payout.id}
+                  disabled={actions.retrying != null}
                   onPress={() => void retry(payout)}
                 />
               </>
