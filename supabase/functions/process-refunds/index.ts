@@ -64,17 +64,14 @@ Deno.serve(async (req) => {
       }),
     failRefund: async (refundId, message) =>
       await admin.rpc("fail_refund", { p_refund_id: refundId, p_error: message }),
-  });
-  if (cycle.error) return json({ error: cycle.error }, 500);
-  for (const result of cycle.stale_results) {
-    if (!result.ok) {
+    logStaleRefundDeferred: (result) =>
       console.error(
         "stale refund reconciliation deferred",
         result.refund_id,
         result.gateway_status ?? result.error ?? "gateway status is not terminal",
-      );
-    }
-  }
+      ),
+  });
+  if (cycle.error) return json({ error: cycle.error }, 500);
   for (const result of cycle.results) {
     if (!result.ok) {
       console.error(

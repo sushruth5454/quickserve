@@ -342,6 +342,7 @@ Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the re
       nextAttemptAt: number | null;
       processingStartedAt: number | null;
       gatewayRefundId: string | null;
+      gatewayRetryKey: string | null;
     } = {
       status: "pending" as "pending" | "processing" | "refunded" | "failed",
       paymentStatus: "paid",
@@ -351,6 +352,7 @@ Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the re
       nextAttemptAt: null as number | null,
       processingStartedAt: null as number | null,
       gatewayRefundId: null as string | null,
+      gatewayRetryKey: null as string | null,
     };
     const gatewayRefundsByPayment = new Map<string, RazorpayRefund[]>();
     let nowMs = 0;
@@ -382,7 +384,7 @@ Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the re
       loadSubmissionState: async () => ({
         data: {
           razorpay_refund_id: databaseRefund.gatewayRefundId,
-          gateway_retry_key: null,
+          gateway_retry_key: databaseRefund.gatewayRetryKey,
         },
         error: null,
       }),
@@ -434,7 +436,10 @@ Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the re
         submittedPaymentIds.push(paymentId);
         assertEquals(paymentId, refund.razorpay_payment_id);
         assertEquals(request.body.amount, 12500);
-        assertEquals(request.headers["X-Refund-Idempotency"], refund.refund_id);
+        assertEquals(
+          request.headers["X-Refund-Idempotency"],
+          databaseRefund.gatewayRetryKey ?? refund.refund_id,
+        );
 
         const externalGatewayRefund: RazorpayRefund = {
           id: "rfnd-pending",
@@ -454,9 +459,15 @@ Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the re
           notificationWrites++;
         } else if (status === "failed") {
           databaseRefund.attempts++;
-          databaseRefund.status = databaseRefund.attempts >= 5 ? "failed" : "pending";
-          databaseRefund.nextAttemptAt = nowMs
-            + 5 * 2 ** (databaseRefund.attempts - 1) * 60 * 1000;
+          if (databaseRefund.attempts >= 5) {
+            databaseRefund.status = "failed";
+          } else {
+            databaseRefund.status = "pending";
+            databaseRefund.nextAttemptAt = nowMs
+              + 5 * 2 ** (databaseRefund.attempts - 1) * 60 * 1000;
+            databaseRefund.gatewayRefundId = null;
+            databaseRefund.gatewayRetryKey = `retry-${databaseRefund.attempts}`;
+          }
           databaseRefund.processingStartedAt = null;
           if (databaseRefund.paymentStatus === "refund_processing") {
             databaseRefund.paymentStatus = "refund_pending";
@@ -513,6 +524,7 @@ Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the re
       nextAttemptAt: nowMs + 30 * 60 * 1000,
       processingStartedAt: 0,
       gatewayRefundId: "rfnd-pending",
+      gatewayRetryKey: null,
     });
   }
 });

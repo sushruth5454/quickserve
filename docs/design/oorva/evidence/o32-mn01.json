@@ -78,6 +78,23 @@
         "finding": "The test first failed because the production worker-cycle orchestration seam did not yet exist."
       }
     },
+    "reviewer2Followup": {
+      "reviewer": "2b4ba0ab",
+      "result": "MONEY_BLOCKED",
+      "reviewedHead": "9b865f01ede5e1194745d2551205bb442cf4a7ed",
+      "findings": [
+        "The worker-cycle test tied gateway lookup results to database state and used a no-op failRefund mock; it did not model payment-keyed gateway state, retry backoff or elapsed time.",
+        "Stale reconciliation logs could be lost when the subsequent due-claim RPC failed."
+      ],
+      "correction": "Addressed in the pending follow-up: gateway refund state is payment-keyed and independent of persisted refund state; fake failure and stale requeue transitions model retry timing; exact lookup/submission payment IDs are asserted; stale deferrals are logged before due-claim errors return.",
+      "reReview": "Pending independent reviewer 2."
+    },
+    "reviewer2RedRun": {
+      "runId": "47216054512",
+      "headSha": "4b4889787ac6c46fd23fdbea71e4f196ab62a448",
+      "result": "EXPECTED_DENO_TYPECHECK_FAILURE",
+      "finding": "The focused log-order regression first failed because RefundWorkerPorts lacked the stale-deferred logging callback."
+    },
     "retryContractTests": [
       "MN01-FAILED-RETRY-ROTATES-KEY-AND-PROCESSES-ONCE verifies timeout key stability, terminal-failure key rotation, duplicate failed replay recovery, and a single processed event/notification.",
       "MN01-ADMIN-RETRY-AFTER-FIFTH-FAILURE-RECONCILES-STALE-REPLAY verifies fifth failure, admin retry, stale failed-event replay, and eventual processing without recounting attempts.",
@@ -202,6 +219,7 @@
         },
         "denoEvidence": "175 passed, 0 failed; process-refunds/index.ts typechecked; MN-REFUND-SUBMIT-PENDING two-worker-cycle test passed."
       },
+      "reviewer2CorrectedLaneCi": "pending",
       "localTestsBuildInstall": "not run by instruction"
     }
   }

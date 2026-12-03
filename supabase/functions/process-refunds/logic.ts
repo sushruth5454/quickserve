@@ -52,6 +52,7 @@ export interface RefundWorkerPorts {
     status: string | null,
   ) => Promise<RefundRpcResult>;
   failRefund: (refundId: string, error: string) => Promise<RefundRpcResult>;
+  logStaleRefundDeferred: (result: RefundResolution) => void;
 }
 
 export type RefundResolution = {
@@ -224,21 +225,25 @@ export async function processRefundWorkerCycle(
   for (const refund of (stale ?? [])) {
     const { data: submissionState, error } = await ports.loadSubmissionState(refund.refund_id);
     if (error || !submissionState) {
-      staleResults.push({
+      const result: RefundResolution = {
         refund_id: refund.refund_id,
         ok: false,
         action: "deferred",
         error: error?.message ?? "refund submission state unavailable",
-      });
+      };
+      ports.logStaleRefundDeferred(result);
+      staleResults.push(result);
       continue;
     }
 
-    staleResults.push(await reconcileStaleRefund(
+    const result = await reconcileStaleRefund(
       { ...refund, ...submissionState },
       ports.getRefunds,
       ports.recordGatewayStatus,
       ports.requeueStaleRefund,
-    ));
+    );
+    if (!result.ok) ports.logStaleRefundDeferred(result);
+    staleResults.push(result);
   }
 
   const { data: due, error: dueError } = await ports.claimDueRefunds();
