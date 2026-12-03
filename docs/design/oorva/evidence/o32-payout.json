@@ -12,7 +12,7 @@
     "MN-F11",
     "MN-F14"
   ],
-  "implementationBaseSha": "af798f3a70b0cda2a25c1f572cf8bc23c0150413",
+  "implementationBaseSha": "8039afde4a45168073f0444c1450643ead2e2557",
   "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
   "dependencies": [
     {
@@ -24,10 +24,10 @@
       "stageId": "O32-MN09",
       "sourceLaneHead": "f2fd0a5b8d5eb822ed463c3704a20d4542b011cb",
       "containedInBase": true,
-      "integratedBaseSha": "af798f3a70b0cda2a25c1f572cf8bc23c0150413"
+      "integratedBaseSha": "8039afde4a45168073f0444c1450643ead2e2557"
     }
   ],
-  "branch": "lane/oorva-o32-payout",
+  "branch": "lane/oorva-o32-payout-rebased-8039",
   "migration": {
     "claim": "MIG-O32-PAYOUT",
     "version": 150,
@@ -82,31 +82,31 @@
     },
     "execution": {
       "status": "PASS",
-      "registrationSha": "d93a3788c733ce314a416ec6862f82864ef9fb4e",
-      "laneCiRunId": "46862442777",
-      "laneCiHeadSha": "2001935f68f0d7181b6ab427e0fa8a83862d3833",
+      "registrationSha": "e0b92f306b245f4c779c8adaf9d8904afdebd846",
+      "laneCiRunId": "47132946918",
+      "laneCiHeadSha": "e0b92f306b245f4c779c8adaf9d8904afdebd846",
       "sqlSelection": {
-        "migrationParsers": 123,
-        "testFiles": 103,
-        "checksPassed": 226,
-        "checksTotal": 226
+        "checksPassed": 227,
+        "testFiles": 104,
+        "checksTotal": 227,
+        "migrationParsers": 123
       },
       "otherJobs": {
-        "uiLint": "PASS",
         "typecheck": "PASS",
-        "jest": "PASS",
-        "deno": "PASS",
+        "uiLint": "PASS",
+        "tooling": "SKIPPED_BY_PATH_FILTER",
         "privatePostgres": "SKIPPED_BY_PATH_FILTER",
-        "tooling": "SKIPPED_BY_PATH_FILTER"
+        "deno": "PASS",
+        "jest": "PASS: 191 suites, 1,334 passed, 1 skipped"
       }
     },
     "registration": {
       "status": "COMPLETE",
       "coordinatorOwned": true,
-      "sha": "d93a3788c733ce314a416ec6862f82864ef9fb4e",
-      "selectionProof": "Both registered selectors are present once and reference files existed at the worker checkpoint.",
-      "packageJson": "REGISTERED_BY_COORDINATOR",
-      "deployWorkflow": "NOT_EDITED"
+      "sha": "e0b92f306b245f4c779c8adaf9d8904afdebd846",
+      "selectionProof": "Current-main package manifest was unioned with O32-PAYOUT parser/test registrations. Exact Lane CI selected migration 0150 parser and oorva_o32_payout.test.mjs; 123 parsers, 104 SQL test files, 227/227 checks passed.",
+      "packageJson": "UNIONED_WITH_CURRENT_MAIN_BY_COORDINATOR",
+      "deployWorkflow": "REGISTERED_BY_COORDINATOR: migration 0150 after 0149 in current-main workflow"
     }
   },
   "gates": {
@@ -130,15 +130,15 @@
     },
     "laneCi": {
       "status": "SUCCESS",
-      "runId": "46862442777",
-      "headSha": "2001935f68f0d7181b6ab427e0fa8a83862d3833",
-      "sqlSelection": "123 parsers; 103 test files; 226/226 checks passed",
-      "appAndDeno": "UI lint, typecheck, Jest and Deno passed"
+      "runId": "47132946918",
+      "headSha": "e0b92f306b245f4c779c8adaf9d8904afdebd846",
+      "sqlSelection": "123 migration parsers; 104 SQL test files; 227/227 checks passed; 0150 parser and O32 payout test selected",
+      "appAndDeno": "UI lint, typecheck, 191 Jest suites (1,334 passed, 1 skipped), and Deno passed"
     },
     "e2eLocal": "PENDING_COMBINED_BATCH_GATE",
     "webPassA_B": "REQUIRED_FOR_PROMOTION; RESULT_NOT_RECORDED_HERE"
   },
-  "checkpoint": "LANE_CI_VALIDATED; WAITING_FOR_WEB_PASS_A_B_AND_E2E_LOCAL",
+  "checkpoint": "LANE_CI_VALIDATED_ON_8039AFDE; WAITING_FOR_COMBINED_BATCH",
   "productionActions": "none",
   "featureActivation": "none",
   "paymentRefundOrPayoutOperations": "none",
