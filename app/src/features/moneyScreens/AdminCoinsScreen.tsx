@@ -106,20 +106,22 @@ export default function AdminCoinsScreen() {
       return;
     }
     setSavingConfig(true);
+    let saved: CoinsConfig;
     try {
-      const saved = await setAdminCoinsConfig(nextConfig);
-      setConfig(saved);
-      setDraft(coinsConfigToDraft(saved));
-      draftDirtyRef.current = false;
-      setDraftDirty(false);
-      setSavedNotice(true);
-      toast({ message: 'Coins configuration saved', tone: 'success' });
-      await load();
+      saved = await setAdminCoinsConfig(nextConfig);
     } catch (e) {
       setFormError((e as Error).message);
-    } finally {
       setSavingConfig(false);
+      return;
     }
+    setConfig(saved);
+    setDraft(coinsConfigToDraft(saved));
+    draftDirtyRef.current = false;
+    setDraftDirty(false);
+    setSavedNotice(true);
+    toast({ message: 'Coins configuration saved', tone: 'success' });
+    setSavingConfig(false);
+    await load();
   };
 
   const setFeature = async (key: 'coins_earning' | 'coins_redemption', enabled: boolean) => {

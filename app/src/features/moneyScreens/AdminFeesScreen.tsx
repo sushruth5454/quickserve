@@ -84,20 +84,22 @@ export default function AdminFeesScreen() {
       return;
     }
     setSaving(true);
+    let saved: AdminPlatformFees;
     try {
-      const saved = await setPlatformFees(next);
-      setConfig(saved);
-      setDraft(feesConfigToDraft(saved));
-      draftDirtyRef.current = false;
-      setDraftDirty(false);
-      setSavedNotice(true);
-      toast({ message: 'Platform fees saved', tone: 'success' });
-      await load();
+      saved = await setPlatformFees(next);
     } catch (error) {
       setFormError((error as Error).message);
-    } finally {
       setSaving(false);
+      return;
     }
+    setConfig(saved);
+    setDraft(feesConfigToDraft(saved));
+    draftDirtyRef.current = false;
+    setDraftDirty(false);
+    setSavedNotice(true);
+    toast({ message: 'Platform fees saved', tone: 'success' });
+    setSaving(false);
+    await load();
   };
 
   let configDiff: ReturnType<typeof diffAdminMoneyConfig> | null = null;

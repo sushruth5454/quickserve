@@ -156,6 +156,12 @@ jest.doMock('../useMoneyReadback', () => {
       const reload = ReactModule.useCallback(async () => {
         if (!enabled) return;
         mockReadbackReloadCount += 1;
+        setSnapshot((current) => ({
+          ...current,
+          loading: !current.hasData,
+          refreshing: current.hasData,
+          error: null,
+        }));
         try {
           const data = await read();
           setSnapshot({
@@ -335,7 +341,10 @@ beforeEach(() => {
         : bp }
       : row);
   });
-  mockSetCommissionConfig.mockImplementation(async (config: AdminCommissionConfig) => config);
+  mockSetCommissionConfig.mockImplementation(async (config: AdminCommissionConfig) => {
+    mockCommissionConfig = config;
+    return config;
+  });
   mockGetPlatformFees.mockImplementation(async () => {
     if (mockFeeReadError) throw mockFeeReadError;
     return mockFeesConfig;
@@ -457,6 +466,37 @@ describe('admin money configuration editors', () => {
     expect(mockReadbackReloadCount).toBe(2);
   });
 
+  it('MN-COIN-POST-WRITE-EDIT-PRESERVED keeps new edits made while config readback is pending', async () => {
+    mockReadbackData = { config: adminCoinsConfig, summary: adminCoinSummary };
+    const savedConfig = { ...adminCoinsConfig, coin_paise: 100 };
+    const pendingReadback = deferred<CoinsConfig>();
+    mockGetAdminCoinsConfig.mockImplementationOnce(() => pendingReadback.promise);
+    mockSetAdminCoinsConfig.mockImplementationOnce(async (config: CoinsConfig) => {
+      mockCoinsConfig = config;
+      return config;
+    });
+    await mountMoneyScreen(AdminCoinsScreen);
+    await changeMoneyInput('Coin denomination (paise; 1, 10 or 100)', '100');
+    await pressMoneyButton('Save coins configuration');
+
+    const denominationInput = testContainer?.querySelector<HTMLInputElement>(
+      'input[aria-label="Coin denomination (paise; 1, 10 or 100)"]',
+    );
+    const earnRateInput = testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]');
+    expect(denominationInput?.value).toBe('100');
+    expect(earnRateInput?.disabled).toBe(false);
+    expect(mockReadbackReloadCount).toBe(1);
+
+    await changeMoneyInput('Earn rate (basis points)', '250');
+    await testAct(async () => {
+      pendingReadback.resolve(savedConfig);
+      await flushMoneyScreen();
+    });
+    expect(earnRateInput?.value).toBe('250');
+    expect(testContainer?.textContent).toContain('Unsaved coin configuration edits');
+    expect(testContainer?.textContent).not.toContain('Coins configuration saved.');
+  });
+
   it('MN-COIN-SAVE-REJECTION-RECOVERABLE keeps the dirty draft and re-enables editing', async () => {
     mockReadbackData = { config: adminCoinsConfig, summary: adminCoinSummary };
     mockSetAdminCoinsConfig.mockRejectedValueOnce(new Error('coins write refused'));
@@ -554,6 +594,37 @@ describe('admin money configuration editors', () => {
     expect(inspectInput?.value).toBe('31.50');
     expect(testContainer?.textContent).not.toContain('fee readback unavailable');
     expect(mockReadbackReloadCount).toBe(2);
+  });
+
+  it('MN-FEES-POST-WRITE-EDIT-PRESERVED keeps new edits made while fee readback is pending', async () => {
+    mockReadbackData = adminPlatformFees;
+    const savedFees = { ...adminPlatformFees, inspect_quote: 3150 };
+    const pendingReadback = deferred<AdminPlatformFees>();
+    mockGetPlatformFees.mockImplementationOnce(() => pendingReadback.promise);
+    mockSetPlatformFees.mockImplementationOnce(async (config: AdminPlatformFees) => {
+      mockFeesConfig = config;
+      return config;
+    });
+    await mountMoneyScreen(AdminFeesScreen);
+    await changeMoneyInput('Inspect booking platform fee (₹)', '31.50');
+    await pressMoneyButton('Save fee settings');
+
+    const inspectInput = testContainer?.querySelector<HTMLInputElement>(
+      'input[aria-label="Inspect booking platform fee (₹)"]',
+    );
+    const rateInput = testContainer?.querySelector<HTMLInputElement>('input[aria-label="Proposal fee rate (%)"]');
+    expect(inspectInput?.value).toBe('31.50');
+    expect(rateInput?.disabled).toBe(false);
+    expect(mockReadbackReloadCount).toBe(1);
+
+    await changeMoneyInput('Proposal fee rate (%)', '1.25');
+    await testAct(async () => {
+      pendingReadback.resolve(savedFees);
+      await flushMoneyScreen();
+    });
+    expect(rateInput?.value).toBe('1.25');
+    expect(testContainer?.textContent).toContain('Unsaved fee edits are preserved while server settings refresh.');
+    expect(testContainer?.textContent).not.toContain('Platform fees saved.');
   });
 
   it('MN-FEES-LEGACY-COMPOSITION keeps the editor without the grouped diff when branding is off', async () => {
@@ -689,6 +760,88 @@ describe('admin money configuration editors', () => {
     expect(yogaInput?.value).toBe('1500');
     expect(testContainer?.textContent).not.toContain('category reread unavailable');
     expect(mockReadbackReloadCount).toBe(2);
+  });
+
+  it('MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY unlocks after write and preserves newer policy/category drafts through readback', async () => {
+    mockReadbackData = { config: adminCommissionConfig, rows: adminCommissionCategories };
+    mockServerCategories = adminCommissionCategories.map((row) => ({ ...row }));
+    const savedConfig = { ...adminCommissionConfig, founding_days: 45 };
+    const pendingWrite = deferred<AdminCommissionConfig>();
+    const pendingReadback = deferred<AdminCommissionConfig>();
+    mockSetCommissionConfig.mockImplementationOnce(async () => {
+      await pendingWrite.promise;
+      mockCommissionConfig = savedConfig;
+      return savedConfig;
+    });
+    mockGetCommissionConfig.mockImplementationOnce(() => pendingReadback.promise);
+    await mountMoneyScreen(AdminCommissionScreen);
+
+    await changeMoneyInput('Founding period (days)', '45');
+    await changeCategoryInput('Air Repair', '700');
+    await pressMoneyButton('Save commission policy');
+
+    const foundingInput = testContainer?.querySelector<HTMLInputElement>('input[aria-label="Founding period (days)"]');
+    const airInput = categoryRow('Air Repair')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]');
+    const addTierButton = testContainer?.querySelector<HTMLButtonElement>('button[aria-label="Add tier"]');
+    expect(foundingInput?.disabled).toBe(true);
+    expect(addTierButton?.disabled).toBe(true);
+    expect(airInput?.disabled).toBe(false);
+    await changeCategoryInput('Air Repair', '800');
+
+    await testAct(async () => {
+      pendingWrite.resolve(savedConfig);
+      await flushMoneyScreen();
+    });
+    expect(foundingInput?.disabled).toBe(false);
+    expect(addTierButton?.disabled).toBe(false);
+    expect(testContainer?.textContent).toContain('Commission policy saved.');
+    expect(mockReadbackReloadCount).toBe(1);
+
+    await changeMoneyInput('Founding period (days)', '60');
+    expect(testContainer?.textContent).toContain('Unsaved commission edits are preserved while server settings refresh.');
+    expect(testContainer?.textContent).not.toContain('Commission policy saved.');
+    await testAct(async () => {
+      pendingReadback.reject(new Error('commission readback unavailable'));
+      await flushMoneyScreen();
+    });
+    expect(foundingInput?.value).toBe('60');
+    expect(airInput?.value).toBe('800');
+    expect(testContainer?.textContent).toContain('commission readback unavailable');
+
+    await pressMoneyButton('Retry commission refresh');
+    expect(foundingInput?.value).toBe('60');
+    expect(airInput?.value).toBe('800');
+    expect(testContainer?.textContent).not.toContain('commission readback unavailable');
+    expect(testContainer?.textContent).toContain('Unsaved commission edits are preserved while server settings refresh.');
+    expect(mockReadbackReloadCount).toBe(2);
+  });
+
+  it('MN-COMMISSION-POLICY-REJECTION-RECOVERABLE restores controls without losing the policy draft', async () => {
+    mockReadbackData = { config: adminCommissionConfig, rows: adminCommissionCategories };
+    const failedWrite = deferred<AdminCommissionConfig>();
+    mockSetCommissionConfig.mockImplementationOnce(() => failedWrite.promise);
+    await mountMoneyScreen(AdminCommissionScreen);
+    await changeMoneyInput('Founding period (days)', '50');
+    await pressMoneyButton('Save commission policy');
+
+    const foundingInput = testContainer?.querySelector<HTMLInputElement>('input[aria-label="Founding period (days)"]');
+    expect(foundingInput?.disabled).toBe(true);
+    expect(foundingInput?.value).toBe('50');
+
+    await testAct(async () => {
+      failedWrite.reject(new Error('commission write refused'));
+      await flushMoneyScreen();
+    });
+    expect(foundingInput?.disabled).toBe(false);
+    expect(foundingInput?.value).toBe('50');
+    expect(testContainer?.textContent).toContain('Unsaved commission edits are preserved while server settings refresh.');
+    expect(testContainer?.textContent).toContain('commission write refused');
+    expect(testContainer?.textContent).not.toContain('Commission policy saved.');
+
+    await pressMoneyButton('Save commission policy');
+    expect(foundingInput?.value).toBe('50');
+    expect(testContainer?.textContent).toContain('Commission policy saved.');
+    expect(mockReadbackReloadCount).toBe(1);
   });
 
   it('MN-EDITORS-PAISE-UNITS preserves exact paise, basis-point and null semantics', () => {

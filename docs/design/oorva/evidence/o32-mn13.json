@@ -46,7 +46,7 @@
       "sourceAcceptance": "MN-T12 all-71-placement acceptance; MN-F12 rows S17[2-3], S18[4], S21[2-3]",
       "correctionBaseSha": "90f563db3179965d67e7dc754fad24d5e9746cd0",
       "correctionBranch": "lane/oorva-o32-mn13-placements-90f563db",
-      "status": "VALIDATED",
+      "status": "CANDIDATE",
       "mainCatchUp": {
         "headSha": "8da255fcaa58a1c334bb21aa5617a66a3f3b7d67",
         "changedPath": "e2e/all-services.mjs",
@@ -70,12 +70,13 @@
         },
         {
           "row": "S17[3]",
-          "implementation": "Separate denomination, earning, redemption, and expiry/budget sections; immediate switches remain separate from Save; legacy composition remains unchanged.",
+          "implementation": "Separate denomination, earning, redemption, and expiry/budget sections; immediate switches remain separate from Save; inputs lock only during the write and dirty edits made during later readback remain intact; legacy composition remains unchanged.",
           "tests": [
             "MN-COINS-GROUPED-PREVIEW",
             "MN-COINS-LEGACY-COMPOSITION",
             "MN-COIN-SAVE-PENDING-READBACK",
-            "MN-COIN-SAVE-REJECTION-RECOVERABLE"
+            "MN-COIN-SAVE-REJECTION-RECOVERABLE",
+            "MN-COIN-POST-WRITE-EDIT-PRESERVED"
           ]
         },
         {
@@ -94,12 +95,13 @@
         },
         {
           "row": "S21[3]",
-          "implementation": "Grouped fee diff is rendered before Save; OFF layout remains legacy.",
+          "implementation": "Grouped fee diff is rendered before Save; inputs unlock after the successful write while readback is pending so newer dirty edits are reconciled; OFF layout remains legacy.",
           "tests": [
             "MN-FEES-DIFF-BEFORE-SAVE",
             "MN-FEES-LEGACY-COMPOSITION",
             "MN-FEES-POLICY-OFF",
-            "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE"
+            "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
+            "MN-FEES-POST-WRITE-EDIT-PRESERVED"
           ]
         }
       ],
@@ -109,11 +111,21 @@
         "reviewedHeadSha": "b1572bb3e2079207eb86de3f77df2c5fae354ed8",
         "findings": [
           "Commission category input remained editable during its row save; a post-submit edit could be cleared before authoritative readback.",
-          "Coins and platform-fee settings inputs remained editable during full-config writes; newer drafts could be replaced after the response."
+          "Coins and platform-fee settings inputs remained editable during full-config writes; newer drafts could be replaced after the response.",
+          "Commission policy inputs and tier controls remained editable during policy save; later edits could be overwritten by the response.",
+          "Config inputs remained locked until readback settled; a stalled refresh could leave the form unrecoverably locked."
         ],
-        "correction": "Inputs for the submitted configuration are disabled while writes are pending and re-enabled in finally; category input is disabled only for its saving row, with row-specific progress text.",
+        "correction": "Coin and fee inputs lock for their write and unlock before readback; commission policy inputs/tier controls lock for only their own write, then release before readback; category input is disabled only for its saving row. Dirty-draft reconciliation preserves post-write edits, and readback failures retain retryable drafts.",
         "reReviewStatus": "PENDING_SAME_REVIEWER",
-        "reReviewTargetHeadSha": "b6201a053aab7a92b3698107ea6e39b13d9d776c"
+        "reReviewTargetHeadSha": "PENDING_CORRECTION_CI"
+      },
+      "writeStateGuards": "Coin and fee forms disable during their config RPC and re-enable on success or rejection; successful writes release the lock before readback. Commission policy controls use a separate config-write lock; category edits remain independent, and only the submitted category input is disabled during its row RPC.",
+      "commissionPolicyWriteGuard": {
+        "implementation": "All commission policy inputs and fixed/standard tier Add/Remove controls lock only for the policy RPC; category override search and category-keyed drafts remain independent. Successful writes unlock before authoritative readback, which reconciles any newer dirty policy/category edits.",
+        "tests": [
+          "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
+          "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE"
+        ]
       },
       "scope": "Only the six coordinator-locked files; no policy, RPC, authorization, schema, registry, locale, activation, or hosted-data changes."
     },
@@ -165,10 +177,14 @@
       "MN-COINS-LEGACY-COMPOSITION",
       "MN-COIN-SAVE-PENDING-READBACK",
       "MN-COIN-SAVE-REJECTION-RECOVERABLE",
+      "MN-COIN-POST-WRITE-EDIT-PRESERVED",
+      "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
+      "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE",
       "MN-FEES-DIFF-BEFORE-SAVE",
       "MN-FEES-LEGACY-COMPOSITION",
       "MN-FEES-POLICY-OFF",
       "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
+      "MN-FEES-POST-WRITE-EDIT-PRESERVED",
       "MN-CATEGORY-OVERRIDES-INTEGRATION",
       "MN-CATEGORY-PENDING-ROW-LOCK",
       "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
