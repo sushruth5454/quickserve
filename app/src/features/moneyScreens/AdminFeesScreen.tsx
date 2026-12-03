@@ -9,6 +9,8 @@ import { useTheme } from '../../theme';
 import {
   diffAdminMoneyConfig,
   feesConfigToDraft,
+  formatBasisPointsPreview,
+  formatPaisePreview,
   parseFeesDraft,
   type FeesDraft,
 } from '../money/adminMoneyConfig';
@@ -103,26 +105,41 @@ export default function AdminFeesScreen() {
   };
 
   let configDiff: ReturnType<typeof diffAdminMoneyConfig> | null = null;
+  let parsedDraft: AdminPlatformFees | null = null;
   if (moneyLayoutEnabled && config && draft) {
     try {
-      configDiff = diffAdminMoneyConfig(config, parseFeesDraft(draft));
+      parsedDraft = parseFeesDraft(draft);
+      configDiff = diffAdminMoneyConfig(config, parsedDraft);
     } catch {
+      parsedDraft = null;
       configDiff = null;
     }
   }
 
+  const unitPreview = (value: number | undefined, format: (value: string) => string | null) => {
+    if (!moneyLayoutEnabled || value == null) return null;
+    const preview = format(String(value));
+    return preview ? <Text variant="footnote" color="muted">{preview}</Text> : null;
+  };
+
   const fixedFeeFields = (
     <>
       <Input label="Inspect booking platform fee (₹)" value={draft?.inspectQuote ?? ''} onChangeText={(value) => set('inspectQuote', value)} keyboardType="decimal-pad" editable={!saving} />
+      {unitPreview(parsedDraft?.inspect_quote, formatPaisePreview)}
       <Input label="Time-based session fee (₹)" value={draft?.timeBasedSession ?? ''} onChangeText={(value) => set('timeBasedSession', value)} keyboardType="decimal-pad" editable={!saving} />
+      {unitPreview(parsedDraft?.time_based_session, formatPaisePreview)}
       <Input label="Session pack fee (₹)" value={draft?.pack ?? ''} onChangeText={(value) => set('pack', value)} keyboardType="decimal-pad" editable={!saving} />
+      {unitPreview(parsedDraft?.pack, formatPaisePreview)}
     </>
   );
   const proposalFeeFields = (
     <>
       <Input label="Proposal fee rate (%)" value={draft?.proposalPercent ?? ''} onChangeText={(value) => set('proposalPercent', value)} keyboardType="decimal-pad" editable={!saving} />
+      {unitPreview(parsedDraft?.proposal.bp, formatBasisPointsPreview)}
       <Input label="Proposal fee minimum (₹)" value={draft?.proposalMinimum ?? ''} onChangeText={(value) => set('proposalMinimum', value)} keyboardType="decimal-pad" editable={!saving} />
+      {unitPreview(parsedDraft?.proposal.min, formatPaisePreview)}
       <Input label="Proposal fee maximum (₹)" value={draft?.proposalMaximum ?? ''} onChangeText={(value) => set('proposalMaximum', value)} keyboardType="decimal-pad" editable={!saving} />
+      {unitPreview(parsedDraft?.proposal.max, formatPaisePreview)}
     </>
   );
 
