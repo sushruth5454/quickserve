@@ -130,7 +130,7 @@
         ],
         "correction": "Coin and fee inputs lock for their write and unlock before readback; commission policy inputs/tier controls lock for only their own write, then release before readback; category input is disabled only for its saving row. Dirty-draft reconciliation preserves post-write edits, and readback failures retain retryable drafts.",
         "reReviewStatus": "PENDING_SAME_REVIEWER",
-        "reReviewTargetHeadSha": "ba3f4f701cf6015130cf3b5c1a2deadd5aaa2739"
+        "reReviewTargetHeadSha": "58f27c0c7e9675f957e652e47d91b5794982c18d"
       },
       "writeStateGuards": "Coin and fee forms disable during their config RPC and re-enable on success or rejection; successful writes release the lock before readback. Commission policy controls use a separate config-write lock; category edits remain independent, and only the submitted category input is disabled during its row RPC.",
       "commissionPolicyWriteGuard": {
@@ -220,7 +220,7 @@
     "moneyReview": "MONEY_BLOCKED_PENDING_RE_REVIEW",
     "currentMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "currentMoneyReviewHeadSha": "b1572bb3e2079207eb86de3f77df2c5fae354ed8",
-    "moneyReviewPendingReReviewHeadSha": "ba3f4f701cf6015130cf3b5c1a2deadd5aaa2739",
+    "moneyReviewPendingReReviewHeadSha": "58f27c0c7e9675f957e652e47d91b5794982c18d",
     "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
@@ -296,19 +296,19 @@
       }
     },
     "placementCorrectionLaneCi": {
-      "status": "PASS_PRE_BATCH139",
+      "status": "PASS_CI_MONEY_REVIEW_PENDING",
       "workflowId": "422887280",
-      "runId": "47200656537",
-      "validatedHeadSha": "b529ea1f87f852b0b680f36491a0f2bf2c51786c",
+      "runId": "47201457990",
+      "validatedHeadSha": "58f27c0c7e9675f957e652e47d91b5794982c18d",
       "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
       "app": {
         "uiLint": "PASS",
         "typecheck": "PASS",
         "unitTestSuitesPassed": 191,
         "unitTestSuitesTotal": 191,
-        "testsPassed": 1351,
+        "testsPassed": 1353,
         "testsSkipped": 1,
-        "testsTotal": 1352,
+        "testsTotal": 1354,
         "selectedCases": [
           "MN-COIN-PAISE-BP-PREVIEWS",
           "MN-COINS-GROUPED-PREVIEW",
@@ -330,6 +330,15 @@
       },
       "sql": "SKIPPED_NO_SQL_FILES_CHANGED",
       "previousLaneCiRuns": [
+        {
+          "runId": "47200656537",
+          "headSha": "b529ea1f87f852b0b680f36491a0f2bf2c51786c",
+          "result": "SUCCESS",
+          "unitTestSuitesPassed": 191,
+          "testsPassed": 1351,
+          "testsSkipped": 1,
+          "note": "Validated before conflict-free Batch139 integration."
+        },
         {
           "runId": "47199957317",
           "headSha": "f1ba0d33126514c41a7ce0ac4257a839f8b9761a",
