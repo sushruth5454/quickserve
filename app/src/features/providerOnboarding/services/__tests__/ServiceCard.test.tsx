@@ -6,6 +6,7 @@ const mockDeleteRateCardItem = jest.fn();
 const mockDeleteServicePackage = jest.fn();
 
 jest.mock('react', () => ({
+  ...jest.requireActual<typeof import('react')>('react'),
   useMemo: (factory: () => unknown) => factory(),
   useState: (initial: unknown) => [initial, jest.fn()],
 }));
