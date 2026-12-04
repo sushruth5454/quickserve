@@ -24,6 +24,23 @@ function emptyActionState(): AdminBookingActionState {
   return { busy: null, refundRupees: '', refundNote: '', refundError: null };
 }
 
+function recoveryRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function recoveryId(value: unknown): string | null {
+  if (typeof value === 'number') return Number.isSafeInteger(value) ? String(value) : null;
+  if (typeof value !== 'string' || !/^-?(?:0|[1-9]\d*)$/.test(value) || value === '-0') return null;
+  const negative = value.startsWith('-');
+  const digits = negative ? value.slice(1) : value;
+  const limit = negative ? '9223372036854775808' : '9223372036854775807';
+  return digits.length < limit.length || (digits.length === limit.length && digits <= limit) ? value : null;
+}
+
+function recoveryField(value: unknown): string {
+  return typeof value === 'string' && value.trim() ? value : 'UNVERIFIED / unavailable';
+}
+
 export default function AdminBookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId, activeRole } = useAuth();
@@ -179,6 +196,40 @@ export default function AdminBookingDetailScreen() {
       ) : null}
     </View>
   );
+  const recoveries: unknown[] | null = Array.isArray(data.payout_recoveries) ? data.payout_recoveries : null;
+  const matchesTransfer = (row: unknown, transfer: AdminBookingDetail['transfers'][number]) =>
+    recoveryRecord(row)
+    && typeof row.payout_id === 'string'
+    && typeof row.payout_transfer_id === 'string'
+    && row.payout_id === transfer.payout_id
+    && row.payout_transfer_id === transfer.id
+    && data.payouts.some((payout) => payout.id === transfer.payout_id);
+  const isMatchedRecovery = (row: unknown) =>
+    data.transfers.some((transfer) => matchesTransfer(row, transfer));
+  const hasUnmatchedRecoveries = recoveries?.some((row) => !isMatchedRecovery(row)) ?? false;
+  const hasUnverifiedUnmatchedId = recoveries?.some((row) =>
+    !isMatchedRecovery(row) && (!recoveryRecord(row) || recoveryId(row.id) === null)) ?? false;
+  const recoveryDetails = (row: Record<string, unknown>, index: number) => {
+    const id = recoveryId(row.id);
+    const amount = typeof row.amount === 'number' && Number.isSafeInteger(row.amount) && row.amount >= 0
+      ? formatINR(row.amount)
+      : 'UNVERIFIED / unavailable';
+    const at = typeof row.at === 'string' && row.at.trim() && Number.isFinite(Date.parse(row.at))
+      ? row.at
+      : 'UNVERIFIED / unavailable';
+    return (
+      <View key={index} style={{ gap: 2 }}>
+        <Text variant="caption" color="muted" critical>Recovery ID {id ?? 'UNVERIFIED / unavailable'}</Text>
+        <Text variant="caption" color="muted" critical>
+          Receivable {recoveryField(row.receivable_id)} · Payout {recoveryField(row.payout_id)} · Transfer {recoveryField(row.payout_transfer_id)}
+        </Text>
+        <Text variant="footnote" critical>Recorded recovery amount {amount} · Recorded at {at}</Text>
+        <Text variant="caption" color="muted" critical>
+          Receivable status {recoveryField(row.receivable_status)} · Payout status {recoveryField(row.payout_status)} · Transfer status {recoveryField(row.transfer_status)}
+        </Text>
+      </View>
+    );
+  };
   const reversalDetails = (reversal: AdminBookingDetail['reversals'][number]) => (
     <Text key={reversal.id} variant="footnote" critical>
       Reversal {reversal.id} · Transfer {reversal.payout_transfer_id} ·
@@ -202,6 +253,9 @@ export default function AdminBookingDetailScreen() {
       ) : null}
       {transfer.last_error ? <Text variant="caption" color="dangerText">{transfer.last_error}</Text> : null}
       {moneyLayoutEnabled ? data.reversals.filter((reversal) => reversal.payout_transfer_id === transfer.id).map(reversalDetails) : null}
+      {recoveries?.map((row, index) => matchesTransfer(row, transfer) && recoveryRecord(row)
+        ? recoveryDetails(row, index)
+        : null)}
     </View>
   );
   return (
@@ -275,6 +329,17 @@ export default function AdminBookingDetailScreen() {
       </Card>
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Payouts</Text>
+        {recoveries === null ? (
+          <Text variant="caption" color="muted">Recovery context UNVERIFIED / unavailable for this read.</Text>
+        ) : recoveries.length === 0 ? (
+          <Text variant="caption" color="muted">No recovery records returned for this booking.</Text>
+        ) : null}
+        {hasUnmatchedRecoveries ? (
+          <Text variant="caption" color="dangerText">Some recovery rows could not be matched to this booking's payout and transfer; details are UNVERIFIED and not shown.</Text>
+        ) : null}
+        {hasUnverifiedUnmatchedId ? (
+          <Text variant="caption" color="dangerText">Unmatched recovery ID UNVERIFIED / unavailable.</Text>
+        ) : null}
         {data.payouts.length ? data.payouts.map((payout) => (
           <View key={payout.id} style={{ gap: 2 }}>
             <Text variant="caption" color="muted" critical>Payout {payout.id}</Text>
@@ -316,7 +381,7 @@ export default function AdminBookingDetailScreen() {
       </Card>
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Provider receivables</Text>
-        {moneyLayoutEnabled ? <Text variant="caption" color="muted">Booking context; a specific payout link is not recorded here.</Text> : null}
+        {moneyLayoutEnabled ? <Text variant="caption" color="muted">Receivables shown here are for this booking; recovery records are shown with their payout transfer.</Text> : null}
         {data.receivables.length ? data.receivables.map((receivable) => (
           <Text key={receivable.id} variant="footnote" critical>
             Receivable {receivable.id} · {formatINR(receivable.amount - receivable.recovered)} outstanding · {receivable.status} · {receivable.reason}

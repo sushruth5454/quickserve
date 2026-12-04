@@ -684,7 +684,7 @@ describe('MN12 screen interaction regressions', () => {
     expect(text).toContain('Transfer orphan · Payout missing');
     expect(text).toContain('Reversals without a matching transfer');
     expect(text).toContain('Reversal orphan · Transfer missing');
-    expect(text).toContain('Booking context; a specific payout link is not recorded here.');
+    expect(text).toContain('Receivables shown here are for this booking; recovery records are shown with their payout transfer.');
     expect(text).toContain('Receivable receivable · ₹8 outstanding');
     for (const id of ['one', 'two', 'orphan']) {
       expect(text.split(`Reversal ${id} · Transfer`).length - 1).toBe(1);
@@ -697,6 +697,137 @@ describe('MN12 screen interaction regressions', () => {
     expect(text).toContain('Transfer orphan · Payout missing');
     expect(text).toContain('Reversal orphan · Transfer missing');
     expect(text).toContain('Receivable receivable · ₹8 outstanding');
+  });
+
+  it('MN12-RECOVERY-LINKAGE keeps exact IDs, source statuses and amounts beside the matching transfer', async () => {
+    ui.activeRole = 'admin';
+    const payout = (id: string, amount: number) => ({
+      id, gross: amount + 1000, commission: 1000, amount, status: 'failed',
+      release_after: '2026-01-03T10:00:00Z', transferred_at: null,
+    });
+    const transfer = (id: string, payoutId: string, amount: number) => ({
+      id, payout_id: payoutId, status: 'failed', last_error: null, attempts: 1,
+      amount, rail: 'route', gateway_status: 'pending', transferred_at: null,
+    });
+    const crossBookingReceivable = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const unassignedReceivable = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const fixture = {
+      booking: { id: 'booking-1', status: 'completed', total_amount: 20000, visit_fee: 0, refund_amount: 0 },
+      category: 'Service', customer: { id: 'customer', name: 'Customer', phone: null },
+      provider: { id: 'provider', name: 'Provider', phone: null }, address: null,
+      events: [], payments: [], refunds: [],
+      payouts: [payout('payout-a', 9000), payout('payout-b', 8000)],
+      transfers: [transfer('transfer-a', 'payout-a', 9000), transfer('transfer-b', 'payout-b', 8000)],
+      reversals: [{ id: 'reversal-a', payout_transfer_id: 'transfer-a', amount: 500, rail: 'route',
+        status: 'reversed', attempts: 1, last_error: null, created_at: '2026-01-01T00:00:00Z', completed_at: null }],
+      receivables: [{ id: 'booking-receivable', provider_id: 'provider', amount: 1000, recovered: 200,
+        reason: 'adjustment', status: 'open', created_at: '2026-01-01T00:00:00Z' }],
+      payout_recoveries: [
+        { id: '9007199254740993', receivable_id: crossBookingReceivable, payout_transfer_id: 'transfer-a',
+          payout_id: 'payout-a', amount: 1250, at: '2026-10-01T10:00:00.123456Z',
+          receivable_status: 'open', payout_status: 'transferred', transfer_status: 'processing' },
+        { id: 42, receivable_id: unassignedReceivable, payout_transfer_id: 'transfer-a',
+          payout_id: 'payout-a', amount: 300, at: '2026-10-02T10:00:00Z',
+          receivable_status: 'recovered', payout_status: 'pending', transfer_status: 'failed' },
+        { id: 9007199254740992, receivable_id: 'unsafe-receivable', payout_transfer_id: 'transfer-b',
+          payout_id: 'payout-b', amount: 0, at: null,
+          receivable_status: null, payout_status: '', transfer_status: 123 },
+        { id: 'unrelated-secret-id', receivable_id: 'unrelated-receivable', payout_transfer_id: 'other-transfer',
+          payout_id: 'other-payout', amount: 9999, at: '2026-10-03T10:00:00Z',
+          receivable_status: 'open', payout_status: 'pending', transfer_status: 'failed' },
+      ],
+    };
+    const snapshot = JSON.stringify(fixture);
+    ui.data = fixture;
+    for (const flags of [
+      { oorva_brand: true, oorva_admin_money_ux: true },
+      { oorva_brand: false, oorva_admin_money_ux: true },
+      { oorva_brand: true, oorva_admin_money_ux: false },
+    ]) {
+      ui.flags = flags;
+      await render(AdminBookingScreen);
+      const transferView = (id: string, payoutId: string) => [...container.querySelectorAll('div')].find((node) =>
+        [...node.children].some((child) => child.textContent === `Transfer ${id} · Payout ${payoutId}`));
+      const a = transferView('transfer-a', 'payout-a');
+      const b = transferView('transfer-b', 'payout-b');
+      expect(a).toBeTruthy();
+      expect(b).toBeTruthy();
+      expect(a?.textContent).toContain('Recovery ID 9007199254740993');
+      expect(a?.textContent).toContain(`Receivable ${crossBookingReceivable} · Payout payout-a · Transfer transfer-a`);
+      expect(a?.textContent).toContain('Recorded recovery amount ₹12.50 · Recorded at 2026-10-01T10:00:00.123456Z');
+      expect(a?.textContent).toContain('Receivable status open · Payout status transferred · Transfer status processing');
+      expect(a?.textContent).toContain('Recovery ID 42');
+      expect(a?.textContent).toContain(unassignedReceivable);
+      expect(a?.textContent).toContain('Recorded recovery amount ₹3');
+      expect(a?.textContent).toContain('Receivable status recovered · Payout status pending · Transfer status failed');
+      expect(a?.textContent).not.toContain('unsafe-receivable');
+      expect(b?.textContent).toContain('Recovery ID UNVERIFIED / unavailable');
+      expect(b?.textContent).toContain('unsafe-receivable');
+      expect(b?.textContent).toContain('Recorded recovery amount ₹0 · Recorded at UNVERIFIED / unavailable');
+      expect(b?.textContent).toContain('Receivable status UNVERIFIED / unavailable · Payout status UNVERIFIED / unavailable · Transfer status UNVERIFIED / unavailable');
+      expect(b?.textContent).not.toContain('9007199254740992');
+      const text = container.textContent ?? '';
+      expect(text).toContain('Some recovery rows could not be matched');
+      expect(text).toContain('Unmatched recovery ID UNVERIFIED / unavailable.');
+      expect(text).not.toContain('unrelated-secret-id');
+      expect(text).not.toContain('unrelated-receivable');
+      expect(text).toContain('Current payout amount recorded ₹90');
+      expect(text).toContain('Current payout amount recorded ₹80');
+      expect(text).toContain('Reversal reversal-a · Transfer transfer-a');
+      expect(text).toContain('Receivable booking-receivable · ₹8 outstanding');
+      expect(text.split('Recovery ID 9007199254740993').length - 1).toBe(1);
+      expect(text.split('Recovery ID 42').length - 1).toBe(1);
+      expect(text).not.toMatch(/paid to bank/i);
+    }
+    expect(JSON.stringify(fixture)).toBe(snapshot);
+  });
+
+  it('MN12-RECOVERY-UNAVAILABLE distinguishes missing, invalid and empty projections without inventing IDs', async () => {
+    const fixture = {
+      booking: { id: 'booking-1', status: 'completed', total_amount: 10000, visit_fee: 0, refund_amount: 0 },
+      category: 'Service', customer: { id: 'customer', name: 'Customer', phone: null },
+      provider: { id: 'provider', name: 'Provider', phone: null }, address: null,
+      events: [], payments: [], refunds: [], reversals: [], receivables: [],
+      payouts: [{ id: 'payout-a', gross: 10000, commission: 1000, amount: 9000,
+        status: 'failed', release_after: '2026-01-03T10:00:00Z', transferred_at: null }],
+      transfers: [{ id: 'transfer-a', payout_id: 'payout-a', status: 'failed', last_error: null,
+        attempts: 1, amount: 9000, rail: null, gateway_status: null, transferred_at: null }],
+    };
+    for (const flags of [
+      { oorva_brand: true, oorva_admin_money_ux: true },
+      { oorva_brand: false, oorva_admin_money_ux: true },
+      { oorva_brand: true, oorva_admin_money_ux: false },
+    ]) {
+      ui.flags = flags;
+      ui.data = fixture;
+      await render(AdminBookingScreen);
+      expect(container.textContent).toContain('Recovery context UNVERIFIED / unavailable for this read.');
+      expect(container.textContent).not.toContain('No recovery records returned for this booking.');
+      for (const projection of [undefined, null, { unexpected: true }]) {
+        ui.data = { ...fixture, payout_recoveries: projection };
+        await render(AdminBookingScreen);
+        expect(container.textContent).toContain('Recovery context UNVERIFIED / unavailable for this read.');
+        expect(container.textContent).not.toContain('No recovery records returned for this booking.');
+      }
+      ui.data = { ...fixture, payout_recoveries: [] };
+      await render(AdminBookingScreen);
+      expect(container.textContent).toContain('No recovery records returned for this booking.');
+      expect(container.textContent).not.toContain('Recovery context UNVERIFIED / unavailable');
+      expect(container.textContent).not.toContain('Recovery ID');
+    }
+
+    ui.flags = { oorva_brand: true, oorva_admin_money_ux: true };
+    const invalidIds = [null, 1.5, '001', '9223372036854775808', { unexpected: true }];
+    ui.data = { ...fixture, payout_recoveries: invalidIds.map((id) => ({
+      id, receivable_id: null, payout_transfer_id: 'transfer-a', payout_id: 'payout-a',
+      amount: null, at: 'invalid-date', receivable_status: null, payout_status: null, transfer_status: null,
+    })) };
+    await render(AdminBookingScreen);
+    const text = container.textContent ?? '';
+    expect(text.split('Recovery ID UNVERIFIED / unavailable').length - 1).toBe(invalidIds.length);
+    expect(text).toContain('Recorded recovery amount UNVERIFIED / unavailable · Recorded at UNVERIFIED / unavailable');
+    expect(text).toContain('Receivable UNVERIFIED / unavailable');
+    expect(text).not.toContain('9223372036854775808');
   });
 
   it('MN-BOOKING-CLEAR-FILTER resets search and status and offers a same-key retry', async () => {

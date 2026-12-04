@@ -35,7 +35,17 @@
       "batchLaneCi": "47246167845 SUCCESS at b68473a458f019f9ff667f0a45a8d14afdd1fce4.",
       "batchPrivateE2e": "47246168956 SUCCESS at b68473a458f019f9ff667f0a45a8d14afdd1fce4; coordinator reports 0151 applied in local E2E.",
       "backendDeployment": "NOT_VERIFIED",
-      "mn12Ui": "BLOCKED_SHARED_API_TYPE; no recovery UI implemented in this lane."
+      "mn12Ui": "Historical 0151-only handoff: the shared API type was missing and numeric bigint IDs were not reliably lossless."
+    },
+    "mn08RecoveryIdFixForward": {
+      "mainCommit": "547bb090cbe685aa8c67864e295d070d0c89949c",
+      "ownerCi": "47254823450 SUCCESS at 567ebd111a19776bf26ba2fccfd6c172b47e9db1.",
+      "batchLaneCi": "47255830672 SUCCESS at 547bb090cbe685aa8c67864e295d070d0c89949c.",
+      "batchPrivateE2e": "47255831567 SUCCESS at 547bb090cbe685aa8c67864e295d070d0c89949c; coordinator reports 0152 applied in private E2E.",
+      "independentReview": "Coordinator reports MONEY_PASS and AUTH_PASS by reviewer 71d513d1.",
+      "backendDeployment": "NOT_VERIFIED",
+      "contract": "0152 serializes recovery id as text; AdminBookingDetail.payout_recoveries remains optional and its id is unknown for safe handling of legacy numeric responses.",
+      "mn12Ui": "Recovery presentation is implemented in this candidate; exact-head CI and fresh MONEY review are pending."
     },
     "mn13Dependency": {
       "ownership": "All 17 S17/S18/S21 rows remain MN13-owned. The five owner-correction outcomes below were promoted in Batch140.",
@@ -45,7 +55,7 @@
       "ownerLaneCi": "47201977684 SUCCESS at 7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
       "batchLaneCi": "47204082082 SUCCESS at 421ed9ea",
       "batchPrivateE2e": "47204081133 SUCCESS at 421ed9ea",
-      "currentFollowUp": "Coordinator reports the MN13 owner is correcting all 17 assigned S17/S18/S21 rows in a separate locked worktree; those new outcomes remain pending and are not represented by these historical batch results.",
+      "currentFollowUp": "Coordinator reports the additional MN13 correction is CODE_GREEN but not promoted; its new outcomes are not represented by these historical batch results or integrated into this lane.",
       "moneyReview": "MN13 evidence records MONEY_PASS by reviewer f030c051-f4a8-4bcd-9a08-a37a2fcf938b on 7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1.",
       "webPasses": {
         "passA": "144 screens; 0 failed/soft-failed; 2 skipped; 2 console errors.",
@@ -84,7 +94,7 @@
       "S21[2] TESTED_MAIN_PROMOTED: MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS asserts all six initial and edited previews adjacent to their grouped inputs; parent-OFF legacy test asserts previews absent.",
       "S21[3] TESTED_MAIN_PROMOTED: the review precedes Save in ON, with legacy/OFF and save/readback recovery tests."
     ],
-    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to a test that exercises the described aspect, not necessarily every clause of the target. The MN12 app tests mock screen dependencies; MN12-DEDUCTION-CARD and MN12-REFUND-FULL-PARENT-REFERENCES render the actual TransactionCard. Candidate 725d5489 passed MONEY review and CI; the subsequent test-only correction needs exact-head CI. SQL/worker tests have separate prior batch evidence. MN13 owner is correcting all 17 rows independently. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to a test that exercises the described aspect, not necessarily every clause of the target. The MN12 app tests mock screen dependencies; MN12-DEDUCTION-CARD and MN12-REFUND-FULL-PARENT-REFERENCES render the actual TransactionCard. Candidate 725d5489 passed MONEY review and CI, but the subsequent recovery UI requires fresh review and exact-head CI. SQL/worker tests have separate prior batch evidence. MN13 correction is not yet promoted into this lane. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
     "behavioralCoverage": {
       "S10": [
         {"tests":["MN-PROVIDER-PLACEMENT","MN12-PERIOD-BOUNDS"],"scope":"period selection, compact ON versus legacy OFF, bounded weekly and four-week amounts and all-time context"},
@@ -110,7 +120,7 @@
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT"],"scope":"timeline follows current sections in ON and retains actor order"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN01-SUBMISSION-IS-NOT-COMPLETION","MN01-PROCESSED-REPLAY-IS-IDEMPOTENT","MN-REFUND-SUBMIT-PENDING"],"scope":"distinct child states; production worker-cycle test asserts one mocked submission across two cycles, not a live gateway call"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN12-BOOKING-PAYOUT-CONTEXT"],"scope":"payout/transfer relationships, rail/gateway, retained timestamp and unmatched evidence"},
-        {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN12-BOOKING-PAYOUT-CONTEXT"],"scope":"reversals grouped via actual transfer IDs, unmatched reversals and booking-level receivables without inventing a payout link"},
+        {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN12-BOOKING-PAYOUT-CONTEXT","MN12-RECOVERY-LINKAGE","MN12-RECOVERY-UNAVAILABLE"],"scope":"reversals and recovery rows grouped by actual payout/transfer IDs, booking-level receivables, safe ID parsing and absent/empty projection; new recovery assertions await exact-head CI"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN-PARTIAL-CAP-PAYOUT","MN-PARTIAL-NOTE-ROLE"],"scope":"partial cap, note, confirmation and busy controls"}
       ],
       "S15": [
@@ -206,7 +216,7 @@
         "T MN-ADMIN-BOOKING-PLACEMENT asserts chronological actor order and ON/OFF section order.",
         "T MN-ADMIN-BOOKING-PLACEMENT asserts queued, processing, processed and failed labels; Batch142's MN-REFUND-SUBMIT-PENDING separately checks the mocked two-cycle worker.",
         "T MN-ADMIN-BOOKING-PLACEMENT and MN12-BOOKING-PAYOUT-CONTEXT assert associated transfer ordering, rail/gateway, timestamp and preservation of unmatched rows.",
-        "T MN12-BOOKING-PAYOUT-CONTEXT asserts two separate payout/transfer/reversal relationships, unmatched rows and a separately labelled booking-level receivable. Promoted 0151 now returns payout_recoveries, but AdminBookingDetail does not expose it and MN12 has not implemented recovery UI. The existing ON copy saying a payout link is not recorded here must be corrected when the typed projection is available.",
+        "T MN12-BOOKING-PAYOUT-CONTEXT checks payout/transfer/reversal links and booking-level receivables. MN12-RECOVERY-LINKAGE and MN12-RECOVERY-UNAVAILABLE exercise the 0152 projection, safe/unsafe IDs, source statuses, absent/empty/malformed data and ON/parent-OFF/leaf-OFF; these new assertions await exact-head CI and independent MONEY review.",
         "T MN-ADMIN-BOOKING-PLACEMENT exercises payout cap, missing note, cancellation, trimmed note, confirmation/busy controls and generated deny/full notes; MN-PARTIAL-NOTE-ROLE and MN-ROLES-SAME-PK separately exercise server note/role/null-outcome guards."
       ],
       "S15": [
@@ -265,11 +275,13 @@
         "placement": "S14[6]",
         "owner": "O32-MN08 / MN-T08",
         "requirement": "Adjustment/recovery context should be next to its payout without inventing relationships.",
-        "evidence": "Reviewed projection is main b68473a458f019f9ff667f0a45a8d14afdd1fce4: supabase/migrations/0151_o32_mn08_recovery_context.sql lines 140–160 returns payout_recoveries with id, receivable_id, payout_transfer_id, payout_id, amount, at, receivable_status, payout_status and transfer_status. app/src/lib/adminApi.ts::AdminBookingDetail does not declare this field; getBooking returns rpc<AdminBookingDetail>. The database recovery id is bigint (0011_payout_rails.sql), emitted as a JSON number by 0151.",
-        "remaining": "BLOCKED_SHARED_API_TYPE: owner must extend AdminBookingDetail with optional payout_recoveries (absence must remain distinguishable from an empty array while deployment is pending) and its exact row fields, then provide an approved tested base. Confirm a lossless representation for the bigint recovery ID before claiming full-ID display; the current JSON number cannot guarantee precision for all bigint values in JavaScript. No local type assertion or out-of-lock edit was made. Existing MN12 ON copy says a specific payout link is not recorded here and must be corrected when rendering the newly typed projection. Current-main backend deployment is not verified."
+        "evidence": "Main 547bb090 includes 0152, which returns rr.id::text, and the optional payout_recoveries shared API type with id: unknown; older 0151 may still return a numeric bigint. UI validates ID and matches both payout_id and payout_transfer_id before displaying recovery details.",
+        "remaining": "CANDIDATE_UI_REVIEW_PENDING: the new screen tests and exact-head CI, fresh independent MONEY review, combined batch and private E2E remain pending. Current-main backend deployment is NOT_VERIFIED; old and malformed responses remain explicitly unverified rather than treated as empty."
       }
     ],
     "behavioralTestSources": {
+      "MN12-RECOVERY-LINKAGE": "app/src/features/money/__tests__/transactionPresentation.test.ts",
+      "MN12-RECOVERY-UNAVAILABLE": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN12-REFUND-FULL-PARENT-REFERENCES": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN12-DEDUCTION-CARD": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN12-DEDUCTION-ZERO": "app/src/features/money/__tests__/transactionPresentation.test.ts",
@@ -512,8 +524,8 @@
         "limitation": "O37A independent safety review, corrected tests, re-review and tested isolated integration remain pending; the correction is not claimed integrated or promoted into this lane."
       }
     },
-    "uiCorrections": "The candidate adds bounded local-calendar weekly earnings, explicit default/eligibility and scheduled-transfer copy, OFF reversal breakdown, grouped payout/transfer/reversal relationships without inventing receivable links, busy dispute inputs, explicit booking total, device-clock processing ages and prior-start labels, refund-action caller isolation, month selector on read failure, and receipt manual refresh plus distinct OFF/not-found states. After MONEY_BLOCKED on 7a9c5f48, payout breakdowns use signed deduction direction; corrected code passed MONEY review and CI at 725d5489. The added full-refund/parent test needs exact-head CI. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
-    "testTraceStatus": "Per-row notes distinguish asserted clauses from unresolved clauses; the new full-refund/parent assertion needs a fresh exact-head run. SQL and worker tests are outside this app-only lane; Batch142 worker/SQL results are recorded separately. MN04 isolated race validation remains independently pending and is not an O32-MN12 dependency. MN13 owner is correcting all 17 assigned rows."
+    "uiCorrections": "The candidate adds bounded local-calendar weekly earnings, payout truth and deduction direction, grouped payout/transfer/reversal context, and recovery rows matched by both stored payout and transfer IDs. Recovery IDs are displayed only when canonical bigint text or a safe legacy integer; malformed IDs and missing projections are explicitly unverified. Current payout amounts and booking-level receivables are unchanged. The recovery correction requires exact-head CI and fresh MONEY review. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "testTraceStatus": "Per-row notes distinguish asserted clauses from unresolved clauses; the new recovery assertions need exact-head CI. SQL and worker tests are outside this app-only lane; Batch142 worker/SQL results are recorded separately. MN04 isolated race validation remains independently pending and is not an O32-MN12 dependency. MN13 correction remains outside this lane."
   },
   "validation": {
     "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
@@ -590,8 +602,8 @@
       "result": "MONEY_PASS",
       "reviewerId": "13dc4d79-41d7-453c-b10c-e05c655fbc6d",
       "reviewedHeadSha": "725d5489c84361bee1235bbb6852bee7e7e68968",
-      "status": "PRODUCTION_CODE_UNCHANGED_AFTER_REVIEW",
-      "limitation": "Coordinator independently reported this exact-head MONEY_PASS. The subsequent change is test/evidence only; the review does not certify 71-row acceptance, owner work or runtime captures."
+      "status": "HISTORICAL_ONLY_RECOVERY_UI_CHANGED",
+      "limitation": "Coordinator independently reported this exact-head MONEY_PASS. The new recovery UI requires fresh independent MONEY review; this review does not certify 71-row acceptance, owner work or runtime captures."
     },
     "batchAndPrivateE2e": "NOT_VERIFIED",
     "webPassAB": "NOT_VERIFIED",
