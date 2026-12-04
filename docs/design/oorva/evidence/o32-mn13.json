@@ -743,6 +743,22 @@
         "MN-CATEGORY-ZERO-IS-OVERRIDE",
         "MN-FEES-POLICY-OFF-GROUPED-ROUTE"
       ],
+      "priorAttempts": [
+        {
+          "workflowId": "422887280",
+          "runId": "47234126536",
+          "headSha": "3b71b17b451f139998bb3c53b09cb959dd9e353e",
+          "result": "FAILURE",
+          "app": {
+            "uiLint": "PASS",
+            "typecheck": "PASS",
+            "unitTestSuites": { "passed": 190, "failed": 1, "total": 191 },
+            "tests": { "passed": 1361, "failed": 1, "skipped": 1, "total": 1363 }
+          },
+          "failure": "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF expected a lowercase repeat-customer scope phrase; the rendered first word was capitalized at sentence start.",
+          "fix": "Match the assertion capitalization to the unchanged, scope-accurate UI copy; no implementation or behavior assertion was weakened."
+        }
+      ],
       "sql": "NO_SQL_CHANGES"
     },
     "e2eLocalWorkflowId": "424250315",

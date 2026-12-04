@@ -1109,7 +1109,7 @@ describe('admin money configuration editors', () => {
     expect(currentPolicyPosition).toBeGreaterThanOrEqual(0);
     expect(currentPolicyPosition).toBeLessThan(editorPosition);
     expect(policyCard()?.querySelector('input')).toBeNull();
-    expect(policyCard()?.textContent).toContain('repeat-customer adjustments are for standard jobs.');
+    expect(policyCard()?.textContent).toContain('Repeat-customer adjustments are for standard jobs.');
     expect(policyCard()?.textContent).toContain('Founding period: 30 days');
     expect(policyCard()?.textContent).toContain('Minimum jobs 0: 1200 bp');
     expect(policyCard()?.textContent).toContain('One-off session: 1000 bp');
