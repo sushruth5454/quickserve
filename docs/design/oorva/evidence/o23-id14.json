@@ -164,7 +164,7 @@
       "Deletion confirmation cancel submits no request",
       "Deletion email fallback preserves the configured support address and uses the approved D05 subject when the effective external-brand flags are on."
     ],
-    "status": "NOT RUN"
+    "status": "PASS in exact-head GitHub Actions Lane CI; see outboundDeletionEmailCorrection.validation."
   },
   "review": {
     "reviewRequired": "none"
@@ -218,8 +218,20 @@
       "focusedAuthReview": "REQUIRED; coordinator to obtain."
     },
     "validation": {
-      "status": "PENDING",
-      "codespace": "HTTP 402; authorized GitHub Actions fallback.",
+      "status": "PASS",
+      "runId": 47281596436,
+      "head": "e0e6223113fafc20d3a4000dd5c8bc33d7078c9c",
+      "workflow": "Lane CI (tests only)",
+      "jobs": {
+        "app": "PASS: UI lint, typecheck, and 191 Jest suites; 1377 passed, 1 skipped.",
+        "otherJobs": "SKIPPED; this app-only diff did not select backend, SQL, Deno, private PostgreSQL, or tooling."
+      },
+      "requiredSuites": [
+        "src/lib/__tests__/supabaseApi.test.ts: PASS",
+        "src/components/__tests__/accountComposition.test.tsx: PASS",
+        "src/components/__tests__/InfoScreen.policyScope.test.tsx: PASS"
+      ],
+      "codespace": "HTTP 402; GitHub Actions fallback used.",
       "windowsTestsBuildsOrInstalls": "NOT RUN"
     }
   }
