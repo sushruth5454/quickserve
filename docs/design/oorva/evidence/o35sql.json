@@ -48,7 +48,7 @@
       "node oorva_outbound_sql.test.mjs",
       "node parse.cjs ../migrations/0153_o35sql_oorva.sql"
     ],
-    "validation": "LANE_CI_PENDING_REVIEW_FIX",
+    "validation": "LANE_CI_PASS_ON_REVIEWED_CODE_HEAD",
     "firstFailedRun": {
       "runId": "47303702234",
       "headSha": "19f6a44bcc1e217697d85daf6148b07921bc6a20",
@@ -56,8 +56,8 @@
       "summary": "231/232 SQL checks passed; parser checks, Deno, and app jobs passed. The O35SQL test had two fixture/assertion failures: quote_status needed its enum cast, and JSONB delivery-link object key order must not be compared by serialized string."
     },
     "lastSuccessfulRun": {
-      "runId": "47304785982",
-      "headSha": "19c5c4f8ab7af0ef45cbc1bea2132023999fb016",
+      "runId": "47308313441",
+      "headSha": "d97a00b7bc774674a6f6835d5351e41188c4dd95",
       "result": "PASS",
       "sqlSummary": "232/232 SQL checks passed (126 parse commands and 106 test files).",
       "selectedCommands": [
@@ -71,19 +71,29 @@
         "tooling": "SKIPPED"
       }
     },
-    "note": "The first run's two test-only failures were fixed in the retry. Review subsequently requested full delivery-link equality, future-relative fixtures, a sanitized flag-failure warning, and stronger latest-chain money tests. The listed successful run predates those changes; exact-head Lane CI and renewed MONEY/AUTH review are required."
+    "note": "The successful run includes the review fixes. Warning emission was not captured; the warning definition was inspected. An exact-head Lane CI run is required for the evidence-only successor."
   },
-  "reviewRequired": [
-    "money",
-    "auth"
-  ],
+  "review": {
+    "reviewerId": "bfb558fc-323a-4460-bffc-3a727f8a7d0a",
+    "reviewedCodeHead": "d97a00b7bc774674a6f6835d5351e41188c4dd95",
+    "scope": "Independent static AUTH and MONEY review of the exact code head.",
+    "auth": "AUTH_PASS",
+    "money": "MONEY_PASS",
+    "reportedFinding": "No remaining high-confidence issues.",
+    "source": "Coordinator-provided independent review result."
+  },
   "safety": {
     "featureFlagsChanged": false,
     "productionDatabaseTouched": false,
     "liveMoneyTouched": false,
     "hostedAuthOrConfigTouched": false,
     "mainPromotionOrDeployment": "not performed",
-    "releaseClaim": "none"
+    "releaseClaim": "none",
+    "liveAclAndFlagState": "NOT_VERIFIED",
+    "combinedBatchAndE2e": "NOT_VERIFIED",
+    "productionAndDeployment": "NOT_VERIFIED",
+    "authBaselineHold": "HOSTED-OTP-RESTORE; promotion remains held pending coordinator clearance.",
+    "stageDisposition": "NOT_DONE; coordinator owns combined batch, promotion, and release disposition."
   },
   "registration": {
     "owner": "coordinator",
