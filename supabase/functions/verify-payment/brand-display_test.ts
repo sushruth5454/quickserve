@@ -1,13 +1,67 @@
-import { assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "jsr:@std/assert@1";
 import { checkoutBrandDisplay, resolveCheckoutBrand, startCheckoutBrand } from "../../../web/checkout/brand-display.js";
 import { paymentStatus } from "../../../web/checkout/payment-status.js";
 import checkoutHtml from "../../../web/checkout/index.html" with { type: "text" };
+import pagesWorkflow from "../../../.github/workflows/pages.yml" with { type: "text" };
 
 const on = { oorva_brand: true, oorva_external_brand: true };
 const legacy = { oorva_brand: false, oorva_external_brand: false };
 const pageUrl = "https://checkout.example/checkout/index.html?o=order_1";
 const project = "https://project123.supabase.co";
 const verifyUrl = `${project}/functions/v1/verify-payment`;
+
+function runPagesConfigGenerator(publicProjectUrl: string | undefined) {
+  const snippets = [...pagesWorkflow.matchAll(/^[ \t]+node - <<'NODE'[ \t]*\r?\n([\s\S]*?)^[ \t]+NODE[ \t]*$/gm)];
+  assertEquals(snippets.length, 1, "expected exactly one Pages config generator");
+  const writes: { path: string; content: string }[] = [];
+  const warnings: string[] = [];
+  const mockRequire = (name: string) => {
+    assertEquals(name, "node:fs");
+    return { writeFileSync: (path: string, content: string) => writes.push({ path, content }) };
+  };
+  const mockProcess = {
+    env: {
+      PUBLIC_PROJECT_URL: publicProjectUrl,
+      SUPABASE_SERVICE_ROLE_KEY: "synthetic_service_role_key",
+      RAZORPAY_KEY_SECRET: "synthetic_gateway_secret",
+    },
+  };
+  new Function("require", "process", "console", "URL", snippets[0][1])(
+    mockRequire, mockProcess, { warn: (...values: unknown[]) => warnings.push(values.join(" ")) }, URL,
+  );
+  assertEquals(writes.length, 1);
+  assertEquals(writes[0].path, "web/checkout/public-config.json");
+  for (const secret of ["synthetic_service_role_key", "synthetic_gateway_secret", "sb_secret_synthetic", "synthetic_password"]) {
+    assert(!writes[0].content.includes(secret));
+    assert(warnings.every((warning) => !warning.includes(secret)));
+  }
+  return { content: writes[0].content, warnings };
+}
+
+Deno.test("actual Pages generator emits only the valid canonical project origin", () => {
+  assertEquals(runPagesConfigGenerator("https://project123.supabase.co/"), {
+    content: '{"supabaseOrigin":"https://project123.supabase.co"}\n',
+    warnings: [],
+  });
+});
+
+for (const [label, value] of [
+  ["missing", undefined],
+  ["malformed", "not a URL"],
+  ["credentials", "https://user:synthetic_password@project123.supabase.co"],
+  ["service-key-like", "sb_secret_synthetic"],
+  ["key in query", "https://project123.supabase.co/?apikey=sb_secret_synthetic"],
+  ["non-default port", "https://project123.supabase.co:8443"],
+  ["explicit default port", "https://project123.supabase.co:443"],
+  ["normalized path", "https://project123.supabase.co/private/.."],
+] as const) {
+  Deno.test(`actual Pages generator fails closed for ${label}`, () => {
+    assertEquals(runPagesConfigGenerator(value), {
+      content: "{}\n",
+      warnings: ["Checkout branding disabled: public project origin is unavailable."],
+    });
+  });
+}
 
 function mockFetch(config: unknown, flags: unknown, calls: string[]) {
   return (url: string, init: RequestInit) => {
