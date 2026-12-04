@@ -238,7 +238,7 @@ async function makeCoinFixture(label) {
       booking_id, version, status, is_change_order, subtotal_other,
       subtotal_commissionable, subtotal_labour, total, note
     ) values (
-      $1::uuid, 1::int, 'sent'::text, false, 100000::int,
+      $1::uuid, 1::int, 'sent'::public.quote_status, false, 100000::int,
       100000::int, 100000::int, 100000::int, 'O35 coin quote'::text
     ) returning id
   `, [bookingId])).id;
@@ -517,7 +517,9 @@ await scenario('O35SQL delivery milestone preserves guards and notifications', a
     const actual = { wrongActor, state, notices };
     check(/only the provider/i.test(wrongActor ?? '')
       && state.status === 'completion_requested' && state.delivery_status === 'submitted'
-      && JSON.stringify(state.delivery_links) === JSON.stringify(links)
+      && state.delivery_links.length === 1
+      && state.delivery_links[0].title === links[0].title
+      && state.delivery_links[0].url === links[0].url
       && state.total_amount === 104500 && state.platform_fee === 4500
       && state.label === label && state.amount === 75000
       && state.milestone_status === 'due' && state.due_rule === 'on_delivery'

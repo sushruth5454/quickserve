@@ -46,8 +46,14 @@
       "node oorva_outbound_sql.test.mjs",
       "node parse.cjs ../migrations/0153_o35sql_oorva.sql"
     ],
-    "validation": "NOT_RUN_LANE_CI_PENDING",
-    "note": "Coordinator registration has selection proof only; this stage has not yet run tests, parser, build, Codespace, or Lane CI."
+    "validation": "LANE_CI_FAILED_PENDING_COHERENT_RETRY",
+    "lastRun": {
+      "runId": "47303702234",
+      "headSha": "19f6a44bcc1e217697d85daf6148b07921bc6a20",
+      "result": "FAIL",
+      "summary": "231/232 SQL checks passed; parser checks, Deno, and app jobs passed. The O35SQL test had two fixture/assertion failures: quote_status needed its enum cast, and JSONB delivery-link object key order must not be compared by serialized string."
+    },
+    "note": "The two test-only issues identified in the first exact-head run are being corrected; a coherent retry is required before reporting a pass."
   },
   "reviewRequired": [
     "money",
