@@ -9,7 +9,7 @@
     "source": "docs/design/oorva/audit/money.json",
     "frozenAuditSourceSha": "2f1e4638b145185b9e58c4c62e58f5c6dd491fa1",
     "pointerConvention": "screens[id=<screen>].placement[zero-based-index]; each source row contains its current, target and proposed testCase.",
-    "status": "PER_ROW_BEHAVIORAL_ASSERTIONS_RECONCILED: 54 MN12 and 17 MN13 frozen targets are linked to concrete source and assertions; the reconciled app suites passed at 33ac9324. Historical retry-vs-retry reported PASS with runner/target isolation unverified. Combined validation and coordinator CODE_GREEN are not claimed.",
+    "status": "PARTIAL_S26_CONCURRENCY_NOT_VERIFIED: 54 MN12 and 17 MN13 rows have source and test traces; S14[4] now has both exact named worker tests on promoted main. S26[2] remains NOT_VERIFIED until an independently safe disposable PostgreSQL target is proven. Historical retry-vs-retry logs are supplementary and do not establish that isolation. Combined validation, CODE_GREEN and DONE are not claimed.",
     "mn12Hosts": {
       "S10": ["Period selector, hero and chart", "Pending / paid summaries", "Hold and problem summaries", "Commission terms", "Payout verification row", "Next payout amount and release time", "Statement entry", "Payout transaction rows and refresh errors"],
       "S13": ["Target UUID filter", "Action heading", "Actor and timestamp", "Target and details", "Loading, empty, error and filter readback"],
@@ -128,7 +128,7 @@
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN-ADMIN-PAYMENT-PROJECTION"],"scope":"booking amount/parties and narrow payment projection"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN-ADMIN-CAPTURE-REFUND-COIN"],"scope":"captured payment and separate refunds; coin/demo classification has additional SQL coverage"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT"],"scope":"timeline follows current sections in ON and retains actor order"},
-        {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN01-SUBMISSION-IS-NOT-COMPLETION","MN01-PROCESSED-REPLAY-IS-IDEMPOTENT","MN-REFUND-SUBMIT-PENDING"],"scope":"distinct child states; production worker-cycle test asserts one mocked submission across two cycles, not a live gateway call"},
+        {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN01-SUBMISSION-IS-NOT-COMPLETION","MN01-PROCESSED-REPLAY-IS-IDEMPOTENT","MN-REFUND-SUBMIT-PENDING","MN-REFUND-SUBMIT-PROCESSED"],"scope":"distinct UI child states; exact pending and processed tests exercise the production worker-cycle seam with mocked transport and state, not a live gateway or database"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN12-BOOKING-PAYOUT-CONTEXT"],"scope":"payout/transfer relationships, rail/gateway, retained timestamp and unmatched evidence; expanded assertions await exact-head CI"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN12-BOOKING-PAYOUT-CONTEXT","MN12-RECOVERY-LINKAGE","MN12-RECOVERY-UNAVAILABLE","MN12-RECOVERY-AMOUNT-VALIDITY"],"scope":"reversals and recovery rows grouped by actual payout/transfer IDs, booking-level receivables, safe IDs, positive database-range amount validation and absent/empty projection; passed CI at 1aaf3dcf"},
         {"tests":["MN-ADMIN-BOOKING-PLACEMENT","MN-PARTIAL-CAP-PAYOUT","MN-PARTIAL-NOTE-ROLE"],"scope":"contextual top anchor, partial cap, note, confirmation and busy controls; anchor passed CI at 8b9653d0"}
@@ -175,7 +175,7 @@
       "S26": [
         {"tests":["MN-REFUND-QUEUE-PLACEMENT"],"scope":"ON problems before settings; legacy order retained"},
         {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN12-REFUND-FULL-PARENT-REFERENCES","MN-ADMIN-PARENT-XOR"],"scope":"full refund/payment and service/sports/pack references, service detail versus sports overview and no pack route; UI test passed at 1aaf3dcf"},
-        {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN-REFUND-RETRY-CAP","MN-REFUND-RETRY-ALLOW","MN-REFUND-RETRY-CONCURRENT"],"scope":"failed-only retry and capacity; historical actual retry-vs-retry passed on the same 0149 function, but target isolation was not independently verified; additional queue/webhook/claim races remain NOT_VERIFIED"},
+        {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN-REFUND-RETRY-CAP","MN-REFUND-RETRY-ALLOW","MN-REFUND-RETRY-CONCURRENT"],"scope":"NOT_VERIFIED: failed-only UI and sequential capacity tests are covered; the historical retry-vs-retry log reported PASS but runner/target isolation was not independently proven. Additional queue/webhook/claim races remain separately NOT_VERIFIED."},
         {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN12-PROCESSING-AGE"],"scope":"processing timestamp and age, refresh and no retry"},
         {"tests":["MN-REFUND-QUEUE-PLACEMENT"],"scope":"transfer state/time and payout triage link"},
         {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN-READBACK-LATEST-KEY","MN12-REFUND-ACTOR-SCOPE","MN12-DISPUTE-SETTINGS-ACTOR-SCOPE"],"scope":"settings order, row error, latest-key readback and late action results after caller change"}
@@ -224,7 +224,7 @@
         "T MN-ADMIN-BOOKING-PLACEMENT asserts parties and total; MN-ADMIN-PAYMENT-PROJECTION asserts the narrow payment view, not a full admin payload.",
         "T MN-ADMIN-BOOKING-PLACEMENT asserts captured payment and distinct refund rows; MN-ADMIN-PAYMENT-PROJECTION checks demo, coins and unconfirmed capture.",
         "T MN-ADMIN-BOOKING-PLACEMENT asserts chronological actor order and ON/OFF section order.",
-        "T MN-ADMIN-BOOKING-PLACEMENT asserts queued, processing, processed and failed labels; Batch142's MN-REFUND-SUBMIT-PENDING checks the mocked two-cycle worker, and the worker test 'fresh processed submission is routed once through the submission recorder' checks one processed recorder call without live transport.",
+        "T MN-ADMIN-BOOKING-PLACEMENT asserts queued, processing, processed and failed labels and payment/refund order. Batch146's exact MN-REFUND-SUBMIT-PENDING and MN-REFUND-SUBMIT-PROCESSED exercise the real worker-cycle seam; transport, persistence, event and notification ports are mocked. No live gateway or database effect is claimed.",
         "T MN-ADMIN-BOOKING-PLACEMENT and MN12-BOOKING-PAYOUT-CONTEXT assert associated transfer ordering, rail/gateway, timestamp and preservation of unmatched rows.",
         "T MN12-BOOKING-PAYOUT-CONTEXT checks payout/transfer/reversal links and booking-level receivables. MN12-RECOVERY-LINKAGE, MN12-RECOVERY-UNAVAILABLE and MN12-RECOVERY-AMOUNT-VALIDITY exercise safe/unsafe IDs, positive database-range amounts, source statuses, absent/empty/malformed data and ON/parent-OFF/leaf-OFF; these passed CI and MONEY review at 1aaf3dcf.",
         "T MN-ADMIN-BOOKING-PLACEMENT exercises the measured contextual top anchor, payout cap, missing note, cancellation, trimmed note, confirmation/busy controls and generated deny/full notes; MN-PARTIAL-NOTE-ROLE and MN-ROLES-SAME-PK separately exercise server note/role/null-outcome guards. Anchor assertion passed CI at 8b9653d0."
@@ -248,7 +248,7 @@
       "S26": [
         "T MN-REFUND-QUEUE-PLACEMENT checks problems-before-settings in ON and legacy ordering.",
         "T MN12-REFUND-FULL-PARENT-REFERENCES asserts full refund/payment and service/sports/pack IDs in actual cards plus ON, parent-OFF and leaf-OFF layouts; only service uses a specific booking detail route, sports opens the existing overview and pack has no route. It passed CI at 1aaf3dcf. MN08 owner confirmed that this queue intentionally contains only failed or stale-processing refunds; do not broaden it.",
-        "T MN-REFUND-QUEUE-PLACEMENT checks failed-only UI retry and capacity error; MN-REFUND-RETRY-CAP/ALLOW cover existing server checks. Historical actual-PG MN-REFUND-RETRY-CONCURRENT passed retry-vs-retry against the identical 0149 function; runner/target isolation was not independently verified. Additional queue/webhook/claim races remain separately NOT_VERIFIED and MN04 is not an MN12 dependency.",
+        "NOT_VERIFIED: T MN-REFUND-QUEUE-PLACEMENT checks failed-only UI retry and capacity error; MN-REFUND-RETRY-CAP/ALLOW cover sequential checks. Historical actual-PG MN-REFUND-RETRY-CONCURRENT reported retry-vs-retry PASS against the identical 0149 function, but runner/target isolation was not independently proven. An independently safe disposable target is required before accepting this clause. Additional queue/webhook/claim races remain separately NOT_VERIFIED; MN04 is not an MN12 stage dependency.",
         "T MN-REFUND-QUEUE-PLACEMENT and MN12-PROCESSING-AGE check timestamp/age, refresh and absence of processing retry.",
         "T MN-REFUND-QUEUE-PLACEMENT checks processing and failed transfer status, state-qualified timestamp, error and payout-triage navigation.",
         "T MN-REFUND-QUEUE-PLACEMENT checks settings placement and per-refund error; MN12-DISPUTE-SETTINGS-VALIDATION checks validation, failed draft retention and save/readback; MN12-REFUND-ACTOR-SCOPE and MN12-DISPUTE-SETTINGS-ACTOR-SCOPE check late action outcomes across caller changes. MN-READBACK-FOCUS-OFF checks the readback hook separately."
@@ -361,6 +361,7 @@
       "MN01-SUBMISSION-IS-NOT-COMPLETION": "supabase/tests/oorva_o32_mn01.test.mjs",
       "MN01-PROCESSED-REPLAY-IS-IDEMPOTENT": "supabase/tests/oorva_o32_mn01.test.mjs",
       "MN-REFUND-SUBMIT-PENDING": "supabase/functions/process-refunds/logic_test.ts",
+      "MN-REFUND-SUBMIT-PROCESSED": "supabase/functions/process-refunds/logic_test.ts",
       "MN04-RETRY-VS-RETRY-PG": "supabase/tests-postgres/o32_mn04.pg.test.mjs::export async function run(context)",
       "COIN-SUMMARY": "supabase/tests/coins_config.test.mjs::admin summary reports wallet liability",
       "COIN-FEATURES": "supabase/tests/coins_config.test.mjs::coins_earning off suppresses server-side credits",
@@ -536,24 +537,35 @@
       "MN-STATEMENT-PERIOD-ACCESS": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN-STATEMENT-HIERARCHY": "app/src/features/money/__tests__/transactionPresentation.test.ts"
     },
-    "unlocatedNamedTests": [
-      "MN-REFUND-SUBMIT-PROCESSED"
-    ],
+    "unlocatedNamedTests": [],
     "relatedBackendTests": {
       "MN-REFUND-SUBMIT-PENDING": "The named test invokes processRefundWorkerCycle twice with mocked transport and state for a 20000-paise payment and 12500-paise refund; pending, unknown and missing gateway statuses each assert one mocked submit call, zero completion/notification callbacks and processing retained. index.ts binds submitRefund to the real POST helper. No live gateway request is made or claimed.",
-      "MN-REFUND-SUBMIT-PROCESSED": "The frozen exact name is absent. supabase/functions/process-refunds/logic_test.ts 'fresh processed submission is routed once through the submission recorder' asserts the processed result and one recorder call with mocked transport; supabase/tests/oorva_o32_mn01.test.mjs MN01-PROCESSED-REPLAY-IS-IDEMPOTENT asserts one event and notification and no new due claim. No live gateway call or HTTP POST count is claimed.",
+      "MN-REFUND-SUBMIT-PROCESSED": "The exact named test in supabase/functions/process-refunds/logic_test.ts invokes processRefundWorkerCycle twice with mocked transport and persisted-state ports. It asserts the processing state before the fake processed response, 20000-paise amount and IDs, one mocked submission and recorder call, one fake event/notification, refunded fake state and no next-cycle submission. It does not execute a live gateway request or independently verify database side effects.",
       "MN-REFUND-RETRY-CONCURRENT": "Historical run 47180939239 on e41440f162deda7fcf2a1690f18a8dee382d7ae7 logged actual PG PASS in private-postgres job 144519796097: distinct backend PIDs 401/402, a transactionid lock wait, two 12000-paise retries against 20000 captured, one pending, one capacity rejection, 12000 reserved and one audit row. The 0149 migration blob is identical to current main feecca9f, whose latest admin_retry_refund definition is 0149. Runner/connection isolation was not independently verified. Additional queue/webhook/claim contention tests remain separately NOT_VERIFIED."
     },
     "ownerValidation": {
+      "MN01-processed-worker": {
+        "status": "TESTED_MOCK_PORTS_MAIN_PROMOTED",
+        "sourceTaskId": "MN-T01",
+        "placement": "S14[4]",
+        "test": "supabase/functions/process-refunds/logic_test.ts::MN-REFUND-SUBMIT-PROCESSED",
+        "reviewedCodeHead": "707ff7e1c9ebb93731c9e082cc827a0ed56ba829",
+        "moneyReview": "MONEY_PASS by 2b4ba0ab-0fad-464c-ad1f-75199eeece18, recorded in promoted MN01 evidence.",
+        "ownerLaneCi": "47275230804 SUCCESS at 707ff7e1c9ebb93731c9e082cc827a0ed56ba829.",
+        "mainBatch": "9cb1e2d51369352125aa33d0ce4e89cdf7a6a0bf",
+        "batchLaneCi": "47278490378 SUCCESS at 9cb1e2d51369352125aa33d0ce4e89cdf7a6a0bf; Deno logs report the exact pending and processed tests passing and 177 passed/0 failed.",
+        "batchPrivateE2e": "47281629199 SUCCESS at 9cb1e2d51369352125aa33d0ce4e89cdf7a6a0bf; Pass A 144 screens/0 failed/2 skipped and Pass B 200 screens/0 failed/2 skipped.",
+        "limitation": "Worker-cycle test uses mocked transport and state/event/notification ports; do not claim a live gateway call or independently verified database side effect. Batch146 private E2E is separate from the combined MN12 batch."
+      },
       "MN04-exact-frozen-retry": {
-        "status": "HISTORICAL_ACTUAL_PG_PASS_TARGET_ISOLATION_NOT_INDEPENDENTLY_VERIFIED",
+        "status": "NOT_VERIFIED_SAFE_DISPOSABLE_TARGET",
         "runId": "47180939239",
         "jobId": "144519796097",
         "headSha": "e41440f162deda7fcf2a1690f18a8dee382d7ae7",
         "test": "MN-REFUND-RETRY-CONCURRENT",
         "reportedOutcome": "Distinct PIDs 401/402, transactionid lock wait, two 12000-paise retries against 20000 captured, one pending, one capacity rejection, 12000 reserved and one audit row.",
         "functionComparison": "0149_o32_mn01_oorva.sql blob 453241c35118cf210fc45b98fd1a6bda33f11fe3 is identical at historical head and main feecca9f; 0149 is the latest admin_retry_refund definition in main migration search.",
-        "limitation": "Historical run reported actual PG contention, but runner/connection isolation was not independently proven. Additional queue/webhook/claim race correction remains separately NOT_VERIFIED."
+        "limitation": "Historical run reported actual PG contention, but runner/connection isolation was not independently proven; S26[2] remains NOT_VERIFIED until a safe disposable target is independently established. Additional queue/webhook/claim race correction remains separately NOT_VERIFIED."
       },
       "MN01-pending-no-second-POST": {
         "status": "TESTED_MOCK_TRANSPORT_MAIN_PROMOTED",
@@ -582,12 +594,22 @@
       }
     },
     "uiCorrections": "Recovery presentation, positive PostgreSQL-integer-range validation, recorded-earnings labels, contextual dispute anchor, booking-card CTA and payout problem-type summaries passed independent MONEY review and CI at 8b9653d0. Test-only reconciliation and the history-order assertion passed CI at 33ac9324. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
-    "testTraceStatus": "Concrete assertions for 54 MN12 and 17 MN13 rows are recorded; reconciled app suites passed at 33ac9324. Historical PG retry-vs-retry passed against the identical latest function, with target isolation not independently verified; additional MN04 queue/webhook/claim races remain separately NOT_VERIFIED and are not an MN12 dependency. The earlier speculative MN13 write-scope concern is retracted as an acceptance blocker. Coordinator acceptance and combined batch/private E2E remain separate."
+    "testTraceStatus": "Concrete assertions for 54 MN12 and 17 MN13 rows are recorded; reconciled app suites passed at 33ac9324. S14[4] exact worker tests are now on promoted main and exercise mocked ports. S26[2] remains NOT_VERIFIED until a safe disposable PG target is independently proven; the historical retry-vs-retry log is supplementary only. Additional queue/webhook/claim races remain separately NOT_VERIFIED. MN04 is not a direct MN12 stage dependency. Coordinator acceptance and combined batch/private E2E remain separate."
   },
   "validation": {
     "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
     "laneCi": "PENDING_EXACT_HEAD",
+    "lastMn12LaneCi": {
+      "runId": "47269315804",
+      "headSha": "cae4a438e63da61b01ccdfbe908def918a5ef06b",
+      "result": "SUCCESS",
+      "appSuites": "191 passed of 191",
+      "appCases": "1415 passed, 1 skipped of 1416",
+      "matchingFileCount": 1,
+      "matchingFileExecutedCases": 46,
+      "limitation": "Full Jest ran, not the prescribed selector argument. This run predates the disjoint MN01 main merge and evidence-only reconciliation."
+    },
     "reconciledAssertionsCi": {
       "runId": "47268762016",
       "headSha": "33ac93242b866ac2e8edd4194ed0a8a07d7eb5a7",
