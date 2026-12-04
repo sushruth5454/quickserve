@@ -11,7 +11,7 @@ import { formatMoneyReadAt, reconcileMoneyDraft } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { TransactionCard } from '../../components/money/TransactionCard';
-import { presentMoneyTransaction } from '../money/transactionPresentation';
+import { presentMoneyTransaction, processingAgeLabel } from '../money/transactionPresentation';
 
 const STALE_TRANSFER_MS = 30 * 60 * 1000;
 
@@ -64,6 +64,10 @@ function useAdminRefundsController() {
   const daysDirtyRef = useRef(false);
   const scopeKey = `admin-refunds:${userId ?? 'signed-out'}:admin:${activeRole}:stuck-money-dispute-rules`;
   const editorScopeRef = useRef(scopeKey);
+  const actionScopeRef = useRef({ key: scopeKey, generation: 0 });
+  if (actionScopeRef.current.key !== scopeKey) {
+    actionScopeRef.current = { key: scopeKey, generation: actionScopeRef.current.generation + 1 };
+  }
 
   const readback = useMoneyReadback({
     key: scopeKey,
@@ -88,6 +92,8 @@ function useAdminRefundsController() {
     setDaysDirty(false);
     setActionError(null);
     setRefundActionErrors({});
+    setSavingRules(false);
+    setRetrying(null);
   }, [scopeKey]);
 
   useEffect(() => {
@@ -117,6 +123,7 @@ function useAdminRefundsController() {
   };
 
   const saveRules = async () => {
+    const generation = actionScopeRef.current.generation;
     setActionError(null);
     if (!/^\d+$/.test(days.trim())) {
       setActionError('Enter a whole number of days.');
@@ -133,6 +140,7 @@ function useAdminRefundsController() {
         'admin_set_dispute_rules',
         { p_max_days_after_close: value },
       );
+      if (actionScopeRef.current.generation !== generation) return;
       setServerRules(saved);
       setDays(String(saved.max_days_after_close));
       daysDirtyRef.current = false;
@@ -140,15 +148,15 @@ function useAdminRefundsController() {
       toast({ message: 'Dispute window saved', tone: 'success' });
       await load();
     } catch (error) {
-      setActionError((error as Error).message);
+      if (actionScopeRef.current.generation === generation) setActionError((error as Error).message);
     } finally {
-      setSavingRules(false);
+      if (actionScopeRef.current.generation === generation) setSavingRules(false);
     }
   };
 
   const retry = async (refundId: string) => {
+    const generation = actionScopeRef.current.generation;
     setRetrying(refundId);
-    setActionError(null);
     setRefundActionErrors((current) => {
       const next = { ...current };
       delete next[refundId];
@@ -156,16 +164,18 @@ function useAdminRefundsController() {
     });
     try {
       await rpc('admin_retry_refund', { p_refund_id: refundId });
+      if (actionScopeRef.current.generation !== generation) return;
       toast({ message: 'Refund queued for retry', tone: 'success' });
       await load();
     } catch (error) {
+      if (actionScopeRef.current.generation !== generation) return;
       setRefundActionErrors((current) => ({
         ...current,
         [refundId]: (error as Error).message,
       }));
       await load();
     } finally {
-      setRetrying(null);
+      if (actionScopeRef.current.generation === generation) setRetrying(null);
     }
   };
 
@@ -304,8 +314,11 @@ export default function AdminRefundsScreen() {
                 })()}
                 {refund.processing_started_at ? (
                   <Text variant="caption" color="muted">
-                    Processing since {new Date(refund.processing_started_at).toLocaleString('en-IN')}
+                    {refund.status === 'processing' ? 'Processing since' : 'Prior processing started'} {new Date(refund.processing_started_at).toLocaleString('en-IN')}
                   </Text>
+                ) : null}
+                {refund.status === 'processing' && processingAgeLabel(refund.processing_started_at, Date.now()) ? (
+                  <Text variant="caption" color="muted" critical>{processingAgeLabel(refund.processing_started_at, Date.now())}</Text>
                 ) : null}
                 {refund.last_error ? <Text variant="caption" color="muted">{refund.last_error}</Text> : null}
                 <InlineAlert message={refundActionErrors[refund.refund_id] ?? null} />
@@ -369,7 +382,7 @@ export default function AdminRefundsScreen() {
                   <Text variant="caption" color={staleProcessing ? 'dangerText' : 'muted'}>
                     Rail {transfer.rail || 'unknown'} · Gateway {transfer.gateway_status || 'unknown'}
                     {transfer.processing_started_at
-                      ? ` · ${staleProcessing ? 'Stale processing (30+ minutes)' : 'Processing since'} ${new Date(transfer.processing_started_at).toLocaleString('en-IN')}`
+                      ? ` · ${staleProcessing ? 'Stale processing (30+ minutes)' : transfer.status === 'processing' ? 'Processing since' : 'Prior processing started'} ${new Date(transfer.processing_started_at).toLocaleString('en-IN')}`
                       : ''}
                   </Text>
                   {transfer.last_error ? <Text variant="caption" color="muted">{transfer.last_error}</Text> : null}

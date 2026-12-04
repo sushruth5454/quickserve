@@ -77,6 +77,15 @@ export function canRetryPayout(payout: {
   return payout.status === 'failed' && payout.transfers.some((transfer) => transfer.status === 'failed');
 }
 
+export function processingAgeLabel(startedAt: string | null, now: number): string | null {
+  if (!startedAt) return null;
+  const started = Date.parse(startedAt);
+  if (!Number.isFinite(started)) return null;
+  if (started > now) return 'Processing start is ahead of the device clock.';
+  const minutes = Math.floor((now - started) / 60000);
+  return `Age at last screen update: ${minutes} min (device clock).`;
+}
+
 function openTarget(parent: MoneyParent, actor: MoneyActor): MoneyOpenTarget | null {
   if (!parent || parent.kind === 'pack') return null;
   if (actor === 'admin') return { kind: parent.kind === 'service' ? 'admin-service' : 'admin-sports', id: parent.id };

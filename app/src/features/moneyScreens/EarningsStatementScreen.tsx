@@ -81,17 +81,8 @@ export default function EarningsStatement() {
           title="Statements unavailable"
           message="Monthly earnings statements and venue payout rows are currently unavailable."
         />
-      ) : readback.error && !readback.hasData ? (
-        <ErrorState message={readback.error} onRetry={() => void load()} />
       ) : (
         <>
-          {readback.hasData && readback.lastSuccessfulAt != null ? (
-            <View style={{ gap: t.spacing.xs }}>
-              {readback.error ? <InlineAlert message={`Refresh failed; showing the last successful statement. ${readback.error}`} /> : null}
-              <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(readback.lastSuccessfulAt)}</Text>
-              {readback.error ? <Button title="Retry statement refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
-            </View>
-          ) : null}
           <Card gap={t.spacing.md}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Pressable
@@ -121,7 +112,16 @@ export default function EarningsStatement() {
             </Text>
           </Card>
 
-          {!readback.hasData ? (
+          {readback.hasData && readback.lastSuccessfulAt != null ? (
+            <View style={{ gap: t.spacing.xs }}>
+              {readback.error ? <InlineAlert message={`Refresh failed; showing the last successful statement. ${readback.error}`} /> : null}
+              <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(readback.lastSuccessfulAt)}</Text>
+              {readback.error ? <Button title="Retry statement refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
+            </View>
+          ) : null}
+          {readback.error && !readback.hasData ? (
+            <ErrorState message={readback.error} onRetry={() => void load()} />
+          ) : !readback.hasData ? (
             <SkeletonCard avatar={false} lines={4} />
           ) : (
             <>

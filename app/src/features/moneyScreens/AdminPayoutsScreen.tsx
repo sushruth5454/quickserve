@@ -9,7 +9,7 @@ import { useTheme } from '../../theme';
 import { formatMoneyReadAt } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
-import { canRetryPayout } from '../money/transactionPresentation';
+import { canRetryPayout, processingAgeLabel } from '../money/transactionPresentation';
 
 const STALE_TRANSFER_MS = 30 * 60 * 1000;
 
@@ -184,8 +184,11 @@ export default function AdminPayoutsScreen() {
                   <Text variant="caption" color="muted" critical>Bank confirmation is not available here.</Text>
                   {transfer.processing_started_at ? (
                     <Text variant="caption" color={staleProcessing ? 'dangerText' : 'muted'} critical>
-                      {staleProcessing ? 'Stale processing (30+ minutes)' : 'Processing since'} · {new Date(transfer.processing_started_at).toLocaleString('en-IN')}
+                      {staleProcessing ? 'Stale processing (30+ minutes)' : transfer.status === 'processing' ? 'Processing since' : 'Prior processing started'} · {new Date(transfer.processing_started_at).toLocaleString('en-IN')}
                     </Text>
+                  ) : null}
+                  {transfer.status === 'processing' && processingAgeLabel(transfer.processing_started_at, Date.now()) ? (
+                    <Text variant="caption" color="muted" critical>{processingAgeLabel(transfer.processing_started_at, Date.now())}</Text>
                   ) : null}
                   {transfer.last_error ? <Text variant="caption" color="dangerText">{transfer.last_error}</Text> : null}
                 </View>

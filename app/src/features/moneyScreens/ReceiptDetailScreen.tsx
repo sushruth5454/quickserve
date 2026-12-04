@@ -87,12 +87,14 @@ export default function ReceiptDetailScreen() {
     <Screen
       header={<Header title="Payment receipt" onBack={() => router.back()} />}
       gap={t.spacing.md}
+      refreshing={readback.refreshing}
+      onRefresh={readback.reload}
     >
       {!receiptsEnabled ? (
         <EmptyState
           icon="receipt-outline"
-          title="Receipt unavailable"
-          message="This payment receipt is unavailable or receipt access is turned off."
+          title="Receipt access is off"
+          message="Payment receipt access is currently turned off."
           actionLabel="Back to booking"
           onAction={() => router.back()}
         />
@@ -112,7 +114,7 @@ export default function ReceiptDetailScreen() {
           <EmptyState
             icon="receipt-outline"
             title="Receipt unavailable"
-            message="This payment receipt is unavailable or receipt access is turned off."
+            message="This payment receipt is unavailable."
             actionLabel="Back to booking"
             onAction={() => router.back()}
           />

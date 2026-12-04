@@ -140,7 +140,7 @@ export default function Earnings() {
       week,
       month,
       todayIndex,
-      weekTotal: sum(earned.filter((p) => new Date(p.created_at) >= startOfWeek)),
+      weekTotal: week.reduce((total, day) => total + day.value, 0),
       monthTotal: month.reduce((a, b) => a + b.value, 0),
       pending: sum(financial.filter((p) => p.status === 'pending')),
       frozen: sum(financial.filter((p) => p.status === 'frozen')),
@@ -284,7 +284,7 @@ export default function Earnings() {
               icon="business-outline"
               title="Payout verification"
               value={verification.label}
-              detail={verification.detail}
+              detail={`${verification.detail} This does not confirm eligibility for every pending transfer.`}
               tone={verification.tone}
               actionLabel={moneyLayoutEnabled ? 'Manage payout details' : undefined}
               onPress={() => router.push('/onboarding')}
@@ -299,7 +299,7 @@ export default function Earnings() {
             summary.nextRelease
               ? `${formatINR(summary.nextRelease.amount)} · ${
                   new Date(summary.nextRelease.release_after).getTime() > Date.now()
-                    ? `scheduled ${fmtWhen(summary.nextRelease.release_after)}`
+                    ? `scheduled ${fmtWhen(summary.nextRelease.release_after)} · awaiting transfer`
                     : `awaiting transfer since ${fmtWhen(summary.nextRelease.release_after)}`
                 }`
               : 'Nothing pending'
@@ -357,6 +357,7 @@ export default function Earnings() {
                   const billed = transaction.breakdownRows.find((row) => row.label === 'Provider bill')?.value ?? formatINR(p.gross);
                   const commission = transaction.breakdownRows.find((row) => row.label === 'Commission')?.value ?? formatINR(p.commission);
                   const gst = transaction.breakdownRows.find((row) => row.label === 'GST on commission')?.value ?? formatINR(p.gst_on_commission);
+                  const reversal = transaction.breakdownRows.find((row) => row.label === 'Recorded transfer reversals (not deducted again)');
                   const detail = transaction.qualifiers[0] ?? '';
                   return (
                     <Fragment key={p.id}>
@@ -393,6 +394,7 @@ export default function Earnings() {
                         <Text variant="footnote" color="muted" tabular critical>
                           {`Net payout ${transaction.amountText}`}
                         </Text>
+                        {reversal ? <Text variant="footnote" color="muted" tabular critical>{reversal.label}: {reversal.value}</Text> : null}
                         <Text variant="footnote" color="muted" critical>
                           {bookingRef(p.sports_booking_id ?? p.booking_id ?? p.id)}
                         </Text>
@@ -486,6 +488,7 @@ function TierCard({ provider, terms, error }: { provider: Provider; terms: Commi
           </Text>
         </Text>
       </View>
+      <Text variant="caption" color="muted">Standard-job terms are defaults, not a quotation for every booking.</Text>
       {!tier.freeUntil && tier.nextRateBp != null ? (
         <View
           accessible

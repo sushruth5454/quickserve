@@ -151,10 +151,10 @@ export default function AdminBookingDetailScreen() {
       <Text variant="caption" color="muted">Cash available for partial refund: {formatINR(partialRefundLimit)}. Enter whole rupees.</Text>
       <Input label="Refund amount (rupees)" value={refundRupees}
         onChangeText={(value) => updateActionState(scopeKey, (state) => ({ ...state, refundRupees: value, refundError: null }))}
-        keyboardType="number-pad" />
+        keyboardType="number-pad" editable={busy == null} />
       <Input label="Admin note (required)" value={refundNote}
         onChangeText={(value) => updateActionState(scopeKey, (state) => ({ ...state, refundNote: value, refundError: null }))}
-        multiline maxLength={500} />
+        multiline maxLength={500} editable={busy == null} />
       {refundError ? <Text variant="footnote" color="dangerText">{refundError}</Text> : null}
       <Button title="Partial refund & close" variant="destructiveGhost" loading={busy === 'partial_refund'}
         disabled={busy != null} onPress={() => void solvePartial()} />
@@ -177,6 +177,31 @@ export default function AdminBookingDetailScreen() {
         <Button title="Audit log" variant="outline"
           onPress={() => router.push({ pathname: '/admin/audit', params: { target: id } })} />
       ) : null}
+    </View>
+  );
+  const reversalDetails = (reversal: AdminBookingDetail['reversals'][number]) => (
+    <Text key={reversal.id} variant="footnote" critical>
+      Reversal {reversal.id} · Transfer {reversal.payout_transfer_id} ·
+      {formatINR(reversal.amount)} · {reversal.status} · {reversal.attempts} attempts
+      {reversal.last_error ? ` · ${reversal.last_error}` : ''}
+    </Text>
+  );
+  const transferDetails = (transfer: AdminBookingDetail['transfers'][number]) => (
+    <View key={transfer.id} style={{ gap: 2 }}>
+      <Text variant="caption" color="muted" critical>Transfer {transfer.id} · Payout {transfer.payout_id}</Text>
+      <Text variant="footnoteStrong" critical>
+        Transfer amount recorded {formatINR(transfer.amount)} · {transfer.status === 'transferred' ? 'Transfer recorded / offset' : transfer.status} · {transfer.attempts} attempts
+      </Text>
+      <Text variant="caption" color="muted" critical>
+        Rail {transfer.rail || 'unknown'} · Gateway {transfer.gateway_status || 'unknown'}
+      </Text>
+      {transfer.transferred_at ? (
+        <Text variant="caption" color="muted" critical>
+          {transfer.status === 'transferred' ? 'Transfer recorded at' : 'Prior transfer recorded at'} {new Date(transfer.transferred_at).toLocaleString('en-IN')}
+        </Text>
+      ) : null}
+      {transfer.last_error ? <Text variant="caption" color="dangerText">{transfer.last_error}</Text> : null}
+      {moneyLayoutEnabled ? data.reversals.filter((reversal) => reversal.payout_transfer_id === transfer.id).map(reversalDetails) : null}
     </View>
   );
   return (
@@ -267,41 +292,31 @@ export default function AdminBookingDetailScreen() {
                 {payout.status === 'transferred' ? 'Transfer recorded at' : 'Prior transfer recorded at'} {new Date(payout.transferred_at).toLocaleString('en-IN')}
               </Text>
             ) : null}
+            {moneyLayoutEnabled ? data.transfers.filter((transfer) => transfer.payout_id === payout.id).map(transferDetails) : null}
           </View>
         )) : <EmptyState compact title="No payouts" icon="cash-outline" />}
       </Card>
       <Card gap={t.spacing.sm}>
-        <Text variant="title3">Transfers</Text>
-        {data.transfers.length ? data.transfers.map((transfer) => (
-          <View key={transfer.id} style={{ gap: 2 }}>
-            <Text variant="caption" color="muted" critical>Transfer {transfer.id} · Payout {transfer.payout_id}</Text>
-            <Text variant="footnoteStrong" critical>
-              Transfer amount recorded {formatINR(transfer.amount)} · {transfer.status === 'transferred' ? 'Transfer recorded / offset' : transfer.status} · {transfer.attempts} attempts
-            </Text>
-            <Text variant="caption" color="muted" critical>
-              Rail {transfer.rail || 'unknown'} · Gateway {transfer.gateway_status || 'unknown'}
-            </Text>
-            {transfer.transferred_at ? (
-              <Text variant="caption" color="muted" critical>
-                {transfer.status === 'transferred' ? 'Transfer recorded at' : 'Prior transfer recorded at'} {new Date(transfer.transferred_at).toLocaleString('en-IN')}
-              </Text>
-            ) : null}
-            {transfer.last_error ? <Text variant="caption" color="dangerText">{transfer.last_error}</Text> : null}
-          </View>
-        )) : <EmptyState compact title="No transfers" icon="swap-horizontal-outline" />}
+        <Text variant="title3">{moneyLayoutEnabled ? 'Transfers without a matching payout' : 'Transfers'}</Text>
+        {(() => {
+          const transfers = moneyLayoutEnabled
+            ? data.transfers.filter((transfer) => !data.payouts.some((payout) => payout.id === transfer.payout_id))
+            : data.transfers;
+          return transfers.length ? transfers.map(transferDetails) : <EmptyState compact title={moneyLayoutEnabled ? 'No unmatched transfers' : 'No transfers'} icon="swap-horizontal-outline" />;
+        })()}
       </Card>
       <Card gap={t.spacing.sm}>
-        <Text variant="title3">Reversals</Text>
-        {data.reversals.length ? data.reversals.map((reversal) => (
-          <Text key={reversal.id} variant="footnote" critical>
-            Reversal {reversal.id} · Transfer {reversal.payout_transfer_id} ·
-            {formatINR(reversal.amount)} · {reversal.status} · {reversal.attempts} attempts
-            {reversal.last_error ? ` · ${reversal.last_error}` : ''}
-          </Text>
-        )) : <EmptyState compact title="No reversals" icon="return-down-back-outline" />}
+        <Text variant="title3">{moneyLayoutEnabled ? 'Reversals without a matching transfer' : 'Reversals'}</Text>
+        {(() => {
+          const reversals = moneyLayoutEnabled
+            ? data.reversals.filter((reversal) => !data.transfers.some((transfer) => transfer.id === reversal.payout_transfer_id))
+            : data.reversals;
+          return reversals.length ? reversals.map(reversalDetails) : <EmptyState compact title={moneyLayoutEnabled ? 'No unmatched reversals' : 'No reversals'} icon="return-down-back-outline" />;
+        })()}
       </Card>
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Provider receivables</Text>
+        {moneyLayoutEnabled ? <Text variant="caption" color="muted">Booking context; a specific payout link is not recorded here.</Text> : null}
         {data.receivables.length ? data.receivables.map((receivable) => (
           <Text key={receivable.id} variant="footnote" critical>
             Receivable {receivable.id} · {formatINR(receivable.amount - receivable.recovered)} outstanding · {receivable.status} · {receivable.reason}

@@ -82,7 +82,7 @@ export default function AdminBookingsScreen() {
             {b.city} · {b.scheduled_at ? scheduleLabel(b.scheduled_at) : new Date(b.created_at).toLocaleDateString('en-IN')}
           </Text>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text variant="calloutStrong">{formatINR(b.total_amount)}</Text>
+            <Text variant="calloutStrong">Booking total {formatINR(b.total_amount)}</Text>
             <Text variant="footnote" color="muted">Legacy paid total {formatINR(b.paid_paise)}</Text>
           </View>
           <View style={{ gap: t.spacing.xs }}>
