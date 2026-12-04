@@ -31,15 +31,10 @@ jobs:
         run: |
           node - <<'NODE'
           const fs = require('node:fs');
-          let origin;
-          try {
-            const url = new URL(process.env.PUBLIC_PROJECT_URL || '');
-            if (url.protocol === 'https:' && /^[a-z0-9]+\.supabase\.co$/.test(url.hostname) &&
-                !url.username && !url.password && !url.port && url.pathname === '/' &&
-                !url.search && !url.hash) origin = url.origin;
-          } catch {
-            // Invalid or absent configuration leaves checkout branding disabled.
-          }
+          const raw = process.env.PUBLIC_PROJECT_URL || '';
+          const origin = raw === raw.trim() && /^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(raw)
+            ? new URL(raw).origin
+            : undefined;
           if (!origin) console.warn('Checkout branding disabled: public project origin is unavailable.');
           fs.writeFileSync('web/checkout/public-config.json',
             JSON.stringify(origin ? { supabaseOrigin: origin } : {}) + '\n');
