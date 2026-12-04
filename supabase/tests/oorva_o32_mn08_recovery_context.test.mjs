@@ -171,12 +171,16 @@ await scenario('MN-ADMIN-RECEIVABLE-RECOVERY-CONTEXT', async () => {
   const fixture = await createFixture();
   const bookingA = await createBooking(fixture);
   const bookingB = await createBooking(fixture);
+  const bookingC = await createBooking(fixture);
   const paymentA = await createPaidPayment(bookingA);
   const paymentB = await createPaidPayment(bookingB);
+  const paymentC = await createPaidPayment(bookingC);
   const payoutA = await createPayout(fixture, bookingA, 10000, 'transferred');
   const payoutB = await createPayout(fixture, bookingB, 12000, 'pending');
+  const payoutC = await createPayout(fixture, bookingC, 9000, 'pending');
   const transferA = await createTransfer(payoutA, paymentA, 10000, 'transferred', 'processed');
   const transferB = await createTransfer(payoutB, paymentB, 12000, 'processing', 'queued');
+  const transferC = await createTransfer(payoutC, paymentC, 9000, 'pending', null);
   const reversalId = (await one(`
     insert into public.payout_transfer_reversals (
       payout_transfer_id, recovery_key, amount, rail, status, attempts
@@ -184,56 +188,57 @@ await scenario('MN-ADMIN-RECEIVABLE-RECOVERY-CONTEXT', async () => {
     returning id
   `, [transferA, `mn08-recovery:${transferA}`])).id;
 
-  const receivableA = await createReceivable(fixture, bookingA, 4000, 1500, 'open');
-  const receivableAWithoutRows = await createReceivable(fixture, bookingA, 900, 0, 'open');
-  const receivableB = await createReceivable(fixture, bookingB, 700, 200, 'open');
-  const unassignedReceivable = await createReceivable(fixture, null, 300, 100, 'open');
-  const recoveryA1At = '2026-10-01T10:00:00Z';
-  const recoveryA2At = '2026-10-02T10:00:00Z';
-  const recoveryBAt = '2026-10-03T10:00:00Z';
-  const recoveryUnassignedAt = '2026-10-04T10:00:00Z';
-  const recoveryA1 = await createRecovery(receivableA, transferA, 1000, recoveryA1At);
-  const recoveryA2 = await createRecovery(receivableA, transferB, 500, recoveryA2At);
-  const recoveryB = await createRecovery(receivableB, transferB, 200, recoveryBAt);
-  const recoveryUnassigned = await createRecovery(unassignedReceivable, transferB, 100, recoveryUnassignedAt);
+  const receivableA = await createReceivable(fixture, bookingA, 4000, 700, 'open');
+  const receivableAWithoutRows = await createReceivable(fixture, bookingA, 900, 100, 'open');
+  const receivableB = await createReceivable(fixture, bookingB, 4000, 1200, 'open');
+  const unassignedReceivable = await createReceivable(fixture, null, 500, 300, 'open');
+  const recoveryBtoAAt = '2026-10-01T10:00:00Z';
+  const recoveryNullToAAt = '2026-10-02T10:00:00Z';
+  const recoveryAtoBAt = '2026-10-03T10:00:00Z';
+  const recoveryBtoBAt = '2026-10-04T10:00:00Z';
+  const recoveryBtoA = await createRecovery(receivableB, transferA, 1000, recoveryBtoAAt);
+  const recoveryNullToA = await createRecovery(unassignedReceivable, transferA, 300, recoveryNullToAAt);
+  const recoveryAtoB = await createRecovery(receivableA, transferB, 700, recoveryAtoBAt);
+  const recoveryBtoB = await createRecovery(receivableB, transferB, 200, recoveryBtoBAt);
   await db.query(`
     update public.payout_transfers
        set recovered_amount = case
-         when id = $1::uuid then 1000
-         when id = $2::uuid then 800
+         when id = $1::uuid then 1300
+         when id = $2::uuid then 900
+         when id = $3::uuid then 0
        end
-     where id in ($1::uuid, $2::uuid)
-  `, [transferA, transferB]);
+     where id in ($1::uuid, $2::uuid, $3::uuid)
+  `, [transferA, transferB, transferC]);
 
   const before = await one(`
     select jsonb_build_object(
       'payouts', (
         select jsonb_agg(jsonb_build_object('id', id, 'amount', amount, 'status', status) order by id)
-          from public.payouts where id in ($1::uuid, $2::uuid)
+          from public.payouts where id in ($1::uuid, $2::uuid, $3::uuid)
       ),
       'transfers', (
         select jsonb_agg(jsonb_build_object('id', id, 'amount', amount, 'recovered_amount', recovered_amount, 'status', status) order by id)
-          from public.payout_transfers where id in ($3::uuid, $4::uuid)
+          from public.payout_transfers where id in ($4::uuid, $5::uuid, $6::uuid)
       ),
       'reversal', (
         select jsonb_build_object('id', id, 'amount', amount, 'status', status)
-          from public.payout_transfer_reversals where id = $5::uuid
+          from public.payout_transfer_reversals where id = $7::uuid
       ),
       'receivables', (
         select jsonb_agg(jsonb_build_object('id', id, 'amount', amount, 'recovered', recovered, 'status', status) order by id)
-          from public.provider_receivables where id in ($6::uuid, $7::uuid, $8::uuid, $9::uuid)
+          from public.provider_receivables where id in ($8::uuid, $9::uuid, $10::uuid, $11::uuid)
       ),
       'recoveryRows', (
         select jsonb_agg(jsonb_build_object('id', id, 'receivable_id', receivable_id,
           'payout_transfer_id', payout_transfer_id, 'amount', amount, 'at', at) order by id)
           from public.provider_receivable_recoveries
-         where id in ($10::bigint, $11::bigint, $12::bigint, $13::bigint)
+         where id in ($12::bigint, $13::bigint, $14::bigint, $15::bigint)
       )
     ) as value
   `, [
-    payoutA, payoutB, transferA, transferB, reversalId,
+    payoutA, payoutB, payoutC, transferA, transferB, transferC, reversalId,
     receivableA, receivableAWithoutRows, receivableB, unassignedReceivable,
-    recoveryA1, recoveryA2, recoveryB, recoveryUnassigned,
+    recoveryBtoA, recoveryNullToA, recoveryAtoB, recoveryBtoB,
   ]);
   const details = (await as(
     fixture.admin,
@@ -247,22 +252,27 @@ await scenario('MN-ADMIN-RECEIVABLE-RECOVERY-CONTEXT', async () => {
     `select public.admin_get_booking($1::uuid) as value`,
     [bookingB],
   ))[0].value;
+  const detailsC = (await as(
+    fixture.admin,
+    'authenticated',
+    `select public.admin_get_booking($1::uuid) as value`,
+    [bookingC],
+  ))[0].value;
   const receivables = Object.fromEntries(details.receivables.map((receivable) => [receivable.id, receivable]));
   const receivablesB = Object.fromEntries(detailsB.receivables.map((receivable) => [receivable.id, receivable]));
-  const rowsA = receivables[receivableA]?.recoveries ?? [];
-  const recoveryA1Row = rowsA.find((recovery) => String(recovery.id) === String(recoveryA1));
-  const recoveryA2Row = rowsA.find((recovery) => String(recovery.id) === String(recoveryA2));
-  const recoveryBRow = receivablesB[receivableB]?.recoveries?.find(
-    (recovery) => String(recovery.id) === String(recoveryB),
-  );
+  const rowsA = details.payout_recoveries;
+  const rowsB = detailsB.payout_recoveries;
+  const recoveryBtoARow = rowsA.find((recovery) => String(recovery.id) === String(recoveryBtoA));
+  const recoveryNullToARow = rowsA.find((recovery) => String(recovery.id) === String(recoveryNullToA));
+  const recoveryAtoBRow = rowsB.find((recovery) => String(recovery.id) === String(recoveryAtoB));
+  const recoveryBtoBRow = rowsB.find((recovery) => String(recovery.id) === String(recoveryBtoB));
   const actual = {
     keys: Object.keys(details).sort(),
     payoutA: details.payouts.find((payout) => payout.id === payoutA),
     reversal: details.reversals.find((reversal) => reversal.id === reversalId),
     receivableA: receivables[receivableA],
-    recoveryA1Row,
-    recoveryA2Row,
-    recoveryBRow,
+    recoveriesA: rowsA,
+    recoveriesB: rowsB,
     noRecoveryRows: receivables[receivableAWithoutRows],
     unrelatedReceivablePresent: receivables[receivableB] != null,
     unassignedReceivablePresent: receivables[unassignedReceivable] != null,
@@ -271,80 +281,96 @@ await scenario('MN-ADMIN-RECEIVABLE-RECOVERY-CONTEXT', async () => {
     details.booking?.id === bookingA
       && details.payouts.some((payout) => payout.id === payoutA && payout.amount === 10000)
       && details.transfers.some((transfer) => transfer.id === transferA && transfer.payout_id === payoutA)
+      && details.transfers.length === 1
       && details.reversals.some((reversal) =>
         reversal.id === reversalId && reversal.payout_transfer_id === transferA
           && reversal.amount === 700 && reversal.status === 'reversed')
       && details.payouts.length === 1
       && detailsB.payouts.some((payout) => payout.id === payoutB)
+      && detailsB.payouts.length === 1
+      && detailsB.transfers.length === 1
+      && detailsB.transfers[0].id === transferB
+      && detailsB.payouts.length === 1
+      && detailsB.transfers.some((transfer) => transfer.id === transferB && transfer.payout_id === payoutB)
       && receivables[receivableA]?.amount === 4000
-      && receivables[receivableA]?.recovered === 1500
+      && receivables[receivableA]?.recovered === 700
       && receivables[receivableA]?.status === 'open'
-      && recoveryA1Row?.receivable_id === receivableA
-      && recoveryA1Row?.payout_transfer_id === transferA
-      && recoveryA1Row?.payout_id === payoutA
-      && recoveryA1Row?.amount === 1000
-      && Date.parse(recoveryA1Row?.at) === Date.parse(recoveryA1At)
-      && recoveryA1Row?.payout_status === 'transferred'
-      && recoveryA1Row?.transfer_status === 'transferred'
-      && recoveryA2Row?.receivable_id === receivableA
-      && recoveryA2Row?.payout_transfer_id === transferB
-      && recoveryA2Row?.payout_id === payoutB
-      && recoveryA2Row?.amount === 500
-      && Date.parse(recoveryA2Row?.at) === Date.parse(recoveryA2At)
-      && recoveryA2Row?.payout_status === 'pending'
-      && recoveryA2Row?.transfer_status === 'processing'
-      && !('status' in (recoveryA2Row ?? {}))
-      && !('gateway_status' in (recoveryA2Row ?? {}))
-      && !('payout_booking_id' in (recoveryA2Row ?? {}))
+      && recoveryBtoARow?.receivable_id === receivableB
+      && recoveryBtoARow?.payout_transfer_id === transferA
+      && recoveryBtoARow?.payout_id === payoutA
+      && recoveryBtoARow?.amount === 1000
+      && Date.parse(recoveryBtoARow?.at) === Date.parse(recoveryBtoAAt)
+      && recoveryBtoARow?.receivable_status === 'open'
+      && recoveryBtoARow?.payout_status === 'transferred'
+      && recoveryBtoARow?.transfer_status === 'transferred'
+      && !('receivable_booking_id' in (recoveryBtoARow ?? {}))
+      && !('gateway_status' in (recoveryBtoARow ?? {}))
+      && recoveryNullToARow?.receivable_id === unassignedReceivable
+      && recoveryNullToARow?.payout_transfer_id === transferA
+      && recoveryNullToARow?.payout_id === payoutA
+      && recoveryNullToARow?.amount === 300
+      && Date.parse(recoveryNullToARow?.at) === Date.parse(recoveryNullToAAt)
+      && recoveryNullToARow?.receivable_status === 'open'
+      && !('receivable_booking_id' in (recoveryNullToARow ?? {}))
       && rowsA.length === 2
       && !details.payments.some((payment) => payment.id === paymentB)
       && !details.payouts.some((payout) => payout.id === payoutB)
       && !details.transfers.some((transfer) => transfer.id === transferB)
-      && receivables[receivableAWithoutRows]?.recoveries?.length === 0
-      && receivables[receivableAWithoutRows]?.recovered === 0
+      && receivables[receivableAWithoutRows]?.recovered === 100
       && !receivables[receivableB]
       && !receivables[unassignedReceivable]
       && !receivablesB[receivableA]
       && !receivablesB[unassignedReceivable]
-      && recoveryBRow?.receivable_id === receivableB
-      && recoveryBRow?.payout_transfer_id === transferB
-      && recoveryBRow?.payout_id === payoutB
-      && recoveryBRow?.amount === 200
-      && Date.parse(recoveryBRow?.at) === Date.parse(recoveryBAt)
-      && recoveryBRow?.payout_status === 'pending'
-      && recoveryBRow?.transfer_status === 'processing',
-    'booking recovery context follows stored recovery, receivable, transfer and payout links only',
+      && recoveryAtoBRow?.receivable_id === receivableA
+      && recoveryAtoBRow?.payout_transfer_id === transferB
+      && recoveryAtoBRow?.payout_id === payoutB
+      && recoveryAtoBRow?.amount === 700
+      && Date.parse(recoveryAtoBRow?.at) === Date.parse(recoveryAtoBAt)
+      && recoveryAtoBRow?.receivable_status === 'open'
+      && recoveryAtoBRow?.payout_status === 'pending'
+      && recoveryAtoBRow?.transfer_status === 'processing'
+      && !('receivable_booking_id' in (recoveryAtoBRow ?? {}))
+      && recoveryBtoBRow?.receivable_id === receivableB
+      && recoveryBtoBRow?.payout_transfer_id === transferB
+      && recoveryBtoBRow?.payout_id === payoutB
+      && recoveryBtoBRow?.amount === 200
+      && Date.parse(recoveryBtoBRow?.at) === Date.parse(recoveryBtoBAt)
+      && !('receivable_booking_id' in (recoveryBtoBRow ?? {}))
+      && rowsB.length === 2
+      && detailsC.payout_recoveries.length === 0
+      && !detailsC.receivables.length,
+    'recovery projection follows the requested payout transfer while retaining source receivable identity',
     actual,
   );
   const after = await one(`
     select jsonb_build_object(
       'payouts', (
         select jsonb_agg(jsonb_build_object('id', id, 'amount', amount, 'status', status) order by id)
-          from public.payouts where id in ($1::uuid, $2::uuid)
+          from public.payouts where id in ($1::uuid, $2::uuid, $3::uuid)
       ),
       'transfers', (
         select jsonb_agg(jsonb_build_object('id', id, 'amount', amount, 'recovered_amount', recovered_amount, 'status', status) order by id)
-          from public.payout_transfers where id in ($3::uuid, $4::uuid)
+          from public.payout_transfers where id in ($4::uuid, $5::uuid, $6::uuid)
       ),
       'reversal', (
         select jsonb_build_object('id', id, 'amount', amount, 'status', status)
-          from public.payout_transfer_reversals where id = $5::uuid
+          from public.payout_transfer_reversals where id = $7::uuid
       ),
       'receivables', (
         select jsonb_agg(jsonb_build_object('id', id, 'amount', amount, 'recovered', recovered, 'status', status) order by id)
-          from public.provider_receivables where id in ($6::uuid, $7::uuid, $8::uuid, $9::uuid)
+          from public.provider_receivables where id in ($8::uuid, $9::uuid, $10::uuid, $11::uuid)
       ),
       'recoveryRows', (
         select jsonb_agg(jsonb_build_object('id', id, 'receivable_id', receivable_id,
           'payout_transfer_id', payout_transfer_id, 'amount', amount, 'at', at) order by id)
           from public.provider_receivable_recoveries
-         where id in ($10::bigint, $11::bigint, $12::bigint, $13::bigint)
+         where id in ($12::bigint, $13::bigint, $14::bigint, $15::bigint)
       )
     ) as value
   `, [
-    payoutA, payoutB, transferA, transferB, reversalId,
+    payoutA, payoutB, payoutC, transferA, transferB, transferC, reversalId,
     receivableA, receivableAWithoutRows, receivableB, unassignedReceivable,
-    recoveryA1, recoveryA2, recoveryB, recoveryUnassigned,
+    recoveryBtoA, recoveryNullToA, recoveryAtoB, recoveryBtoB,
   ]);
   check(
     JSON.stringify(before.value) === JSON.stringify(after.value)
@@ -388,8 +414,11 @@ await scenario('MN-ADMIN-RECEIVABLE-RECOVERY-CONTEXT', async () => {
       && anonymous != null
       && /booking not found/i.test(unknownBooking ?? '')
       && hasExistingKeys
+      && Array.isArray(details.payout_recoveries)
       && Array.isArray(noReceivableDetails.receivables)
-      && noReceivableDetails.receivables.length === 0,
+      && noReceivableDetails.receivables.length === 0
+      && Array.isArray(noReceivableDetails.payout_recoveries)
+      && noReceivableDetails.payout_recoveries.length === 0,
     'existing admin authorization and response keys remain; bookings without recovery rows stay empty',
     {
       unauthorized,

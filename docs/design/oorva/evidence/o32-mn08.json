@@ -125,7 +125,7 @@
     "migration": "supabase/migrations/0151_o32_mn08_recovery_context.sql",
     "function": "public.admin_get_booking(uuid)",
     "additiveResponseShape": {
-      "path": "receivables[].recoveries[]",
+      "path": "payout_recoveries[]",
       "fields": [
         "id",
         "receivable_id",
@@ -137,32 +137,35 @@
         "transfer_status"
       ],
       "semantics": [
-        "Each row follows provider_receivable_recoveries.receivable_id -> provider_receivables.id and payout_transfer_id -> payout_transfers.id -> payouts.id.",
-        "payout_id is read from the linked transfer; no payout relationship is inferred from booking or provider alone.",
-        "The recovery row has no status column. The containing receivable preserves its existing status; the nested row exposes separately stored payout and transfer statuses. The stored allocation amount is not a bank-settlement claim.",
+        "Each row follows provider_receivable_recoveries.payout_transfer_id -> payout_transfers.id -> payouts.id, and receivable_id -> provider_receivables.id.",
+        "Rows are scoped by the linked payout's booking_id matching the requested booking, so actual deductions from earlier-booking or unassigned receivables appear beside the payout that funded them.",
+        "payout_id and statuses are read from the linked transfer/payout/receivable. No link is inferred from booking or provider alone.",
+        "The recovery row has no status column. The output exposes the linked receivable, payout and transfer statuses separately; the stored allocation amount is not a bank-settlement claim.",
         "Existing receivable amount/recovered/status and payout.amount remain unchanged; no net amount is recomputed."
       ],
       "emptyAndScope": [
-        "A receivable with no recovery rows receives recoveries: [].",
-        "Only recovery rows belonging to receivables whose booking_id equals the requested booking are included.",
-        "No null-booking receivable, unrelated booking record, payout booking details, gateway IDs, UTRs or private bank data are inferred or added."
+        "A booking with no payout-transfer recovery rows receives payout_recoveries: [].",
+        "Recoveries from receivables with another or null booking_id are included only when their stored payout_transfer belongs to the requested booking.",
+        "A recovery through another booking's payout is excluded even when its receivable belongs to the requested booking.",
+        "No receivable booking ID, unrelated booking details, gateway IDs, UTRs or private bank data are returned in payout_recoveries."
       ]
     },
     "tests": [
       "MN-ADMIN-RECEIVABLE-RECOVERY-CONTEXT"
     ],
     "review": {
-      "money": {
-        "result": "PASS/NO_FINDINGS",
-        "reviewer": "mn08-recovery-money-review"
+      "blockedCheckpointReview": {
+        "reviewer": "71d513d1",
+        "codeHead": "901a64c2",
+        "money": "BLOCKED",
+        "auth": "PASS (static)",
+        "finding": "Projection was scoped to the receivable booking, omitting recoveries allocated against the requested booking's payout when the receivable belonged to another or unassigned booking."
       },
-      "auth": {
-        "result": "PASS/NO_FINDINGS",
-        "reviewer": "mn08-recovery-auth-review"
-      }
+      "correctedDeltaReview": "Pending re-review by the same independent reviewer."
     },
     "validation": {
       "localTestsBuildOrInstall": "not run by instruction",
+      "correctionReview": "pending same independent reviewer MONEY/AUTH re-review",
       "registration": {
         "commit": "75b0a0140bd771cb2bea04fef4f27003a71d0b07",
         "testCommand": "node oorva_o32_mn08_recovery_context.test.mjs",
@@ -170,30 +173,15 @@
         "selectionProof": "Static run-all substring selection: each unique command occurs once."
       },
       "Codespace": "HTTP 402; no Codespace checks run; using GitHub Actions fallback.",
-      "priorExactHeadLaneCi": [
+      "preCorrectionExactHeadLaneCi": [
         {
-          "runId": "47238783081",
+          "runId": "47240493360",
           "event": "workflow_dispatch",
           "result": "SUCCESS",
-          "headSha": "e59db8061be866d9455e9ea7a47fcf0c1f62dc94",
-          "jobs": {
-            "changes": "SUCCESS",
-            "deno": "SUCCESS",
-            "app": "SUCCESS",
-            "sql": "SUCCESS",
-            "private-postgres": "SKIPPED",
-            "tooling": "SKIPPED"
-          },
-          "sqlSelection": "124 parse checks, 105 test files; 229/229 passed. The 0151 parser and unique recovery-context test both passed."
-        },
-        {
-          "runId": "47239541316",
-          "event": "push",
-          "result": "SUCCESS",
-          "headSha": "e59db8061be866d9455e9ea7a47fcf0c1f62dc94"
+          "headSha": "920982d2e8ca3e49798fcbbdf413538a2ba9a308"
         }
       ],
-      "currentEvidenceHeadLaneCi": "pending"
+      "currentCorrectionLaneCi": "pending"
     }
   }
 }

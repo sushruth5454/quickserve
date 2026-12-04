@@ -131,29 +131,31 @@ begin
           'recovered', r.recovered,
           'reason', r.reason,
           'status', r.status,
-          'created_at', r.created_at,
-          'recoveries', coalesce((
-            select jsonb_agg(
-              jsonb_build_object(
-                'id', rr.id,
-                'receivable_id', rr.receivable_id,
-                'payout_transfer_id', rr.payout_transfer_id,
-                'payout_id', t.payout_id,
-                'amount', rr.amount,
-                'at', rr.at,
-                'payout_status', po.status,
-                'transfer_status', t.status
-              ) order by rr.at, rr.id
-            )
-              from public.provider_receivable_recoveries rr
-              join public.payout_transfers t on t.id = rr.payout_transfer_id
-              join public.payouts po on po.id = t.payout_id
-             where rr.receivable_id = r.id
-          ), '[]'::jsonb)
+          'created_at', r.created_at
         ) order by r.created_at, r.id
       )
         from public.provider_receivables r
        where r.booking_id = b.id
+    ), '[]'::jsonb),
+    'payout_recoveries', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'id', rr.id,
+          'receivable_id', rr.receivable_id,
+          'payout_transfer_id', t.id,
+          'payout_id', po.id,
+          'amount', rr.amount,
+          'at', rr.at,
+          'receivable_status', r.status,
+          'payout_status', po.status,
+          'transfer_status', t.status
+        ) order by rr.at, rr.id
+      )
+        from public.provider_receivable_recoveries rr
+        join public.provider_receivables r on r.id = rr.receivable_id
+        join public.payout_transfers t on t.id = rr.payout_transfer_id
+        join public.payouts po on po.id = t.payout_id
+       where po.booking_id = b.id
     ), '[]'::jsonb)
   ) into v
     from public.bookings b
