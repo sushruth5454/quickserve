@@ -533,12 +533,13 @@ Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once wi
   const refund = row({ amount: 20000, is_full: true });
   let nowMs = 100;
   const databaseRefund = {
-    status: "pending" as "pending" | "processing" | "refunded",
+    status: "pending" as "pending" | "processing" | "refunded" | "failed",
     paymentStatus: "refund_pending" as "refund_pending" | "refund_processing" | "refunded",
     paymentAmountPaise: 20000,
     refundAmountPaise: 20000,
     refundRows: 1,
     attempts: 0,
+    nextAttemptAt: null as number | null,
     gatewayRefundId: null as string | null,
     processingStartedAt: null as number | null,
   };
@@ -579,10 +580,14 @@ Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once wi
     },
     requeueStaleRefund: async () => ({ error: null }),
     claimDueRefunds: async () => {
-      if (databaseRefund.status !== "pending") return { data: [], error: null };
+      if (
+        databaseRefund.status !== "pending"
+        || (databaseRefund.nextAttemptAt !== null && databaseRefund.nextAttemptAt > nowMs)
+      ) return { data: [], error: null };
       databaseRefund.status = "processing";
       databaseRefund.paymentStatus = "refund_processing";
       databaseRefund.processingStartedAt = nowMs;
+      databaseRefund.nextAttemptAt = null;
       dueRowsClaimed++;
       return { data: [refund], error: null };
     },
@@ -616,6 +621,7 @@ Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once wi
       databaseRefund.gatewayRefundId = gatewayRefundId;
       databaseRefund.status = "refunded";
       databaseRefund.paymentStatus = "refunded";
+      databaseRefund.nextAttemptAt = null;
       processedCallbacks++;
       processedEvents++;
       completionNotifications++;
@@ -668,6 +674,7 @@ Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once wi
     refundAmountPaise: 20000,
     refundRows: 1,
     attempts: 0,
+    nextAttemptAt: null,
     gatewayRefundId: returnedGatewayId,
     processingStartedAt: nowMs,
   });
