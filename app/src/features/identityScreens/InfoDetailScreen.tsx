@@ -7,9 +7,10 @@ import { requestAccountDeletion } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useTheme } from '../../theme';
-import { useBrandIdentity } from '../../branding/useBrandIdentity';
 
 type Topic = 'safety' | 'terms' | 'privacy' | 'help';
+
+const OORVA_ACCOUNT_DELETION_EMAIL_SUBJECT = 'Delete my Oorva account — Your world, closer.';
 
 const CONTENT: Record<Topic, { title: string; intro: string; points: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] }> = {
   safety: {
@@ -57,14 +58,10 @@ export default function InfoDetailScreen() {
   const confirm = useConfirm();
   const { session } = useAuth();
   const flags = useAppFeatureFlags();
-  const accountIdentity = useBrandIdentity('account');
   const compositionEnabled = flags.isOn('oorva_brand') && flags.isOn('oorva_account_ux');
   const { topic } = useLocalSearchParams<{ topic: string }>();
   const key: Topic = topic === 'terms' || topic === 'privacy' || topic === 'help' ? topic : 'safety';
   const c = CONTENT[key];
-  const requestDeletionWithAccountIdentity = requestAccountDeletion as (
-    accountDisplayName?: string,
-  ) => ReturnType<typeof requestAccountDeletion>;
 
   const deleteAccount = async () => {
     const ok = await confirm({
@@ -77,7 +74,9 @@ export default function InfoDetailScreen() {
     });
     if (!ok) return;
     try {
-      const outcome = await requestDeletionWithAccountIdentity(accountIdentity.displayName);
+      const outcome = flags.isOn('oorva_brand') && flags.isOn('oorva_external_brand')
+        ? await requestAccountDeletion({ emailSubject: OORVA_ACCOUNT_DELETION_EMAIL_SUBJECT })
+        : await requestAccountDeletion();
       toast({
         message: outcome === 'recorded'
           ? 'Deletion request recorded; processing is pending. We’ll confirm within 30 days.'

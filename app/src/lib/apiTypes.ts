@@ -282,7 +282,7 @@ export interface Api {
   sendOtp(phone: string): Promise<void>;
   verifyOtp(phone: string, token: string): Promise<void>;
   signOut(): Promise<void>;
-  requestAccountDeletion(): Promise<AccountDeletionOutcome>;
+  requestAccountDeletion(options?: AccountDeletionOptions): Promise<AccountDeletionOutcome>;
   getMyProfile(): Promise<Profile | null>;
   updateMyProfile(patch: Partial<Pick<Profile, 'full_name' | 'avatar_url'>>): Promise<void>;
   // discovery
@@ -413,3 +413,7 @@ export interface Api {
 }
 
 export type AccountDeletionOutcome = 'recorded' | 'email';
+
+export interface AccountDeletionOptions {
+  emailSubject?: string;
+}

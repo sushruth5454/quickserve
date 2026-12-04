@@ -472,8 +472,8 @@ describe('O23-ID14 rewards and help composition', () => {
     expect(mockRuntime.brandContexts).toContain('receiptChrome');
   });
 
-  it('ID-INFO-CONTEXT keeps configured help contextual and deletion email identity on the account context', async () => {
-    setFlags(true, true);
+  it('ID-INFO-CONTEXT keeps help contextual and uses the approved email subject only with both brand flags', async () => {
+    setFlags(true, true, { oorva_external_brand: true });
     const safety = renderInfo('safety');
     const emailButton = elements(safety).find((element) => element.type === 'Button' && element.props.title === 'Email help@example.test');
     expect(emailButton).toBeDefined();
@@ -483,15 +483,23 @@ describe('O23-ID14 rewards and help composition', () => {
       expect.stringContaining('mailto:help@example.test?subject=Support%3A%20Safety'),
     );
 
-    setFlags(true, false);
+    setFlags(true, false, { oorva_external_brand: true });
     const privacy = renderInfo('privacy');
     const deletionButton = elements(privacy).find((element) => element.type === 'Button' && element.props.title === 'Request account deletion');
     mockRuntime.confirm.mockResolvedValue(true);
     (deletionButton?.props.onPress as () => void)();
     await settleMicrotasks();
-    expect(accountApi.requestAccountDeletion).toHaveBeenCalledWith('Oorva');
-    expect(mockRuntime.brandContexts).toContain('account');
+    expect(accountApi.requestAccountDeletion).toHaveBeenCalledWith({
+      emailSubject: 'Delete my Oorva account — Your world, closer.',
+    });
     expect(elements(privacy).some((element) => element.type === 'Button' && element.props.title === 'Email help@example.test')).toBe(false);
+
+    setFlags(true, false);
+    const legacyPrivacy = renderInfo('privacy');
+    const legacyDeletionButton = elements(legacyPrivacy).find((element) => element.type === 'Button' && element.props.title === 'Request account deletion');
+    (legacyDeletionButton?.props.onPress as () => void)();
+    await settleMicrotasks();
+    expect(accountApi.requestAccountDeletion.mock.calls[1]).toEqual([]);
   });
 
   it('preserves the deletion-confirmation cancel path without submitting a request', async () => {
@@ -509,18 +517,20 @@ describe('O23-ID14 rewards and help composition', () => {
     expect(accountApi.requestAccountDeletion).not.toHaveBeenCalled();
   });
 
-  it('uses the account display name only for the deletion fallback subject and keeps the configured support address', async () => {
+  it('keeps the approved subject, request RPC, user ID, body, and configured support address on the real fallback', async () => {
     supabase.auth.getSession.mockResolvedValue({
       data: { session: { user: { id: 'user-1' } } },
       error: null,
     });
     supabase.rpc.mockResolvedValue({ data: null, error: { message: 'RPC unavailable' } });
-    const { requestAccountDeletion } = require('../../lib/supabaseApi') as {
-      requestAccountDeletion: (accountDisplayName?: string) => Promise<string>;
-    };
+    const { requestAccountDeletion } = require('../../lib/supabaseApi') as typeof import('../../lib/supabaseApi');
 
-    await expect(requestAccountDeletion('Oorva')).resolves.toBe('email');
+    await expect(requestAccountDeletion({
+      emailSubject: 'Delete my Oorva account — Your world, closer.',
+    })).resolves.toBe('email');
     expect(supabase.rpc).toHaveBeenCalledWith('request_account_deletion');
-    expect(Linking.openURL).toHaveBeenCalledWith(expect.stringContaining('mailto:help@example.test?subject=Delete%20my%20Oorva%20account'));
+    expect(Linking.openURL).toHaveBeenCalledWith(
+      'mailto:help@example.test?subject=Delete%20my%20Oorva%20account%20%E2%80%94%20Your%20world%2C%20closer.&body=Please%20delete%20my%20account%20and%20personal%20data.%0A%0AUser%20ID%3A%20user-1',
+    );
   });
 });

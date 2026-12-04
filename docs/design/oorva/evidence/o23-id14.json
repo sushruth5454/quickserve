@@ -15,13 +15,13 @@
   "decisions": {
     "E0": "APPROVED",
     "D01": "APPROVED",
-    "D05-public-text": "PENDING; separate and non-blocking; new composition copy remains behind the default-OFF switch"
+    "D05-public-text": "APPROVED for the account deletion email subject correction documented below."
   },
   "implementation": {
     "summary": [
       "One AccountScreen/controller keeps both account modes. Effective oorva_brand plus oorva_account_ux selects composition; customer mode places personal settings before own-provider/delegated-business destinations, while provider mode presents canonical Marketplace readiness and work before personal settings.",
       "Provider service management keeps existing direct actions, uses enabled/disabled wording only in the new composition, and adds a composition-only link to the existing sectioned service editor. An unavailable readiness read can link to the existing provider profile. Admin visibility, membership reads, role switching, routes, and return intent are unchanged.",
-      "Account and receiptChrome identity remain on useBrandIdentity(context), outside the composition selection. The deletion-email subject receives only the account-context display name; the existing request RPC, request-not-erasure outcome, and configured email fallback remain intact.",
+      "Account and receiptChrome identity remain on useBrandIdentity(context), outside the composition selection. Account deletion email subject follows the approved D05 outbound correction below; the existing request RPC, request-not-erasure outcome, and configured email fallback remain intact.",
       "The non-cash/non-transferable qualifier now immediately follows the unchanged coin summary. Composition mode orders eligibility policy, optional denomination notice, history, then full explanatory text; both-OFF wallet history and signed adjustments remain readable.",
       "Configured support actions are contextual in the new info composition. The corrected legacy layout remains selected when either composition flag is OFF; privacy deletion confirmation remains a separate danger action."
     ],
@@ -162,9 +162,9 @@
       "Account name edit draft survives theme/brand refresh",
       "Both rewards OFF retain positive and negative wallet history",
       "Deletion confirmation cancel submits no request",
-      "Deletion email fallback uses account display name and configured support address"
+      "Deletion email fallback preserves the configured support address and uses the approved D05 subject when the effective external-brand flags are on."
     ],
-    "status": "NOT RUN"
+    "status": "PASS in exact-head GitHub Actions Lane CI; see outboundDeletionEmailCorrection.validation."
   },
   "review": {
     "reviewRequired": "none"
@@ -181,5 +181,77 @@
     "batch109Integration": "NOT PERFORMED",
     "deployment": "NOT PERFORMED",
     "publicDistribution": "NOT PERFORMED"
+  },
+  "outboundDeletionEmailCorrection": {
+    "branch": "lane/oorva-o23-outbound-f2025c4",
+    "base": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+    "planningP2": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+    "decisionSource": "docs\\design\\oorva\\d05-outbound-copy.md, Account email OFF correction",
+    "approvedCondition": "Effective oorva_brand AND oorva_external_brand, checked through useAppFeatureFlags().isOn(); missing, unknown, or parent-off state fails closed.",
+    "subjects": {
+      "bothFlagsOn": "Delete my Oorva account — Your world, closer.",
+      "externalOffOrBrandOff": "Delete my QuickServe account"
+    },
+    "implementation": {
+      "apiContract": "requestAccountDeletion(options?: AccountDeletionOptions); Supabase fallback uses options.emailSubject when provided and otherwise the exact QuickServe legacy subject.",
+      "demoMode": "Existing request-recorded behavior remains unchanged; optional API input is ignored by the demo implementation.",
+      "preserved": [
+        "request_account_deletion RPC and caller authorization",
+        "recorded/pending success result and email fallback result",
+        "request-not-erasure confirmation and outcome copy",
+        "supportContact destination, URI encoding, original user-ID/body payload, and external-launch error propagation",
+        "unrelated no-option callers default to the exact QuickServe fallback subject"
+      ]
+    },
+    "tests": {
+      "authored": [
+        "Branded fallback subject is URI-encoded with unchanged support contact, user ID and body.",
+        "No-option fallback uses the exact QuickServe subject.",
+        "Successful RPC with branded options returns recorded without opening email.",
+        "Email-launch errors continue to reject from the API and surface through the existing screen error toast.",
+        "Info screen passes the approved subject only when both effective flags are ON; external OFF, parent OFF, and missing flags pass no subject.",
+        "Existing deletion confirmation cancel and recorded/email outcome tests remain."
+      ],
+      "status": "PASS; all outbound correction suites were selected on the exact final evidence head."
+    },
+    "review": {
+      "focusedAuthReview": {
+        "status": "AUTH_PASS",
+        "reviewer": "08d6d1b4-2096-449a-bd77-e318b9064869",
+        "reviewedHead": "568349ab754364bd81c737fccfc477cb8011c98d",
+        "priorDisposition": "REQUIRED; coordinator to obtain."
+      }
+    },
+    "validation": {
+      "status": "PASS",
+      "runId": 47281596436,
+      "head": "e0e6223113fafc20d3a4000dd5c8bc33d7078c9c",
+      "workflow": "Lane CI (tests only)",
+      "jobs": {
+        "app": "PASS: UI lint, typecheck, and 191 Jest suites; 1377 passed, 1 skipped.",
+        "otherJobs": "SKIPPED; this app-only diff did not select backend, SQL, Deno, private PostgreSQL, or tooling."
+      },
+      "requiredSuites": [
+        "src/lib/__tests__/supabaseApi.test.ts: PASS",
+        "src/components/__tests__/accountComposition.test.tsx: PASS",
+        "src/components/__tests__/InfoScreen.policyScope.test.tsx: PASS"
+      ],
+      "codespace": "HTTP 402; GitHub Actions fallback used.",
+      "windowsTestsBuildsOrInstalls": "NOT RUN"
+    },
+    "finalExactHeadValidation": {
+      "runId": 47282032731,
+      "head": "568349ab754364bd81c737fccfc477cb8011c98d",
+      "workflow": "Lane CI (tests only)",
+      "result": "PASS",
+      "appJob": "PASS: UI lint, typecheck, and unit tests.",
+      "requiredSuites": [
+        "src/lib/__tests__/supabaseApi.test.ts: PASS",
+        "src/components/__tests__/accountComposition.test.tsx: PASS",
+        "src/components/__tests__/InfoScreen.policyScope.test.tsx: PASS"
+      ],
+      "jestCounts": "191 suites passed; 1377 passed, 1 skipped (1378 total).",
+      "nonAppJobs": "SKIPPED."
+    }
   }
 }
