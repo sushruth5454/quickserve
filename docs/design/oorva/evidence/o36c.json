@@ -346,6 +346,67 @@
         "windowsTestsBuildsOrInstalls": "NOT RUN.",
         "hostedE2E": "NOT RUN; hosted E2E RCA remains UNVERIFIED."
       }
+    },
+    {
+      "id": "d-o36c-overflow-6edc5361",
+      "status": "CODE_GREEN_WITH_HANDOFF",
+      "branch": "lane/oorva-o36c-overflow",
+      "base": "6edc53613c77ca8bf5990da710d5e6bf280a877d",
+      "dependency": {
+        "predecessorBatch148RunId": 47288973604,
+        "predecessorResult": "FAIL",
+        "promotionBlocked": true,
+        "failure": "assistant-open-from-home reached /assistant but timed out waiting for Oorva AI and Message Oorva AI; visible body exposed QuickServe AI."
+      },
+      "decision": "Keep the dependent correction isolated from the red Batch148 worktree. Restore assistant screen identity from the parent brand identity; keep external display copy dual-gated. Preserve capped estimate data and provide a separate Oorva label only when the parsed note reaches its 300-character cap.",
+      "effectiveE2eFlags": "e2e-flags.json pins oorva_external_brand OFF; the Pass B oorva-brand-on step changes only oorva_brand to ON. FEATURE_PARENTS makes oorva_external_brand a child of oorva_brand. E2E_OORVA_BRAND=on therefore expects parent-brand Oorva identity while external-brand output remains OFF.",
+      "originalBehavior": "Pre-outbound-correction AssistantScreen used identity.displayName for assistantName and identity.source for its history label; the D05 correction instead derived assistantName from the dual-gated outboundBrandCopy.",
+      "o35dCoordination": "O35D reviewer confirmed its fixed estimate template remains explicitly Oorva when both flags are effective, omits only the tagline when the full note exceeds 300 characters, preserves category_name verbatim, and retains exact QuickServe template when both flags are OFF. O36C performs no server-string replacement or backend edit.",
+      "files": [
+        "app\\src\\components\\assistant\\AssistantCards.tsx",
+        "app\\src\\features\\assistant\\__tests__\\composition.test.tsx",
+        "app\\src\\features\\platformScreens\\AssistantScreen.tsx",
+        "docs\\design\\oorva\\evidence\\o36c.json"
+      ],
+      "implementation": {
+        "codeHead": "793c49e80cc88695d2abe1674e629c3f3744a240",
+        "testHead": "a560f4f849e0e2370541765d09d9dc19236744c5",
+        "behavior": [
+          "Assistant screen/header/history-button identity follows useBrandIdentity('assistant'), so oorva_brand ON yields Oorva AI even when oorva_external_brand is OFF; Composer receives that name and TextComposer exposes Message Oorva AI.",
+          "The tagline and generated-message outboundBrandCopy remain gated by both effective brand flags. External-OFF disabled EmptyState copy remains the exact QuickServe fallback.",
+          "EstimateCardView preserves card.note/category data verbatim. For a capped note with typical_total, it renders the typed Oorva displayName separately at the existing parsed 300-character limit; it renders the tagline separately unless the note already ends with the complete tagline. No output schema, history, user text, or backend changes."
+        ],
+        "unchanged": [
+          "No generic or substring replacement of QuickServe in dynamic category/note/user text.",
+          "History-loaded assistant messages remain without outboundBrandCopy; no user-authored text or stored history is rewritten.",
+          "No Batch148 files, O35D backend files, flags, production data, or hosted state were changed."
+        ]
+      },
+      "tests": [
+        "composition.test.tsx: parent/external ON-OFF matrix checks AssistantScreen title, history accessibility label, Composer assistantName and actual TextComposer accessibility label; subtitle remains dual-gated.",
+        "composition.test.tsx: capped 300-character estimate with a dynamic category containing QuickServe retains note/category values and renders Oorva plus one separate tagline; OFF renders neither.",
+        "composition.test.tsx: a complete note ending in the tagline does not receive a duplicate tagline; history and outbound-brand eligibility remain covered."
+      ],
+      "validation": {
+        "testFirstRed": {
+          "runId": 47292346837,
+          "headSha": "a560f4f849e0e2370541765d09d9dc19236744c5",
+          "result": "EXPECTED_FAILURE",
+          "details": "UI lint and typecheck passed. The assistant composition suite failed only the intended new identity and capped-estimate-label behaviors plus the updated identity expectation: 3 failed, 1 skipped, 1,382 passed."
+        },
+        "laneCi": {
+          "workflow": "Lane CI (tests only)",
+          "runId": 47292698801,
+          "headSha": "793c49e80cc88695d2abe1674e629c3f3744a240",
+          "result": "PASS",
+          "url": "https://github.com/sushruth5454/quickserve/actions/runs/47292698801",
+          "checks": "UI lint, typecheck, and unit tests passed; the exact assistant composition suite was selected.",
+          "unitTests": "191 suites passed; 1,385 tests passed, 1 skipped."
+        },
+        "windowsTestsBuildsOrPackages": "NOT RUN.",
+        "privateE2E": "NOT RUN for this dependent correction. The predecessor Batch148 E2E remains failed; no replacement current-main batch or combined private E2E has passed."
+      },
+      "completionGate": "NOT DONE / NOT PROMOTABLE until the coordinator's replacement current-main batch passes its required private E2E and combined checks. Source-level fix is verified by Lane CI only."
     }
   ]
 }
