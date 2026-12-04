@@ -98,7 +98,9 @@
           "tests": [
             "MN-CATEGORY-OVERRIDES-INTEGRATION",
             "MN-CATEGORY-PENDING-ROW-LOCK",
-            "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
+            "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE",
+            "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD",
+            "MN-COMMISSION-MULTI-TIER-DIFF-USES-THRESHOLD-IDENTITY"
           ]
         },
         {
@@ -184,6 +186,594 @@
         ],
         "reviewStatus": "PENDING_COORDINATOR_REVIEW"
       },
+      "fullSeventeenRowPlacementCompletion": {
+        "deltaId": "d-o32-mn13-placement-complete-468357eb",
+        "sourceTaskId": "MN-T13",
+        "baseSha": "468357eb3c4afd438092613212d6d16bd78c45f3",
+        "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+        "status": "VALIDATED_CI_MONEY_PASS",
+        "validationStatus": "PASS",
+        "previousValidatedCodeHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
+        "candidateHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
+        "reviewStatus": "MONEY_PASS",
+        "reviewTargetHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265",
+        "previousReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_BLOCKED",
+          "reviewedHeadSha": "7b381c438c939f7b9f4f40abf6f740f7bb6fd6dc"
+        },
+        "previousReviewFindings": [
+          {
+            "finding": "Repeat adjustments also apply to fixed and proposal archetypes; only time-based uses a separate commission function.",
+            "source": "supabase/migrations/0075_f2_commission_correctness.sql:66-102,122-125",
+            "correction": "Scope note now states that the server's non-time-based path applies repeat adjustments (including standard, fixed-price and proposal bookings) while time-based sessions use a separate path.",
+            "behavioralTest": "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF"
+          },
+          {
+            "finding": "A successful category write followed by failed reread could be reverted by discarding an unrelated draft.",
+            "correction": "Retain the RPC-acknowledged category value separately from the last authoritative row projection; discard preserves it until matching readback, and a row status says readback has not confirmed it.",
+            "behavioralTest": "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD"
+          },
+          {
+            "finding": "Index-based tier diff could misidentify unchanged tiers after deleting or inserting a threshold.",
+            "correction": "Compare full tier sets sorted by min_jobs rather than array indexes.",
+            "behavioralTest": "MN-COMMISSION-MULTI-TIER-DIFF-USES-THRESHOLD-IDENTITY"
+          },
+          {
+            "finding": "A successful coin switch write followed by stalled readback could leave both switches locked and still say Saving.",
+            "correction": "Show pending only while the feature RPC is active; keep the switch write result separate from the recoverable summary readback state.",
+            "behavioralTests": [
+              "MN-COIN-FEATURE-SWITCHES-SUCCESS",
+              "MN-COIN-SWITCH-READBACK-RECOVERABLE",
+              "MN-COIN-SUMMARY-AS-OF-STALE-READ"
+            ]
+          }
+        ],
+        "previousOrderingReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_BLOCKED",
+          "reviewedHeadSha": "5270d2c03aa83be1a632b4976ebaa7168476f0e9",
+          "findings": [
+            "A later authoritative coin-switch read could be masked indefinitely by the local successful value.",
+            "A delayed coin-configuration response could overwrite a later acknowledged feature-switch change."
+          ]
+        },
+        "previousOrderingFindings": [
+          {
+            "finding": "A later authoritative coin-switch read could be masked indefinitely by the local successful value.",
+            "correction": "Version local successful feature writes; reject reads that began before such a write, but accept later authoritative differing server values.",
+            "behavioralTest": "MN-COIN-SWITCH-READBACK-RECOVERABLE"
+          },
+          {
+            "finding": "A delayed coin-configuration response could overwrite a later acknowledged feature-switch change.",
+            "correction": "Capture feature-state versions at configuration-save start and merge later acknowledged feature state into the delayed response.",
+            "behavioralTest": "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE"
+          }
+        ],
+        "previousObservationReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_BLOCKED",
+          "reviewedHeadSha": "856586c1a2d87c9c987c1a921e6423a0bb503efd",
+          "findings": [
+            "Discard remains enabled during a category save; clicking before acknowledgement can reset the submitted row before a failed reread.",
+            "A same-value authoritative switch refresh does not advance state freshness, allowing a delayed config response to overwrite it."
+          ]
+        },
+        "previousObservationFindings": [
+          {
+            "finding": "Discarding during a category write can remove the submitted draft before RPC acknowledgement.",
+            "correction": "Disable and guard discard while either commission policy or a category write is pending; release after the RPC settles, before readback, and retain acknowledged row values.",
+            "behavioralTest": "MN-CATEGORY-DISCARD-WHILE-WRITE"
+          },
+          {
+            "finding": "A same-value authoritative switch read must count as a newer observation than a delayed configuration response.",
+            "correction": "Advance each feature state's freshness version for every accepted authoritative read, even when its boolean value equals the cached value; the readback controller rejects older out-of-order requests.",
+            "behavioralTests": [
+              "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+              "MN-READBACK-LATEST-REQUEST-ORDER"
+            ]
+          }
+        ],
+        "previousSnapshotOrderingReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_BLOCKED",
+          "reviewedHeadSha": "4aba8e6dd4b195ede403a459c3864d1404ed69f1",
+          "findings": [
+            "A read started before config save can resolve during the save and be mistaken for newer switch state; the delayed config response may then overwrite the actual switch value."
+          ]
+        },
+        "previousSnapshotOrderingFindings": [
+          {
+            "finding": "A refresh overlapping a config write cannot be ordered against the unversioned feature flags in the write response.",
+            "correction": "Stamp read starts and local write starts/acks. Treat overlapping read/write snapshots as UNVERIFIED, do not let the config response confirm switch values, and provide a later authoritative refresh path.",
+            "behavioralTests": [
+              "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
+              "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+              "MN-READBACK-LATEST-REQUEST-ORDER"
+            ]
+          }
+        ],
+        "previousAvailabilityReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_BLOCKED",
+          "reviewedHeadSha": "7aade9a5185b2bb03364ebee7f23e310d33b44d3",
+          "findings": [
+            "Summary RPC failure prevented an otherwise successful independent flag read from confirming switches.",
+            "A pending policy-save RPC kept switch controls UNVERIFIED even after a successful flag refresh."
+          ]
+        },
+        "previousAvailabilityFindings": [
+          {
+            "finding": "Coin summary and switch configuration were read in one Promise.all, so summary failure discarded successful feature-state readback.",
+            "correction": "Use independent readback controllers: summary errors preserve the stale summary and As-of warning while successful config read verifies switches; a failed config read alone leaves switches UNVERIFIED.",
+            "behavioralTests": [
+              "MN-COIN-SUMMARY-READ-FAILURE",
+              "MN-COIN-FEATURE-READ-FAILURE"
+            ]
+          },
+          {
+            "finding": "Policy-save pending state was included in switch freshness, preventing a successful later flag read from restoring controls.",
+            "correction": "Policy writes are tracked only to reject reads begun before the write; later flag reads remain authoritative because the coins policy and feature flags are separately stored. Conflicting late policy responses cannot overwrite a verified read and trigger a follow-up read.",
+            "behavioralTest": "MN-COIN-POLICY-SAVE-PENDING"
+          }
+        ],
+        "latestReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_PASS",
+          "reviewedHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265"
+        },
+        "reviewFindings": [],
+        "changedFiles": [
+          "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
+          "app/src/features/moneyScreens/AdminCommissionScreen.tsx",
+          "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "docs/design/oorva/evidence/o32-mn13.json"
+        ],
+        "testFiles": [
+          "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+          "supabase/tests/oorva_o32_mn13.test.mjs"
+        ],
+        "coverage": [
+          {
+            "row": "S17[0]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "951-955",
+              "target": "Keep first, with As of / stale-read feedback if refresh fails."
+            },
+            "behavior": "Program summary is the first data card; outstanding and budget values render the server AdminCoinSummary fields. As of timestamp and stale-summary warning/retry stay with that summary.",
+            "behavioralTests": ["MN-COIN-SUMMARY-AS-OF-STALE-READ"]
+          },
+          {
+            "row": "S17[1]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "977-981",
+              "target": "Keep near summary with explicit ON/OFF semantics and server-save feedback."
+            },
+            "behavior": "Earning and redemption remain independent immediate server writes. ON/OFF controls render only from a non-overlapping authoritative read; overlapping config/switch writes show UNVERIFIED with a retry path, and policy Save never acts as a switch write.",
+            "behavioralTests": [
+              "MN-COIN-FEATURE-SWITCHES-SUCCESS",
+              "MN-COIN-FEATURE-SWITCH-FAILURE",
+              "MN-COIN-SWITCH-READBACK-RECOVERABLE",
+              "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE",
+              "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+              "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
+              "MN-COIN-SUMMARY-READ-FAILURE",
+              "MN-COIN-FEATURE-READ-FAILURE",
+              "MN-COIN-POLICY-SAVE-PENDING",
+              "MN-READBACK-LATEST-REQUEST-ORDER",
+              "MN-COINS-LEGACY-COMPOSITION",
+              "MN-COIN-FEES-AUTH-OFF"
+            ]
+          },
+          {
+            "row": "S17[2]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1007-1011",
+              "target": "Keep units adjacent to each grouped input and display a read-only human-readable conversion beside the unchanged stored value."
+            },
+            "behavior": "Grouped denomination, earning, cap, bonus, redemption and budget inputs show adjacent read-only paise/bp previews; blank nullable caps remain No cap. No expiry or reward formula is inferred.",
+            "behavioralTests": ["MN-COIN-PAISE-BP-PREVIEWS", "MN-COINS-GROUPED-PREVIEW"]
+          },
+          {
+            "row": "S17[3]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1033-1037",
+              "target": "Sections for denomination, earning, redemption and expiry/budget; read-only diff of submitted integer values, without a new reward formula."
+            },
+            "behavior": "The four grouped sections and current-to-draft stored-unit diff precede Save; valid edits update adjacent unit previews and the integer-valued diff.",
+            "behavioralTests": ["MN-COINS-GROUPED-PREVIEW", "MN-EDITORS-PAISE-UNITS"]
+          },
+          {
+            "row": "S17[4]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1059-1063",
+              "target": "Persist saved readback immediately, show Saved plus a separate summary-refresh error, and retain draft values on actual write failure."
+            },
+            "behavior": "A successful configuration write remains distinct from summary refresh failure; switch state is UNVERIFIED after a policy write until a later non-overlapping read confirms it, and actual write rejection retains editable values.",
+            "behavioralTests": [
+              "MN-COIN-SAVE-PENDING-READBACK",
+              "MN-COIN-SAVE-REJECTION-RECOVERABLE",
+              "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+              "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
+              "MN-COIN-POLICY-SAVE-PENDING"
+            ]
+          },
+          {
+            "row": "S17[5]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1079-1083",
+              "target": "Keep one form controller, dirty-draft guard, keyboard-safe grouped view and visible save result; new composition only under the admin money leaf."
+            },
+            "behavior": "A screen refresh preserves dirty coin edits against newer server values; the grouped view remains leaf/parent gated and legacy settings remain available. Device keyboard/text-scale behavior is not claimed.",
+            "behavioralTests": [
+              "MN-COIN-REFRESH-PRESERVES-DIRTY-DRAFT",
+              "MN-COINS-GROUPED-PREVIEW",
+              "MN-COINS-LEGACY-COMPOSITION",
+              "MN-CLASS-C-PARENTS",
+              "MN-READBACK-LATEST-KEY"
+            ],
+            "deviceCapture": "NOT_VERIFIED"
+          },
+          {
+            "row": "S18[0]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1147-1151",
+              "target": "Scope-labelled current policy summary followed by grouped editor sections."
+            },
+            "behavior": "The grouped composition places a read-only summary of server-returned founding, standard, session, repeat, fixed and proposal values before the editable policy card; the scope note distinguishes configured policy from a booking quote.",
+            "behavioralTests": ["MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF"]
+          },
+          {
+            "row": "S18[1]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1173-1177",
+              "target": "Keep a grouped tier editor and a current-to-draft diff beside the existing Save action."
+            },
+            "behavior": "Standard and fixed tier diffs render as complete threshold-keyed sets in the editor card before Save, so removing/inserting a tier cannot shift array indexes and mislabel unchanged tiers.",
+            "behavioralTests": [
+              "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF",
+              "MN-COMMISSION-MULTI-TIER-DIFF-USES-THRESHOLD-IDENTITY"
+            ]
+          },
+          {
+            "row": "S18[2]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1199-1203",
+              "target": "Add scope-labelled fixed-tier and proposal-rate/cap sections using the existing RPC; preserve all stored omitted subtrees in the legacy form."
+            },
+            "behavior": "Grouped summary, editor and diff display the existing fixed/proposal subtrees and submit them through setCommissionConfig. Legacy screen payload omits those keys; the server-preservation contract remains covered.",
+            "behavioralTests": [
+              "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF",
+              "MN-COMMISSION-LEGACY-SAVE-PRESERVES-EXTENSIONS",
+              "MN-COMMISSION-PRESERVE-EXTENSIONS",
+              "MN-COIN-FEES-AUTH-OFF"
+            ]
+          },
+          {
+            "row": "S18[3]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1231-1235",
+              "target": "Separate existing session and standard/repeat groups with bp/percent units next to inputs."
+            },
+            "behavior": "Session-rate fields stay in their own headed group with the no-repeat-discount scope note; repeat adjustments are documented for the server's non-time-based commission path, including standard, fixed-price and proposal, while time-based sessions use a separate path.",
+            "behavioralTests": ["MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF"]
+          },
+          {
+            "row": "S18[4]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1257-1261",
+              "target": "Filterable category rows with explicit Inherit default versus 0 bp, per-row status and authoritative reread after save."
+            },
+            "behavior": "Rows show server Current versus editable Draft status, distinguish Inherit default from a real 0 bp override, update Current only after authoritative list readback, and retain RPC-acknowledged values across failed readback and unrelated draft discard.",
+            "behavioralTests": [
+              "MN-CATEGORY-OVERRIDES-SEARCH",
+              "MN-CATEGORY-ZERO-IS-OVERRIDE",
+              "MN-CATEGORY-OVERRIDES-INTEGRATION",
+              "MN-CATEGORY-PENDING-ROW-LOCK",
+              "MN-CATEGORY-DISCARD-WHILE-WRITE",
+              "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE",
+              "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD"
+            ]
+          },
+          {
+            "row": "S18[5]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1290-1294",
+              "target": "One controller with pending/dirty/saved/error state; guard draft loss and keep errors beside the action."
+            },
+            "behavior": "Policy and category saves retain independent pending, dirty, saved and error states; dirty drafts survive write/readback races and current values come from readback.",
+            "behavioralTests": [
+              "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
+              "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE",
+              "MN-CATEGORY-PENDING-ROW-LOCK",
+              "MN-CATEGORY-DISCARD-WHILE-WRITE",
+              "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE",
+              "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD",
+              "MN-READBACK-LATEST-KEY"
+            ]
+          },
+          {
+            "row": "S21[0]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1350-1354",
+              "target": "Same contextual notice and existing Features destination under both old/new presentation."
+            },
+            "behavior": "Capability OFF prevents fee editor/save and the Features action routes to /admin/features for legacy and grouped layout-flag states.",
+            "behavioralTests": [
+              "MN-FEES-POLICY-OFF",
+              "MN-FEES-POLICY-OFF-GROUPED-ROUTE",
+              "MN-COIN-FEES-AUTH-OFF"
+            ]
+          },
+          {
+            "row": "S21[1]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1374-1378",
+              "target": "Persistent editor context above the grouped fields."
+            },
+            "behavior": "The new-booking-only and existing-booking-snapshot notice appears before fields in grouped and legacy fee composition.",
+            "behavioralTests": ["MN-FEES-DIFF-BEFORE-SAVE", "MN-FEES-LEGACY-COMPOSITION"]
+          },
+          {
+            "row": "S21[2]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1392-1396",
+              "target": "Group fixed rupee fees separately from proposal bp/min/max, with stored-unit preview beside display units."
+            },
+            "behavior": "All six grouped fee fields show unchanged and edited parser-derived paise/bp previews adjacent to display-unit inputs; previews are absent in legacy composition.",
+            "behavioralTests": ["MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS", "MN-FEES-LEGACY-COMPOSITION"]
+          },
+          {
+            "row": "S21[3]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1418-1422",
+              "target": "Compact diff of existing versus draft values before Save; leave rates/rounding/defaults unchanged."
+            },
+            "behavior": "The fee current-to-draft stored-value diff remains before Save; no client-side booking-price estimate or rate change is introduced.",
+            "behavioralTests": ["MN-FEES-DIFF-BEFORE-SAVE", "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS"]
+          },
+          {
+            "row": "S21[4]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1438-1442",
+              "target": "Latest-key guarded reads, dirty protection and separate save/readback states."
+            },
+            "behavior": "Fee write errors retain the dirty form; successful writes are distinct from failed/stalled refresh; later readback reconciles newer edits without claiming stale data current.",
+            "behavioralTests": [
+              "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
+              "MN-FEES-POST-WRITE-EDIT-PRESERVED",
+              "MN-READBACK-LATEST-KEY"
+            ]
+          }
+        ],
+        "runtimeEvidence": "NOT_RUN_PER_INSTRUCTION",
+        "keyboard": "NOT_VERIFIED",
+        "textScale": "NOT_VERIFIED",
+        "deviceCapture": "NOT_VERIFIED"
+      },
+      "coinSwitchOrderingCorrection": {
+        "deltaId": "d-o32-mn13-coin-switch-ordering-5270d2c0",
+        "baseSha": "5270d2c03aa83be1a632b4976ebaa7168476f0e9",
+        "branch": "lane/oorva-mn13-complete-468357eb",
+        "candidateCodeHeadSha": "b6d6fa6bab7e4752575ffd205bca44f0f364e240",
+        "status": "CI_PASS_PENDING_MONEY_REVIEW",
+        "implementation": "Reject a read started before the latest successful feature write while accepting later authoritative differing values. Merge feature-state changes acknowledged after a configuration save began so its delayed response cannot overwrite a newer switch.",
+        "tests": [
+          "MN-COIN-SWITCH-READBACK-RECOVERABLE",
+          "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE"
+        ],
+        "laneCi": {
+          "workflowId": "422887280",
+          "runId": "47242870121",
+          "headSha": "a0a8dda366ef9d91a1473db9d2cec9e4656984a4",
+          "result": "SUCCESS",
+          "appJob": "SUCCESS",
+          "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "appTestFileResult": "PASS",
+          "app": {
+            "unitTestSuitesPassed": 191,
+            "unitTestSuitesTotal": 191,
+            "testsPassed": 1366,
+            "testsSkipped": 1,
+            "testsTotal": 1367
+          },
+          "otherJobs": "SKIPPED_BY_CHANGED_PATHS"
+        },
+        "readbackRecovery": "Deferred readback rejection is followed by a successful retry; switch status remains unlocked and truthful.",
+        "runtimeEvidence": "NOT_RUN_PER_INSTRUCTION",
+        "keyboard": "NOT_VERIFIED",
+        "textScale": "NOT_VERIFIED",
+        "deviceCapture": "NOT_VERIFIED"
+      },
+      "coinSwitchAndDiscardOrderingCorrection": {
+        "deltaId": "d-o32-mn13-ordering-856586c1",
+        "baseSha": "856586c1a2d87c9c987c1a921e6423a0bb503efd",
+        "candidateCodeHeadSha": "102519c7963f61f5d6f18113921d8de40b984b46",
+        "candidateLaneHeadSha": "a6770861bf088e9e654fe05a6daecfb678e1f2d6",
+        "branch": "lane/oorva-mn13-complete-468357eb",
+        "status": "CI_PASS_PENDING_MONEY_REVIEW",
+        "implementation": "Every accepted authoritative switch read advances per-flag freshness even when unchanged; latest-request guards discard out-of-order reads. Commission discard is disabled and guarded while policy or category writes are pending, and becomes available after the write settles, before readback.",
+        "tests": [
+          "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+          "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
+          "MN-READBACK-LATEST-REQUEST-ORDER",
+          "MN-CATEGORY-DISCARD-WHILE-WRITE",
+          "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY"
+        ],
+        "laneCi": {
+          "workflowId": "422887280",
+          "runId": "47245309492",
+          "headSha": "a6770861bf088e9e654fe05a6daecfb678e1f2d6",
+          "result": "SUCCESS",
+          "appJob": "SUCCESS",
+          "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "appTestFileResult": "PASS",
+          "app": {
+            "unitTestSuitesPassed": 191,
+            "unitTestSuitesTotal": 191,
+            "testsPassed": 1369,
+            "testsSkipped": 1,
+            "testsTotal": 1370
+          },
+          "otherJobs": "SKIPPED_BY_CHANGED_PATHS"
+        },
+        "failureRecovery": "Deferred coin configuration response follows a same-value refresh and stale out-of-order response; a failed reread preserves both switches and successful retry recovers. Deferred category save blocks discard; failed reread retains the acknowledged row and unrelated drafts, and a later save submits the acknowledged value.",
+        "changedFiles": [
+          "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
+          "app/src/features/moneyScreens/AdminCommissionScreen.tsx",
+          "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "docs/design/oorva/evidence/o32-mn13.json"
+        ],
+        "runtimeEvidence": "NOT_RUN_PER_INSTRUCTION",
+        "keyboard": "NOT_VERIFIED",
+        "textScale": "NOT_VERIFIED",
+        "deviceCapture": "NOT_VERIFIED"
+      },
+      "coinFlagSnapshotOrderingCorrection": {
+        "deltaId": "d-o32-mn13-ordering-4aba8e6d",
+        "baseSha": "4aba8e6dd4b195ede403a459c3864d1404ed69f1",
+        "candidateCodeHeadSha": "cd6c9dd05886ac1de86070b4fe24f1dd7da4bd4e",
+        "candidateLaneHeadSha": "79920e06136dc6d70d0ae14752df617066a2f2de",
+        "branch": "lane/oorva-mn13-complete-468357eb",
+        "status": "CI_PASS_PENDING_MONEY_REVIEW",
+        "implementation": "Because CoinsConfig and the existing RPC wrapper expose no server revision or snapshot timestamp, a policy write marks both switch states UNVERIFIED. Request-start and pending-write stamps reject reads overlapping local policy or switch writes; policy responses never verify switch state. A later non-overlapping admin read restores the controls; failed reads keep the UNVERIFIED warning and retry action.",
+        "sourceContract": [
+          "app/src/lib/coins.ts:2-12 (CoinsConfig has policy fields and optional switch booleans, no version/timestamp)",
+          "app/src/lib/coinsConfigApi.ts:27-32 (existing RPC wrappers return CoinsConfig or feature RPC response; no version token)"
+        ],
+        "tests": [
+          "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
+          "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+          "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE",
+          "MN-COIN-SWITCH-READBACK-RECOVERABLE",
+          "MN-COIN-FEATURE-SWITCH-FAILURE",
+          "MN-READBACK-LATEST-REQUEST-ORDER"
+        ],
+        "laneCi": {
+          "workflowId": "422887280",
+          "runId": "47248308795",
+          "headSha": "79920e06136dc6d70d0ae14752df617066a2f2de",
+          "result": "SUCCESS",
+          "appJob": "SUCCESS",
+          "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "appTestFileResult": "PASS",
+          "app": {
+            "unitTestSuitesPassed": 191,
+            "unitTestSuitesTotal": 191,
+            "testsPassed": 1370,
+            "testsSkipped": 1,
+            "testsTotal": 1371
+          },
+          "otherJobs": "SKIPPED_BY_CHANGED_PATHS"
+        },
+        "changedFiles": [
+          "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
+          "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "docs/design/oorva/evidence/o32-mn13.json"
+        ],
+        "runtimeEvidence": "NOT_RUN_PER_INSTRUCTION",
+        "keyboard": "NOT_VERIFIED",
+        "textScale": "NOT_VERIFIED",
+        "deviceCapture": "NOT_VERIFIED"
+      },
+      "coinReadbackAvailabilityCorrection": {
+        "deltaId": "d-o32-mn13-readback-availability-7aade9a5",
+        "baseSha": "7aade9a5185b2bb03364ebee7f23e310d33b44d3",
+        "candidateCodeHeadSha": "f0b571f264689f9037e67c8311344440f5243791",
+        "candidateLaneHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265",
+        "branch": "lane/oorva-mn13-complete-468357eb",
+        "status": "CI_PASS_MONEY_PASS",
+        "implementation": "Independent config and summary readback controllers keep summary failure/stale feedback separate from switch verification. A failed config read marks switch state UNVERIFIED. Policy save pending is not a switch freshness lock because policy RPC writes app_config('coins'), while switch writes update feature_flags; reads started before policy save remain stale candidates, and conflicting late policy responses trigger a fresh flag read.",
+        "sourceContract": [
+          "supabase/migrations/0047_coins_config.sql:52-61,79-144 (get_coins_config reads feature flags; admin_set_coins_config updates only app_config key 'coins')",
+          "supabase/migrations/0042_feature_registry.sql:55-77 (admin_set_feature writes public.feature_flags)",
+          "app/src/lib/coins.ts:2-12 (CoinsConfig has no server version/timestamp)"
+        ],
+        "tests": [
+          "MN-COIN-SUMMARY-READ-FAILURE",
+          "MN-COIN-FEATURE-READ-FAILURE",
+          "MN-COIN-POLICY-SAVE-PENDING",
+          "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
+          "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+          "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE",
+          "MN-READBACK-LATEST-REQUEST-ORDER"
+        ],
+        "laneCi": {
+          "workflowId": "422887280",
+          "runId": "47252686779",
+          "headSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265",
+          "result": "SUCCESS",
+          "appJob": "SUCCESS",
+          "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "appTestFileResult": "PASS",
+          "app": {
+            "unitTestSuitesPassed": 191,
+            "unitTestSuitesTotal": 191,
+            "testsPassed": 1373,
+            "testsSkipped": 1,
+            "testsTotal": 1374
+          },
+          "otherJobs": "SKIPPED_BY_CHANGED_PATHS"
+        },
+        "independentMoneyReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_PASS",
+          "reviewedHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265"
+        },
+        "previousAttempt": {
+          "runId": "47251435724",
+          "headSha": "dab119207f1c8bc35a29f969499950afda79cd0b",
+          "result": "FAILURE",
+          "selectedTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "failingCases": [
+            "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE expected the unaffected switch to be hidden while another switch write was pending; it is correctly disabled during that write and independently verified after its read completes.",
+            "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION expected an UNVERIFIED state for a successful flag read started after a policy write; policy writes do not mutate feature flags, so that read is authoritative."
+          ],
+          "correction": "Updated only the mismatched assertions to reflect isolated policy and feature state; no production checks or behavioral coverage were weakened."
+        },
+        "mainCatchUp": {
+          "batch": "Batch143",
+          "fromHeadSha": "7aade9a5185b2bb03364ebee7f23e310d33b44d3",
+          "mainHeadSha": "b68473a458f019f9ff667f0a45a8d14afdd1fce4",
+          "mergeCommitSha": "6eb4bb25cefae4a11806fa7a33aaff2fc4006d7e",
+          "changedPaths": [
+            ".github/workflows/deploy-backend.yml",
+            "docs/design/oorva/evidence/o32-mn08.json",
+            "supabase/migrations/0151_o32_mn08_recovery_context.sql",
+            "supabase/tests/oorva_o32_mn08_recovery_context.test.mjs",
+            "supabase/tests/package.json"
+          ],
+          "overlapWithMN13Locks": false,
+          "integration": "MERGED_WITHOUT_CONFLICT"
+        },
+        "changedFiles": [
+          "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
+          "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "docs/design/oorva/evidence/o32-mn13.json"
+        ],
+        "runtimeEvidence": "NOT_RUN_PER_INSTRUCTION",
+        "keyboard": "NOT_VERIFIED",
+        "textScale": "NOT_VERIFIED",
+        "deviceCapture": "NOT_VERIFIED"
+      },
       "scope": "Only the six coordinator-locked files; no policy, RPC, authorization, schema, registry, locale, activation, or hosted-data changes."
     },
     "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
@@ -229,23 +819,42 @@
       "MN-EDITORS-FAIL-DIRTY",
       "MN-CLASS-C-PARENTS",
       "MN-CATEGORY-OVERRIDES-SEARCH",
+      "MN-CATEGORY-ZERO-IS-OVERRIDE",
       "MN-COIN-PAISE-BP-PREVIEWS",
+      "MN-COIN-SUMMARY-AS-OF-STALE-READ",
+      "MN-COIN-FEATURE-SWITCHES-SUCCESS",
+      "MN-COIN-FEATURE-SWITCH-FAILURE",
+      "MN-COIN-SWITCH-READBACK-RECOVERABLE",
+      "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE",
+      "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+      "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
+      "MN-COIN-SUMMARY-READ-FAILURE",
+      "MN-COIN-FEATURE-READ-FAILURE",
+      "MN-COIN-POLICY-SAVE-PENDING",
+      "MN-READBACK-LATEST-REQUEST-ORDER",
       "MN-COINS-GROUPED-PREVIEW",
       "MN-COINS-LEGACY-COMPOSITION",
       "MN-COIN-SAVE-PENDING-READBACK",
       "MN-COIN-SAVE-REJECTION-RECOVERABLE",
       "MN-COIN-POST-WRITE-EDIT-PRESERVED",
+      "MN-COIN-REFRESH-PRESERVES-DIRTY-DRAFT",
       "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
       "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE",
+      "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF",
+      "MN-COMMISSION-MULTI-TIER-DIFF-USES-THRESHOLD-IDENTITY",
+      "MN-COMMISSION-LEGACY-SAVE-PRESERVES-EXTENSIONS",
       "MN-FEES-DIFF-BEFORE-SAVE",
       "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS",
       "MN-FEES-LEGACY-COMPOSITION",
       "MN-FEES-POLICY-OFF",
+      "MN-FEES-POLICY-OFF-GROUPED-ROUTE",
       "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
       "MN-FEES-POST-WRITE-EDIT-PRESERVED",
       "MN-CATEGORY-OVERRIDES-INTEGRATION",
       "MN-CATEGORY-PENDING-ROW-LOCK",
-      "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
+      "MN-CATEGORY-DISCARD-WHILE-WRITE",
+      "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE",
+      "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD"
     ],
     "supabaseFile": "supabase/tests/oorva_o32_mn13.test.mjs",
     "supabaseRequiredCases": ["MN-COIN-FEES-AUTH-OFF"],
@@ -264,11 +873,13 @@
     "reviewRequired": ["MONEY"],
     "moneyReview": "MONEY_PASS",
     "currentMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
-    "currentMoneyReviewHeadSha": "7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
+    "currentMoneyReviewHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265",
+    "previousMoneyPassHeadSha": "7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
     "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
-    "pendingDeltaMoneyReview": "d-o32-mn13-adjacent-421ed9ea",
+    "pendingDeltaMoneyReview": null,
+    "pendingDeltaMoneyReviewHeadSha": null,
     "migrationClaims": []
   },
   "validation": {
@@ -487,6 +1098,96 @@
         "failure": "MN-CATEGORY-OVERRIDES-INTEGRATION expected an abbreviated saved message; screen correctly included the full category name.",
         "fix": "Assert the full 'Yoga Session commission saved.' feedback; no behavior assertion removed."
       }
+    },
+    "placementCompletionLaneCi": {
+      "status": "PASS_MONEY_PASS",
+      "workflowId": "422887280",
+      "runId": "47252686779",
+      "validatedHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265",
+      "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "selection": "Full app Jest suite; adminMoneyConfig.test.ts logged PASS on the exact head.",
+      "app": {
+        "uiLint": "PASS",
+        "typecheck": "PASS",
+        "unitTestSuitesPassed": 191,
+        "unitTestSuitesTotal": 191,
+        "testsPassed": 1373,
+        "testsSkipped": 1,
+        "testsTotal": 1374
+      },
+      "independentMoneyReview": {
+        "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+        "result": "MONEY_PASS",
+        "reviewedHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265"
+      },
+      "requiredCases": [
+        "MN-COIN-SUMMARY-AS-OF-STALE-READ",
+        "MN-COIN-FEATURE-SWITCHES-SUCCESS",
+        "MN-COIN-FEATURE-SWITCH-FAILURE",
+        "MN-COIN-SWITCH-READBACK-RECOVERABLE",
+        "MN-COIN-REFRESH-PRESERVES-DIRTY-DRAFT",
+        "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF",
+        "MN-COMMISSION-MULTI-TIER-DIFF-USES-THRESHOLD-IDENTITY",
+        "MN-COMMISSION-LEGACY-SAVE-PRESERVES-EXTENSIONS",
+        "MN-CATEGORY-ZERO-IS-OVERRIDE",
+        "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD",
+        "MN-FEES-POLICY-OFF-GROUPED-ROUTE"
+      ],
+      "previousPassingRun": {
+        "workflowId": "422887280",
+        "runId": "47235564177",
+        "headSha": "903e2a530da8a267690357d05887d11113ee91f8",
+        "result": "SUCCESS",
+        "unitTestSuitesPassed": 191,
+        "testsPassed": 1362,
+        "testsSkipped": 1,
+        "note": "Predates the four reviewer-finding fixes."
+      },
+      "priorAttempts": [
+        {
+          "workflowId": "422887280",
+          "runId": "47235061143",
+          "headSha": "ed791d8409f24c6e33453312022690fe03be0802",
+          "result": "FAILURE",
+          "app": {
+            "uiLint": "PASS",
+            "typecheck": "PASS",
+            "unitTestSuites": { "passed": 190, "failed": 1, "total": 191 },
+            "tests": { "passed": 1361, "failed": 1, "skipped": 1, "total": 1363 }
+          },
+          "failure": "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF expected a generic minimum-jobs label for the fixed tier; the scope label correctly prefixes it with Fixed tier.",
+          "fix": "Match the assertion to the explicit fixed-tier scope label; no behavior was weakened."
+        },
+        {
+          "workflowId": "422887280",
+          "runId": "47234653779",
+          "headSha": "eec8e3bb4789afca3c4471f78d3cb97d252ad9c1",
+          "result": "FAILURE",
+          "app": {
+            "uiLint": "PASS",
+            "typecheck": "PASS",
+            "unitTestSuites": { "passed": 190, "failed": 1, "total": 191 },
+            "tests": { "passed": 1361, "failed": 1, "skipped": 1, "total": 1363 }
+          },
+          "failure": "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF expected a single concatenated proposal label/value string; the rendered summary uses the separate Proposal commission heading and Rate line.",
+          "fix": "Assert the displayed heading and rate/cap line independently; no production behavior assertion was removed."
+        },
+        {
+          "workflowId": "422887280",
+          "runId": "47234126536",
+          "headSha": "3b71b17b451f139998bb3c53b09cb959dd9e353e",
+          "result": "FAILURE",
+          "app": {
+            "uiLint": "PASS",
+            "typecheck": "PASS",
+            "unitTestSuites": { "passed": 190, "failed": 1, "total": 191 },
+            "tests": { "passed": 1361, "failed": 1, "skipped": 1, "total": 1363 }
+          },
+          "failure": "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF expected a lowercase repeat-customer scope phrase; the rendered first word was capitalized at sentence start.",
+          "fix": "Match the assertion capitalization to the unchanged, scope-accurate UI copy; no implementation or behavior assertion was weakened."
+        }
+      ],
+      "sql": "NO_SQL_CHANGES"
     },
     "e2eLocalWorkflowId": "424250315",
     "windowsTestsBuildsOrPackages": "NOT_RUN_PER_INSTRUCTION",
