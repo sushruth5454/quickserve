@@ -15,7 +15,7 @@ function useProviderProfileDetailController() {
   const { section, returnTo } = useLocalSearchParams<{ section: string; returnTo?: string }>();
   const { data, error, readState, reload } = useOnboardingData({ enabled: true });
   const returnPath = profileSectionReturnTarget(returnTo);
-  const done = () => router.dismissTo(returnPath);
+  const done = () => (router.canGoBack() ? router.back() : router.replace(returnPath));
   const reloadAfterMutation = useCallback(
     (options?: { afterMutation?: boolean }) => reload({ afterMutation: true, ...options }),
     [reload],
