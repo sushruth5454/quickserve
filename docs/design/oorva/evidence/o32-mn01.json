@@ -102,7 +102,7 @@
       },
       "hostedAndLiveOperations": "Not performed.",
       "reviewer2TestDoubleCorrection": {
-        "result": "Implemented; independent reviewer 2 re-review pending.",
+        "result": "MONEY_PASS on the processed-worker correction; original MONEY_BLOCKED history is retained above.",
         "redRun": {
           "runId": "47273482172",
           "headSha": "ca637149ff009de84c908c5eaf7122ef53e8d2e3",
