@@ -181,6 +181,11 @@ export function EstimateCardView({
           {card.note}
         </Text>
       ) : null}
+      {outboundBrandCopy && card.note && card.typical_total && card.note.length >= 300 ? (
+        <Text variant="caption" color="textSecondary">
+          {outboundBrandCopy.displayName}
+        </Text>
+      ) : null}
       {outboundBrandCopy && card.note && card.typical_total && !card.note.trimEnd().endsWith(outboundBrandCopy.tagline) ? (
         <OutboundTagline brandCopy={outboundBrandCopy} />
       ) : null}

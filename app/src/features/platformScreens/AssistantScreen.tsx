@@ -137,11 +137,11 @@ export default function AssistantScreen() {
       : null;
   const outboundBrandCopyRef = useRef(outboundBrandCopy);
   outboundBrandCopyRef.current = outboundBrandCopy;
-  const assistantName = outboundBrandCopy ? `${outboundBrandCopy.displayName} AI` : 'QuickServe AI';
+  const assistantName = `${identity.displayName} AI`;
   const aiOn = aiAssistantEnabled && flags.isOn('ai_assistant');
   const compositionOn = aiOn && flags.isOn('oorva_ai_ux');
   const assistantSubtitle = outboundBrandCopy?.tagline ?? "Describe the problem. I'll find the right pro.";
-  const historyLabel = outboundBrandCopy ? `Past conversations with ${assistantName}` : 'Past conversations';
+  const historyLabel = identity.source === 'legacy' ? 'Past conversations' : `Past conversations with ${assistantName}`;
   const aiCapabilityRef = useRef(aiOn);
   aiCapabilityRef.current = aiOn;
   const toast = useToast();
@@ -647,7 +647,7 @@ export default function AssistantScreen() {
       >
         <EmptyState
           icon="sparkles-outline"
-          title={outboundBrandCopy ? `${assistantName} is not available right now.` : `${assistantName} is not available`}
+          title={outboundBrandCopy ? `${assistantName} is not available right now.` : 'QuickServe AI is not available'}
           message={outboundBrandCopy ? `You can still book from the service list. ${outboundBrandCopy.tagline}` : 'You can still find a pro and book from the service list.'}
           actionLabel="Browse services"
           onAction={() => router.replace('/')}
