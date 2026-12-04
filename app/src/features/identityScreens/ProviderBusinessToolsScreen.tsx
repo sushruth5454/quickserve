@@ -169,6 +169,7 @@ function useProviderBusinessToolsController() {
     create,
     customer,
     description,
+    externalBrandEnabled: flags.isOn('oorva_external_brand'),
     invites,
     loadInvites,
     loadServices,
@@ -196,9 +197,14 @@ export default function ProviderBusinessToolsScreen() {
     && !state.created;
 
   const share = async (url: string) => {
+    const branded = state.externalBrandEnabled;
     await Share.share({
-      title: 'Protected QuickServe booking',
-      message: `Open your QuickServe booking invite:\n${url}\n\nNo phone number is included in this link.`,
+      title: branded
+        ? 'Protected Oorva booking — Your world, closer.'
+        : 'Protected QuickServe booking',
+      message: branded
+        ? `Open your Oorva booking invite:\n${url}\n\nNo phone number is included in this link.\n\nYour world, closer.`
+        : `Open your QuickServe booking invite:\n${url}\n\nNo phone number is included in this link.`,
     });
   };
 
