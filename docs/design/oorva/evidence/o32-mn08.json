@@ -170,7 +170,30 @@
         "selectionProof": "Static run-all substring selection: each unique command occurs once."
       },
       "Codespace": "HTTP 402; no Codespace checks run; using GitHub Actions fallback.",
-      "LaneCi": "pending exact-head GitHub Actions fallback."
+      "priorExactHeadLaneCi": [
+        {
+          "runId": "47238783081",
+          "event": "workflow_dispatch",
+          "result": "SUCCESS",
+          "headSha": "e59db8061be866d9455e9ea7a47fcf0c1f62dc94",
+          "jobs": {
+            "changes": "SUCCESS",
+            "deno": "SUCCESS",
+            "app": "SUCCESS",
+            "sql": "SUCCESS",
+            "private-postgres": "SKIPPED",
+            "tooling": "SKIPPED"
+          },
+          "sqlSelection": "124 parse checks, 105 test files; 229/229 passed. The 0151 parser and unique recovery-context test both passed."
+        },
+        {
+          "runId": "47239541316",
+          "event": "push",
+          "result": "SUCCESS",
+          "headSha": "e59db8061be866d9455e9ea7a47fcf0c1f62dc94"
+        }
+      ],
+      "currentEvidenceHeadLaneCi": "pending"
     }
   }
 }
