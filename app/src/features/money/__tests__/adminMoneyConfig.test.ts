@@ -1116,7 +1116,8 @@ describe('admin money configuration editors', () => {
     expect(policyCard()?.textContent).toContain('Recurring session: 800 bp');
     expect(policyCard()?.textContent).toContain('Repeat discount: 400 bp · floor: 500 bp');
     expect(policyCard()?.textContent).toContain('Fixed tier minimum jobs 0: 1500 bp');
-    expect(policyCard()?.textContent).toContain('Proposal rate: 800 bp · cap: 500000 paise');
+    expect(policyCard()?.textContent).toContain('Proposal commission');
+    expect(policyCard()?.textContent).toContain('Rate: 800 bp · cap: 500000 paise');
 
     const editorCard = testContainer?.querySelector<HTMLInputElement>('input[aria-label="Founding period (days)"]')?.closest('section');
     const editorText = editorCard?.textContent ?? '';

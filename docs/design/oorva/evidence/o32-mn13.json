@@ -746,6 +746,20 @@
       "priorAttempts": [
         {
           "workflowId": "422887280",
+          "runId": "47234653779",
+          "headSha": "eec8e3bb4789afca3c4471f78d3cb97d252ad9c1",
+          "result": "FAILURE",
+          "app": {
+            "uiLint": "PASS",
+            "typecheck": "PASS",
+            "unitTestSuites": { "passed": 190, "failed": 1, "total": 191 },
+            "tests": { "passed": 1361, "failed": 1, "skipped": 1, "total": 1363 }
+          },
+          "failure": "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF expected a single concatenated proposal label/value string; the rendered summary uses the separate Proposal commission heading and Rate line.",
+          "fix": "Assert the displayed heading and rate/cap line independently; no production behavior assertion was removed."
+        },
+        {
+          "workflowId": "422887280",
           "runId": "47234126536",
           "headSha": "3b71b17b451f139998bb3c53b09cb959dd9e353e",
           "result": "FAILURE",
