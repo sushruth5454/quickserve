@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { createHarness } from './harness.mjs';
 import { as, db } from './r1-test-harness.mjs';
 
@@ -514,12 +515,18 @@ await scenario('O35SQL delivery milestone preserves guards and notifications', a
         join public.payment_schedule ps on ps.booking_id = b.id
        where b.id = $1::uuid and ps.id = $2::uuid
     `, [bookingId, scheduleId]);
-    const actual = { wrongActor, state, notices };
+    const withUnexpectedKey = state.delivery_links.map((link) => ({
+      ...link,
+      unexpected: 'extra',
+    }));
+    const linkComparison = {
+      exact: isDeepStrictEqual(state.delivery_links, links),
+      rejectsUnexpectedKey: !isDeepStrictEqual(withUnexpectedKey, links),
+    };
+    const actual = { wrongActor, state, notices, linkComparison };
     check(/only the provider/i.test(wrongActor ?? '')
       && state.status === 'completion_requested' && state.delivery_status === 'submitted'
-      && state.delivery_links.length === 1
-      && state.delivery_links[0].title === links[0].title
-      && state.delivery_links[0].url === links[0].url
+      && linkComparison.exact && linkComparison.rejectsUnexpectedKey
       && state.total_amount === 104500 && state.platform_fee === 4500
       && state.label === label && state.amount === 75000
       && state.milestone_status === 'due' && state.due_rule === 'on_delivery'
