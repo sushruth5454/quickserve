@@ -36,7 +36,11 @@ jobs:
       - id: diff
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.all }}" = "true" ]; then
-            echo "backend=true" >> "$GITHUB_OUTPUT"; echo "app=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            echo "tooling=true" >> "$GITHUB_OUTPUT"
+            echo "private_postgres=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           git fetch --quiet origin main
           base=$(git merge-base origin/main HEAD)

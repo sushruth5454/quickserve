@@ -73,6 +73,11 @@ jobs:
           npm install --no-audit --no-fund playwright@1
           npx playwright install --with-deps chromium
 
+      - name: Test hosted checkout branding with synthetic traffic
+        env:
+          SHOTS_DIR: ${{ github.workspace }}/e2e-shots/checkout-brand
+        run: node e2e/checkout-brand-smoke.mjs
+
       - name: Pin the feature switches the smoke test expects
         id: pin_flags
         env:

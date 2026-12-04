@@ -1,0 +1,120 @@
+{
+  "stage": "O35SQL",
+  "workPackage": "O35",
+  "sourceTaskIds": [],
+  "sourceFindingIds": [],
+  "planningSha": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+  "implementationBaseSha": "e281e6bb76a3c3bc079d64d317e81b364d015e2e",
+  "migrationClaim": "MIG-O35SQL",
+  "migrationPath": "supabase\\migrations\\0153_o35sql_oorva.sql",
+  "ownedFiles": [
+    "supabase\\migrations\\0153_o35sql_oorva.sql",
+    "supabase\\tests\\oorva_outbound_sql.test.mjs",
+    "docs\\design\\oorva\\evidence\\o35sql.json"
+  ],
+  "functions": [
+    "public._outbound_brand(text)",
+    "public._support_post(public.support_threads, uuid, boolean, text)",
+    "public.request_completion(uuid)",
+    "public.submit_delivery(uuid, jsonb)",
+    "public._apply_quote_coins(uuid, uuid, boolean)",
+    "public.accept_proposal(uuid, uuid, integer, integer)"
+  ],
+  "copyContract": {
+    "enabled": "Oorva + Your world, closer. only when oorva_brand and oorva_external_brand are effectively ON",
+    "disabledOrUnknown": "Each allowlisted legacy context is returned byte-for-byte when either flag is OFF, missing, or its lookup errors; unrecognized input is never normalized. Flag lookup errors emit a sanitized SQLSTATE-only warning before fallback.",
+    "dynamicMilestone": "Only the fixed approved suffix is passed to the helper; v_milestone.label is concatenated unchanged.",
+    "unlistedText": "No user-authored labels, historical rows, receipts, legal issuer, gateway/payout descriptors, or other copy are rewritten."
+  },
+  "preservedBehavior": [
+    "Support reply recipient, _mask_preview calls, notification route, and support dedupe key.",
+    "Completion/delivery guards, booking lock path, milestone status and amount, notification payload and dedupe key.",
+    "Delivery link checks, delivery state transition, and unbranded delivery_submitted notification.",
+    "Coin feature gate, lock/order, exact integer-paise calculation, payment and ledger semantics.",
+    "Four-argument accept_proposal definition, customer authorization, fee preview guard, fee calculation, and schedule semantics."
+  ],
+  "tests": {
+    "path": "supabase\\tests\\oorva_outbound_sql.test.mjs",
+    "cases": [
+      "All five exact helper copy contexts under ON, child OFF, parent OFF, and missing parent/child flags; unknown text passthrough and helper execution privileges.",
+      "Support reply authorization, contact masking, recipient, route, dedupe, and preserved private message.",
+      "Completion and delivery authorization, full order-insensitive link equality including an extra-key rejection check, dynamic label preservation, notification routing/dedupe, and unchanged amounts/state.",
+      "Coin redemption comparison with Oorva ON and parent OFF, exact expected paise, quote/payment/ledger values and reason.",
+      "Latest-chain coin platform-cap edge: 1237-paise cap rounds down to 1230 with both ON and external OFF.",
+      "Transactional flag-read-error injection checks sanitized warning definition, exact legacy fallback and successful coin redemption; the original function is restored by rollback.",
+      "Proposal acceptance authorization, future-relative in-horizon validity, stale-preview rejection, and independently expected fee 13750 and total 113750 paise."
+    ],
+    "registrationRequested": [
+      "node oorva_outbound_sql.test.mjs",
+      "node parse.cjs ../migrations/0153_o35sql_oorva.sql"
+    ],
+    "validation": "LANE_CI_PASS_ON_REVIEWED_CODE_HEAD",
+    "firstFailedRun": {
+      "runId": "47303702234",
+      "headSha": "19f6a44bcc1e217697d85daf6148b07921bc6a20",
+      "result": "FAIL",
+      "summary": "231/232 SQL checks passed; parser checks, Deno, and app jobs passed. The O35SQL test had two fixture/assertion failures: quote_status needed its enum cast, and JSONB delivery-link object key order must not be compared by serialized string."
+    },
+    "lastSuccessfulRun": {
+      "runId": "47308313441",
+      "headSha": "d97a00b7bc774674a6f6835d5351e41188c4dd95",
+      "result": "PASS",
+      "sqlSummary": "232/232 SQL checks passed (126 parse commands and 106 test files).",
+      "selectedCommands": [
+        "node parse.cjs ../migrations/0153_o35sql_oorva.sql",
+        "node oorva_outbound_sql.test.mjs"
+      ],
+      "otherJobs": {
+        "deno": "PASS",
+        "app": "PASS",
+        "privatePostgres": "SKIPPED",
+        "tooling": "SKIPPED"
+      }
+    },
+    "note": "The successful run includes the review fixes. Warning emission was not captured; the warning definition was inspected. An exact-head Lane CI run is required for the evidence-only successor."
+  },
+  "review": {
+    "reviewerId": "bfb558fc-323a-4460-bffc-3a727f8a7d0a",
+    "reviewedCodeHead": "d97a00b7bc774674a6f6835d5351e41188c4dd95",
+    "scope": "Independent static AUTH and MONEY review of the exact code head.",
+    "auth": "AUTH_PASS",
+    "money": "MONEY_PASS",
+    "reportedFinding": "No remaining high-confidence issues.",
+    "source": "Coordinator-provided independent review result."
+  },
+  "safety": {
+    "featureFlagsChanged": false,
+    "productionDatabaseTouched": false,
+    "liveMoneyTouched": false,
+    "hostedAuthOrConfigTouched": false,
+    "mainPromotionOrDeployment": "not performed",
+    "releaseClaim": "none",
+    "liveAclAndFlagState": "NOT_VERIFIED",
+    "combinedBatchAndE2e": "NOT_VERIFIED",
+    "productionAndDeployment": "NOT_VERIFIED",
+    "authBaselineHold": "HOSTED-OTP-RESTORE; promotion remains held pending coordinator clearance.",
+    "stageDisposition": "NOT_DONE; coordinator owns combined batch, promotion, and release disposition."
+  },
+  "registration": {
+    "owner": "coordinator",
+    "sharedFile": "supabase\\tests\\package.json",
+    "requestedAdditions": [
+      "node oorva_outbound_sql.test.mjs",
+      "node parse.cjs ../migrations/0153_o35sql_oorva.sql"
+    ],
+    "commitSha": "73c1a43bc577a43d15400d08ad080573856bec1a",
+    "selectionProof": "SELECTION PASS (not test execution): oorva_outbound_sql selects node oorva_outbound_sql.test.mjs; o35sql_oorva.sql selects node parse.cjs ../migrations/0153_o35sql_oorva.sql.",
+    "state": "COMPLETED_SELECTION_PASS"
+  },
+  "locks": [
+    "file:supabase\\migrations\\0153_o35sql_oorva.sql",
+    "file:supabase\\tests\\oorva_outbound_sql.test.mjs",
+    "file:docs\\design\\oorva\\evidence\\o35sql.json",
+    "function:public._outbound_brand",
+    "function:public._support_post",
+    "function:public.request_completion",
+    "function:public.submit_delivery",
+    "function:public._apply_quote_coins",
+    "function:public.accept_proposal"
+  ]
+}
