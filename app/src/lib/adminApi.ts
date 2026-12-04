@@ -290,6 +290,17 @@ export interface AdminBookingDetail {
     status: string;
     created_at: string;
   }[];
+  payout_recoveries?: {
+    id: string;
+    receivable_id: string;
+    payout_transfer_id: string;
+    payout_id: string;
+    amount: number;
+    at: string;
+    receivable_status: string;
+    payout_status: string;
+    transfer_status: string;
+  }[];
 }
 
 export interface AdminProblemPayout {
@@ -318,6 +329,17 @@ export interface AdminProblemPayout {
     gateway_status: string | null;
     processing_started_at: string | null;
     created_at: string;
+  }[];
+  payout_recoveries?: {
+    id: string;
+    receivable_id: string;
+    payout_transfer_id: string;
+    payout_id: string;
+    amount: number;
+    at: string;
+    receivable_status: string;
+    payout_status: string;
+    transfer_status: string;
   }[];
 }
 

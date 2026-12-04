@@ -202,6 +202,57 @@
         },
         "sqlSelection": "124 parse checks, 105 test files; 229/229 passed. The 0151 parser and unique recovery-context test both passed."
       }
+    },
+    "recoveryIdPrecisionCorrection": {
+      "baseSha": "b68473a458f019f9ff667f0a45a8d14afdd1fce4",
+      "branch": "lane/oorva-mn08-id-precision-b68473a4",
+      "claim": "MIG-O32-MN08-ID-TEXT",
+      "migration": "supabase/migrations/0152_o32_mn08_recovery_id_text.sql",
+      "function": "public.admin_get_booking(uuid)",
+      "responseChange": {
+        "path": "payout_recoveries[].id",
+        "before": "provider_receivable_recoveries.id bigint serialized as a JSON number",
+        "after": "rr.id::text serialized as a JSON string",
+        "typeContract": "AdminBookingDetail.payout_recoveries is optional for older servers; id and UUID keys are strings, amount is number (integer paise), at is string timestamp, source status fields are strings."
+      },
+      "legacyPayloadHandling": "Do not stringify or otherwise coerce an unexpected numeric recovery id from a 0151 server; the later screen author must explicitly treat a non-string id as unsafe/unavailable.",
+      "precisionAssessment": {
+        "onlyNewUnsafeNumericIdentifier": "provider_receivable_recoveries.id",
+        "otherRecoveryIds": "receivable_id, payout_transfer_id and payout_id are UUIDs.",
+        "nonIds": "amount is an integer; at is a timestamp; status fields are strings/enums.",
+        "source": "supabase/migrations/0011_payout_rails.sql declares id bigint generated always as identity."
+      },
+      "test": {
+        "path": "supabase/tests/oorva_o32_mn08_recovery_context.test.mjs",
+        "scenario": "MN-ADMIN-RECOVERY-ID-JSON-PRECISION",
+        "fixture": "Set the isolated identity sequence with SQL decimal text so the inserted id is 9007199254740993 without passing it through a JavaScript number.",
+        "assertion": "Call admin_get_booking(... )::text, JSON.parse the payload, and assert id is a string exactly equal to 9007199254740993."
+      },
+      "preserved": [
+        "0151 remains immutable; this is a forward replacement of public.admin_get_booking(uuid).",
+        "No stored rows are rewritten, no finance/auth behavior or amounts change, and no new operation is added.",
+        "Existing blocked MONEY review on checkpoint 901a64c2 and static AUTH_PASS are preserved; the previous MONEY_PASS/AUTH_PASS on 834b1aec does not cover this precision delta."
+      ],
+      "notVerified": [
+        "A stored recovery allocation and its transfer/payout status are not proof of actual bank settlement."
+      ],
+      "review": {
+        "priorCodeHead": "834b1aec7235f4c1fb7eb4f7c09da36e23f5f02f",
+        "priorReviewer": "71d513d1-d1ef-449c-a1db-eaba6f850ed0",
+        "priorVerdicts": "MONEY_PASS/AUTH_PASS",
+        "precisionCorrectionReview": "Pending same independent reviewer MONEY/AUTH re-review."
+      },
+      "validation": {
+        "localTestsBuildOrInstall": "not run by instruction",
+        "registration": {
+          "testCommand": "node oorva_o32_mn08_recovery_context.test.mjs",
+          "testAlreadyRegistered": true,
+          "parserCommand": "node parse.cjs ../migrations/0152_o32_mn08_recovery_id_text.sql",
+          "parserRegistration": "Pending coordinator package-only registration."
+        },
+        "codespace": "HTTP 402; no local tests/builds/packages; GitHub Actions fallback after registration.",
+        "laneCi": "not started"
+      }
     }
   }
 }

@@ -163,7 +163,7 @@ async function createRecovery(receivableId, transferId, amount, at) {
     insert into public.provider_receivable_recoveries (
       receivable_id, payout_transfer_id, amount, at
     ) values ($1::uuid, $2::uuid, $3::int, $4::timestamptz)
-    returning id
+    returning id::text as id
   `, [receivableId, transferId, amount, at])).id;
 }
 
@@ -240,24 +240,27 @@ await scenario('MN-ADMIN-RECEIVABLE-RECOVERY-CONTEXT', async () => {
     receivableA, receivableAWithoutRows, receivableB, unassignedReceivable,
     recoveryBtoA, recoveryNullToA, recoveryAtoB, recoveryBtoB,
   ]);
-  const details = (await as(
+  const detailsJson = (await as(
     fixture.admin,
     'authenticated',
-    `select public.admin_get_booking($1::uuid) as value`,
+    `select public.admin_get_booking($1::uuid)::text as value`,
     [bookingA],
   ))[0].value;
-  const detailsB = (await as(
+  const details = JSON.parse(detailsJson);
+  const detailsBJson = (await as(
     fixture.admin,
     'authenticated',
-    `select public.admin_get_booking($1::uuid) as value`,
+    `select public.admin_get_booking($1::uuid)::text as value`,
     [bookingB],
   ))[0].value;
-  const detailsC = (await as(
+  const detailsB = JSON.parse(detailsBJson);
+  const detailsCJson = (await as(
     fixture.admin,
     'authenticated',
-    `select public.admin_get_booking($1::uuid) as value`,
+    `select public.admin_get_booking($1::uuid)::text as value`,
     [bookingC],
   ))[0].value;
+  const detailsC = JSON.parse(detailsCJson);
   const receivables = Object.fromEntries(details.receivables.map((receivable) => [receivable.id, receivable]));
   const receivablesB = Object.fromEntries(detailsB.receivables.map((receivable) => [receivable.id, receivable]));
   const rowsA = details.payout_recoveries;
@@ -290,7 +293,6 @@ await scenario('MN-ADMIN-RECEIVABLE-RECOVERY-CONTEXT', async () => {
       && detailsB.payouts.length === 1
       && detailsB.transfers.length === 1
       && detailsB.transfers[0].id === transferB
-      && detailsB.payouts.length === 1
       && detailsB.transfers.some((transfer) => transfer.id === transferB && transfer.payout_id === payoutB)
       && receivables[receivableA]?.amount === 4000
       && receivables[receivableA]?.recovered === 700
@@ -427,6 +429,64 @@ await scenario('MN-ADMIN-RECEIVABLE-RECOVERY-CONTEXT', async () => {
       keys: Object.keys(details).sort(),
       noReceivableRows: noReceivableDetails.receivables,
     },
+  );
+});
+
+await scenario('MN-ADMIN-RECOVERY-ID-JSON-PRECISION', async () => {
+  const fixture = await createFixture();
+  const booking = await createBooking(fixture);
+  const paymentA = await createPaidPayment(booking);
+  const paymentB = await createPaidPayment(booking);
+  const payout = await createPayout(fixture, booking, 20000, 'transferred');
+  const transferA = await createTransfer(payout, paymentA, 10000, 'transferred', 'processed');
+  const transferB = await createTransfer(payout, paymentB, 10000, 'transferred', 'processed');
+  const receivable = await createReceivable(fixture, booking, 3000, 300, 'open');
+  const ordinaryAt = '2026-10-05T10:00:00Z';
+  const precisionAt = '2026-10-06T10:00:00Z';
+  const ordinaryId = await createRecovery(receivable, transferA, 100, ordinaryAt);
+  const precisionId = '9007199254740993';
+  await db.query(`
+    select setval(
+      pg_get_serial_sequence('public.provider_receivable_recoveries', 'id')::regclass,
+      '9007199254740992'::bigint,
+      true
+    )
+  `);
+  const insertedPrecisionId = await createRecovery(receivable, transferB, 200, precisionAt);
+  await db.query(`
+    update public.payout_transfers
+       set recovered_amount = case
+         when id = $1::uuid then 100
+         when id = $2::uuid then 200
+       end
+     where id in ($1::uuid, $2::uuid)
+  `, [transferA, transferB]);
+  const payload = (await as(
+    fixture.admin,
+    'authenticated',
+    `select public.admin_get_booking($1::uuid)::text as payload`,
+    [booking],
+  ))[0].payload;
+  const details = JSON.parse(payload);
+  const ordinary = details.payout_recoveries.find((row) => row.id === ordinaryId);
+  const precision = details.payout_recoveries.find((row) => row.id === precisionId);
+  const exactIdText = new RegExp(`"id"\\s*:\\s*"${precisionId}"`).test(payload);
+  check(
+    ordinaryId !== precisionId
+      && ordinary?.id === ordinaryId
+      && typeof ordinary?.id === 'string'
+      && precisionId === '9007199254740993'
+      && insertedPrecisionId === precisionId
+      && precision?.id === precisionId
+      && typeof precision?.id === 'string'
+      && precision?.receivable_id === receivable
+      && precision?.payout_transfer_id === transferB
+      && precision?.payout_id === payout
+      && precision?.amount === 200
+      && Date.parse(precision?.at) === Date.parse(precisionAt)
+      && exactIdText,
+    'ordinary and bigint recovery identifiers round-trip as exact JSON strings',
+    { precisionId, insertedPrecisionId, ordinary, precision, exactIdText },
   );
 });
 
