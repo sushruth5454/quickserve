@@ -196,7 +196,7 @@
         "previousValidatedCodeHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
         "candidateHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
         "reviewStatus": "PENDING_SAME_REVIEWER_RE_REVIEW",
-        "reviewTargetHeadSha": "102519c7963f61f5d6f18113921d8de40b984b46",
+        "reviewTargetHeadSha": "a6770861bf088e9e654fe05a6daecfb678e1f2d6",
         "previousReview": {
           "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
           "result": "MONEY_BLOCKED",
@@ -552,8 +552,9 @@
         "deltaId": "d-o32-mn13-ordering-856586c1",
         "baseSha": "856586c1a2d87c9c987c1a921e6423a0bb503efd",
         "candidateCodeHeadSha": "102519c7963f61f5d6f18113921d8de40b984b46",
+        "candidateLaneHeadSha": "a6770861bf088e9e654fe05a6daecfb678e1f2d6",
         "branch": "lane/oorva-mn13-complete-468357eb",
-        "status": "CANDIDATE_CI_PENDING",
+        "status": "CI_PASS_PENDING_MONEY_REVIEW",
         "implementation": "Every accepted authoritative switch read advances per-flag freshness even when unchanged; latest-request guards discard out-of-order reads. Commission discard is disabled and guarded while policy or category writes are pending, and becomes available after the write settles, before readback.",
         "tests": [
           "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
@@ -561,6 +562,23 @@
           "MN-CATEGORY-DISCARD-WHILE-WRITE",
           "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY"
         ],
+        "laneCi": {
+          "workflowId": "422887280",
+          "runId": "47245309492",
+          "headSha": "a6770861bf088e9e654fe05a6daecfb678e1f2d6",
+          "result": "SUCCESS",
+          "appJob": "SUCCESS",
+          "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "appTestFileResult": "PASS",
+          "app": {
+            "unitTestSuitesPassed": 191,
+            "unitTestSuitesTotal": 191,
+            "testsPassed": 1369,
+            "testsSkipped": 1,
+            "testsTotal": 1370
+          },
+          "otherJobs": "SKIPPED_BY_CHANGED_PATHS"
+        },
         "failureRecovery": "Deferred coin configuration response follows a same-value refresh and stale out-of-order response; a failed reread preserves both switches and successful retry recovers. Deferred category save blocks discard; failed reread retains the acknowledged row and unrelated drafts, and a later save submits the acknowledged value.",
         "changedFiles": [
           "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
@@ -673,7 +691,7 @@
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "pendingDeltaMoneyReview": "d-o32-mn13-ordering-856586c1",
-    "pendingDeltaMoneyReviewHeadSha": "102519c7963f61f5d6f18113921d8de40b984b46",
+    "pendingDeltaMoneyReviewHeadSha": "a6770861bf088e9e654fe05a6daecfb678e1f2d6",
     "migrationClaims": []
   },
   "validation": {
