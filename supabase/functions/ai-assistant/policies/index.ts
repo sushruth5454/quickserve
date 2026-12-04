@@ -19,8 +19,15 @@ export { POLICY_VERSION };
 /** Order matters: identity → safety → process → data rules → security → output. */
 export const POLICY_SECTIONS: PolicySection[] = [ROLE, SAFETY, INTAKE, CLARIFY, DIAGNOSIS, PHOTOS, LANGUAGE, BOOKING, RANKING, GROUNDING, PRIVACY, TOOLS, SCOPE, HANDOFF, SECURITY, FOLLOW_UPS, OUTPUT];
 
-export function renderPolicies(sections: PolicySection[] = POLICY_SECTIONS): string {
-  return sections.map((s) => `## ${s.title}\n${s.rules.map((r, i) => `${i + 1}. ${r}`).join("\n")}`).join("\n\n");
+const brandedRules = new Set([
+  ...ROLE.rules.slice(0, 3),
+  ...SCOPE.rules.slice(1, 3),
+  HANDOFF.rules[0],
+  SECURITY.rules[2],
+]);
+
+export function renderPolicies(sections: PolicySection[] = POLICY_SECTIONS, outboundBrand = false): string {
+  return sections.map((s) => `## ${s.title}\n${s.rules.map((r, i) => `${i + 1}. ${outboundBrand && brandedRules.has(r) ? r.replaceAll("QuickServe", "Oorva") : r}`).join("\n")}`).join("\n\n");
 }
 
 export interface PromptContext {
@@ -79,8 +86,8 @@ export function renderContext(c: PromptContext): string {
   ].join("\n");
 }
 
-export function systemPrompt(c: PromptContext): string {
-  return `# QuickServe AI policies v${POLICY_VERSION}\n\n${renderPolicies()}\n\n${renderContext(c)}`;
+export function systemPrompt(c: PromptContext, outboundBrand = false): string {
+  return `# ${outboundBrand ? "Oorva" : "QuickServe"} AI policies v${POLICY_VERSION}\n\n${renderPolicies(POLICY_SECTIONS, outboundBrand)}\n\n${renderContext(c)}`;
 }
 
 export { functionDeclarations } from "./output.ts";

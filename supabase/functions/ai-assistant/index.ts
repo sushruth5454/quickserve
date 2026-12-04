@@ -6,6 +6,7 @@
 // The assistant never creates or pays for bookings: draft cards hand off to the app's normal checkout, where
 // create_booking re-validates everything. All tunables come from env (config.ts). Docs: docs/06-AI-Assistant.md.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { readOutboundBrand } from "../_shared/outbound-brand.ts";
 import { decodeBase64, encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { allRejected, type AttemptRecord, runAgent, withFallback } from "./agent.ts";
 import { buildJobBrief, renderBrief } from "./brief.ts";
@@ -25,6 +26,7 @@ import {
 import { resolveRequestMode } from "./request_mode.ts";
 import {
   areaFromLine,
+  assistantBrandError,
   clampText,
   composeReply,
   conversationTitle,
@@ -48,7 +50,7 @@ import {
   type VoiceMeta,
 } from "./logic.ts";
 import { functionDeclarations, POLICY_VERSION, systemPrompt } from "./policies/index.ts";
-import { INJECTION_REMINDER, looksLikeInjection } from "./policies/security.ts";
+import { injectionReminder, looksLikeInjection } from "./policies/security.ts";
 import { TRANSCRIBE_DECLARATION, transcriptionPrompt } from "./policies/transcription.ts";
 import { type StageEvent, StageTracker } from "./stages.ts";
 
@@ -115,6 +117,7 @@ interface Ctx {
   now: Date;
   clock: MarketClock;
   cfg: AiConfig;
+  outboundBrand: boolean;
   admin: SupabaseClient;
   userClient: SupabaseClient;
   categories: { slug: string; name: string; profile_schema?: Record<string, unknown>; review_tags?: string[] }[];
@@ -220,7 +223,7 @@ async function draftBooking(ctx: Ctx, state: State, args: Record<string, unknown
   const psId = typeof args.provider_service_id === "string" && UUID.test(args.provider_service_id) ? args.provider_service_id : null;
   if (!psId) return { error: "provider_service_id must be one returned by search_providers or the history." };
   // The provider's job brief comes from the whole conversation, never just the last message (brief.ts).
-  const built = buildJobBrief(args, { customerTexts: ctx.customerTexts, lastUserText: ctx.lastUserText, textsComplete: ctx.textsComplete, hasPhoto: ctx.hasPhoto });
+  const built = buildJobBrief(args, { customerTexts: ctx.customerTexts, lastUserText: ctx.lastUserText, textsComplete: ctx.textsComplete, hasPhoto: ctx.hasPhoto }, ctx.outboundBrand);
   if ("error" in built) return { error: built.error };
   const description = renderBrief(built.brief);
   const { data } = await ctx.userClient
@@ -341,6 +344,7 @@ interface Auth {
   uid: string;
   admin: SupabaseClient;
   userClient: SupabaseClient;
+  outboundBrand: boolean;
 }
 
 function parseAudio(cfg: AiConfig, v: unknown): { data: string; mimeType: string } | null {
@@ -533,7 +537,7 @@ async function productSearch(
     );
     if (!fb.result) {
       tokenMetadataComplete = false;
-      throw modelFailure(fb.attempts, fb.lastError, started, cfg, Math.min(cfg.requestBudgetMs, 30_000));
+      throw modelFailure(fb.attempts, fb.lastError, started, cfg, Math.min(cfg.requestBudgetMs, 30_000), auth.outboundBrand);
     }
     model = fb.model ?? model;
 
@@ -608,12 +612,12 @@ async function productSearch(
   }
 }
 
-function modelFailure(attempts: AttemptRecord[], lastErr: GeminiError | null, started: number, cfg: AiConfig, budgetMs = cfg.requestBudgetMs): HttpError {
+function modelFailure(attempts: AttemptRecord[], lastErr: GeminiError | null, started: number, cfg: AiConfig, budgetMs = cfg.requestBudgetMs, outboundBrand = false): HttpError {
   const timedOut = Date.now() - started > budgetMs - 5000 || /timeout|budget/.test(lastErr?.message ?? "");
   return new HttpError(
     timedOut ? 504 : 503,
     timedOut ? "timeout" : "ai_unavailable",
-    timedOut ? "That took too long. Please try again." : "QuickServe AI is busy right now. Please try again in a minute, or book from the service list.",
+    timedOut ? "That took too long. Please try again." : assistantBrandError("unavailable", outboundBrand),
   );
 }
 
@@ -654,7 +658,7 @@ async function transcribe(cfg: AiConfig, auth: Auth, body: Json, apiKey: string,
           cfg.apiBase,
           attemptModel,
           {
-            systemInstruction: { parts: [{ text: transcriptionPrompt() }] },
+            systemInstruction: { parts: [{ text: transcriptionPrompt(auth.outboundBrand) }] },
             contents: [{ role: "user", parts: [{ inlineData: { mimeType: audio.mimeType, data: audio.data } }, { text: "Transcribe this voice message." }] }],
             tools: [{ functionDeclarations: [TRANSCRIBE_DECLARATION] }],
             toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: ["transcribe"] } },
@@ -685,7 +689,7 @@ async function transcribe(cfg: AiConfig, auth: Auth, body: Json, apiKey: string,
         throw new HttpError(400, "bad_audio", "We couldn't understand that recording. Please try again or type your message.");
       }
       log("error", { event: "model_unavailable", mode: "transcribe", request_id: requestId, attempts: fb.attempts, ms: Date.now() - started });
-      throw modelFailure(fb.attempts, fb.lastError, started, cfg, budget);
+      throw modelFailure(fb.attempts, fb.lastError, started, cfg, budget, auth.outboundBrand);
     }
     const t = fb.result;
     succeeded = true;
@@ -830,6 +834,7 @@ async function prepareChat(cfg: AiConfig, auth: Auth, body: Json, apiKey: string
     now,
     clock,
     cfg,
+    outboundBrand: auth.outboundBrand,
     admin,
     userClient,
     categories: (cats.data ?? []) as { slug: string; name: string }[],
@@ -879,7 +884,7 @@ async function prepareChat(cfg: AiConfig, auth: Auth, body: Json, apiKey: string
     location: location ? { area: location.area, city: location.city, label: ctx.address?.label ?? null } : null,
     savedAddresses: saved.map((a) => ({ label: a.label, area: areaFromLine(a.line1, a.city), city: a.city })),
     history,
-  });
+  }, auth.outboundBrand);
   const userParts: Part[] = audio
     ? [
         { inlineData: { mimeType: audio.mimeType, data: audio.data } },
@@ -896,7 +901,7 @@ async function prepareChat(cfg: AiConfig, auth: Auth, body: Json, apiKey: string
         ]
       : [{ text }];
   const injection = looksLikeInjection(text);
-  if (injection) userParts.push({ text: INJECTION_REMINDER });
+  if (injection) userParts.push({ text: injectionReminder(auth.outboundBrand) });
   const contents: Content[] = toContents(((prior.data ?? []) as { role: string; content: string; payload: Json }[]).reverse());
   contents.push({ role: "user", parts: userParts });
 
@@ -1024,7 +1029,7 @@ async function runChatCore(p: Prepared, stages: StageTracker, signal: AbortSigna
     }
     await admin.from("ai_messages").insert({ conversation_id: p.conversationId, user_id: uid, role: "error", payload: { request_id: requestId, attempts } });
     log("error", { event: "model_unavailable", request_id: requestId, attempts, ms: Date.now() - started });
-    throw modelFailure(attempts, fb.lastError, started, cfg);
+    throw modelFailure(attempts, fb.lastError, started, cfg, cfg.requestBudgetMs, ctx.outboundBrand);
   }
   const result = fb.result;
 
@@ -1053,6 +1058,7 @@ async function runChatCore(p: Prepared, stages: StageTracker, signal: AbortSigna
     isVoice: !!p.audio,
     userText: p.text,
     hasPhoto: !!p.photo,
+    outboundBrand: ctx.outboundBrand,
   });
   // The customer's turn as shown in the chat: a reviewed transcript (voice preview) or what the model heard (raw clip).
   const turnVoice: VoiceMeta | null = p.voice ??
@@ -1224,11 +1230,26 @@ Deno.serve(async (req) => {
   const requestId = crypto.randomUUID();
   const started = Date.now();
   let uid: string | null = null;
+  const outboundBrand = async (): Promise<boolean> => {
+    const url = Deno.env.get("SUPABASE_URL");
+    const key = Deno.env.get("SUPABASE_ANON_KEY");
+    if (!url || !key) return false;
+    try {
+      const client = createClient(url, key, { auth: { persistSession: false } });
+      return await readOutboundBrand(
+        () => client.rpc("get_app_features"),
+        () => log("warn", { event: "outbound_brand_unavailable", request_id: requestId }),
+      );
+    } catch {
+      log("warn", { event: "outbound_brand_unavailable", request_id: requestId });
+      return false;
+    }
+  };
 
   try {
     if (!cors.allowed) throw new HttpError(403, "origin_not_allowed", "This origin is not allowed.");
     if (req.method !== "POST") throw new HttpError(405, "method_not_allowed", "Method not allowed.");
-    if (!cfg.enabled) throw new HttpError(503, "ai_disabled", "QuickServe AI is switched off right now. You can still book from the service list.");
+    if (!cfg.enabled) throw new HttpError(503, "ai_disabled", assistantBrandError("disabled", await outboundBrand()));
     const declared = Number(req.headers.get("Content-Length") ?? 0);
     if (declared > Math.max(cfg.maxAudioBase64Chars, Math.ceil((cfg.maxImageBytes * 4) / 3)) + 200_000) {
       throw new HttpError(413, "too_large", "That message is too large.");
@@ -1240,12 +1261,12 @@ Deno.serve(async (req) => {
     const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!supabaseUrl || !serviceKey || !anonKey || !apiKey) {
       log("error", { event: "misconfigured", request_id: requestId, missing: { supabase: !supabaseUrl || !serviceKey || !anonKey, gemini: !apiKey } });
-      throw new HttpError(503, "not_configured", "QuickServe AI is not available right now.");
+      throw new HttpError(503, "not_configured", assistantBrandError("not_configured", await outboundBrand()));
     }
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
     const feature = await admin.rpc("_feature_enabled", { p_key: "ai_assistant" });
     if (feature.error || feature.data !== true) {
-      throw new HttpError(503, "ai_disabled", "QuickServe AI is switched off right now. You can still book from the service list.");
+      throw new HttpError(503, "ai_disabled", assistantBrandError("disabled", await outboundBrand()));
     }
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     if (!token || token === anonKey) throw new HttpError(401, "unauthorized", "Please sign in again.");
@@ -1256,6 +1277,7 @@ Deno.serve(async (req) => {
       uid,
       admin,
       userClient: createClient(supabaseUrl, anonKey, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } }),
+      outboundBrand: await outboundBrand(),
     };
 
     const body = obj(await req.json().catch(() => null));
