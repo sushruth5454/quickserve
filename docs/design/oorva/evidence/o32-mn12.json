@@ -9,7 +9,7 @@
     "source": "docs/design/oorva/audit/money.json",
     "frozenAuditSourceSha": "2f1e4638b145185b9e58c4c62e58f5c6dd491fa1",
     "pointerConvention": "screens[id=<screen>].placement[zero-based-index]; each source row contains its current, target and proposed testCase.",
-    "status": "PER_ROW_BEHAVIORAL_ASSERTIONS_RECONCILED_PENDING_EXACT_HEAD_CI: 54 MN12 and 17 MN13 frozen targets are linked to concrete source and assertions. Reconciled assertions passed at 2cdede0d; one additional order assertion needs exact-head CI. Historical retry-vs-retry reported PASS with runner/target isolation unverified. Combined validation and coordinator CODE_GREEN are not claimed.",
+    "status": "PER_ROW_BEHAVIORAL_ASSERTIONS_RECONCILED: 54 MN12 and 17 MN13 frozen targets are linked to concrete source and assertions; the reconciled app suites passed at 33ac9324. Historical retry-vs-retry reported PASS with runner/target isolation unverified. Combined validation and coordinator CODE_GREEN are not claimed.",
     "mn12Hosts": {
       "S10": ["Period selector, hero and chart", "Pending / paid summaries", "Hold and problem summaries", "Commission terms", "Payout verification row", "Next payout amount and release time", "Statement entry", "Payout transaction rows and refresh errors"],
       "S13": ["Target UUID filter", "Action heading", "Actor and timestamp", "Target and details", "Loading, empty, error and filter readback"],
@@ -104,7 +104,7 @@
       "S21[2] TESTED_MAIN_PROMOTED: MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS asserts all six initial and edited previews adjacent to their grouped inputs; parent-OFF legacy test asserts previews absent.",
       "S21[3] TESTED_MAIN_PROMOTED: the review precedes Save in ON, with legacy/OFF and save/readback recovery tests."
     ],
-    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Entries link to actual screen/model assertions; the MN12 screen harness mocks dependencies and selected cases render the actual TransactionCard. Code head 8b9653d0 passed independent MONEY review and Lane CI; the subsequent change is test/evidence only and needs exact-head CI. SQL/worker tests have separate prior batch evidence. Batch145's MN13 correction is merged. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Entries link to actual screen/model assertions; the MN12 screen harness mocks dependencies and selected cases render the actual TransactionCard. Code head 8b9653d0 passed independent MONEY review and Lane CI; test refinements passed at 33ac9324 and this evidence-only update needs exact-head CI. SQL/worker tests have separate prior batch evidence. Batch145's MN13 correction is merged. Combined MN12 batch and runtime/device evidence remain NOT_VERIFIED; coordinator acceptance is not claimed.",
     "behavioralCoverage": {
       "S10": [
         {"tests":["MN-PROVIDER-PLACEMENT","MN12-PERIOD-BOUNDS"],"scope":"period selection, compact ON versus legacy OFF, bounded weekly and four-week amounts and all-time context; expanded assertions await exact-head CI"},
@@ -581,13 +581,23 @@
         "limitation": "O37A independent safety review, corrected tests, re-review and tested isolated integration remain pending; the correction is not claimed integrated or promoted into this lane."
       }
     },
-    "uiCorrections": "Recovery presentation, positive PostgreSQL-integer-range validation, recorded-earnings labels, contextual dispute anchor, booking-card CTA and payout problem-type summaries passed independent MONEY review and CI at 8b9653d0. Test-only reconciliation passed CI at 2cdede0d; one additional history-order assertion requires exact-head CI. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
-    "testTraceStatus": "Per-row notes distinguish asserted clauses from unresolved clauses; 54 MN12 and 17 MN13 mappings are recorded without claiming full acceptance before exact-head CI. Historical PG retry-vs-retry passed against the identical latest function, with target isolation not independently verified; additional MN04 queue/webhook/claim races remain separately NOT_VERIFIED and are not an MN12 dependency. The earlier speculative MN13 write-scope concern is retracted as an acceptance blocker."
+    "uiCorrections": "Recovery presentation, positive PostgreSQL-integer-range validation, recorded-earnings labels, contextual dispute anchor, booking-card CTA and payout problem-type summaries passed independent MONEY review and CI at 8b9653d0. Test-only reconciliation and the history-order assertion passed CI at 33ac9324. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "testTraceStatus": "Concrete assertions for 54 MN12 and 17 MN13 rows are recorded; reconciled app suites passed at 33ac9324. Historical PG retry-vs-retry passed against the identical latest function, with target isolation not independently verified; additional MN04 queue/webhook/claim races remain separately NOT_VERIFIED and are not an MN12 dependency. The earlier speculative MN13 write-scope concern is retracted as an acceptance blocker. Coordinator acceptance and combined batch/private E2E remain separate."
   },
   "validation": {
     "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
     "laneCi": "PENDING_EXACT_HEAD",
+    "reconciledAssertionsCi": {
+      "runId": "47268762016",
+      "headSha": "33ac93242b866ac2e8edd4194ed0a8a07d7eb5a7",
+      "result": "SUCCESS",
+      "appSuites": "191 passed of 191",
+      "appCases": "1415 passed, 1 skipped of 1416",
+      "matchingFileCount": 1,
+      "matchingFileExecutedCases": 46,
+      "limitation": "Full Jest ran, not the prescribed selector argument. This evidence-only follow-up needs its own exact-head CI."
+    },
     "lastAssertionRefinementCi": {
       "runId": "47268301244",
       "headSha": "2cdede0d1e60e469b48921699636b79a065a0207",
