@@ -23,12 +23,12 @@
 <body>
 <main>
   <div class="card" role="main">
-    <h1>QuickServe</h1>
+    <h1 id="brand-heading">QuickServe</h1>
     <div class="mut" id="desc">Secure payment</div>
     <div class="amt" id="amt"></div>
     <div class="mut" id="status" aria-live="polite">Opening Razorpay secure checkout…</div>
     <button id="pay" type="button" hidden>Pay now</button>
-    <div class="badge">Payments are processed by Razorpay. QuickServe never sees your card or UPI PIN.</div>
+    <div class="badge" id="brand-badge">Payments are processed by Razorpay. QuickServe never sees your card or UPI PIN.</div>
   </div>
 </main>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -39,21 +39,56 @@ import { paymentStatus } from './payment-status.js';
   var q = new URLSearchParams(location.search);
   var order = q.get('o') || '', key = q.get('k') || '', amount = parseInt(q.get('a') || '0', 10);
   var desc = (q.get('d') || 'QuickServe payment').slice(0, 80), verifyUrl = q.get('v') || '';
-  // No authoritative flag source is bound to this static page yet; URL parameters are not trusted as flags.
   var statusBrand = { brandEnabled: false, externalBrandEnabled: false };
   // Razorpay prefills a 10-digit Indian mobile; the app stores numbers as 91XXXXXXXXXX.
   var digits = (q.get('c') || '').replace(/\D/g, ''), contact = digits.length >= 10 ? '+91' + digits.slice(-10) : '';
   var $ = function (id) { return document.getElementById(id); };
-  var status = function (text, cls) { var s = $('status'); s.textContent = text; s.className = 'mut ' + (cls || ''); };
+  var verificationDisplayActive = false;
+  var status = function (text, cls) { verificationDisplayActive = false; var s = $('status'); s.textContent = text; s.className = 'mut ' + (cls || ''); };
   var payBtn = $('pay');
-  var showVerification = function (result) {
+  var invalidLink = false, lastVerification = null;
+  var dropExpiredBrand = function () {};
+  var showVerification = function (input) {
+    dropExpiredBrand();
     done = true;
+    lastVerification = input;
+    var result = paymentStatus({ ...input, ...statusBrand });
     status(result.message, result.tone === 'success' ? 'ok' : result.tone === 'warning' ? 'warning' : '');
+    verificationDisplayActive = true;
   };
+  void import('./brand-display.js').then(function (brand) {
+    var expiresAt = 0;
+    var applyBrand = function (flags, deadline) {
+      expiresAt = deadline;
+      statusBrand = { brandEnabled: flags.oorva_brand, externalBrandEnabled: flags.oorva_external_brand };
+      var display = brand.checkoutBrandDisplay(q.get('d'), flags, key.indexOf('rzp_test_') === 0);
+      document.title = display.title;
+      $('brand-heading').textContent = display.heading;
+      $('brand-badge').textContent = display.badge;
+      if (invalidLink) status(display.invalid, 'err');
+      else {
+        $('desc').textContent = display.displayDescription;
+        if (lastVerification && verificationDisplayActive) showVerification(lastVerification);
+      }
+    };
+    dropExpiredBrand = function () {
+      if (statusBrand.brandEnabled && statusBrand.externalBrandEnabled && Date.now() >= expiresAt) {
+        applyBrand({ oorva_brand: false, oorva_external_brand: false }, 0);
+      }
+    };
+    document.addEventListener('visibilitychange', dropExpiredBrand);
+    window.addEventListener('pageshow', dropExpiredBrand);
+    brand.startCheckoutBrand({
+      fetch: window.fetch.bind(window), pageUrl: location.href, verifyUrl: verifyUrl,
+      onWarning: function () { console.warn('Checkout display unavailable; using legacy identity.'); },
+      onChange: applyBrand,
+    });
+  }).catch(function () { console.warn('Checkout display unavailable; using legacy identity.'); });
 
   // Only our Supabase project's verify endpoint, a Razorpay order and key are accepted.
   var verifyOk = /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/verify-payment$/.test(verifyUrl);
   if (!/^order_\w+$/.test(order) || !/^rzp_(test|live)_\w+$/.test(key) || !(amount > 0) || !verifyOk) {
+    invalidLink = true;
     status('This payment link is invalid. Go back to QuickServe and tap Pay again.', 'err');
     return;
   }
@@ -68,12 +103,12 @@ import { paymentStatus } from './payment-status.js';
     fetch(verifyUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(resp) })
       .then(function (r) {
         return r.json().catch(function () { return null; }).then(function (body) {
-          return paymentStatus({ httpStatus: r.status, body: body, ...statusBrand });
+          return { httpStatus: r.status, body: body };
         });
       })
       .then(showVerification)
       .catch(function () {
-        showVerification(paymentStatus({ transportError: true, ...statusBrand }));
+        showVerification({ transportError: true });
       });
   }
 

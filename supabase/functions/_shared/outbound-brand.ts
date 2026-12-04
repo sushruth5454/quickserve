@@ -1,14 +1,25 @@
-export function outboundBrandEnabled(flags: unknown): boolean {
-  if (!flags || typeof flags !== "object" || Array.isArray(flags)) return false;
-  const values = flags as Record<string, unknown>;
-  return values.oorva_brand === true && values.oorva_external_brand === true;
+export interface OutboundBrandFlags {
+  oorva_brand: boolean;
+  oorva_external_brand: boolean;
 }
 
-export async function readOutboundBrand(
+export function parseOutboundBrandFlags(flags: unknown): OutboundBrandFlags | null {
+  if (!flags || typeof flags !== "object" || Array.isArray(flags)) return null;
+  const values = flags as Record<string, unknown>;
+  if (typeof values.oorva_brand !== "boolean" || typeof values.oorva_external_brand !== "boolean") return null;
+  return { oorva_brand: values.oorva_brand, oorva_external_brand: values.oorva_external_brand };
+}
+
+export function outboundBrandEnabled(flags: unknown): boolean {
+  const parsed = parseOutboundBrandFlags(flags);
+  return parsed?.oorva_brand === true && parsed.oorva_external_brand === true;
+}
+
+export async function readOutboundBrandFlags(
   read: () => PromiseLike<{ data: unknown; error: unknown }>,
   report: () => void,
   timeoutMs = 300,
-): Promise<boolean> {
+): Promise<OutboundBrandFlags | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const result = await Promise.race([
@@ -17,17 +28,24 @@ export async function readOutboundBrand(
         timer = setTimeout(() => reject(new Error("outbound flag read timed out")), timeoutMs);
       }),
     ]);
-    if (result.error || !result.data || typeof result.data !== "object" || Array.isArray(result.data) ||
-      typeof (result.data as Record<string, unknown>).oorva_brand !== "boolean" ||
-      typeof (result.data as Record<string, unknown>).oorva_external_brand !== "boolean") {
+    const flags = parseOutboundBrandFlags(result.data);
+    if (result.error || flags === null) {
       report();
-      return false;
+      return null;
     }
-    return outboundBrandEnabled(result.data);
+    return flags;
   } catch {
     report();
-    return false;
+    return null;
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
+}
+
+export async function readOutboundBrand(
+  read: () => PromiseLike<{ data: unknown; error: unknown }>,
+  report: () => void,
+  timeoutMs = 300,
+): Promise<boolean> {
+  return outboundBrandEnabled(await readOutboundBrandFlags(read, report, timeoutMs));
 }

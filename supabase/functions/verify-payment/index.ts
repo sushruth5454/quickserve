@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders, json, razorpay, razorpayRequest, RazorpayError, requireEnv } from "../_shared/razorpay.ts";
 import { recordGatewayPayment } from "../_shared/record-payment.ts";
 import { verificationOutcome, verifyCheckoutSignature } from "./logic.ts";
+import { handleOutboundBrandGet } from "./outbound-brand-get.ts";
 
 interface RazorpayPayment {
   id: string;
@@ -18,7 +19,15 @@ interface RazorpayPayment {
  * order.paid webhook (both paths are idempotent).
  */
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...corsHeaders, "Access-Control-Allow-Methods": "GET, POST, OPTIONS" } });
+  if (req.method === "GET") {
+    return await handleOutboundBrandGet(
+      () => createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_ANON_KEY"), {
+        auth: { persistSession: false, autoRefreshToken: false },
+      }).rpc("get_app_features"),
+      () => console.warn("verify-payment brand state unavailable"),
+    );
+  }
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
   try {
