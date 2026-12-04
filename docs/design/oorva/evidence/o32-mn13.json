@@ -746,6 +746,20 @@
       "priorAttempts": [
         {
           "workflowId": "422887280",
+          "runId": "47235061143",
+          "headSha": "ed791d8409f24c6e33453312022690fe03be0802",
+          "result": "FAILURE",
+          "app": {
+            "uiLint": "PASS",
+            "typecheck": "PASS",
+            "unitTestSuites": { "passed": 190, "failed": 1, "total": 191 },
+            "tests": { "passed": 1361, "failed": 1, "skipped": 1, "total": 1363 }
+          },
+          "failure": "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF expected a generic minimum-jobs label for the fixed tier; the scope label correctly prefixes it with Fixed tier.",
+          "fix": "Match the assertion to the explicit fixed-tier scope label; no behavior was weakened."
+        },
+        {
+          "workflowId": "422887280",
           "runId": "47234653779",
           "headSha": "eec8e3bb4789afca3c4471f78d3cb97d252ad9c1",
           "result": "FAILURE",

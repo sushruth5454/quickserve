@@ -1155,7 +1155,7 @@ describe('admin money configuration editors', () => {
       proposal: { bp: 900, cap_paise: 600000 },
     }));
     expect(policyCard()?.textContent).toContain('Minimum jobs 0: 1250 bp');
-    expect(policyCard()?.textContent).toContain('Minimum jobs 0: 1600 bp');
+    expect(policyCard()?.textContent).toContain('Fixed tier minimum jobs 0: 1600 bp');
     expect(policyCard()?.textContent).toContain('Rate: 900 bp · cap: 600000 paise');
     expect(testContainer?.textContent).toContain('No configuration changes.');
   });
