@@ -155,6 +155,7 @@ jest.mock('../../../components/assistant/AssistantCards', () => ({
   DiagnosisCardView: 'DiagnosisCardView',
   DraftCardView: 'DraftCardView',
   EstimateCardView: 'EstimateCardView',
+  OORVA_ASSISTANT_BRAND_COPY: { displayName: 'Oorva', tagline: 'Your world, closer.' },
   ProvidersCardView: 'ProvidersCardView',
   SafetyCardView: 'SafetyCardView',
 }));
