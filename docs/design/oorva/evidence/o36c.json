@@ -218,8 +218,8 @@
       "handoffs": [
         {
           "path": "app\\src\\lib\\assistant\\stream.ts",
-          "status": "NEEDS_COORDINATOR_LOCK",
-          "reason": "mapAssistantError knows whether body.error supplied text, but toError reduces it to AssistantError(message, code, kind, requestId). AssistantScreen therefore cannot safely brand a parser-generated disabled/retry fallback while preserving every server-supplied message. Add a typed message-source marker through the locked transport boundary if this app fallback must be Oorva-branded; this correction leaves parser fallback text unchanged."
+          "status": "RESOLVED",
+          "reason": "Coordinator granted O36C ownership for this same-stage transport correction. Typed message-source provenance now survives mapAssistantError -> toError -> AssistantError; see d-o36c-outbound-provenance-f2025c4."
         },
         {
           "path": "supabase\\functions\\ai-assistant\\logic.ts; supabase\\functions\\ai-assistant\\brief.ts",
@@ -272,6 +272,75 @@
           "url": "https://github.com/sushruth5454/quickserve/actions/runs/47285404219",
           "checks": "UI lint, typecheck, unit tests passed; the exact assistant composition suite was selected.",
           "unitTests": "191 suites passed; 1,379 tests passed, 1 skipped."
+        },
+        "codespace": "NOT RUN; HTTP 402 reported, not retried.",
+        "windowsTestsBuildsOrInstalls": "NOT RUN.",
+        "hostedE2E": "NOT RUN; hosted E2E RCA remains UNVERIFIED."
+      }
+    },
+    {
+      "id": "d-o36c-outbound-provenance-f2025c4",
+      "status": "CODE_GREEN_WITH_HANDOFF",
+      "branch": "lane/oorva-o36c-outbound-f2025c4",
+      "base": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+      "planningP2": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+      "decision": "Carry explicit server-versus-parser-fallback provenance to the assistant screen. Apply approved Oorva fallback wording only for locally synthesized eligible disabled/retry errors when both effective brand flags are ON; never rewrite server-authored error text or arbitrary reply_text.",
+      "integrationCompatibility": "Batch147 main promotion 446b3c4530d0225947a7de8db952e8f89afe7b9f is promoted. This correction lane was not rebased; coordinator overlap review is pending.",
+      "files": [
+        "app\\src\\features\\platformScreens\\AssistantScreen.tsx",
+        "app\\src\\features\\assistant\\__tests__\\composition.test.tsx",
+        "app\\src\\lib\\__tests__\\assistant.test.ts",
+        "app\\src\\lib\\assistant\\parse.ts",
+        "app\\src\\lib\\assistant\\stream.ts"
+      ],
+      "implementation": {
+        "sourceHead": "159b64dc97e8580b3ca9b6fb3870f8e688bf6862",
+        "verifiedTestAndFixtureHead": "06557ac3f37f36f8f4a142ef1fbb15ec5cd9dcaa",
+        "behavior": [
+          "mapAssistantError classifies body.error text as server-authored and locally selected fallback text as fallback; explicit fixed errors remain fixed. toError carries the marker into AssistantError.",
+          "AssistantScreen adds the approved separate Oorva tagline only to eligible parser-generated ai_disabled/not_configured or retry fallback messages when oorva_brand and oorva_external_brand are both effective and identity resolves to Oorva.",
+          "Server-provided wording, classification, request ID, exact legacy QuickServe fallback text, and noneligible error messages remain unchanged."
+        ],
+        "unchanged": [
+          "No arbitrary reply_text, user-authored text, transcript, stored history, request policy, or output schema rewriting.",
+          "No backend/O35D, migration, shared registration, production flag, gateway, native, or hosted state changes."
+        ]
+      },
+      "tests": [
+        "assistant.test.ts: verifies toError and mapAssistantError distinguish synthesized fallback, server-provided error text, and fixed messages while preserving classification/request ID and exact QuickServe fallbacks.",
+        "composition.test.tsx: covers locally synthesized disabled/retry display with both flags ON, flag OFF/parent OFF, and preservation of server-provided text, classification, and request ID."
+      ],
+      "handoffs": [
+        {
+          "path": "supabase\\functions\\ai-assistant\\logic.ts; supabase\\functions\\ai-assistant\\brief.ts",
+          "status": "O35D_OWNER",
+          "reason": "Backend-generated provider reason, estimate note, and photo-brief templates remain O35D-owned; this client provenance correction does not change or certify those outputs."
+        },
+        {
+          "path": "AssistantReply.reply_text",
+          "status": "UNVERIFIED_SAFE_DISCRIMINATOR",
+          "reason": "No typed provenance distinguishes an assistant product reference from quoted customer wording. Free-form reply_text remains unaltered pending an approved typed signal or O35D-owned resolution."
+        }
+      ],
+      "validation": {
+        "failedAttempt": {
+          "runId": 47287607650,
+          "headSha": "159b64dc97e8580b3ca9b6fb3870f8e688bf6862",
+          "result": "failure",
+          "resolution": "Typecheck found the composition-test constructor type missing the fifth provenance parameter; the fallback display test also showed the mock omitted AssistantError.code. The authorized fixture now models code and messageSource; assertions were preserved."
+        },
+        "laneCi": {
+          "workflow": "Lane CI (tests only)",
+          "runId": 47288011818,
+          "headSha": "06557ac3f37f36f8f4a142ef1fbb15ec5cd9dcaa",
+          "result": "PASS",
+          "url": "https://github.com/sushruth5454/quickserve/actions/runs/47288011818",
+          "checks": "UI lint, typecheck, and unit tests passed.",
+          "unitTests": "191 suites passed; 1,381 tests passed, 1 skipped.",
+          "targetSuites": [
+            "src/features/assistant/__tests__/composition.test.tsx",
+            "src/lib/__tests__/assistant.test.ts"
+          ]
         },
         "codespace": "NOT RUN; HTTP 402 reported, not retried.",
         "windowsTestsBuildsOrInstalls": "NOT RUN.",
