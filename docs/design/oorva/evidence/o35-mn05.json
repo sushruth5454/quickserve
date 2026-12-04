@@ -3,7 +3,7 @@
   "sourceTaskId": "MN-T05",
   "sourceFindingId": "MN-F05",
   "implementationBaseSha": "ec6cc74983c3441d115e2f0d548e2dc7e13f0259",
-  "implementationStatus": "VALIDATED_AWAITING_FOCUSED_MONEY_REVIEW_AND_O35D_INTEGRATION",
+  "implementationStatus": "MONEY_REVIEW_PASS_STATUS_COPY_ONLY; O35D_INTEGRATION_PENDING",
   "changes": [
     "Map verified recorder results to captured/applied, captured/refund-queued, review-required, combined refund-and-review, or confirmation-pending.",
     "Expose the display outcome from verify-payment without changing existing HTTP error or recorder acknowledgement behavior.",
@@ -32,8 +32,8 @@
     "d01": "approved",
     "d05Outbound": "approved",
     "e1": "tested-batch-only; no production or hosted E2E authorization",
-    "focusedMoneyReview": "required for d-o35mn05-outbound-f2025c4",
-    "reviewedCodeHead": "14f8ea76afe0044ea35da094ba9db4212092e886"
+    "focusedMoneyReview": "PASS; status-copy scope only",
+    "reviewedCodeHead": "daa5bacd25d9c0f5f95f19989bc09a2a2bdf30c1"
   },
   "outboundCopyCorrection": {
     "id": "d-o35mn05-outbound-f2025c4",
@@ -43,18 +43,32 @@
     "codespaceDeno": {
       "status": "PASS",
       "snapshot": "wip/oorva-o35mn05-outbound-f2025c4 @ 39f42ded",
+      "codespaceIdentity": "qs-tests-g67pgv4xqj639gx5",
+      "invocation": "origin/main scripts/cs-test.ps1 -Suite deno -Name oorva-o35mn05-outbound-f2025c4",
       "selectedTestFile": "supabase/functions/verify-payment/checkout-status_test.ts",
       "testsPassed": 177,
       "testsFailed": 0,
-      "denoCheckFunctions": 14
+      "denoCheckFunctions": 14,
+      "observedBy": "implementing agent",
+      "http402Observed": false,
+      "outputArtifact": "cleaned; unavailable for independent verification",
+      "independentlyVerified": false
     },
     "laneCi": {
       "status": "PASS",
-      "runId": "47282187004",
-      "headSha": "957e2ce972198f458ef7017e0630cf73e8201317",
+      "runId": "47283058636",
+      "headSha": "daa5bacd25d9c0f5f95f19989bc09a2a2bdf30c1",
       "selectedTestFile": "supabase/functions/verify-payment/checkout-status_test.ts",
       "selectedTestsPassed": 4,
-      "selectedTestsFailed": 0
+      "selectedTestsFailed": 0,
+      "verificationSource": "coordinator independently verified"
+    },
+    "moneyReview": {
+      "status": "PASS",
+      "reviewerRunId": "8e35955f-9622-4822-8557-0487e959e138",
+      "reviewedCodeHead": "daa5bacd25d9c0f5f95f19989bc09a2a2bdf30c1",
+      "scope": "Focused MONEY review of status-copy behavior only; O35D checkout caller integration remains pending.",
+      "verificationSource": "coordinator-provided review result"
     },
     "productionActions": false
   },
