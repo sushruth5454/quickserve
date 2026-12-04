@@ -113,7 +113,7 @@ export default function AdminCoinsScreen() {
 
       const serverValue = serverConfig[key];
       if (serverValue !== undefined) {
-        if (latestLocalValue !== serverValue) featureStateVersionsRef.current[key] += 1;
+        featureStateVersionsRef.current[key] += 1;
         featureStateRef.current[key] = serverValue;
       } else if (latestLocalValue !== undefined) {
         configWithCurrentFeatureWrites[key] = latestLocalValue;

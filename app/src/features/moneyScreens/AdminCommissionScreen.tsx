@@ -112,6 +112,7 @@ export default function AdminCommissionScreen() {
   }, [readback.data]);
 
   const discardDraft = () => {
+    if (savingConfig || savingCategory != null) return;
     if (serverConfig) setDraft(commissionConfigToDraft(serverConfig));
     if (categories) {
       const restoredValues = Object.fromEntries(categories.map((row) => [
@@ -229,6 +230,7 @@ export default function AdminCommissionScreen() {
     }
   }
   const fixedTiers = draft?.fixed?.tiers ?? [];
+  const discardPending = savingConfig || savingCategory != null;
   const visibleCategories = categories
     ? filterCommissionCategories(categories, categorySearch)
     : [];
@@ -256,7 +258,16 @@ export default function AdminCommissionScreen() {
           {draftDirty ? (
             <Card gap={t.spacing.sm}>
               <InlineAlert message="Unsaved commission edits are preserved while server settings refresh." />
-              <Button title="Discard draft and reload server settings" size="sm" variant="outline" onPress={discardDraft} />
+              {discardPending ? (
+                <Text variant="caption" color="muted">Discard is disabled until the active money write completes.</Text>
+              ) : null}
+              <Button
+                title="Discard draft and reload server settings"
+                size="sm"
+                variant="outline"
+                disabled={discardPending}
+                onPress={discardDraft}
+              />
             </Card>
           ) : null}
           {moneyLayoutEnabled && serverConfig ? (

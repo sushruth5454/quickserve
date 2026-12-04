@@ -41,6 +41,7 @@ let mockServerCategories: AdminCommissionCategory[];
 let mockFeesConfig: AdminPlatformFees;
 let mockCoinsConfig: CoinsConfig;
 let mockReadbackReloadCount = 0;
+let mockReadbackLatestOnly = false;
 let mockCategoryReadbackOverride: { id: string; commission_bp: number | null } | null = null;
 let mockCategoryListError: Error | null = null;
 let mockCoinConfigReadError: Error | null = null;
@@ -168,8 +169,10 @@ jest.doMock('../useMoneyReadback', () => {
         error: null as string | null,
         lastSuccessfulAt: mockReadbackData == null ? null : 1,
       }));
+      const requestVersionRef = ReactModule.useRef(0);
       const reload = ReactModule.useCallback(async () => {
         if (!enabled) return;
+        const requestVersion = ++requestVersionRef.current;
         mockReadbackReloadCount += 1;
         setSnapshot((current) => ({
           ...current,
@@ -179,6 +182,7 @@ jest.doMock('../useMoneyReadback', () => {
         }));
         try {
           const data = await read();
+          if (mockReadbackLatestOnly && requestVersion !== requestVersionRef.current) return;
           setSnapshot({
             data,
             hasData: true,
@@ -188,6 +192,7 @@ jest.doMock('../useMoneyReadback', () => {
             lastSuccessfulAt: 2,
           });
         } catch (error) {
+          if (mockReadbackLatestOnly && requestVersion !== requestVersionRef.current) return;
           setSnapshot((current) => ({
             ...current,
             loading: false,
@@ -354,6 +359,7 @@ beforeEach(() => {
   mockFeesConfig = adminPlatformFees;
   mockCoinsConfig = adminCoinsConfig;
   mockReadbackReloadCount = 0;
+  mockReadbackLatestOnly = false;
   mockCategoryReadbackOverride = null;
   mockCategoryListError = null;
   mockCoinConfigReadError = null;
@@ -643,15 +649,25 @@ describe('admin money configuration editors', () => {
     expect(mockSetCoinsFeature).toHaveBeenCalledWith('coins_earning', true);
     expect(moneySwitchInput('Earning')?.checked).toBe(true);
     expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+    await toggleMoneySwitch('Redemption');
+    expect(mockSetCoinsFeature).toHaveBeenCalledWith('coins_redemption', true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.disabled).toBe(false);
 
-    mockCoinsConfig = { ...staleSavedConfig, coins_earning_enabled: true };
+    mockCoinsConfig = {
+      ...staleSavedConfig,
+      coins_earning_enabled: true,
+      coins_redemption_enabled: true,
+    };
     mockGetAdminCoinsConfig.mockImplementationOnce(() => pendingReadback.promise);
     await testAct(async () => {
       pendingConfigWrite.resolve(staleSavedConfig);
       await flushMoneyScreen();
     });
     expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
     expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+    expect(moneySwitchInput('Redemption')?.disabled).toBe(false);
     expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.disabled).toBe(false);
     expect(testContainer?.textContent).toContain('Coins configuration saved.');
     expect(testContainer?.textContent).not.toContain('Saving coin settings.');
@@ -661,16 +677,84 @@ describe('admin money configuration editors', () => {
       await flushMoneyScreen();
     });
     expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
     expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+    expect(moneySwitchInput('Redemption')?.disabled).toBe(false);
     expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.value).toBe('150');
     expect(testContainer?.textContent).toContain('coin summary refresh unavailable');
     expect(testContainer?.textContent).toContain('Coins configuration saved.');
 
     await pressMoneyButton('Retry coin summary refresh');
     expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
     expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.value).toBe('150');
     expect(testContainer?.textContent).not.toContain('coin summary refresh unavailable');
-    expect(mockReadbackReloadCount).toBe(3);
+    expect(mockReadbackReloadCount).toBe(4);
+  });
+
+  it('MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION preserves both switches across same-value refresh and out-of-order reads', async () => {
+    const observedConfig: CoinsConfig = {
+      ...adminCoinsConfig,
+      coins_earning_enabled: true,
+      coins_redemption_enabled: false,
+    };
+    const staleSavedConfig: CoinsConfig = {
+      ...observedConfig,
+      earn_rate_bp: 150,
+      coins_earning_enabled: false,
+      coins_redemption_enabled: true,
+    };
+    const olderRead = deferred<CoinsConfig>();
+    const sameValueRead = deferred<CoinsConfig>();
+    const pendingConfigWrite = deferred<CoinsConfig>();
+    mockReadbackLatestOnly = true;
+    mockCoinsConfig = observedConfig;
+    mockReadbackData = { config: observedConfig, summary: adminCoinSummary };
+    mockSetAdminCoinsConfig.mockImplementationOnce(() => pendingConfigWrite.promise);
+    mockGetAdminCoinsConfig
+      .mockImplementationOnce(() => olderRead.promise)
+      .mockImplementationOnce(() => sameValueRead.promise);
+    await mountMoneyScreen(AdminCoinsScreen);
+
+    await changeMoneyInput('Earn rate (basis points)', '150');
+    await pressMoneyButton('Save coins configuration');
+    await pressMoneyButton('Refresh screen');
+    await pressMoneyButton('Refresh screen');
+    expect(mockReadbackReloadCount).toBe(2);
+
+    await testAct(async () => {
+      sameValueRead.resolve(observedConfig);
+      await flushMoneyScreen();
+    });
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
+
+    await testAct(async () => {
+      olderRead.resolve(staleSavedConfig);
+      await flushMoneyScreen();
+    });
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
+
+    mockCoinConfigReadError = new Error('coin refresh after save unavailable');
+    await testAct(async () => {
+      pendingConfigWrite.resolve(staleSavedConfig);
+      await flushMoneyScreen();
+    });
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
+    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+    expect(moneySwitchInput('Redemption')?.disabled).toBe(false);
+    expect(testContainer?.textContent).toContain('Coins configuration saved.');
+    expect(testContainer?.textContent).toContain('coin refresh after save unavailable');
+
+    mockCoinConfigReadError = null;
+    mockCoinsConfig = observedConfig;
+    await pressMoneyButton('Retry coin summary refresh');
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
+    expect(testContainer?.textContent).not.toContain('coin refresh after save unavailable');
+    expect(mockReadbackReloadCount).toBe(4);
   });
 
   it('MN-COINS-GROUPED-PREVIEW shows denomination, earning, redemption and expiry/budget sections', async () => {
@@ -1080,6 +1164,54 @@ describe('admin money configuration editors', () => {
     expect(airInput?.value).toBe('800');
   });
 
+  it('MN-CATEGORY-DISCARD-WHILE-WRITE preserves submitted and unrelated drafts through failed readback', async () => {
+    mockReadbackData = { config: adminCommissionConfig, rows: adminCommissionCategories };
+    mockServerCategories = adminCommissionCategories.map((row) => ({ ...row }));
+    const pendingWrite = deferred<void>();
+    mockSetCategoryCommission.mockImplementationOnce(async (id: string, bp: number | null) => {
+      await pendingWrite.promise;
+      mockServerCategories = mockServerCategories.map((row) => row.id === id ? { ...row, commission_bp: bp } : row);
+    });
+    await mountMoneyScreen(AdminCommissionScreen);
+
+    await changeMoneyInput('Founding period (days)', '45');
+    await changeCategoryInput('Yoga Session', '1300');
+    await changeCategoryInput('Air Repair', '700');
+    mockCategoryListError = new Error('category reread unavailable');
+    await pressCategorySave('Air Repair');
+
+    const discardButton = testContainer?.querySelector<HTMLButtonElement>(
+      'button[aria-label="Discard draft and reload server settings"]',
+    );
+    expect(discardButton?.disabled).toBe(true);
+    expect(testContainer?.textContent).toContain('Discard is disabled until the active money write completes.');
+    await pressMoneyButton('Discard draft and reload server settings');
+    expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Founding period (days)"]')?.value).toBe('45');
+    expect(categoryRow('Yoga Session')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]')?.value).toBe('1300');
+    expect(categoryRow('Air Repair')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]')?.value).toBe('700');
+
+    await testAct(async () => {
+      pendingWrite.resolve(undefined);
+      await flushMoneyScreen();
+    });
+    expect(discardButton?.disabled).toBe(false);
+    expect(categoryRow('Air Repair')?.textContent).toContain('Current: 400 bp override · Draft: 700 bp override');
+    expect(categoryRow('Air Repair')?.textContent).toContain('Save acknowledged: 700 bp override; authoritative readback has not confirmed this value.');
+    expect(categoryRow('Yoga Session')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]')?.value).toBe('1300');
+    expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Founding period (days)"]')?.value).toBe('45');
+    expect(testContainer?.textContent).toContain('category reread unavailable');
+
+    mockCategoryListError = null;
+    await pressCategorySave('Air Repair');
+    expect(mockSetCategoryCommission).toHaveBeenNthCalledWith(1, 'air', 700);
+    expect(mockSetCategoryCommission).toHaveBeenNthCalledWith(2, 'air', 700);
+    expect(categoryRow('Air Repair')?.textContent).toContain('Current: 700 bp override · Draft: 700 bp override');
+    expect(categoryRow('Yoga Session')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]')?.value).toBe('1300');
+    expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Founding period (days)"]')?.value).toBe('45');
+    expect(testContainer?.textContent).not.toContain('category reread unavailable');
+    expect(mockReadbackReloadCount).toBe(2);
+  });
+
   it('MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE preserves drafts and reports write/read errors truthfully', async () => {
     mockReadbackData = { config: adminCommissionConfig, rows: adminCommissionCategories };
     mockServerCategories = adminCommissionCategories.map((row) => ({ ...row }));
@@ -1183,9 +1315,13 @@ describe('admin money configuration editors', () => {
     const foundingInput = testContainer?.querySelector<HTMLInputElement>('input[aria-label="Founding period (days)"]');
     const airInput = categoryRow('Air Repair')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]');
     const addTierButton = testContainer?.querySelector<HTMLButtonElement>('button[aria-label="Add tier"]');
+    const discardButton = testContainer?.querySelector<HTMLButtonElement>(
+      'button[aria-label="Discard draft and reload server settings"]',
+    );
     expect(foundingInput?.disabled).toBe(true);
     expect(addTierButton?.disabled).toBe(true);
     expect(airInput?.disabled).toBe(false);
+    expect(discardButton?.disabled).toBe(true);
     await changeCategoryInput('Air Repair', '800');
 
     await testAct(async () => {
@@ -1194,6 +1330,7 @@ describe('admin money configuration editors', () => {
     });
     expect(foundingInput?.disabled).toBe(false);
     expect(addTierButton?.disabled).toBe(false);
+    expect(discardButton?.disabled).toBe(false);
     expect(testContainer?.textContent).toContain('Commission policy saved.');
     expect(mockReadbackReloadCount).toBe(1);
 
@@ -1499,6 +1636,21 @@ describe('admin money configuration editors', () => {
     expect(controller.getSnapshot().data).toEqual({ fees: 2900 });
     expect(controller.getSnapshot().error).toBe('summary refresh unavailable');
     expect(reconciled).toEqual(draft);
+  });
+
+  it('MN-READBACK-LATEST-REQUEST-ORDER ignores an older refresh that resolves after the latest one', async () => {
+    const controller = new MoneyReadbackController<{ coinsEarningEnabled: boolean }>('admin-coins', true);
+    const olderRead = deferred<{ coinsEarningEnabled: boolean }>();
+    const latestRead = deferred<{ coinsEarningEnabled: boolean }>();
+    const olderReload = controller.reload(() => olderRead.promise);
+    const latestReload = controller.reload(() => latestRead.promise);
+
+    latestRead.resolve({ coinsEarningEnabled: true });
+    await latestReload;
+    olderRead.resolve({ coinsEarningEnabled: false });
+    await olderReload;
+
+    expect(controller.getSnapshot().data).toEqual({ coinsEarningEnabled: true });
   });
 
   it('MN-CLASS-C-PARENTS requires both the brand parent and an explicitly enabled money leaf', () => {
