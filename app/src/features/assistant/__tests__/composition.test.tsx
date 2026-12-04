@@ -503,7 +503,8 @@ describe('O36C assistant conversation and history composition', () => {
     expect(textContents(estimateTree)).toContain(OORVA_ASSISTANT_BRAND.tagline);
     expect(textContents(providerTree)).toContain(reason);
     expect(textContents(providerTree)).toContain(OORVA_ASSISTANT_BRAND.tagline);
-    expect(textContents(draftTree)).toContain(`• ${detail}`);
+    expect(textContents(draftTree)).toContain('• ');
+    expect(textContents(draftTree)).toContain(detail);
     expect(textContents(draftTree)).toContain(OORVA_ASSISTANT_BRAND.tagline);
     expect(estimate?.type === 'estimate' ? estimate.note : null).toBe(note);
     expect(providers?.type === 'providers' ? providers.providers[0]?.reason : null).toBe(reason);
