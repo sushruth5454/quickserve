@@ -191,11 +191,12 @@
         "sourceTaskId": "MN-T13",
         "baseSha": "468357eb3c4afd438092613212d6d16bd78c45f3",
         "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
-        "status": "CANDIDATE_REVIEW_FIXES_PENDING_CI",
-        "validationStatus": "PENDING_LANE_CI",
+        "status": "VALIDATED_CI_PENDING_MONEY_REVIEW",
+        "validationStatus": "PASS",
         "previousValidatedCodeHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
+        "candidateHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
         "reviewStatus": "PENDING_SAME_REVIEWER_RE_REVIEW",
-        "reviewTargetHeadSha": "7b381c438c939f7b9f4f40abf6f740f7bb6fd6dc",
+        "reviewTargetHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
         "latestReview": {
           "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
           "result": "MONEY_BLOCKED",
@@ -556,7 +557,7 @@
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "pendingDeltaMoneyReview": "d-o32-mn13-placement-complete-468357eb",
-    "pendingDeltaMoneyReviewHeadSha": "7b381c438c939f7b9f4f40abf6f740f7bb6fd6dc",
+    "pendingDeltaMoneyReviewHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
     "migrationClaims": []
   },
   "validation": {
@@ -777,20 +778,19 @@
       }
     },
     "placementCompletionLaneCi": {
-      "status": "PASS_PRE_FOUR_FINDING_FIXES",
+      "status": "PASS_PENDING_SAME_REVIEWER_RE_REVIEW",
       "workflowId": "422887280",
-      "runId": "47235564177",
-      "validatedHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
+      "runId": "47238515731",
+      "validatedHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
       "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
-      "note": "This successful run predates the four follow-up fixes; it is retained as history, not validation of the current candidate.",
       "app": {
         "uiLint": "PASS",
         "typecheck": "PASS",
         "unitTestSuitesPassed": 191,
         "unitTestSuitesTotal": 191,
-        "testsPassed": 1362,
+        "testsPassed": 1365,
         "testsSkipped": 1,
-        "testsTotal": 1363
+        "testsTotal": 1366
       },
       "requiredCases": [
         "MN-COIN-SUMMARY-AS-OF-STALE-READ",
@@ -805,6 +805,16 @@
         "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD",
         "MN-FEES-POLICY-OFF-GROUPED-ROUTE"
       ],
+      "previousPassingRun": {
+        "workflowId": "422887280",
+        "runId": "47235564177",
+        "headSha": "903e2a530da8a267690357d05887d11113ee91f8",
+        "result": "SUCCESS",
+        "unitTestSuitesPassed": 191,
+        "testsPassed": 1362,
+        "testsSkipped": 1,
+        "note": "Predates the four reviewer-finding fixes."
+      },
       "priorAttempts": [
         {
           "workflowId": "422887280",
