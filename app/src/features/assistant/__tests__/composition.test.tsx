@@ -250,10 +250,11 @@ const { TextComposer } = require('../../../components/assistant/TextComposer') a
 const { ProgressSteps: ActualProgressSteps } = jest.requireActual<typeof import('../../../components/assistant/ProgressSteps')>(
   '../../../components/assistant/ProgressSteps',
 );
-const ActualAssistantCards = jest.requireActual('../../../components/assistant/AssistantCards') as Record<
-  string,
-  (props: Record<string, unknown>) => React.ReactElement
->;
+const ActualAssistantCards = jest.requireActual('../../../components/assistant/AssistantCards') as {
+  EstimateCardView: (props: Record<string, unknown>) => React.ReactElement;
+  ProvidersCardView: (props: Record<string, unknown>) => React.ReactElement;
+  DraftCardView: (props: Record<string, unknown>) => React.ReactElement;
+};
 const OORVA_ASSISTANT_BRAND = { displayName: 'Oorva', tagline: 'Your world, closer.' } as const;
 const { AssistantError: MockAssistantError } = require('../../../lib/assistant/client') as {
   AssistantError: new (message: string, code: string, kind: string, requestId?: string | null) => Error;
@@ -315,16 +316,6 @@ function elements(node: unknown, type: unknown): Array<React.ReactElement<Record
     ...elements(element.props.header, type),
     ...elements(element.props.footer, type),
   ];
-}
-
-function textContents(tree: unknown): string[] {
-  const content = (value: unknown): string[] =>
-    Array.isArray(value)
-      ? value.flatMap(content)
-      : typeof value === 'string' || typeof value === 'number'
-        ? [String(value)]
-        : [];
-  return elements(tree, 'Text').flatMap((element) => content(element.props.children));
 }
 
 function textContents(tree: unknown): string[] {
