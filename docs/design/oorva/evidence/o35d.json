@@ -1,0 +1,80 @@
+{
+  "stageId": "O35D",
+  "sourceTaskIds": [],
+  "sourceContract": "CORE",
+  "implementationBaseSha": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+  "parentMainSha": "feecca9f017e471964e36470b32782d385b65b53",
+  "originalPlanSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+  "approvedCopy": "docs/design/oorva/d05-outbound-copy.md",
+  "referenceSourceTasks": ["PF-T10", "MN-T05", "CM-T15"],
+  "implementationStatus": "REVIEWED_CODE_INTEGRATION_PENDING",
+  "flags": {
+    "required": ["oorva_brand", "oorva_external_brand"],
+    "externalDefault": false,
+    "readFailure": "legacy; warn without failing the request"
+  },
+  "changes": [
+    "AI policies, transcription header, injection reminder, generated fixed display text, and explicit error text use approved Oorva copy only under both flags.",
+    "Tool declarations, user-authored text, model output and historical rows are not rewritten.",
+    "Checkout asynchronously reads a keyless same-origin project-origin configuration and the pinned verify-payment GET; missing registration or any invalid or stale result fails closed to legacy. The existing POST gateway and verification path is retained.",
+    "The verify-payment GET uses the server-side Supabase anon client and returns only the two boolean flags. Official Supabase Edge Function documentation lists SUPABASE_URL and SUPABASE_ANON_KEY as default variables; no production environment was queried.",
+    "Long estimates select Oorva only in the fixed template when both flags are effective; dynamic category content is retained verbatim. O36C owns the separate display outside the client note cap."
+  ],
+  "validation": {
+    "codespace": "NOT_VERIFIED: owner confirmed HTTP 402 outage; no retry",
+    "laneCi": {
+      "testedCodeHead": "eaf590c4800fc42521d3ae6acbb78b182921413c",
+      "runId": "47292608424",
+      "status": "PASS",
+      "denoTestsPassed": 206,
+      "denoTestsFailed": 0,
+      "selectedStageTestCounts": {
+        "supabase/functions/_shared/outbound-brand_test.ts": 2,
+        "supabase/functions/ai-assistant/outbound-brand_test.ts": 5,
+        "supabase/functions/create-payment/logic_test.ts": 6,
+        "supabase/functions/verify-payment/brand-display_test.ts": 20,
+        "supabase/functions/verify-payment/outbound-brand-get_test.ts": 2
+      },
+      "note": "This run includes the long-estimate correction and synthetic browser-to-GET-to-anonymous-RPC integration test. The evidence-only successor requires its own exact-head Lane CI."
+    },
+    "expectedDenoFiles": [
+      "supabase/functions/_shared/outbound-brand_test.ts",
+      "supabase/functions/ai-assistant/outbound-brand_test.ts",
+      "supabase/functions/create-payment/logic_test.ts",
+      "supabase/functions/verify-payment/brand-display_test.ts",
+      "supabase/functions/verify-payment/outbound-brand-get_test.ts"
+    ],
+    "native": "NOT_VERIFIED",
+    "keyboard": "NOT_VERIFIED",
+    "scale": "NOT_VERIFIED",
+    "privateBrowserE2E": {
+      "status": "PASS_ON_PREDECESSOR_ONLY",
+      "testedHead": "0d14f5b52416d2730d459554edb6046689de1f16",
+      "runId": "47290312926",
+      "checkoutScenariosPassed": 23,
+      "note": "Coordinator reported this result; it does not validate the subsequent correction or a combined head."
+    },
+    "authReview": {
+      "status": "AUTH_PASS",
+      "reviewedCodeHead": "eaf590c4800fc42521d3ae6acbb78b182921413c",
+      "scope": "Independent review of this code head, as reported by the coordinator; not deployed runtime or combined integration."
+    },
+    "moneyReview": {
+      "status": "MONEY_PASS",
+      "reviewedCodeHead": "eaf590c4800fc42521d3ae6acbb78b182921413c",
+      "scope": "Independent review of this code head, as reported by the coordinator; not deployed gateway readiness or combined integration."
+    },
+    "deployedGatewayCors": "NOT_VERIFIED",
+    "combinedPassAScreenshots": "NOT_VERIFIED",
+    "combinedPassBScreenshots": "NOT_VERIFIED"
+  },
+  "handoffs": [
+    "Pages and local E2E registrations are in the lane; combined-head private browser execution and current-main batch validation remain with the coordinator.",
+    "O36C owner: add an independently gated Oorva label outside the estimate note cap for category text that clips the fixed system brand; preserve the note, separate tagline and history.",
+    "O36C owner is implementing the independently dual-gated, display-only suffix for eligible live assistant messages containing a product token; reply_text, user text and history remain unchanged. The owner correction and combined E2E are not yet verified.",
+    "O35-MN05 confirmed-status helper is merged; combined-head browser and money validation remain pending.",
+    "O05I/O05B: app web title; O14-MK21 and O28-ID16: shares; O23-ID14: account-deletion email; O36C: app AI fallbacks."
+  ],
+  "productionActions": false,
+  "migrationClaims": []
+}
