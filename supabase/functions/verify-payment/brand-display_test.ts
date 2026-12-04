@@ -108,16 +108,16 @@ Deno.test("checkout GET crosses the actual public reader into an isolated anonym
     let rpcCount = 0;
     let getCount = 0;
     let warnings = 0;
-    let rpcRequest: { url: string; method: string; apikey: string | null; authorization: string | null } | null = null;
+    const rpcRequests: { url: string; method: string; apikey: string | null; authorization: string | null }[] = [];
     let browserRequest: { url: string; method: string | undefined; credentials: RequestCredentials | undefined; headers: HeadersInit | undefined } | null = null;
     const anonKey = "synthetic-anon-key";
     const rpcFetch: typeof fetch = async (input, init) => {
       rpcCount++;
       const request = new Request(input, init);
-      rpcRequest = {
+      rpcRequests.push({
         url: request.url, method: request.method, apikey: request.headers.get("apikey"),
         authorization: request.headers.get("authorization"),
-      };
+      });
       return new Response(JSON.stringify(item.payload), {
         status: item.status,
         headers: { "Content-Type": "application/json" },
@@ -139,8 +139,8 @@ Deno.test("checkout GET crosses the actual public reader into an isolated anonym
     assertEquals(result, { flags: item.expected, warning: failed });
     assertEquals([getCount, rpcCount, warnings], [1, 1, failed ? 1 : 0]);
     assertEquals(browserRequest, { url: verifyUrl, method: "GET", credentials: "omit", headers: undefined });
-    const observed = (() => rpcRequest)();
-    assert(observed !== null);
+    assertEquals(rpcRequests.length, 1);
+    const observed = rpcRequests[0];
     assertEquals(observed.url, `${project}/rest/v1/rpc/get_app_features`);
     assertEquals(observed.method, "POST");
     assertEquals(observed.apikey, anonKey);
