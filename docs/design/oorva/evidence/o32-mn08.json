@@ -117,5 +117,54 @@
       }
     ],
     "currentMainLaneCi": "pending"
+  },
+  "recoveryCorrection": {
+    "baseSha": "468357eb3c4afd438092613212d6d16bd78c45f3",
+    "branch": "lane/oorva-mn08-recovery-468357eb",
+    "claim": "MIG-O32-MN08-RECOVERY",
+    "migration": "supabase/migrations/0151_o32_mn08_recovery_context.sql",
+    "function": "public.admin_get_booking(uuid)",
+    "additiveResponseShape": {
+      "path": "receivables[].recoveries[]",
+      "fields": [
+        "id",
+        "receivable_id",
+        "payout_transfer_id",
+        "payout_id",
+        "amount",
+        "at",
+        "payout_status",
+        "transfer_status"
+      ],
+      "semantics": [
+        "Each row follows provider_receivable_recoveries.receivable_id -> provider_receivables.id and payout_transfer_id -> payout_transfers.id -> payouts.id.",
+        "payout_id is read from the linked transfer; no payout relationship is inferred from booking or provider alone.",
+        "The recovery row has no status column. The containing receivable preserves its existing status; the nested row exposes separately stored payout and transfer statuses. The stored allocation amount is not a bank-settlement claim.",
+        "Existing receivable amount/recovered/status and payout.amount remain unchanged; no net amount is recomputed."
+      ],
+      "emptyAndScope": [
+        "A receivable with no recovery rows receives recoveries: [].",
+        "Only recovery rows belonging to receivables whose booking_id equals the requested booking are included.",
+        "No null-booking receivable, unrelated booking record, payout booking details, gateway IDs, UTRs or private bank data are inferred or added."
+      ]
+    },
+    "tests": [
+      "MN-ADMIN-RECEIVABLE-RECOVERY-CONTEXT"
+    ],
+    "review": {
+      "money": {
+        "result": "PASS/NO_FINDINGS",
+        "reviewer": "mn08-recovery-money-review"
+      },
+      "auth": {
+        "result": "PASS/NO_FINDINGS",
+        "reviewer": "mn08-recovery-auth-review"
+      }
+    },
+    "validation": {
+      "localTestsBuildOrInstall": "not run by instruction",
+      "Codespace": "pending coordinator package-only registration and selector proof",
+      "LaneCi": "not started"
+    }
   }
 }
