@@ -16,7 +16,7 @@ jest.mock('react', () => ({
     const i = mockRuntime.index++;
     if (!(i in mockRuntime.slots)) mockRuntime.slots[i] = typeof initial === 'function' ? (initial as () => unknown)() : initial;
     const set = (value: unknown) => {
-      mockRuntime.slots[i] = typeof value === 'function' ? (value as (current: unknown) => unknown)(mockRuntime.slots[i]) : value;
+      mockRuntime.slots[i] = typeof value === 'function' ? (value as (previous: unknown) => unknown)(mockRuntime.slots[i]) : value;
       mockRuntime.dirty = true;
     };
     return [mockRuntime.slots[i], set];
