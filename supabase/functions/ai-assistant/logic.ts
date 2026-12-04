@@ -287,7 +287,7 @@ export function evidenceQuotes(value: SearchRow["evidence_quotes"]): string[] {
  * Up to `limit` pros: the drafted pro first, then pros the user rated ≥4 before (boosted), the best rated, the nearest,
  * then the rest by the search score. Each gets a one-line, data-backed reason.
  */
-export function rankProviders(rows: SearchRow[], history: PastBooking[], now: Date, clock: MarketClock, preferredServiceId?: string | null, limit = 3): ProviderPick[] {
+export function rankProviders(rows: SearchRow[], history: PastBooking[], now: Date, clock: MarketClock, preferredServiceId?: string | null, limit = 3, outboundBrand = false): ProviderPick[] {
   if (!rows.length) return [];
   const lastByProvider = new Map<string, PastBooking>();
   const ratedByProvider = new Map<string, PastBooking>();
@@ -320,7 +320,9 @@ export function rankProviders(rows: SearchRow[], history: PastBooking[], now: Da
     else if (r === bestRated && r.rating_count > 0) reason = `Best rated · ★${rating(r).toFixed(1)} (${r.rating_count} reviews)`;
     else if (r === nearest && r.distance_km != null) reason = `Nearest expert · ${r.distance_km.toFixed(1)} km away`;
     else if (r.is_online) reason = "Online now";
-    else reason = r.jobs_completed > 0 ? `${r.jobs_completed} jobs done on QuickServe` : "New on QuickServe";
+    else reason = outboundBrand
+      ? (r.jobs_completed > 0 ? `${r.jobs_completed} jobs done on Oorva — Your world, closer.` : "New on Oorva — Your world, closer.")
+      : (r.jobs_completed > 0 ? `${r.jobs_completed} jobs done on QuickServe` : "New on QuickServe");
     return {
       provider_id: r.provider_id,
       provider_service_id: r.provider_service_id,
@@ -358,10 +360,12 @@ export interface PriceStats {
 /** Rounds paise to the nearest ₹10 for display ranges. */
 const round10 = (paise: number | null) => (paise == null ? null : Math.round(paise / 1000) * 1000);
 
-export function estimateCard(s: PriceStats, minSamples: number, lookbackDays: number) {
+export function estimateCard(s: PriceStats, minSamples: number, lookbackDays: number, outboundBrand = false) {
   const visit = s.visit_fee_count > 0 ? { min: s.visit_fee_min, median: s.visit_fee_median, max: s.visit_fee_max, count: s.visit_fee_count } : null;
   const total =
     s.total_count >= minSamples ? { low: round10(s.total_p25), median: round10(s.total_median), high: round10(s.total_p75), count: s.total_count } : null;
+  const legacyNote = `Based on ${s.total_count} ${s.category_name} jobs on QuickServe in the last ${lookbackDays} days. The pro sends an itemised quote after inspecting.`;
+  const brandedNote = `Based on ${s.total_count} ${s.category_name} jobs on Oorva in the last ${lookbackDays} days. The pro sends an itemised quote after inspecting. Your world, closer.`;
   return {
     type: "estimate" as const,
     category_slug: s.category_slug,
@@ -369,9 +373,21 @@ export function estimateCard(s: PriceStats, minSamples: number, lookbackDays: nu
     visit_fee: visit,
     typical_total: total,
     note: total
-      ? `Based on ${s.total_count} ${s.category_name} jobs on QuickServe in the last ${lookbackDays} days. The pro sends an itemised quote after inspecting.`
+      ? outboundBrand && brandedNote.length <= 300 ? brandedNote : legacyNote
       : "Not enough recent jobs yet to show a typical total. The pro sends an itemised quote after inspecting.",
   };
+}
+
+export function assistantBrandError(kind: "disabled" | "not_configured" | "unavailable", outboundBrand = false): string {
+  if (kind === "disabled") return outboundBrand
+    ? "Oorva AI is switched off right now. You can still book from the service list. Your world, closer."
+    : "QuickServe AI is switched off right now. You can still book from the service list.";
+  if (kind === "not_configured") return outboundBrand
+    ? "Oorva AI is not available right now. Your world, closer."
+    : "QuickServe AI is not available right now.";
+  return outboundBrand
+    ? "Oorva AI is busy right now. Please try again in a minute, or book from the service list. Your world, closer."
+    : "QuickServe AI is busy right now. Please try again in a minute, or book from the service list.";
 }
 
 /** Rupee view of the stats for the model (it must quote only these numbers). */
@@ -423,6 +439,7 @@ export interface ComposeInput {
   userText: string;
   /** A photo was attached this turn (diagnosis confidence is capped at medium). */
   hasPhoto?: boolean;
+  outboundBrand?: boolean;
 }
 
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
@@ -469,11 +486,11 @@ export function composeReply(i: ComposeInput) {
     });
   }
 
-  if (i.slug && i.stats && (r.show_estimate === true || i.draft)) cards.push(estimateCard(i.stats, i.minPriceSamples, i.priceLookbackDays));
+  if (i.slug && i.stats && (r.show_estimate === true || i.draft)) cards.push(estimateCard(i.stats, i.minPriceSamples, i.priceLookbackDays, i.outboundBrand));
 
   if (i.slug && i.searchRows && (r.show_providers === true || i.draft)) {
     const draftPro = i.draft?.category_slug === i.slug ? i.draft.provider : null;
-    let picks = rankProviders(i.searchRows, i.history, i.now, i.clock, draftPro?.provider_service_id);
+    let picks = rankProviders(i.searchRows, i.history, i.now, i.clock, draftPro?.provider_service_id, 3, i.outboundBrand);
     if (draftPro && !picks.some((p) => p.provider_service_id === draftPro.provider_service_id)) {
       // Drafted from history but outside today's search radius: still show it first.
       const past = i.history.find((h) => h.provider_id === draftPro.provider_id);

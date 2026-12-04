@@ -22,9 +22,9 @@ export const TRANSCRIPTION: PolicySection = {
 
 export const CLARITY_LEVELS = ["clear", "partial", "unclear"] as const;
 
-export function transcriptionPrompt(): string {
+export function transcriptionPrompt(outboundBrand = false): string {
   const s = TRANSCRIPTION;
-  return `# QuickServe transcription policy v${POLICY_VERSION}\n\n## ${s.title}\n${s.rules.map((r, i) => `${i + 1}. ${r}`).join("\n")}`;
+  return `# ${outboundBrand ? "Oorva" : "QuickServe"} transcription policy v${POLICY_VERSION}\n\n## ${s.title}\n${s.rules.map((r, i) => `${i + 1}. ${r}`).join("\n")}`;
 }
 
 export const TRANSCRIBE_DECLARATION = {
