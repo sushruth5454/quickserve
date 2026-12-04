@@ -196,7 +196,7 @@
         "previousValidatedCodeHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
         "candidateHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
         "reviewStatus": "PENDING_SAME_REVIEWER_RE_REVIEW",
-        "reviewTargetHeadSha": "f0b571f264689f9037e67c8311344440f5243791",
+        "reviewTargetHeadSha": "d33f5d60839e1d1893b586f96e37481eac7dee95",
         "previousReview": {
           "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
           "result": "MONEY_BLOCKED",
@@ -692,8 +692,9 @@
         "deltaId": "d-o32-mn13-readback-availability-7aade9a5",
         "baseSha": "7aade9a5185b2bb03364ebee7f23e310d33b44d3",
         "candidateCodeHeadSha": "f0b571f264689f9037e67c8311344440f5243791",
+        "candidateLaneHeadSha": "d33f5d60839e1d1893b586f96e37481eac7dee95",
         "branch": "lane/oorva-mn13-complete-468357eb",
-        "status": "CANDIDATE_CI_PENDING",
+        "status": "CI_PASS_PENDING_MONEY_REVIEW",
         "implementation": "Independent config and summary readback controllers keep summary failure/stale feedback separate from switch verification. A failed config read marks switch state UNVERIFIED. Policy save pending is not a switch freshness lock because policy RPC writes app_config('coins'), while switch writes update feature_flags; reads started before policy save remain stale candidates, and conflicting late policy responses trigger a fresh flag read.",
         "sourceContract": [
           "supabase/migrations/0047_coins_config.sql:52-61,79-144 (get_coins_config reads feature flags; admin_set_coins_config updates only app_config key 'coins')",
@@ -709,6 +710,23 @@
           "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE",
           "MN-READBACK-LATEST-REQUEST-ORDER"
         ],
+        "laneCi": {
+          "workflowId": "422887280",
+          "runId": "47252245636",
+          "headSha": "d33f5d60839e1d1893b586f96e37481eac7dee95",
+          "result": "SUCCESS",
+          "appJob": "SUCCESS",
+          "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "appTestFileResult": "PASS",
+          "app": {
+            "unitTestSuitesPassed": 191,
+            "unitTestSuitesTotal": 191,
+            "testsPassed": 1373,
+            "testsSkipped": 1,
+            "testsTotal": 1374
+          },
+          "otherJobs": "SKIPPED_BY_CHANGED_PATHS"
+        },
         "previousAttempt": {
           "runId": "47251435724",
           "headSha": "dab119207f1c8bc35a29f969499950afda79cd0b",
@@ -850,7 +868,7 @@
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "pendingDeltaMoneyReview": "d-o32-mn13-readback-availability-7aade9a5",
-    "pendingDeltaMoneyReviewHeadSha": "f0b571f264689f9037e67c8311344440f5243791",
+    "pendingDeltaMoneyReviewHeadSha": "d33f5d60839e1d1893b586f96e37481eac7dee95",
     "migrationClaims": []
   },
   "validation": {
