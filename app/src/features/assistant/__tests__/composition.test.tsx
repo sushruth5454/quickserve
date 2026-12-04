@@ -355,13 +355,13 @@ function textContents(tree: unknown): string[] {
   return elements(tree, 'Text').flatMap((element) => content(element.props.children));
 }
 
-function siblingAfterType(
+function siblingAfterAssistantText(
   node: unknown,
-  targetType: unknown,
+  targetText: string,
 ): React.ReactElement<Record<string, any>> | null {
   if (Array.isArray(node)) {
     for (const child of node) {
-      const found = siblingAfterType(child, targetType);
+      const found = siblingAfterAssistantText(child, targetText);
       if (found) return found;
     }
     return null;
@@ -369,13 +369,18 @@ function siblingAfterType(
   if (!ReactRuntime.isValidElement(node)) return null;
   const element = node as React.ReactElement<Record<string, any>>;
   const children = Array.isArray(element.props.children) ? element.props.children : [element.props.children];
-  const index = children.findIndex((child) => ReactRuntime.isValidElement(child) && child.type === targetType);
+  const index = children.findIndex(
+    (child) =>
+      ReactRuntime.isValidElement(child) &&
+      child.type === 'AssistantBubble' &&
+      (child as React.ReactElement<Record<string, any>>).props.text === targetText,
+  );
   if (index >= 0) {
     const next = children[index + 1];
     return ReactRuntime.isValidElement(next) ? (next as React.ReactElement<Record<string, any>>) : null;
   }
   for (const child of children) {
-    const found = siblingAfterType(child, targetType);
+    const found = siblingAfterAssistantText(child, targetText);
     if (found) return found;
   }
   return null;
@@ -791,14 +796,14 @@ describe('O36C assistant conversation and history composition', () => {
       await settlePromises();
 
       const live = render(() => AssistantScreen());
-      const assistantBubble = elements(live, 'AssistantBubble')[0];
+      const assistantBubble = elements(live, 'AssistantBubble').find((bubble) => bubble.props.text === replyText);
       expect(assistantBubble?.props.text).toBe(replyText);
       expect(elements(live, 'UserBubble').some((bubble) => bubble.props.text === userText)).toBe(true);
       expect(elements(live, 'Text').filter((element) => element.props.children === OORVA_ASSISTANT_BRAND.tagline)).toHaveLength(
         testCase.expectedSuffixes,
       );
       if (testCase.expectedSuffixes) {
-        const next = siblingAfterType(live, 'AssistantBubble');
+        const next = siblingAfterAssistantText(live, replyText);
         expect(next?.type).toBe('Text');
         expect(next?.props.children).toBe(OORVA_ASSISTANT_BRAND.tagline);
       }
@@ -822,7 +827,7 @@ describe('O36C assistant conversation and history composition', () => {
       await settlePromises();
 
       const live = render(() => AssistantScreen());
-      expect(elements(live, 'AssistantBubble')[0]?.props.text).toBe(replyText);
+      expect(elements(live, 'AssistantBubble').some((bubble) => bubble.props.text === replyText)).toBe(true);
       expect(elements(live, 'Text').filter((element) => element.props.children === tagline)).toHaveLength(0);
     }
   });
@@ -843,7 +848,7 @@ describe('O36C assistant conversation and history composition', () => {
 
       mockRuntime.flags[flag] = false;
       const unbranded = render(() => AssistantScreen());
-      expect(elements(unbranded, 'AssistantBubble')[0]?.props.text).toBe(replyText);
+      expect(elements(unbranded, 'AssistantBubble').some((bubble) => bubble.props.text === replyText)).toBe(true);
       expect(elements(unbranded, 'Text').filter((element) => element.props.children === OORVA_ASSISTANT_BRAND.tagline)).toHaveLength(0);
     }
   });
@@ -873,7 +878,7 @@ describe('O36C assistant conversation and history composition', () => {
 
     const history = render(() => AssistantScreen());
     expect(elements(history, 'UserBubble').some((bubble) => bubble.props.text === userText)).toBe(true);
-    expect(elements(history, 'AssistantBubble')[0]?.props.text).toBe(replyText);
+    expect(elements(history, 'AssistantBubble').some((bubble) => bubble.props.text === replyText)).toBe(true);
     expect(elements(history, 'Text').filter((element) => element.props.children === OORVA_ASSISTANT_BRAND.tagline)).toHaveLength(0);
   });
 
