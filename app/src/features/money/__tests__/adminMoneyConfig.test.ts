@@ -556,6 +556,60 @@ describe('admin money configuration editors', () => {
     expect(mockReadbackReloadCount).toBe(0);
   });
 
+  it('MN-COIN-SWITCH-READBACK-RECOVERABLE unlocks after RPC and preserves a later toggle through stale/error readback', async () => {
+    const enabledConfig: CoinsConfig = {
+      ...adminCoinsConfig,
+      coins_earning_enabled: true,
+      coins_redemption_enabled: true,
+    };
+    const staleConfig = { ...enabledConfig, coins_earning_enabled: false };
+    const delayedRead = deferred<CoinsConfig>();
+    mockCoinsConfig = enabledConfig;
+    mockReadbackData = { config: enabledConfig, summary: adminCoinSummary };
+    mockGetAdminCoinsConfig.mockImplementationOnce(() => delayedRead.promise);
+    mockSetCoinsFeature.mockImplementation(async (key: 'coins_earning' | 'coins_redemption', enabled: boolean) => {
+      mockCoinsConfig = {
+        ...mockCoinsConfig,
+        ...(key === 'coins_earning'
+          ? { coins_earning_enabled: enabled }
+          : { coins_redemption_enabled: enabled }),
+      };
+    });
+    await mountMoneyScreen(AdminCoinsScreen);
+
+    await toggleMoneySwitch('Earning');
+    expect(mockSetCoinsFeature).toHaveBeenNthCalledWith(1, 'coins_earning', false);
+    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+    expect(moneySwitchInput('Redemption')?.disabled).toBe(false);
+    expect(testContainer?.textContent).not.toContain('Saving earning switch…');
+
+    mockGetAdminCoinsConfig.mockResolvedValueOnce(staleConfig);
+    await toggleMoneySwitch('Earning');
+    expect(mockSetCoinsFeature).toHaveBeenNthCalledWith(2, 'coins_earning', true);
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+    expect(testContainer?.textContent).not.toContain('Saving earning switch…');
+
+    await testAct(async () => {
+      delayedRead.resolve(staleConfig);
+      await flushMoneyScreen();
+    });
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+
+    mockGetAdminCoinSummary.mockRejectedValueOnce(new Error('coin summary refresh unavailable'));
+    await pressMoneyButton('Refresh screen');
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+    expect(testContainer?.textContent).toContain('coin summary refresh unavailable');
+    expect(testContainer?.textContent).not.toContain('Saving earning switch…');
+
+    await pressMoneyButton('Retry coin summary refresh');
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+    expect(testContainer?.textContent).not.toContain('coin summary refresh unavailable');
+    expect(mockReadbackReloadCount).toBe(4);
+  });
+
   it('MN-COINS-GROUPED-PREVIEW shows denomination, earning, redemption and expiry/budget sections', async () => {
     mockReadbackData = { config: adminCoinsConfig, summary: adminCoinSummary };
     await mountMoneyScreen(AdminCoinsScreen);
@@ -1014,6 +1068,37 @@ describe('admin money configuration editors', () => {
     expect(mockReadbackReloadCount).toBe(2);
   });
 
+  it('MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD keeps a saved row value across failed readback', async () => {
+    mockReadbackData = { config: adminCommissionConfig, rows: adminCommissionCategories };
+    mockServerCategories = adminCommissionCategories.map((row) => ({ ...row }));
+    mockCategoryListError = new Error('category reread unavailable');
+    await mountMoneyScreen(AdminCommissionScreen);
+
+    await changeMoneyInput('Founding period (days)', '60');
+    await changeCategoryInput('Yoga Session', '1300');
+    await pressCategorySave('Yoga Session');
+    expect(mockSetCategoryCommission).toHaveBeenNthCalledWith(1, 'yoga', 1300);
+    expect(categoryRow('Yoga Session')?.textContent).toContain('Current: Inherit default · Draft: 1300 bp override');
+    expect(categoryRow('Yoga Session')?.textContent).toContain('Save acknowledged: 1300 bp override; authoritative readback has not confirmed this value.');
+    expect(testContainer?.textContent).toContain('category reread unavailable');
+
+    await pressMoneyButton('Discard draft and reload server settings');
+    expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Founding period (days)"]')?.value).toBe('30');
+    expect(categoryRow('Yoga Session')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]')?.value).toBe('1300');
+    expect(categoryRow('Yoga Session')?.textContent).toContain('Current: Inherit default · Draft: 1300 bp override');
+    expect(categoryRow('Yoga Session')?.textContent).toContain('Save acknowledged: 1300 bp override; authoritative readback has not confirmed this value.');
+
+    await pressCategorySave('Yoga Session');
+    expect(mockSetCategoryCommission).toHaveBeenNthCalledWith(2, 'yoga', 1300);
+    expect(mockSetCategoryCommission.mock.calls.every(([, bp]) => bp === 1300)).toBe(true);
+
+    mockCategoryListError = null;
+    await pressMoneyButton('Retry commission refresh');
+    expect(categoryRow('Yoga Session')?.querySelector<HTMLInputElement>('input[aria-label="Commission (bp)"]')?.value).toBe('1300');
+    expect(categoryRow('Yoga Session')?.textContent).toContain('Current: 1300 bp override · Draft: 1300 bp override');
+    expect(categoryRow('Yoga Session')?.textContent).not.toContain('Save acknowledged');
+  });
+
   it('MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY unlocks after write and preserves newer policy/category drafts through readback', async () => {
     mockReadbackData = { config: adminCommissionConfig, rows: adminCommissionCategories };
     mockServerCategories = adminCommissionCategories.map((row) => ({ ...row }));
@@ -1109,7 +1194,7 @@ describe('admin money configuration editors', () => {
     expect(currentPolicyPosition).toBeGreaterThanOrEqual(0);
     expect(currentPolicyPosition).toBeLessThan(editorPosition);
     expect(policyCard()?.querySelector('input')).toBeNull();
-    expect(policyCard()?.textContent).toContain('Repeat-customer adjustments are for standard jobs.');
+    expect(policyCard()?.textContent).toContain("Repeat adjustments use the server's non-time-based commission path (including standard, fixed-price and proposal bookings); time-based sessions use a separate path.");
     expect(policyCard()?.textContent).toContain('Founding period: 30 days');
     expect(policyCard()?.textContent).toContain('Minimum jobs 0: 1200 bp');
     expect(policyCard()?.textContent).toContain('One-off session: 1000 bp');
@@ -1123,7 +1208,7 @@ describe('admin money configuration editors', () => {
     const editorText = editorCard?.textContent ?? '';
     const sessionPosition = editorText.indexOf('Time-based session rates');
     const sessionScopePosition = editorText.indexOf('repeat-customer discounts do not apply.');
-    const repeatPosition = editorText.indexOf('Repeat-customer adjustment · standard jobs');
+    const repeatPosition = editorText.indexOf('Repeat-customer adjustment · non-time-based commission');
     expect(sessionPosition).toBeGreaterThanOrEqual(0);
     expect(sessionPosition).toBeLessThan(sessionScopePosition);
     expect(sessionScopePosition).toBeLessThan(repeatPosition);
@@ -1131,6 +1216,7 @@ describe('admin money configuration editors', () => {
     expect(editorText).toContain('Recurring session (bp)');
     expect(editorText).toContain('Repeat customer discount (bp)');
     expect(editorText).toContain('Repeat customer floor (bp)');
+    expect(editorText).toContain("Repeat adjustments use the server's non-time-based commission path (including standard, fixed-price and proposal bookings); time-based sessions use a separate path.");
 
     await changeMoneyInput('Rate (bp)', '1250', 0);
     await changeMoneyInput('Rate (bp)', '1600', 1);
@@ -1141,8 +1227,8 @@ describe('admin money configuration editors', () => {
     const savePosition = changedText.indexOf('Save commission policy');
     expect(diffPosition).toBeGreaterThanOrEqual(0);
     expect(diffPosition).toBeLessThan(savePosition);
-    expect(changedText).toContain('Current: 1200 bp · Draft: 1250 bp');
-    expect(changedText).toContain('Current: 1500 bp · Draft: 1600 bp');
+    expect(changedText).toContain('Current: 0 jobs: 1200 bp · Draft: 0 jobs: 1250 bp');
+    expect(changedText).toContain('Current: 0 jobs: 1500 bp · Draft: 0 jobs: 1600 bp');
     expect(changedText).toContain('Current: 800 bp · Draft: 900 bp');
     expect(changedText).toContain('Current: 500000 paise · Draft: 600000 paise');
     expect(policyCard()?.textContent).toContain('Minimum jobs 0: 1200 bp');
@@ -1158,6 +1244,29 @@ describe('admin money configuration editors', () => {
     expect(policyCard()?.textContent).toContain('Fixed tier minimum jobs 0: 1600 bp');
     expect(policyCard()?.textContent).toContain('Rate: 900 bp · cap: 600000 paise');
     expect(testContainer?.textContent).toContain('No configuration changes.');
+  });
+
+  it('MN-COMMISSION-MULTI-TIER-DIFF-USES-THRESHOLD-IDENTITY shows logical sets after deleting and inserting tiers', async () => {
+    const multiTierConfig: AdminCommissionConfig = {
+      ...adminCommissionConfig,
+      tiers: [
+        { min_jobs: 0, bp: 1500 },
+        { min_jobs: 50, bp: 1300 },
+        { min_jobs: 200, bp: 1200 },
+      ],
+    };
+    mockCommissionConfig = multiTierConfig;
+    mockReadbackData = { config: multiTierConfig, rows: adminCommissionCategories };
+    await mountMoneyScreen(AdminCommissionScreen);
+    await pressMoneyButton('Remove');
+    await pressMoneyButton('Add tier');
+    await changeMoneyInput('Rate (bp)', '1400', 2);
+    await changeMoneyInput('Minimum jobs', '100', 2);
+
+    const text = testContainer?.textContent ?? '';
+    expect(text).toContain('Current: 0 jobs: 1500 bp, 50 jobs: 1300 bp, 200 jobs: 1200 bp · Draft: 0 jobs: 1500 bp, 50 jobs: 1300 bp, 100 jobs: 1400 bp');
+    expect(text).not.toContain('Current: 0 jobs: 1500 bp · Draft: Omitted');
+    expect(text.indexOf('Current → draft · review only')).toBeLessThan(text.indexOf('Save commission policy'));
   });
 
   it('MN-COMMISSION-LEGACY-SAVE-PRESERVES-EXTENSIONS omits fixed/proposal while server retains their stored subtrees', async () => {

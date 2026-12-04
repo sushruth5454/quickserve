@@ -98,7 +98,9 @@
           "tests": [
             "MN-CATEGORY-OVERRIDES-INTEGRATION",
             "MN-CATEGORY-PENDING-ROW-LOCK",
-            "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
+            "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE",
+            "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD",
+            "MN-COMMISSION-MULTI-TIER-DIFF-USES-THRESHOLD-IDENTITY"
           ]
         },
         {
@@ -189,11 +191,43 @@
         "sourceTaskId": "MN-T13",
         "baseSha": "468357eb3c4afd438092613212d6d16bd78c45f3",
         "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
-        "status": "VALIDATED_CI_PENDING_MONEY_REVIEW",
-        "validationStatus": "PASS",
-        "candidateHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
-        "reviewStatus": "PENDING_COORDINATOR_MONEY_REVIEW",
-        "reviewTargetHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
+        "status": "CANDIDATE_REVIEW_FIXES_PENDING_CI",
+        "validationStatus": "PENDING_LANE_CI",
+        "previousValidatedCodeHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
+        "reviewStatus": "PENDING_SAME_REVIEWER_RE_REVIEW",
+        "reviewTargetHeadSha": "7b381c438c939f7b9f4f40abf6f740f7bb6fd6dc",
+        "latestReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_BLOCKED",
+          "reviewedHeadSha": "7b381c438c939f7b9f4f40abf6f740f7bb6fd6dc"
+        },
+        "reviewFindings": [
+          {
+            "finding": "Repeat adjustments also apply to fixed and proposal archetypes; only time-based uses a separate commission function.",
+            "source": "supabase/migrations/0075_f2_commission_correctness.sql:66-102,122-125",
+            "correction": "Scope note now states that the server's non-time-based path applies repeat adjustments (including standard, fixed-price and proposal bookings) while time-based sessions use a separate path.",
+            "behavioralTest": "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF"
+          },
+          {
+            "finding": "A successful category write followed by failed reread could be reverted by discarding an unrelated draft.",
+            "correction": "Retain the RPC-acknowledged category value separately from the last authoritative row projection; discard preserves it until matching readback, and a row status says readback has not confirmed it.",
+            "behavioralTest": "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD"
+          },
+          {
+            "finding": "Index-based tier diff could misidentify unchanged tiers after deleting or inserting a threshold.",
+            "correction": "Compare full tier sets sorted by min_jobs rather than array indexes.",
+            "behavioralTest": "MN-COMMISSION-MULTI-TIER-DIFF-USES-THRESHOLD-IDENTITY"
+          },
+          {
+            "finding": "A successful coin switch write followed by stalled readback could leave both switches locked and still say Saving.",
+            "correction": "Show pending only while the feature RPC is active; keep the switch write result separate from the recoverable summary readback state.",
+            "behavioralTests": [
+              "MN-COIN-FEATURE-SWITCHES-SUCCESS",
+              "MN-COIN-SWITCH-READBACK-RECOVERABLE",
+              "MN-COIN-SUMMARY-AS-OF-STALE-READ"
+            ]
+          }
+        ],
         "changedFiles": [
           "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
           "app/src/features/moneyScreens/AdminCommissionScreen.tsx",
@@ -227,6 +261,7 @@
             "behavioralTests": [
               "MN-COIN-FEATURE-SWITCHES-SUCCESS",
               "MN-COIN-FEATURE-SWITCH-FAILURE",
+              "MN-COIN-SWITCH-READBACK-RECOVERABLE",
               "MN-COINS-LEGACY-COMPOSITION",
               "MN-COIN-FEES-AUTH-OFF"
             ]
@@ -295,8 +330,11 @@
               "lines": "1173-1177",
               "target": "Keep a grouped tier editor and a current-to-draft diff beside the existing Save action."
             },
-            "behavior": "Standard tier diff renders in the editor card before Save and shows current versus submitted bp values.",
-            "behavioralTests": ["MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF"]
+            "behavior": "Standard and fixed tier diffs render as complete threshold-keyed sets in the editor card before Save, so removing/inserting a tier cannot shift array indexes and mislabel unchanged tiers.",
+            "behavioralTests": [
+              "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF",
+              "MN-COMMISSION-MULTI-TIER-DIFF-USES-THRESHOLD-IDENTITY"
+            ]
           },
           {
             "row": "S18[2]",
@@ -320,7 +358,7 @@
               "lines": "1231-1235",
               "target": "Separate existing session and standard/repeat groups with bp/percent units next to inputs."
             },
-            "behavior": "Session-rate fields stay in their own headed group with the no-repeat-discount scope note; repeat discount/floor fields are explicitly labelled for standard jobs and retain bp units.",
+            "behavior": "Session-rate fields stay in their own headed group with the no-repeat-discount scope note; repeat adjustments are documented for the server's non-time-based commission path, including standard, fixed-price and proposal, while time-based sessions use a separate path.",
             "behavioralTests": ["MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF"]
           },
           {
@@ -330,13 +368,14 @@
               "lines": "1257-1261",
               "target": "Filterable category rows with explicit Inherit default versus 0 bp, per-row status and authoritative reread after save."
             },
-            "behavior": "Rows show server Current versus editable Draft status, distinguish Inherit default from a real 0 bp override, and only update Current after authoritative list readback; row pending/errors remain separate.",
+            "behavior": "Rows show server Current versus editable Draft status, distinguish Inherit default from a real 0 bp override, update Current only after authoritative list readback, and retain RPC-acknowledged values across failed readback and unrelated draft discard.",
             "behavioralTests": [
               "MN-CATEGORY-OVERRIDES-SEARCH",
               "MN-CATEGORY-ZERO-IS-OVERRIDE",
               "MN-CATEGORY-OVERRIDES-INTEGRATION",
               "MN-CATEGORY-PENDING-ROW-LOCK",
-              "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
+              "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE",
+              "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD"
             ]
           },
           {
@@ -352,6 +391,7 @@
               "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE",
               "MN-CATEGORY-PENDING-ROW-LOCK",
               "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE",
+              "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD",
               "MN-READBACK-LATEST-KEY"
             ]
           },
@@ -469,6 +509,7 @@
       "MN-COIN-SUMMARY-AS-OF-STALE-READ",
       "MN-COIN-FEATURE-SWITCHES-SUCCESS",
       "MN-COIN-FEATURE-SWITCH-FAILURE",
+      "MN-COIN-SWITCH-READBACK-RECOVERABLE",
       "MN-COINS-GROUPED-PREVIEW",
       "MN-COINS-LEGACY-COMPOSITION",
       "MN-COIN-SAVE-PENDING-READBACK",
@@ -478,6 +519,7 @@
       "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
       "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE",
       "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF",
+      "MN-COMMISSION-MULTI-TIER-DIFF-USES-THRESHOLD-IDENTITY",
       "MN-COMMISSION-LEGACY-SAVE-PRESERVES-EXTENSIONS",
       "MN-FEES-DIFF-BEFORE-SAVE",
       "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS",
@@ -488,7 +530,8 @@
       "MN-FEES-POST-WRITE-EDIT-PRESERVED",
       "MN-CATEGORY-OVERRIDES-INTEGRATION",
       "MN-CATEGORY-PENDING-ROW-LOCK",
-      "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
+      "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE",
+      "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD"
     ],
     "supabaseFile": "supabase/tests/oorva_o32_mn13.test.mjs",
     "supabaseRequiredCases": ["MN-COIN-FEES-AUTH-OFF"],
@@ -505,14 +548,15 @@
     "D01": "APPROVED",
     "E1": "LATER_TESTED_BATCH_MAIN_PROMOTION_ONLY",
     "reviewRequired": ["MONEY"],
-    "moneyReview": "MONEY_PASS",
+    "moneyReview": "MONEY_BLOCKED_PENDING_RE_REVIEW",
     "currentMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
-    "currentMoneyReviewHeadSha": "7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
+    "currentMoneyReviewHeadSha": "7b381c438c939f7b9f4f40abf6f740f7bb6fd6dc",
+    "previousMoneyPassHeadSha": "7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
     "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "pendingDeltaMoneyReview": "d-o32-mn13-placement-complete-468357eb",
-    "pendingDeltaMoneyReviewHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
+    "pendingDeltaMoneyReviewHeadSha": "7b381c438c939f7b9f4f40abf6f740f7bb6fd6dc",
     "migrationClaims": []
   },
   "validation": {
@@ -733,11 +777,12 @@
       }
     },
     "placementCompletionLaneCi": {
-      "status": "PASS_PENDING_COORDINATOR_MONEY_REVIEW",
+      "status": "PASS_PRE_FOUR_FINDING_FIXES",
       "workflowId": "422887280",
       "runId": "47235564177",
       "validatedHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
       "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "note": "This successful run predates the four follow-up fixes; it is retained as history, not validation of the current candidate.",
       "app": {
         "uiLint": "PASS",
         "typecheck": "PASS",
@@ -751,10 +796,13 @@
         "MN-COIN-SUMMARY-AS-OF-STALE-READ",
         "MN-COIN-FEATURE-SWITCHES-SUCCESS",
         "MN-COIN-FEATURE-SWITCH-FAILURE",
+        "MN-COIN-SWITCH-READBACK-RECOVERABLE",
         "MN-COIN-REFRESH-PRESERVES-DIRTY-DRAFT",
         "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF",
+        "MN-COMMISSION-MULTI-TIER-DIFF-USES-THRESHOLD-IDENTITY",
         "MN-COMMISSION-LEGACY-SAVE-PRESERVES-EXTENSIONS",
         "MN-CATEGORY-ZERO-IS-OVERRIDE",
+        "MN-CATEGORY-ACKNOWLEDGED-WRITE-SURVIVES-DISCARD",
         "MN-FEES-POLICY-OFF-GROUPED-ROUTE"
       ],
       "priorAttempts": [

@@ -48,6 +48,7 @@ export default function AdminCoinsScreen() {
   const [draftDirty, setDraftDirty] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const draftDirtyRef = useRef(false);
+  const featureStateOverridesRef = useRef<Partial<Pick<CoinsConfig, 'coins_earning_enabled' | 'coins_redemption_enabled'>>>({});
   const scopeKey = `admin-coins:${userId ?? 'signed-out'}:admin:${activeRole}:configuration-summary`;
   const editorScopeRef = useRef(scopeKey);
 
@@ -72,12 +73,30 @@ export default function AdminCoinsScreen() {
     setSavedNotice(false);
     setFormError(null);
     setFeatureError(null);
+    featureStateOverridesRef.current = {};
   }, [scopeKey]);
 
   useEffect(() => {
     const serverConfig = readback.data?.config;
     if (!serverConfig) return;
-    setConfig(serverConfig);
+    const configWithCurrentFeatureWrites = { ...serverConfig };
+    const earningOverride = featureStateOverridesRef.current.coins_earning_enabled;
+    if (earningOverride !== undefined) {
+      if (serverConfig.coins_earning_enabled === earningOverride) {
+        delete featureStateOverridesRef.current.coins_earning_enabled;
+      } else {
+        configWithCurrentFeatureWrites.coins_earning_enabled = earningOverride;
+      }
+    }
+    const redemptionOverride = featureStateOverridesRef.current.coins_redemption_enabled;
+    if (redemptionOverride !== undefined) {
+      if (serverConfig.coins_redemption_enabled === redemptionOverride) {
+        delete featureStateOverridesRef.current.coins_redemption_enabled;
+      } else {
+        configWithCurrentFeatureWrites.coins_redemption_enabled = redemptionOverride;
+      }
+    }
+    setConfig(configWithCurrentFeatureWrites);
     setDraft((current) => reconcileMoneyDraft(current, coinsConfigToDraft(serverConfig), draftDirtyRef.current));
   }, [readback.data]);
 
@@ -131,19 +150,18 @@ export default function AdminCoinsScreen() {
     setFeatureError(null);
     try {
       await setCoinsFeature(key, enabled);
-      if (key === 'coins_earning') {
-        setConfig((current) => current ? { ...current, coins_earning_enabled: enabled } : current);
-      } else {
-        setConfig((current) => current ? { ...current, coins_redemption_enabled: enabled } : current);
-      }
-      setFeatureError(null);
-      toast({ message: `${key === 'coins_earning' ? 'Earning' : 'Redemption'} ${enabled ? 'enabled' : 'paused'}`, tone: 'success' });
-      await load();
     } catch (e) {
       setFeatureError((e as Error).message);
-    } finally {
       setSavingFeature(null);
+      return;
     }
+    const configKey = key === 'coins_earning' ? 'coins_earning_enabled' : 'coins_redemption_enabled';
+    featureStateOverridesRef.current[configKey] = enabled;
+    setConfig((current) => current ? { ...current, [configKey]: enabled } : current);
+    setFeatureError(null);
+    toast({ message: `${key === 'coins_earning' ? 'Earning' : 'Redemption'} ${enabled ? 'enabled' : 'paused'}`, tone: 'success' });
+    setSavingFeature(null);
+    await load();
   };
 
   let configDiff: ReturnType<typeof diffAdminMoneyConfig> | null = null;

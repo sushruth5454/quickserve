@@ -24,6 +24,14 @@ import { useMoneyReadback } from '../money/useMoneyReadback';
 
 let nextTierId = 0;
 
+function formatCommissionTierSet(tiers: { min_jobs: number; bp: number }[] | undefined): string {
+  if (!tiers || tiers.length === 0) return 'No stored tiers';
+  return [...tiers]
+    .sort((left, right) => left.min_jobs - right.min_jobs)
+    .map((tier) => `${tier.min_jobs} jobs: ${tier.bp} bp`)
+    .join(', ');
+}
+
 export default function AdminCommissionScreen() {
   const t = useTheme();
   const toast = useToast();
@@ -33,6 +41,7 @@ export default function AdminCommissionScreen() {
   const [categories, setCategories] = useState<AdminCommissionCategory[] | null>(null);
   const [categorySearch, setCategorySearch] = useState('');
   const [categoryValues, setCategoryValues] = useState<Record<string, string>>({});
+  const [acknowledgedCategoryValues, setAcknowledgedCategoryValues] = useState<Record<string, number | null>>({});
   const [serverConfig, setServerConfig] = useState<AdminCommissionConfig | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [categoryError, setCategoryError] = useState<string | null>(null);
@@ -42,6 +51,7 @@ export default function AdminCommissionScreen() {
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const draftDirtyRef = useRef(false);
   const categoryDirtyRef = useRef(new Set<string>());
+  const acknowledgedCategoryValuesRef = useRef(new Map<string, number | null>());
   const scopeKey = `admin-commission:${userId ?? 'signed-out'}:admin:${activeRole}:defaults-categories`;
   const editorScopeRef = useRef(scopeKey);
 
@@ -64,6 +74,8 @@ export default function AdminCommissionScreen() {
     setCategories(null);
     setCategorySearch('');
     setCategoryValues({});
+    acknowledgedCategoryValuesRef.current.clear();
+    setAcknowledgedCategoryValues({});
     setServerConfig(null);
     setDraftDirty(false);
     setSavedNotice(null);
@@ -77,6 +89,10 @@ export default function AdminCommissionScreen() {
     setServerConfig(data.config);
     setDraft((current) => reconcileMoneyDraft(current, commissionConfigToDraft(data.config), draftDirtyRef.current));
     setCategories(data.rows);
+    for (const row of data.rows) {
+      acknowledgedCategoryValuesRef.current.delete(row.id);
+    }
+    setAcknowledgedCategoryValues(Object.fromEntries(acknowledgedCategoryValuesRef.current));
     const serverValues = Object.fromEntries(data.rows.map((row) => [
       row.id,
       row.commission_bp == null ? '' : String(row.commission_bp),
@@ -86,6 +102,11 @@ export default function AdminCommissionScreen() {
       for (const id of categoryDirtyRef.current) {
         if (Object.prototype.hasOwnProperty.call(current, id)) next[id] = current[id]!;
       }
+      for (const [id, bp] of acknowledgedCategoryValuesRef.current) {
+        if (!categoryDirtyRef.current.has(id) && Object.prototype.hasOwnProperty.call(next, id)) {
+          next[id] = bp == null ? '' : String(bp);
+        }
+      }
       return next;
     });
   }, [readback.data]);
@@ -93,10 +114,16 @@ export default function AdminCommissionScreen() {
   const discardDraft = () => {
     if (serverConfig) setDraft(commissionConfigToDraft(serverConfig));
     if (categories) {
-      setCategoryValues(Object.fromEntries(categories.map((row) => [
+      const restoredValues = Object.fromEntries(categories.map((row) => [
         row.id,
         row.commission_bp == null ? '' : String(row.commission_bp),
-      ])));
+      ]));
+      for (const [id, bp] of acknowledgedCategoryValuesRef.current) {
+        if (Object.prototype.hasOwnProperty.call(restoredValues, id)) {
+          restoredValues[id] = bp == null ? '' : String(bp);
+        }
+      }
+      setCategoryValues(restoredValues);
     }
     draftDirtyRef.current = false;
     categoryDirtyRef.current.clear();
@@ -159,6 +186,8 @@ export default function AdminCommissionScreen() {
       setSavingCategory(null);
       return;
     }
+    acknowledgedCategoryValuesRef.current.set(category.id, bp);
+    setAcknowledgedCategoryValues(Object.fromEntries(acknowledgedCategoryValuesRef.current));
     categoryDirtyRef.current.delete(category.id);
     setDraftDirty(draftDirtyRef.current || categoryDirtyRef.current.size > 0);
     setSavedNotice(`${category.name} commission saved.`);
@@ -170,10 +199,31 @@ export default function AdminCommissionScreen() {
   let configDiff: ReturnType<typeof diffAdminMoneyConfig> | null = null;
   if (moneyLayoutEnabled && serverConfig && draft) {
     try {
-      configDiff = diffAdminMoneyConfig(
-        serverConfig,
-        parseCommissionDraft(draft, { includeExtensions: true }),
-      );
+      const parsedDraft = parseCommissionDraft(draft, { includeExtensions: true });
+      const fieldDiff = diffAdminMoneyConfig(serverConfig, parsedDraft)
+        .filter((item) => !item.path.startsWith('tiers[') && !item.path.startsWith('fixed.tiers['));
+      const tierDiff: typeof fieldDiff = [];
+      const currentStandardTiers = formatCommissionTierSet(serverConfig.tiers);
+      const draftStandardTiers = formatCommissionTierSet(parsedDraft.tiers);
+      if (currentStandardTiers !== draftStandardTiers) {
+        tierDiff.push({
+          path: 'tiers',
+          label: 'Standard job tiers',
+          current: currentStandardTiers,
+          draft: draftStandardTiers,
+        });
+      }
+      const currentFixedTiers = formatCommissionTierSet(serverConfig.fixed?.tiers);
+      const draftFixedTiers = formatCommissionTierSet(parsedDraft.fixed?.tiers);
+      if (currentFixedTiers !== draftFixedTiers) {
+        tierDiff.push({
+          path: 'fixed.tiers',
+          label: 'Fixed-price commission tiers',
+          current: currentFixedTiers,
+          draft: draftFixedTiers,
+        });
+      }
+      configDiff = [...fieldDiff, ...tierDiff];
     } catch {
       configDiff = null;
     }
@@ -213,7 +263,7 @@ export default function AdminCommissionScreen() {
             <Card gap={t.spacing.sm}>
               <Text variant="title3">Current policy · server values</Text>
               <Text variant="footnote" color="muted">
-                Scope: Server-returned values are grouped by configured scope: standard job tiers, time-based sessions, fixed-price tiers and proposal terms. Repeat-customer adjustments are for standard jobs. This is policy context, not a per-booking quote.
+                Scope: Server-returned values are grouped by configured scope: standard job tiers, time-based sessions, fixed-price tiers and proposal terms. Repeat adjustments use the server's non-time-based commission path (including standard, fixed-price and proposal bookings); time-based sessions use a separate path. This is policy context, not a per-booking quote.
               </Text>
               <Text variant="subheadStrong">Founding period: {serverConfig.founding_days} days</Text>
               <Text variant="subheadStrong">Standard job tiers</Text>
@@ -229,7 +279,7 @@ export default function AdminCommissionScreen() {
                 <Text variant="footnote" color="muted">These defaults are separate from standard job tiers; repeat-customer discounts do not apply.</Text>
               </View>
               <View style={{ gap: t.spacing.xs }}>
-                <Text variant="subheadStrong">Repeat-customer adjustment · standard jobs</Text>
+                <Text variant="subheadStrong">Repeat-customer adjustment · non-time-based commission</Text>
                 <Text variant="footnote" color="muted">
                   Repeat discount: {serverConfig.repeat_discount_bp} bp · floor: {serverConfig.repeat_floor_bp} bp
                 </Text>
@@ -350,7 +400,10 @@ export default function AdminCommissionScreen() {
                 }}
               />
             </View>
-            <Text variant="subheadStrong">Repeat-customer adjustment · standard jobs</Text>
+            <Text variant="subheadStrong">Repeat-customer adjustment · non-time-based commission</Text>
+            <Text variant="footnote" color="muted">
+              Repeat adjustments use the server's non-time-based commission path (including standard, fixed-price and proposal bookings); time-based sessions use a separate path.
+            </Text>
             <Input
               label="Repeat customer discount (bp)"
               keyboardType="number-pad"
@@ -531,12 +584,19 @@ export default function AdminCommissionScreen() {
               const currentStatus = category.commission_bp == null
                 ? 'Inherit default'
                 : `${category.commission_bp} bp override`;
+              const hasAcknowledgedValue = Object.prototype.hasOwnProperty.call(acknowledgedCategoryValues, category.id);
+              const acknowledgedValue = acknowledgedCategoryValues[category.id];
               return (
                 <View key={category.id} style={{ gap: t.spacing.sm, paddingVertical: t.spacing.sm }}>
                   <View>
                     <Text variant="bodyStrong">{category.name}</Text>
                     <Text variant="caption" color="muted">{category.archetype.replace('_', ' ')} · {category.active ? 'Active' : 'Inactive'}</Text>
                     <Text variant="caption" color="muted">Current: {currentStatus} · Draft: {draftStatus}</Text>
+                    {hasAcknowledgedValue ? (
+                      <Text variant="caption" color="muted">
+                        Save acknowledged: {acknowledgedValue == null ? 'Inherit default' : `${acknowledgedValue} bp override`}; authoritative readback has not confirmed this value.
+                      </Text>
+                    ) : null}
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.spacing.sm }}>
                     <Input
