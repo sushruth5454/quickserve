@@ -531,6 +531,7 @@ Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the re
 
 Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once with no next-cycle post", async () => {
   const refund = row({ amount: 20000, is_full: true });
+  let nowMs = 100;
   const databaseRefund = {
     status: "pending" as "pending" | "processing" | "refunded",
     paymentStatus: "refund_pending" as "refund_pending" | "refund_processing" | "refunded",
@@ -550,6 +551,7 @@ Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once wi
   let processedEvents = 0;
   let completionNotifications = 0;
   let statusRpcCallbacks = 0;
+  let failRefundCalls = 0;
   const submittedRequests: {
     paymentId: string;
     amount: number;
@@ -580,7 +582,7 @@ Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once wi
       if (databaseRefund.status !== "pending") return { data: [], error: null };
       databaseRefund.status = "processing";
       databaseRefund.paymentStatus = "refund_processing";
-      databaseRefund.processingStartedAt = 100;
+      databaseRefund.processingStartedAt = nowMs;
       dueRowsClaimed++;
       return { data: [refund], error: null };
     },
@@ -608,6 +610,9 @@ Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once wi
       assertEquals(refundId, refund.refund_id);
       assertEquals(gatewayRefundId, returnedGatewayId);
       assertEquals(status, "processed");
+      if (databaseRefund.status !== "processing") {
+        return { error: { message: "refund is not claimed for processing" } };
+      }
       databaseRefund.gatewayRefundId = gatewayRefundId;
       databaseRefund.status = "refunded";
       databaseRefund.paymentStatus = "refunded";
@@ -616,7 +621,21 @@ Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once wi
       completionNotifications++;
       return { error: null };
     },
-    failRefund: async () => ({ error: null }),
+    failRefund: async (_refundId, message) => {
+      failRefundCalls++;
+      if (databaseRefund.status === "processing") {
+        databaseRefund.attempts++;
+        databaseRefund.status = databaseRefund.attempts >= 5 ? "failed" : "pending";
+        databaseRefund.nextAttemptAt = nowMs
+          + 5 * 2 ** (databaseRefund.attempts - 1) * 60 * 1000;
+        databaseRefund.processingStartedAt = null;
+        if (databaseRefund.paymentStatus === "refund_processing") {
+          databaseRefund.paymentStatus = "refund_pending";
+        }
+        assertEquals(message.length > 0, true);
+      }
+      return { error: null };
+    },
     logStaleRefundDeferred: () => undefined,
   };
 
@@ -641,6 +660,7 @@ Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once wi
   assertEquals(statusRpcCallbacks, 0);
   assertEquals(processedEvents, 1);
   assertEquals(completionNotifications, 1);
+  assertEquals(failRefundCalls, 0);
   assertEquals(databaseRefund, {
     status: "refunded",
     paymentStatus: "refunded",
@@ -649,7 +669,7 @@ Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once wi
     refundRows: 1,
     attempts: 0,
     gatewayRefundId: returnedGatewayId,
-    processingStartedAt: 100,
+    processingStartedAt: nowMs,
   });
 });
 
