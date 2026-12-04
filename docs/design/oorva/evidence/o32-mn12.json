@@ -27,6 +27,16 @@
     },
     "mn12RowCount": 54,
     "mn13RowCount": 17,
+    "mn08PromotedRecoveryProjection": {
+      "mainCommit": "b68473a458f019f9ff667f0a45a8d14afdd1fce4",
+      "reviewedCodeHead": "834b1aec",
+      "independentReview": "Coordinator reports MONEY_PASS and AUTH_PASS by reviewer 71d513d1 on the reviewed code head.",
+      "ownerCi": "47244676097 SUCCESS at evidence head 702063f37d9b91aebb07dae57c86a6b1d832e1dc; coordinator reports 229 SQL checks.",
+      "batchLaneCi": "47246167845 SUCCESS at b68473a458f019f9ff667f0a45a8d14afdd1fce4.",
+      "batchPrivateE2e": "47246168956 SUCCESS at b68473a458f019f9ff667f0a45a8d14afdd1fce4; coordinator reports 0151 applied in local E2E.",
+      "backendDeployment": "NOT_VERIFIED",
+      "mn12Ui": "BLOCKED_SHARED_API_TYPE; no recovery UI implemented in this lane."
+    },
     "mn13Dependency": {
       "ownership": "All 17 S17/S18/S21 rows remain MN13-owned. The five owner-correction outcomes below were promoted in Batch140.",
       "status": "PLACEMENT_CORRECTION_TESTED_AND_MAIN_PROMOTED",
@@ -196,7 +206,7 @@
         "T MN-ADMIN-BOOKING-PLACEMENT asserts chronological actor order and ON/OFF section order.",
         "T MN-ADMIN-BOOKING-PLACEMENT asserts queued, processing, processed and failed labels; Batch142's MN-REFUND-SUBMIT-PENDING separately checks the mocked two-cycle worker.",
         "T MN-ADMIN-BOOKING-PLACEMENT and MN12-BOOKING-PAYOUT-CONTEXT assert associated transfer ordering, rail/gateway, timestamp and preservation of unmatched rows.",
-        "T MN12-BOOKING-PAYOUT-CONTEXT asserts two separate payout/transfer/reversal relationships, unmatched rows and a separately labelled booking-level receivable. The detail projection has no receivable-to-payout ID, so that association is not inferred.",
+        "T MN12-BOOKING-PAYOUT-CONTEXT asserts two separate payout/transfer/reversal relationships, unmatched rows and a separately labelled booking-level receivable. Promoted 0151 now returns payout_recoveries, but AdminBookingDetail does not expose it and MN12 has not implemented recovery UI. The existing ON copy saying a payout link is not recorded here must be corrected when the typed projection is available.",
         "T MN-ADMIN-BOOKING-PLACEMENT exercises payout cap, missing note, cancellation, trimmed note, confirmation/busy controls and generated deny/full notes; MN-PARTIAL-NOTE-ROLE and MN-ROLES-SAME-PK separately exercise server note/role/null-outcome guards."
       ],
       "S15": [
@@ -255,8 +265,8 @@
         "placement": "S14[6]",
         "owner": "O32-MN08 / MN-T08",
         "requirement": "Adjustment/recovery context should be next to its payout without inventing relationships.",
-        "evidence": "supabase/migrations/0086_o3_admin_money_visibility.sql::admin_get_booking returns booking-level receivables without recovery transfer IDs. supabase/migrations/0011_payout_rails.sql defines provider_receivable_recoveries with receivable_id and payout_transfer_id.",
-        "remaining": "OWNER_SCOPE_DECISION_REQUIRED: current UI groups linked reversals by their actual transfer and labels receivables at booking scope. A payout-specific recovery grouping would require a verified authorized projection of actual recovery links; cross-booking recoveries must not be inferred."
+        "evidence": "Reviewed projection is main b68473a458f019f9ff667f0a45a8d14afdd1fce4: supabase/migrations/0151_o32_mn08_recovery_context.sql lines 140–160 returns payout_recoveries with id, receivable_id, payout_transfer_id, payout_id, amount, at, receivable_status, payout_status and transfer_status. app/src/lib/adminApi.ts::AdminBookingDetail does not declare this field; getBooking returns rpc<AdminBookingDetail>. The database recovery id is bigint (0011_payout_rails.sql), emitted as a JSON number by 0151.",
+        "remaining": "BLOCKED_SHARED_API_TYPE: owner must extend AdminBookingDetail with optional payout_recoveries (absence must remain distinguishable from an empty array while deployment is pending) and its exact row fields, then provide an approved tested base. Confirm a lossless representation for the bigint recovery ID before claiming full-ID display; the current JSON number cannot guarantee precision for all bigint values in JavaScript. No local type assertion or out-of-lock edit was made. Existing MN12 ON copy says a specific payout link is not recorded here and must be corrected when rendering the newly typed projection. Current-main backend deployment is not verified."
       }
     ],
     "behavioralTestSources": {
