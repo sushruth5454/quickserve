@@ -205,10 +205,18 @@ jest.mock('../../../lib/assistant/client', () => ({
   AssistantError: class AssistantError extends Error {
     kind: string;
     requestId: string | null;
-    constructor(message: string, _code: string, kind: string, requestId: string | null = null) {
+    messageSource: string;
+    constructor(
+      message: string,
+      _code: string,
+      kind: string,
+      requestId: string | null = null,
+      messageSource = 'fixed',
+    ) {
       super(message);
       this.kind = kind;
       this.requestId = requestId;
+      this.messageSource = messageSource;
     }
   },
   sendToAssistant: (...args: unknown[]) => mockSendToAssistant(...args),
@@ -565,7 +573,7 @@ describe('O36C assistant conversation and history composition', () => {
   });
 
   it('preserves server-provided error wording, classification, and request id when outbound branding is on', async () => {
-    const serverError = new MockAssistantError('Server-maintained detail', 'ai_unavailable', 'retry', 'req-9');
+    const serverError = new MockAssistantError('Server-maintained detail', 'ai_unavailable', 'retry', 'req-9', 'server');
     mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_external_brand: true, oorva_ai_ux: true };
     mockSendToAssistant.mockRejectedValue(serverError);
     const initial = render(() => AssistantScreen());
@@ -578,6 +586,48 @@ describe('O36C assistant conversation and history composition', () => {
     expect(error?.props.text).toBe('Server-maintained detail (Ref req-9)');
     expect(error?.props.actionLabel).toBeUndefined();
     expect(mockSendToAssistant).toHaveBeenCalledTimes(1);
+  });
+
+  it('brands only locally synthesized disabled/retry fallbacks behind both effective flags', async () => {
+    const cases: Array<{ flags: Record<string, unknown>; branded: boolean }> = [
+      { flags: { ai_assistant: true, oorva_brand: true, oorva_external_brand: true, oorva_ai_ux: false }, branded: true },
+      { flags: { ai_assistant: true, oorva_brand: true, oorva_external_brand: false }, branded: false },
+      { flags: { ai_assistant: true, oorva_brand: false, oorva_external_brand: true }, branded: false },
+      { flags: { ai_assistant: true, oorva_brand: true }, branded: false },
+    ];
+    const fallbacks = [
+      {
+        code: 'ai_disabled',
+        kind: 'disabled',
+        legacy: 'QuickServe AI is not available right now. You can still book from the service list.',
+        branded: 'Oorva AI is not available right now. You can still book from the service list. Your world, closer.',
+      },
+      {
+        code: 'ai_unavailable',
+        kind: 'retry',
+        legacy: 'QuickServe AI is unavailable right now. Please try again.',
+        branded: 'Oorva AI is unavailable right now. Please try again. Your world, closer.',
+      },
+    ];
+
+    for (const testCase of cases) {
+      for (const fallback of fallbacks) {
+        resetRuntime();
+        mockRuntime.flags = testCase.flags;
+        mockSendToAssistant.mockRejectedValue(
+          new MockAssistantError(fallback.legacy, fallback.code, fallback.kind, null, 'fallback'),
+        );
+        const initial = render(() => AssistantScreen());
+        const onSend = elements(initial, 'Composer')[0]?.props.onSend as ((text: string) => void) | undefined;
+        onSend?.('A new question');
+        await settlePromises();
+
+        const failed = render(() => AssistantScreen());
+        const error = elements(failed, 'AssistantBubble').find((item) => item.props.error);
+        expect(error?.props.text).toBe(testCase.branded ? fallback.branded : fallback.legacy);
+        expect(error?.props.actionLabel).toBe(fallback.kind === 'disabled' ? 'Browse services' : undefined);
+      }
+    }
   });
 
   it('uses the assistant identity in history while retaining the actual history limit and destination', async () => {
