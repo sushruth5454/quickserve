@@ -85,7 +85,21 @@
       "test": "MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once with no next-cycle post",
       "testScope": "Exercises processRefundWorkerCycle through the production worker orchestration with a mocked fresh processed response and persisted database state; asserts pre-completion processing state, exact 20,000-paise amount/payment/refund/idempotency values, returned gateway ID, one completion callback/event/notification, and no next-cycle POST. Test double models failRefund backoff and rejects recordSubmission unless the row is processing; the successful processed path asserts zero failRefund calls.",
       "productionBehaviorChanged": false,
-      "moneyReview": "Pending independent reviewer 2b4ba0ab; no new PASS claimed.",
+      "moneyReview": {
+        "result": "MONEY_PASS",
+        "reviewer": "2b4ba0ab-0fad-464c-ad1f-75199eeece18",
+        "reviewedHead": "707ff7e1c9ebb93731c9e082cc827a0ed56ba829",
+        "laneCiRun": "47275230804",
+        "scope": [
+          "Processed response is exercised through the production worker-cycle orchestration, not by calling the recorder directly.",
+          "The test double models fail_refund attempts/backoff and rejects recordSubmission for a non-processing refund.",
+          "Successful processed flow asserts zero failRefund calls, one callback/event/notification, exact amount and identifiers, and no next-cycle POST."
+        ],
+        "boundaries": [
+          "No live gateway, hosted database or production money operations.",
+          "Coordinator still owns batching/private E2E/E1."
+        ]
+      },
       "hostedAndLiveOperations": "Not performed.",
       "reviewer2TestDoubleCorrection": {
         "result": "Implemented; independent reviewer 2 re-review pending.",
@@ -120,7 +134,13 @@
         "Stale reconciliation logs could be lost when the subsequent due-claim RPC failed."
       ],
       "correction": "Implemented: gateway refund state is payment-keyed and independent of persisted refund state; fake failRefund and stale-requeue transitions model retry timing; exact lookup/submission payment IDs are asserted; stale deferrals are logged before due-claim errors return.",
-      "reReview": "Pending independent reviewer 2."
+      "reReview": {
+        "result": "MONEY_PASS",
+        "reviewer": "2b4ba0ab-0fad-464c-ad1f-75199eeece18",
+        "reviewedHead": "707ff7e1c9ebb93731c9e082cc827a0ed56ba829",
+        "laneCiRun": "47275230804",
+        "note": "The original MONEY_BLOCKED finding and review history are retained above; this records the subsequent PASS."
+      }
     },
     "mainSync": {
       "mainHead": "ee08fe27c8b251110ed631e6836ce6010e3dd0b0",
@@ -278,8 +298,8 @@
         "denoEvidence": "176 passed, 0 failed; process-refunds/index.ts typechecked; MN-REFUND-SUBMIT-PENDING worker-cycle regression passed."
       },
       "processedSubmissionFollowupLaneCi": {
-        "runId": "47271276701",
-        "headSha": "d1d750ecba83e1ee54262084609ad8634a389eff",
+        "headSha": "707ff7e1c9ebb93731c9e082cc827a0ed56ba829",
+        "runId": "47275230804",
         "result": "SUCCESS",
         "jobSelection": {
           "changes": "success",
@@ -289,7 +309,7 @@
           "tooling": "skipped",
           "private-postgres": "skipped"
         },
-        "denoEvidence": "The processed and pending worker-cycle tests passed and process-refunds/index.ts typechecked."
+        "denoEvidence": "177 passed, 0 failed; process-refunds/index.ts typechecked; processed and pending worker-cycle tests passed."
       },
       "localTestsBuildInstall": "not run by instruction"
     }
