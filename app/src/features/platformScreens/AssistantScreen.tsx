@@ -88,6 +88,7 @@ const MAX_PHOTO_B64 = 4_000_000;
 /** Reopening the assistant within this window continues the last conversation. */
 const RESUME_WINDOW_MS = 12 * 60 * 60 * 1000;
 const CHANGE_ADDRESS = 'Change address';
+const hasWholeOorvaToken = (text: string) => /\bOorva\b/i.test(text);
 
 let seq = 0;
 const nextId = () => `m${Date.now().toString(36)}${seq++}`;
@@ -892,6 +893,14 @@ export default function AssistantScreen() {
             <>
               <ProgressSteps rows={m.progress} live={false} lang={uiLanguage(m.language)} elapsedMs={m.elapsedMs} />
               {m.text ? <AssistantBubble text={m.text} /> : null}
+              {outboundBrandCopy &&
+                m.outboundBrandCopy &&
+                hasWholeOorvaToken(m.text) &&
+                !m.text.includes(outboundBrandCopy.tagline) ? (
+                <Text variant="caption" color="textSecondary">
+                  {outboundBrandCopy.tagline}
+                </Text>
+              ) : null}
               {m.cards.map((c, i) => {
                 const draft = m.cards.find((x): x is DraftCard => x.type === 'draft');
                 const key = `${m.id}-${c.type}-${i}`;
