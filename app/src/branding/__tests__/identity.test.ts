@@ -592,7 +592,11 @@ describe('contextual brand identity', () => {
       externalBrandOn: false,
       faviconHref: null,
     });
-    expect(createdIcons.every((icon) => icon.element.remove.mock.calls.length === 1)).toBe(true);
+    expect(
+      createdIcons.every(
+        (icon) => (icon.element.remove as jest.Mock).mock.calls.length === 1,
+      ),
+    ).toBe(true);
   });
 
   it('restores an original icon whose href was absent', () => {
