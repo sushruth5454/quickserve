@@ -54,6 +54,9 @@ for (const [label, value] of [
   ["non-default port", "https://project123.supabase.co:8443"],
   ["explicit default port", "https://project123.supabase.co:443"],
   ["normalized path", "https://project123.supabase.co/private/.."],
+  ["trailing newline", "https://project123.supabase.co\n"],
+  ["leading whitespace", " https://project123.supabase.co"],
+  ["trailing whitespace", "https://project123.supabase.co "],
 ] as const) {
   Deno.test(`actual Pages generator fails closed for ${label}`, () => {
     assertEquals(runPagesConfigGenerator(value), {
