@@ -51,5 +51,35 @@
     "productionDeployment": false,
     "liveMoneyOperation": false,
     "publicOrNativeCutover": false
+  },
+  "outboundCopyCorrection": {
+    "correctionId": "d-o28-id16-outbound-f2025c4",
+    "planningBase": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+    "approvedSource": "docs\\design\\oorva\\d05-outbound-copy.md",
+    "gate": "E0; D05-approved copy only",
+    "effectiveFlag": "useAppFeatureFlags().isOn('oorva_external_brand'), including its centralized oorva_brand parent check; missing state is false",
+    "shareCopy": {
+      "legacyTitle": "Protected QuickServe booking",
+      "legacyMessage": "Open your QuickServe booking invite:\\n${url}\\n\\nNo phone number is included in this link.",
+      "oorvaTitle": "Protected Oorva booking — Your world, closer.",
+      "oorvaMessage": "Open your Oorva booking invite:\\n${url}\\n\\nNo phone number is included in this link.\\n\\nYour world, closer."
+    },
+    "assertionCases": [
+      "ID-BYO-SHARE-COPY-ON",
+      "ID-BYO-SHARE-COPY-CHILD-OFF",
+      "ID-BYO-SHARE-COPY-PARENT-OFF",
+      "ID-BYO-SHARE-COPY-UNKNOWN-FALLBACK"
+    ],
+    "scope": {
+      "changedFilesOnly": [
+        "app\\src\\features\\identityScreens\\ProviderBusinessToolsScreen.tsx",
+        "app\\src\\features\\merchantStaff\\__tests__\\workspaceComposition.test.tsx",
+        "docs\\design\\oorva\\evidence\\o28-id16.json"
+      ],
+      "bearerUrlLoggedOrExported": false,
+      "authorizationOrInviteOperationsChanged": false,
+      "flagActivated": false,
+      "deploymentOrDistribution": false
+    }
   }
 }

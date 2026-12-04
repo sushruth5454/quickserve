@@ -3,6 +3,7 @@ import type { BusinessMember, BusinessMembership } from '../api';
 import type { EnquirySummary, ShopProfile } from '../../shops/api';
 import type { SupplierRfqSummary } from '../../rfq/api';
 import type { ManagementVenue } from '../../sports/manage/types';
+import { isFeatureOn as isEffectiveFlagOn } from '../../../lib/featureFlagModel';
 
 const mockRouter = { back: jest.fn(), push: jest.fn() };
 const mockAuth = { userId: 'owner-current', loading: false };
@@ -15,6 +16,7 @@ const mockFlags: Record<string, boolean> = {
   sports: true,
   oorva_brand: true,
   oorva_business_staff_ux: true,
+  oorva_external_brand: false,
   oorva_merchant_shop_ux: false,
   oorva_rfq_ux: false,
 };
@@ -141,7 +143,11 @@ jest.doMock('../../../components/ui', () => {
 });
 jest.doMock('../../../lib/auth', () => ({ useAuth: () => mockAuth }));
 jest.doMock('../../../lib/featureFlags', () => ({
-  useAppFeatureFlags: () => ({ isOn: isFeatureOn }),
+  useAppFeatureFlags: () => ({
+    isOn: (key: string) => key === 'oorva_external_brand'
+      ? isEffectiveFlagOn(mockFlags, key)
+      : isFeatureOn(key),
+  }),
 }));
 jest.doMock('../../../lib/api', () => ({
   listMyServices: (...args: unknown[]) => mockListMyServices(...args),
@@ -275,6 +281,8 @@ function SportsStateHarness() {
 
 const createdAt = '2030-04-05T06:07:08.000Z';
 const expiresAt = '2030-04-12T06:07:08.000Z';
+const testShareUrl = 'quickserve://byo/outbound-copy-test-fixture';
+const testPhoneMarker = '555-0101';
 const invite = {
   invite_id: 'invite-open-1',
   provider_service_id: 'service-1',
@@ -402,6 +410,30 @@ async function change(label: string, value: string) {
   });
 }
 
+async function shareCreatedInvite(flags: { brand?: boolean; externalBrand?: boolean }) {
+  if (flags.brand === undefined) delete mockFlags.oorva_brand;
+  else mockFlags.oorva_brand = flags.brand;
+  if (flags.externalBrand === undefined) delete mockFlags.oorva_external_brand;
+  else mockFlags.oorva_external_brand = flags.externalBrand;
+  mockCreateByoInvite.mockReset().mockResolvedValue({
+    invite_id: 'invite-created-copy-test',
+    token: 'copy-test-token',
+    share_url: testShareUrl,
+    expires_at: expiresAt,
+  });
+  mockShare.mockClear();
+
+  await mount(ProviderBusinessToolsScreen);
+  await change('Client name', 'Client B');
+  await change('Agreed job', 'Kitchen tap repair');
+  await change('Agreed amount', '2500');
+  await press('Create secure invite');
+  await press('Share invite');
+  const payload = mockShare.mock.calls[0]?.[0] as { title?: string; message?: string } | undefined;
+  await unmount();
+  return payload;
+}
+
 function membership(
   businessType: BusinessMembership['business_type'],
   businessId: string,
@@ -429,6 +461,7 @@ beforeEach(() => {
     sports: true,
     oorva_brand: true,
     oorva_business_staff_ux: true,
+    oorva_external_brand: false,
     oorva_merchant_shop_ux: false,
     oorva_rfq_ux: false,
   });
@@ -468,6 +501,74 @@ afterEach(async () => {
 });
 
 describe('O28-ID16 business workspace context and confirmations', () => {
+  it('ID-BYO-SHARE-COPY-ON: shares the exact D05 Oorva title and message with the unchanged returned URL', async () => {
+    const payload = await shareCreatedInvite({ brand: true, externalBrand: true });
+    const expectedMessage = `Open your Oorva booking invite:\n${testShareUrl}\n\nNo phone number is included in this link.\n\nYour world, closer.`;
+    const actual = {
+      titleMatches: payload?.title === 'Protected Oorva booking — Your world, closer.',
+      messageMatches: payload?.message === expectedMessage,
+      urlBytesPreserved: payload?.message?.includes(`\n${testShareUrl}\n`) ?? false,
+      phoneMarkerLeaked: payload?.message?.includes(testPhoneMarker) ?? false,
+      shareCount: mockShare.mock.calls.length,
+    };
+    assertActual('Effective brand and external-brand flags use exact approved Oorva share copy', actual, (state) =>
+      state.titleMatches === true
+      && state.messageMatches === true
+      && state.urlBytesPreserved === true
+      && state.phoneMarkerLeaked === false
+      && state.shareCount === 1);
+  });
+
+  it('ID-BYO-SHARE-COPY-CHILD-OFF: external-brand OFF preserves both exact legacy share strings', async () => {
+    const payload = await shareCreatedInvite({ brand: true, externalBrand: false });
+    const expectedMessage = `Open your QuickServe booking invite:\n${testShareUrl}\n\nNo phone number is included in this link.`;
+    const actual = {
+      titleMatches: payload?.title === 'Protected QuickServe booking',
+      messageMatches: payload?.message === expectedMessage,
+      urlBytesPreserved: payload?.message?.includes(`\n${testShareUrl}\n`) ?? false,
+      phoneMarkerLeaked: payload?.message?.includes(testPhoneMarker) ?? false,
+      shareCount: mockShare.mock.calls.length,
+    };
+    assertActual('External-brand OFF keeps the legacy protected-invite share payload byte-for-byte', actual, (state) =>
+      state.titleMatches === true
+      && state.messageMatches === true
+      && state.urlBytesPreserved === true
+      && state.phoneMarkerLeaked === false
+      && state.shareCount === 1);
+  });
+
+  it('ID-BYO-SHARE-COPY-PARENT-OFF: effective parent OFF prevents branded copy even when the child is true', async () => {
+    const payload = await shareCreatedInvite({ brand: false, externalBrand: true });
+    const expectedMessage = `Open your QuickServe booking invite:\n${testShareUrl}\n\nNo phone number is included in this link.`;
+    const actual = {
+      titleMatches: payload?.title === 'Protected QuickServe booking',
+      messageMatches: payload?.message === expectedMessage,
+      urlBytesPreserved: payload?.message?.includes(`\n${testShareUrl}\n`) ?? false,
+      phoneMarkerLeaked: payload?.message?.includes(testPhoneMarker) ?? false,
+    };
+    assertActual('Parent OFF keeps the protected-invite share payload legacy', actual, (state) =>
+      state.titleMatches === true
+      && state.messageMatches === true
+      && state.urlBytesPreserved === true
+      && state.phoneMarkerLeaked === false);
+  });
+
+  it('ID-BYO-SHARE-COPY-UNKNOWN-FALLBACK: absent external-brand state fails closed to exact legacy copy', async () => {
+    const payload = await shareCreatedInvite({ brand: true });
+    const expectedMessage = `Open your QuickServe booking invite:\n${testShareUrl}\n\nNo phone number is included in this link.`;
+    const actual = {
+      titleMatches: payload?.title === 'Protected QuickServe booking',
+      messageMatches: payload?.message === expectedMessage,
+      urlBytesPreserved: payload?.message?.includes(`\n${testShareUrl}\n`) ?? false,
+      phoneMarkerLeaked: payload?.message?.includes(testPhoneMarker) ?? false,
+    };
+    assertActual('Missing external-brand flag state fails closed without changing invite URL or privacy copy', actual, (state) =>
+      state.titleMatches === true
+      && state.messageMatches === true
+      && state.urlBytesPreserved === true
+      && state.phoneMarkerLeaked === false);
+  });
+
   it('ID-BYO-SHARE-FIRST: promotes the returned invite share and shows server dates/status without reconstructing a token', async () => {
     await mount(ProviderBusinessToolsScreen);
     await change('Client name', 'Client B');
@@ -505,9 +606,13 @@ describe('O28-ID16 business workspace context and confirmations', () => {
       && (state.createArgs as { amountPaise?: number })?.amountPaise === 250000);
 
     await press('Share invite');
-    const shareActual = { shareCalls: mockShare.mock.calls, returnedUrl: 'quickserve://byo/server-returned-share-url' };
-    assertActual('Share uses the server-returned URL', shareActual, (state) =>
-      JSON.stringify(state.shareCalls).includes(String(state.returnedUrl)));
+    const sharedPayload = mockShare.mock.calls[0]?.[0] as { message?: string } | undefined;
+    const shareActual = {
+      shareCount: mockShare.mock.calls.length,
+      serverUrlPreserved: sharedPayload?.message?.includes('\nquickserve://byo/server-returned-share-url\n') ?? false,
+    };
+    assertActual('Share uses the exact server-returned URL without reconstruction', shareActual, (state) =>
+      state.shareCount === 1 && state.serverUrlPreserved === true);
   });
 
   it('ID-BYO-CANCEL-CONFIRM: cancellation is confirmed before only the selected open invite is cancelled', async () => {
