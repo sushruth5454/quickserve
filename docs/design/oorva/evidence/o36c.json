@@ -178,6 +178,105 @@
         "windowsTestsBuildsOrInstalls": "NOT RUN."
       },
       "hostedE2eRootCause": "UNVERIFIED. This correction addresses the source-proven pending-resume/send race; no hosted E2E rerun was performed."
+    },
+    {
+      "id": "d-o36c-outbound-f2025c4",
+      "status": "CODE_GREEN_WITH_HANDOFF",
+      "branch": "lane/oorva-o36c-outbound-f2025c4",
+      "base": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+      "planningP2": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+      "parentMainAtDispatch": "feecca9f017e471964e36470b32782d385b65b53",
+      "integrationCompatibility": "Batch146 main promotion 9cb1e2d51369352125aa33d0ce4e89cdf7a6a0bf is pending coordinator compatibility review; this correction branch was not rebased.",
+      "decision": "Use Oorva and the exact tagline only when effective oorva_brand and oorva_external_brand are both ON. Preserve exact existing QuickServe copy otherwise. Do not rewrite arbitrary reply_text, user messages, transcripts, or stored history.",
+      "files": [
+        "app\\src\\components\\assistant\\AssistantCards.tsx",
+        "app\\src\\features\\assistant\\__tests__\\composition.test.tsx",
+        "app\\src\\features\\platformScreens\\AssistantScreen.tsx",
+        "app\\src\\lib\\__tests__\\assistant.test.ts",
+        "docs\\design\\oorva\\evidence\\o36c.json"
+      ],
+      "implementation": {
+        "codeHead": "6ba511568e236b678f8967bbe78d96594bac653b",
+        "verifiedTestHead": "4989a0032d34af65882587f7767a3794ee032669",
+        "behavior": [
+          "AssistantScreen selects the fixed Oorva display copy only when both parent and external flags are effective and useBrandIdentity resolves Oorva; missing, malformed, external-OFF, or parent-OFF states use QuickServe copy. This does not depend on oorva_ai_ux.",
+          "Only newly generated assistant messages carry the local typed outbound-display context. History-loaded messages carry no outbound brand copy; user text, reply_text, cards, and capped parser values are not rewritten.",
+          "Estimate notes and provider reasons render the tagline as a separate line when their structured display context is present; a new photo-backed draft displays the tagline separately in its brief. Existing note/reason/detail caps remain unchanged.",
+          "The local AI-disabled screen/fallback uses the approved dual-gated Oorva wording or preserves its exact QuickServe fallback."
+        ],
+        "unchanged": [
+          "parse.ts mapping, server error precedence, classification, request IDs, request/abort/retry flow, output schema, prices, policy/model/tool behavior, and stored history.",
+          "No backend, migration, shared registration, production flag, gateway, native, or hosted state changes."
+        ]
+      },
+      "tests": [
+        "O36C composition: dual-gated disabled display ON/OFF/parent-OFF/missing/malformed flag cases.",
+        "O36C composition: actual AssistantCards component rendering shows the separate tagline beside capped note/reason/photo-brief data without changing the capped values.",
+        "O36C composition: live photo-backed output receives display context; reply_text, user message, and stored history remain unchanged; server-provided retry wording and request id remain intact.",
+        "assistant.test.ts: exact legacy disabled/retry parser fallbacks, custom server error precedence/request id, and existing note/reason/brief caps."
+      ],
+      "handoffs": [
+        {
+          "path": "app\\src\\lib\\assistant\\stream.ts",
+          "status": "NEEDS_COORDINATOR_LOCK",
+          "reason": "mapAssistantError knows whether body.error supplied text, but toError reduces it to AssistantError(message, code, kind, requestId). AssistantScreen therefore cannot safely brand a parser-generated disabled/retry fallback while preserving every server-supplied message. Add a typed message-source marker through the locked transport boundary if this app fallback must be Oorva-branded; this correction leaves parser fallback text unchanged."
+        },
+        {
+          "path": "supabase\\functions\\ai-assistant\\logic.ts; supabase\\functions\\ai-assistant\\brief.ts",
+          "status": "O35D_OWNER",
+          "reason": "The inspected base still contains QuickServe-generated provider reason, estimate note, and photo-brief templates. This correction does not change backend-owned copy; coordinator/O35D must confirm its approved outputs are present in the integration."
+        },
+        {
+          "path": "AssistantReply.reply_text",
+          "status": "UNVERIFIED_SAFE_DISCRIMINATOR",
+          "reason": "No typed provenance distinguishes an assistant product reference from quoted customer wording. The client does not append or rewrite free-form reply_text; retain O35D ownership or provide an approved typed signal in an allocated interface."
+        }
+      ],
+      "validation": {
+        "redRuns": [
+          {
+            "runId": 47283019961,
+            "headSha": "453a942536ed6937fbf9f10fb2a8273a2e269f83",
+            "result": "failure",
+            "resolution": "Jest mock/test helper declarations were duplicated and the mock export type was optional; removed the duplicate helper and declared required component exports."
+          },
+          {
+            "runId": 47283494230,
+            "headSha": "58e4dfcc299b665850506cc18b90c83a2392176",
+            "result": "expected red",
+            "resolution": "Oorva-gated screen/card display assertions failed against the unmodified implementation."
+          },
+          {
+            "runId": 47284157631,
+            "headSha": "6ba511568e236b678f8967bbe78d96594bac653b",
+            "result": "failure",
+            "resolution": "Composition test mock omitted OORVA_ASSISTANT_BRAND_COPY; added the mock export."
+          },
+          {
+            "runId": 47284556934,
+            "headSha": "6cdef31224efa314457506cc18b90c83a2392176",
+            "result": "failure",
+            "resolution": "The test tree helper did not invoke nested OutboundTagline components; added renderActualComponents."
+          },
+          {
+            "runId": 47285116252,
+            "headSha": "c3f9884c5fdab06fa7c16fe4c232e7cdb334c2ec",
+            "result": "failure",
+            "resolution": "DraftRow renders the bullet prefix and detail as separate text nodes; changed the test to assert both rendered nodes without weakening the content checks."
+          }
+        ],
+        "laneCi": {
+          "runId": 47285404219,
+          "headSha": "4989a0032d34af65882587f7767a3794ee032669",
+          "result": "PASS",
+          "url": "https://github.com/sushruth5454/quickserve/actions/runs/47285404219",
+          "checks": "UI lint, typecheck, unit tests passed; the exact assistant composition suite was selected.",
+          "unitTests": "191 suites passed; 1,379 tests passed, 1 skipped."
+        },
+        "codespace": "NOT RUN; HTTP 402 reported, not retried.",
+        "windowsTestsBuildsOrInstalls": "NOT RUN.",
+        "hostedE2E": "NOT RUN; hosted E2E RCA remains UNVERIFIED."
+      }
     }
   ]
 }
