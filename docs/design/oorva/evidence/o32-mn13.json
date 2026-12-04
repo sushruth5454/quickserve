@@ -487,12 +487,29 @@
         "baseSha": "5270d2c03aa83be1a632b4976ebaa7168476f0e9",
         "branch": "lane/oorva-mn13-complete-468357eb",
         "candidateCodeHeadSha": "b6d6fa6bab7e4752575ffd205bca44f0f364e240",
-        "status": "CANDIDATE_CI_PENDING",
+        "status": "CI_PASS_PENDING_MONEY_REVIEW",
         "implementation": "Reject a read started before the latest successful feature write while accepting later authoritative differing values. Merge feature-state changes acknowledged after a configuration save began so its delayed response cannot overwrite a newer switch.",
         "tests": [
           "MN-COIN-SWITCH-READBACK-RECOVERABLE",
           "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE"
         ],
+        "laneCi": {
+          "workflowId": "422887280",
+          "runId": "47242870121",
+          "headSha": "a0a8dda366ef9d91a1473db9d2cec9e4656984a4",
+          "result": "SUCCESS",
+          "appJob": "SUCCESS",
+          "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "appTestFileResult": "PASS",
+          "app": {
+            "unitTestSuitesPassed": 191,
+            "unitTestSuitesTotal": 191,
+            "testsPassed": 1366,
+            "testsSkipped": 1,
+            "testsTotal": 1367
+          },
+          "otherJobs": "SKIPPED_BY_CHANGED_PATHS"
+        },
         "readbackRecovery": "Deferred readback rejection is followed by a successful retry; switch status remains unlocked and truthful.",
         "runtimeEvidence": "NOT_RUN_PER_INSTRUCTION",
         "keyboard": "NOT_VERIFIED",
