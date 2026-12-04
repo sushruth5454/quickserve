@@ -2,6 +2,11 @@ name: Render UX audit mockups
 
 # Renders docs/design/oorva/ux-audit/mockups/*.html to 390x844 PNGs with the runner's Chrome and commits them back to the branch.
 on:
+  push:
+    branches: ['lane/ux-wp1']
+    paths:
+      - 'docs/design/oorva/ux-audit/mockups/*.html'
+      - '.github/workflows/render-mockups.yml'
   workflow_dispatch:
     inputs:
       ref:
