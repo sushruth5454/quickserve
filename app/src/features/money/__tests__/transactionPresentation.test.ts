@@ -607,6 +607,14 @@ describe('MN12 screen interaction regressions', () => {
     expect(container.textContent).toContain('Support');
     expect(container.textContent).toContain(new Date('2026-03-04T05:06:07Z').toLocaleString('en-IN'));
     expect(container.textContent).not.toContain('admin-full-id');
+    expect(container.textContent).not.toContain('refund-full-id');
+    expect(ui.key).toBe(`admin-audit:user-a:admin:provider:${target}`);
+    expect((container.textContent ?? '').indexOf('Active target:')).toBeLessThan((container.textContent ?? '').indexOf('admin retry refund'));
+    const auditCard = [...container.querySelectorAll('article')].find((node) =>
+      node.textContent?.includes('admin retry refund'));
+    expect(auditCard?.children[0]?.textContent).toBe('admin retry refund');
+    expect(auditCard?.children[1]?.textContent).toContain('By Support');
+    expect(auditCard?.children[2]?.textContent).toContain(`Target: ${target}`);
     await click(buttonNamed('Show evidence'));
     expect(container.textContent).toContain('admin-full-id');
     expect(container.textContent).toContain('refund-full-id');
@@ -688,6 +696,12 @@ describe('MN12 screen interaction regressions', () => {
     await click(buttonNamed('Go to dispute resolution'));
     expect(ui.scroll).toHaveBeenCalledWith({ y: 20, animated: true });
     expect(text).toContain('Cash captured');
+    const paymentCard = [...container.querySelectorAll('article')].reverse().find((node) =>
+      node.textContent?.includes('Payment · advance'));
+    expect(paymentCard?.textContent).toContain('Payment · advance₹400paidCash captured');
+    expect(paymentCard?.textContent).toContain('Payment: payment-1');
+    expect(text.indexOf('Payments')).toBeLessThan(text.indexOf('Refunds'));
+    expect(text.indexOf('Refunds')).toBeLessThan(text.indexOf('Payouts'));
     expect(text).toContain('refund-queued · Payment payment-1');
     expect(text).toContain('₹10 · queued');
     expect(text).toContain('₹10 · processing');
@@ -702,6 +716,7 @@ describe('MN12 screen interaction regressions', () => {
     expect(text.indexOf('Payout payout-1')).toBeLessThan(text.indexOf('Transfer transfer-1'));
     expect(text.indexOf('Transfer transfer-1')).toBeLessThan(text.indexOf('Reversal reversal-1'));
     expect(text.indexOf('Reversal reversal-1')).toBeLessThan(text.indexOf('Receivable receivable-1'));
+    expect(text.indexOf('Receivable receivable-1')).toBeLessThan(text.indexOf('Timeline'));
     expect(text.indexOf('customer-1')).toBeLessThan(text.indexOf('admin-1'));
     expect(text).not.toContain('Retry payout');
     await click(buttonNamed('Audit log'));
@@ -1402,6 +1417,7 @@ describe('MN12 screen interaction regressions', () => {
     await render(StatementScreen);
     let text = container.textContent ?? '';
     expect(text).toContain('UTC');
+    expect(text).toContain('Last updated');
     expect(text).toContain('Current payout amount recorded');
     expect(text).toContain('₹155.50');
     expect(text).toContain('Recorded transfer reversals');
@@ -1536,6 +1552,7 @@ describe('MN12 screen interaction regressions', () => {
     expect(text.indexOf('Current payment status')).toBeGreaterThan(-1);
     expect(text.indexOf('Current payment status')).toBeLessThan(text.indexOf('not a tax invoice'));
     expect(text).toContain('NR-original-123');
+    expect(text).toContain('Original receipt: NR-original-123');
     expect(text).toContain('pay_demo_original');
     expect(text).toContain('Original service');
     expect(text).toContain('Platform fee');
@@ -1552,6 +1569,8 @@ describe('MN12 screen interaction regressions', () => {
     expect(text).toContain('Provider: Provider');
     expect(text).toContain('Billed to: Customer');
     expect(text).toContain('QS-original · Service');
+    expect(text.indexOf('QS-original · Service')).toBeLessThan(text.indexOf('Items'));
+    expect(text.indexOf('Refunds recorded on original receipt')).toBeLessThan(text.indexOf('Current payment status'));
     expect(text).toContain('Issued at:');
     expect(text).toContain('Release timing follows the terms stored for this booking.');
     const receiptRow = (label: string) => [...container.querySelectorAll('div')].find((node) =>

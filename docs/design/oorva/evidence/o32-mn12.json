@@ -144,8 +144,8 @@
       "S17": [
         {"tests":["MN-COIN-SUMMARY-AS-OF-STALE-READ"],"scope":"server liability, summary-first ordering, As-of, stale refresh warning and retry"},
         {"tests":["MN-COIN-FEATURE-SWITCHES-SUCCESS","MN-COIN-FEATURE-SWITCH-FAILURE","MN-COIN-SWITCH-READBACK-RECOVERABLE"],"scope":"independent ON/OFF switch writes, pending/readback and failure feedback"},
-        {"tests":["MN-COIN-PAISE-BP-PREVIEWS","MN-COINS-GROUPED-PREVIEW","MN12-COIN-EXPIRY-PLACEMENT"],"scope":"read-only paise/INR and bp/percent previews plus labelled editable expiry in months; new screen assertion awaits CI"},
-        {"tests":["MN-COINS-GROUPED-PREVIEW","MN-COINS-LEGACY-COMPOSITION","MN12-COIN-EXPIRY-PLACEMENT"],"scope":"ON labelled denomination/earning/redemption/expiry-budget groups, expiry draft review and legacy composition; new screen assertion awaits CI"},
+        {"tests":["MN-COIN-PAISE-BP-PREVIEWS","MN-COINS-GROUPED-PREVIEW","MN12-COIN-EXPIRY-PLACEMENT"],"scope":"read-only paise/INR and bp/percent previews plus labelled editable expiry in months; new screen assertion passed CI at 8cb83aaa"},
+        {"tests":["MN-COINS-GROUPED-PREVIEW","MN-COINS-LEGACY-COMPOSITION","MN12-COIN-EXPIRY-PLACEMENT"],"scope":"ON labelled denomination/earning/redemption/expiry-budget groups, expiry draft review and legacy composition; new screen assertion passed CI at 8cb83aaa"},
         {"tests":["MN-COIN-SAVE-PENDING-READBACK","MN-COIN-SAVE-REJECTION-RECOVERABLE"],"scope":"save, failed summary read, write rejection and retained draft"},
         {"tests":["MN-COIN-POST-WRITE-EDIT-PRESERVED","MN-COINS-LEGACY-COMPOSITION"],"scope":"dirty edits during readback and effective-parent legacy layout; keyboard/device not tested"}
       ],
@@ -160,7 +160,7 @@
       "S21": [
         {"tests":["MN-COIN-FEES-AUTH-OFF","MN-FEES-POLICY-OFF","MN-FEES-POLICY-OFF-GROUPED-ROUTE"],"scope":"server capability OFF and screen notice/Features route in old and new layouts"},
         {"tests":["MN-FEES-DIFF-BEFORE-SAVE","MN-FEES-LEGACY-COMPOSITION"],"scope":"new-booking scope notice above fields in both layouts"},
-        {"tests":["MN-EDITORS-PAISE-UNITS","MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS","MN-FEES-LEGACY-COMPOSITION","MN12-FEE-GROUP-PLACEMENT"],"scope":"all six fee inputs are grouped separately with adjacent stored-unit previews; parent/leaf-OFF legacy grouping retained; new screen assertion awaits CI"},
+        {"tests":["MN-EDITORS-PAISE-UNITS","MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS","MN-FEES-LEGACY-COMPOSITION","MN12-FEE-GROUP-PLACEMENT"],"scope":"all six fee inputs are grouped separately with adjacent stored-unit previews; parent/leaf-OFF legacy grouping retained; new screen assertion passed CI at 8cb83aaa"},
         {"tests":["MN-FEES-DIFF-BEFORE-SAVE","MN-FEES-LEGACY-COMPOSITION"],"scope":"ON read-only diff before Save and parent-OFF legacy composition"},
         {"tests":["MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE","MN-FEES-POST-WRITE-EDIT-PRESERVED"],"scope":"save failure/readback failure and post-write dirty edits"}
       ],
@@ -274,12 +274,12 @@
       ]
     },
     "mn13ClauseVerification": {
-      "convention": "Arrays follow zero-based frozen placement order. Cases prefixed T are in app/src/features/money/__tests__/transactionPresentation.test.ts; other app cases are in adminMoneyConfig.test.ts. Batch145 selected the owner suite on feecca9f; new T assertions require exact-head CI. Mobile keyboard and text-scale runtime behavior remains NOT_VERIFIED.",
+      "convention": "Arrays follow zero-based frozen placement order. Cases prefixed T are in app/src/features/money/__tests__/transactionPresentation.test.ts; other app cases are in adminMoneyConfig.test.ts. Batch145 selected the owner suite on feecca9f; the new T assertions passed at 8cb83aaa. Mobile keyboard and text-scale runtime behavior remains NOT_VERIFIED.",
       "S17": [
         "MN-COIN-SUMMARY-AS-OF-STALE-READ checks the server-provided ₹99.99 outstanding amount, summary-before-switch position, As of timestamp, failed refresh and retry.",
         "MN-COIN-FEATURE-SWITCHES-SUCCESS checks independent earning/redemption checked states, pending lock, exact server calls and success feedback; MN-COIN-FEATURE-SWITCH-FAILURE checks unverified state and refresh after rejection.",
-        "MN-COINS-GROUPED-PREVIEW checks adjacent paise/bp conversions and nullable caps before and after edits; T MN12-COIN-EXPIRY-PLACEMENT checks the months-labelled expiry input and its actual draft diff in ON and OFF. New assertion awaits exact-head CI.",
-        "MN-COINS-GROUPED-PREVIEW checks the four section order and current-to-draft paise/bp values before Save; T MN12-COIN-EXPIRY-PLACEMENT checks expiry and budget appear in the same section and the expiry value reaches the diff. New assertion awaits exact-head CI.",
+        "MN-COINS-GROUPED-PREVIEW checks adjacent paise/bp conversions and nullable caps before and after edits; T MN12-COIN-EXPIRY-PLACEMENT checks the months-labelled expiry input and its actual draft diff in ON and OFF. New assertion passed at 8cb83aaa.",
+        "MN-COINS-GROUPED-PREVIEW checks the four section order and current-to-draft paise/bp values before Save; T MN12-COIN-EXPIRY-PLACEMENT checks expiry and budget appear in the same section and the expiry value reaches the diff. New assertion passed at 8cb83aaa.",
         "MN-COIN-SAVE-PENDING-READBACK checks saved values and separate summary failure; MN-COIN-SAVE-REJECTION-RECOVERABLE checks retained draft on write failure.",
         "MN-COIN-REFRESH-PRESERVES-DIRTY-DRAFT and MN-COINS-LEGACY-COMPOSITION check retained edits and parent-OFF legacy view; keyboard/device runtime is NOT_VERIFIED."
       ],
@@ -294,7 +294,7 @@
       "S21": [
         "MN-FEES-POLICY-OFF and MN-FEES-POLICY-OFF-GROUPED-ROUTE check hidden editor and /admin/features action in legacy and grouped flags.",
         "MN-FEES-DIFF-BEFORE-SAVE and MN-FEES-LEGACY-COMPOSITION assert the new-booking-only notice precedes fields in each layout.",
-        "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS asserts all six rupee/percent fields' adjacent paise/bp previews before and after changes; T MN12-FEE-GROUP-PLACEMENT checks fixed versus proposal fields occupy distinct groups and legacy OFF uses one group. New assertion awaits exact-head CI.",
+        "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS asserts all six rupee/percent fields' adjacent paise/bp previews before and after changes; T MN12-FEE-GROUP-PLACEMENT checks fixed versus proposal fields occupy distinct groups and legacy OFF uses one group. New assertion passed at 8cb83aaa.",
         "MN-FEES-DIFF-BEFORE-SAVE asserts current/draft stored values before Save; MN-FEES-LEGACY-COMPOSITION checks the legacy layout.",
         "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE and MN-FEES-POST-WRITE-EDIT-PRESERVED check write/readback errors and dirty protection; MN-READBACK-LATEST-KEY separately checks the actual hook."
       ]
@@ -581,13 +581,23 @@
         "limitation": "O37A independent safety review, corrected tests, re-review and tested isolated integration remain pending; the correction is not claimed integrated or promoted into this lane."
       }
     },
-    "uiCorrections": "Recovery presentation, positive PostgreSQL-integer-range validation, recorded-earnings labels, contextual dispute anchor, booking-card CTA and payout problem-type summaries passed independent MONEY review and CI at 8b9653d0. Subsequent changes add behavioral assertions only and require exact-head CI. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "uiCorrections": "Recovery presentation, positive PostgreSQL-integer-range validation, recorded-earnings labels, contextual dispute anchor, booking-card CTA and payout problem-type summaries passed independent MONEY review and CI at 8b9653d0. The first test-only reconciliation passed CI at 8cb83aaa; additional assertion refinements require exact-head CI. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
     "testTraceStatus": "Per-row notes distinguish asserted clauses from unresolved clauses; 54 MN12 and 17 MN13 mappings are recorded without claiming full acceptance before exact-head CI. Historical PG retry-vs-retry passed against the identical latest function, with target isolation not independently verified; additional MN04 queue/webhook/claim races remain separately NOT_VERIFIED and are not an MN12 dependency. The earlier speculative MN13 write-scope concern is retracted as an acceptance blocker."
   },
   "validation": {
     "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
     "laneCi": "PENDING_EXACT_HEAD",
+    "lastAssertionReconciliationCi": {
+      "runId": "47267748961",
+      "headSha": "8cb83aaae0a645b36d90dff902dda62de92f044b",
+      "result": "SUCCESS",
+      "appSuites": "191 passed of 191",
+      "appCases": "1415 passed, 1 skipped of 1416",
+      "matchingFileCount": 1,
+      "matchingFileExecutedCases": 46,
+      "limitation": "Full Jest ran, not the prescribed selector argument. Subsequent changes refine assertions and evidence only."
+    },
     "lastReviewedPlacementCodeCi": {
       "runId": "47265773944",
       "headSha": "8b9653d0977e9129859b43d5030aad663249e39a",
