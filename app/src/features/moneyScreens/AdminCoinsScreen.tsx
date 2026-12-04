@@ -42,6 +42,7 @@ export default function AdminCoinsScreen() {
   const [config, setConfig] = useState<CoinsConfig | null>(null);
   const [draft, setDraft] = useState<ReturnType<typeof coinsConfigToDraft> | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [featureError, setFeatureError] = useState<string | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
   const [savingFeature, setSavingFeature] = useState<'coins_earning' | 'coins_redemption' | null>(null);
   const [draftDirty, setDraftDirty] = useState(false);
@@ -70,6 +71,7 @@ export default function AdminCoinsScreen() {
     setDraftDirty(false);
     setSavedNotice(false);
     setFormError(null);
+    setFeatureError(null);
   }, [scopeKey]);
 
   useEffect(() => {
@@ -126,7 +128,7 @@ export default function AdminCoinsScreen() {
 
   const setFeature = async (key: 'coins_earning' | 'coins_redemption', enabled: boolean) => {
     setSavingFeature(key);
-    setFormError(null);
+    setFeatureError(null);
     try {
       await setCoinsFeature(key, enabled);
       if (key === 'coins_earning') {
@@ -134,10 +136,11 @@ export default function AdminCoinsScreen() {
       } else {
         setConfig((current) => current ? { ...current, coins_redemption_enabled: enabled } : current);
       }
+      setFeatureError(null);
       toast({ message: `${key === 'coins_earning' ? 'Earning' : 'Redemption'} ${enabled ? 'enabled' : 'paused'}`, tone: 'success' });
       await load();
     } catch (e) {
-      setFormError((e as Error).message);
+      setFeatureError((e as Error).message);
     } finally {
       setSavingFeature(null);
     }
@@ -167,22 +170,14 @@ export default function AdminCoinsScreen() {
         <Skeleton height={520} radius={t.radii.lg} />
       ) : (
         <>
-          {readback.hasData && readback.lastSuccessfulAt != null ? (
-            <Card gap={t.spacing.xs}>
-              {readback.error ? <InlineAlert message={`Refresh failed; showing the last successful coin summary. ${readback.error}`} /> : null}
-              {savedNotice ? <InlineAlert message="Coins configuration saved." /> : null}
-              <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(readback.lastSuccessfulAt)}</Text>
-              {readback.error ? <Button title="Retry coin summary refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
-            </Card>
-          ) : null}
-          {draftDirty ? (
-            <Card gap={t.spacing.sm}>
-              <InlineAlert message="Unsaved coin configuration edits are preserved while server settings refresh." />
-              <Button title="Discard draft and reload server settings" size="sm" variant="outline" onPress={discardDraft} />
-            </Card>
-          ) : null}
           <Card gap={t.spacing.md}>
             <Text variant="title3">Program summary</Text>
+            {readback.error ? <InlineAlert message={`Refresh failed; showing the last successful coin summary. ${readback.error}`} /> : null}
+            {savedNotice ? <InlineAlert message="Coins configuration saved." /> : null}
+            {readback.hasData && readback.lastSuccessfulAt != null ? (
+              <Text variant="caption" color="muted">As of {formatMoneyReadAt(readback.lastSuccessfulAt)}</Text>
+            ) : null}
+            {readback.error ? <Button title="Retry coin summary refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
             <SummaryLine label="Earned and bonus issued" value={formatINR(summary.issued_paise)} />
             <SummaryLine label="Redeemed" value={formatINR(summary.redeemed_paise)} />
             <SummaryLine label="Expired" value={formatINR(summary.expired_paise)} />
@@ -193,6 +188,12 @@ export default function AdminCoinsScreen() {
             />
           </Card>
 
+          {draftDirty ? (
+            <Card gap={t.spacing.sm}>
+              <InlineAlert message="Unsaved coin configuration edits are preserved while server settings refresh." />
+              <Button title="Discard draft and reload server settings" size="sm" variant="outline" onPress={discardDraft} />
+            </Card>
+          ) : null}
           <Card gap={t.spacing.md}>
             <Text variant="title3">Feature switches</Text>
             <Text variant="footnote" color="muted">Switches take effect on the server immediately. Existing wallet balances are retained.</Text>
@@ -212,6 +213,12 @@ export default function AdminCoinsScreen() {
                 onValueChange={(enabled) => void setFeature('coins_redemption', enabled)}
               />
             </View>
+            {savingFeature ? (
+              <Text variant="footnote" color="muted">
+                Saving {savingFeature === 'coins_earning' ? 'earning' : 'redemption'} switch…
+              </Text>
+            ) : null}
+            <InlineAlert message={featureError} />
           </Card>
           {moneyLayoutEnabled ? (
             <>

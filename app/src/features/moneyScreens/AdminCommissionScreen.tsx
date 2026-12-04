@@ -159,7 +159,6 @@ export default function AdminCommissionScreen() {
       setSavingCategory(null);
       return;
     }
-    setCategories((rows) => rows?.map((row) => row.id === category.id ? { ...row, commission_bp: bp } : row) ?? null);
     categoryDirtyRef.current.delete(category.id);
     setDraftDirty(draftDirtyRef.current || categoryDirtyRef.current.size > 0);
     setSavedNotice(`${category.name} commission saved.`);
@@ -208,6 +207,53 @@ export default function AdminCommissionScreen() {
             <Card gap={t.spacing.sm}>
               <InlineAlert message="Unsaved commission edits are preserved while server settings refresh." />
               <Button title="Discard draft and reload server settings" size="sm" variant="outline" onPress={discardDraft} />
+            </Card>
+          ) : null}
+          {moneyLayoutEnabled && serverConfig ? (
+            <Card gap={t.spacing.sm}>
+              <Text variant="title3">Current policy · server values</Text>
+              <Text variant="footnote" color="muted">
+                Scope: Server-returned values are grouped by configured scope: standard job tiers, time-based sessions, fixed-price tiers and proposal terms. Repeat-customer adjustments are for standard jobs. This is policy context, not a per-booking quote.
+              </Text>
+              <Text variant="subheadStrong">Founding period: {serverConfig.founding_days} days</Text>
+              <Text variant="subheadStrong">Standard job tiers</Text>
+              {serverConfig.tiers.map((tier, index) => (
+                <Text key={`current-standard-${index}`} variant="footnote" color="muted">
+                  Minimum jobs {tier.min_jobs}: {tier.bp} bp
+                </Text>
+              ))}
+              <View style={{ gap: t.spacing.xs }}>
+                <Text variant="subheadStrong">Time-based sessions</Text>
+                <Text variant="footnote" color="muted">One-off session: {serverConfig.time_based.one_off_bp} bp</Text>
+                <Text variant="footnote" color="muted">Recurring session: {serverConfig.time_based.recurring_bp} bp</Text>
+                <Text variant="footnote" color="muted">These defaults are separate from standard job tiers; repeat-customer discounts do not apply.</Text>
+              </View>
+              <View style={{ gap: t.spacing.xs }}>
+                <Text variant="subheadStrong">Repeat-customer adjustment · standard jobs</Text>
+                <Text variant="footnote" color="muted">
+                  Repeat discount: {serverConfig.repeat_discount_bp} bp · floor: {serverConfig.repeat_floor_bp} bp
+                </Text>
+              </View>
+              <View style={{ gap: t.spacing.xs }}>
+                <Text variant="subheadStrong">Fixed-price commission tiers</Text>
+                {serverConfig.fixed ? serverConfig.fixed.tiers.map((tier, index) => (
+                  <Text key={`current-fixed-${index}`} variant="footnote" color="muted">
+                    Fixed tier minimum jobs {tier.min_jobs}: {tier.bp} bp
+                  </Text>
+                )) : (
+                  <Text variant="footnote" color="muted">No stored fixed-tier subtree was returned.</Text>
+                )}
+              </View>
+              <View style={{ gap: t.spacing.xs }}>
+                <Text variant="subheadStrong">Proposal commission</Text>
+                {serverConfig.proposal ? (
+                  <Text variant="footnote" color="muted">
+                    Rate: {serverConfig.proposal.bp} bp · cap: {serverConfig.proposal.cap_paise} paise
+                  </Text>
+                ) : (
+                  <Text variant="footnote" color="muted">No stored proposal subtree was returned.</Text>
+                )}
+              </View>
             </Card>
           ) : null}
           <Card gap={t.spacing.md}>
@@ -441,28 +487,27 @@ export default function AdminCommissionScreen() {
                 </View>
               </View>
             ) : null}
+            {moneyLayoutEnabled ? (
+              <Card gap={t.spacing.sm}>
+                <Text variant="title3">Current → draft · review only</Text>
+                {configDiff == null ? (
+                  <Text variant="footnote" color="muted">Enter valid values to preview the differences. No commission or payout calculation is performed here.</Text>
+                ) : configDiff.length === 0 ? (
+                  <Text variant="footnote" color="muted">No configuration changes.</Text>
+                ) : configDiff.map((item) => (
+                  <View key={item.path} style={{ gap: t.spacing.xs }}>
+                    <Text variant="calloutStrong">{item.label}</Text>
+                    <Text variant="footnote" color="muted">Current: {item.current} · Draft: {item.draft}</Text>
+                  </View>
+                ))}
+              </Card>
+            ) : null}
             {savingConfig ? (
               <Text variant="footnote" color="muted">Saving commission policy. Editing is paused until the write completes.</Text>
             ) : null}
             <InlineAlert message={formError} />
             <Button title="Save commission policy" loading={savingConfig} onPress={() => void saveConfig()} />
           </Card>
-          {moneyLayoutEnabled ? (
-            <Card gap={t.spacing.sm}>
-              <Text variant="title3">Current → draft · review only</Text>
-              {configDiff == null ? (
-                <Text variant="footnote" color="muted">Enter valid values to preview the differences. No commission or payout calculation is performed here.</Text>
-              ) : configDiff.length === 0 ? (
-                <Text variant="footnote" color="muted">No configuration changes.</Text>
-              ) : configDiff.map((item) => (
-                <View key={item.path} style={{ gap: t.spacing.xs }}>
-                  <Text variant="calloutStrong">{item.label}</Text>
-                  <Text variant="footnote" color="muted">Current: {item.current} · Draft: {item.draft}</Text>
-                </View>
-              ))}
-            </Card>
-          ) : null}
-
           <Card gap={t.spacing.md}>
             <Text variant="title3">Category overrides</Text>
             <Text variant="footnote" color="muted">Leave a field empty to use the default commission schedule for that category.</Text>
@@ -474,40 +519,54 @@ export default function AdminCommissionScreen() {
             />
             {visibleCategories.length === 0 ? (
               <Text variant="footnote" color="muted">No category overrides match your search.</Text>
-            ) : visibleCategories.map((category) => (
-              <View key={category.id} style={{ gap: t.spacing.sm, paddingVertical: t.spacing.sm }}>
-                <View>
-                  <Text variant="bodyStrong">{category.name}</Text>
-                  <Text variant="caption" color="muted">{category.archetype.replace('_', ' ')} · {category.active ? 'Active' : 'Inactive'}</Text>
+            ) : visibleCategories.map((category) => {
+              const draftValue = categoryValues[category.id] ?? '';
+              let draftStatus: string;
+              try {
+                const draftBp = parseCategoryCommission(draftValue);
+                draftStatus = draftBp == null ? 'Inherit default' : `${draftBp} bp override`;
+              } catch {
+                draftStatus = 'Invalid draft value';
+              }
+              const currentStatus = category.commission_bp == null
+                ? 'Inherit default'
+                : `${category.commission_bp} bp override`;
+              return (
+                <View key={category.id} style={{ gap: t.spacing.sm, paddingVertical: t.spacing.sm }}>
+                  <View>
+                    <Text variant="bodyStrong">{category.name}</Text>
+                    <Text variant="caption" color="muted">{category.archetype.replace('_', ' ')} · {category.active ? 'Active' : 'Inactive'}</Text>
+                    <Text variant="caption" color="muted">Current: {currentStatus} · Draft: {draftStatus}</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.spacing.sm }}>
+                    <Input
+                      label="Commission (bp)"
+                      placeholder="Default policy"
+                      keyboardType="number-pad"
+                      editable={savingCategory !== category.id}
+                      value={categoryValues[category.id] ?? ''}
+                      containerStyle={{ flex: 1 }}
+                      onChangeText={(value) => {
+                        categoryDirtyRef.current.add(category.id);
+                        setDraftDirty(true);
+                        setSavedNotice(null);
+                        setCategoryValues((current) => ({ ...current, [category.id]: value }));
+                      }}
+                    />
+                    <Button
+                      title="Save"
+                      size="sm"
+                      loading={savingCategory === category.id}
+                      disabled={savingCategory != null && savingCategory !== category.id}
+                      onPress={() => void saveCategory(category)}
+                    />
+                  </View>
+                  {savingCategory === category.id ? (
+                    <Text variant="caption" color="muted">Saving this category override…</Text>
+                  ) : null}
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.spacing.sm }}>
-                  <Input
-                    label="Commission (bp)"
-                    placeholder="Default policy"
-                    keyboardType="number-pad"
-                    editable={savingCategory !== category.id}
-                    value={categoryValues[category.id] ?? ''}
-                    containerStyle={{ flex: 1 }}
-                    onChangeText={(value) => {
-                      categoryDirtyRef.current.add(category.id);
-                      setDraftDirty(true);
-                      setSavedNotice(null);
-                      setCategoryValues((current) => ({ ...current, [category.id]: value }));
-                    }}
-                  />
-                  <Button
-                    title="Save"
-                    size="sm"
-                    loading={savingCategory === category.id}
-                    disabled={savingCategory != null && savingCategory !== category.id}
-                    onPress={() => void saveCategory(category)}
-                  />
-                </View>
-                {savingCategory === category.id ? (
-                  <Text variant="caption" color="muted">Saving this category override…</Text>
-                ) : null}
-              </View>
-            ))}
+              );
+            })}
             <InlineAlert message={categoryError} />
           </Card>
         </>

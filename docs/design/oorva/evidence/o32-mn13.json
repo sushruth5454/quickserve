@@ -184,6 +184,239 @@
         ],
         "reviewStatus": "PENDING_COORDINATOR_REVIEW"
       },
+      "fullSeventeenRowPlacementCompletion": {
+        "deltaId": "d-o32-mn13-placement-complete-468357eb",
+        "sourceTaskId": "MN-T13",
+        "baseSha": "468357eb3c4afd438092613212d6d16bd78c45f3",
+        "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
+        "status": "CANDIDATE",
+        "validationStatus": "PENDING_LANE_CI",
+        "reviewStatus": "PENDING_COORDINATOR_MONEY_REVIEW",
+        "changedFiles": [
+          "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
+          "app/src/features/moneyScreens/AdminCommissionScreen.tsx",
+          "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "docs/design/oorva/evidence/o32-mn13.json"
+        ],
+        "testFiles": [
+          "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "app/src/features/money/__tests__/useMoneyReadback.test.tsx",
+          "supabase/tests/oorva_o32_mn13.test.mjs"
+        ],
+        "coverage": [
+          {
+            "row": "S17[0]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "951-955",
+              "target": "Keep first, with As of / stale-read feedback if refresh fails."
+            },
+            "behavior": "Program summary is the first data card; outstanding and budget values render the server AdminCoinSummary fields. As of timestamp and stale-summary warning/retry stay with that summary.",
+            "behavioralTests": ["MN-COIN-SUMMARY-AS-OF-STALE-READ"]
+          },
+          {
+            "row": "S17[1]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "977-981",
+              "target": "Keep near summary with explicit ON/OFF semantics and server-save feedback."
+            },
+            "behavior": "Earning and redemption remain independent immediate server writes, with both controls locked while either write is pending, success feedback, and a switch-local failure alert; policy Save is not invoked.",
+            "behavioralTests": [
+              "MN-COIN-FEATURE-SWITCHES-SUCCESS",
+              "MN-COIN-FEATURE-SWITCH-FAILURE",
+              "MN-COINS-LEGACY-COMPOSITION",
+              "MN-COIN-FEES-AUTH-OFF"
+            ]
+          },
+          {
+            "row": "S17[2]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1007-1011",
+              "target": "Keep units adjacent to each grouped input and display a read-only human-readable conversion beside the unchanged stored value."
+            },
+            "behavior": "Grouped denomination, earning, cap, bonus, redemption and budget inputs show adjacent read-only paise/bp previews; blank nullable caps remain No cap. No expiry or reward formula is inferred.",
+            "behavioralTests": ["MN-COIN-PAISE-BP-PREVIEWS", "MN-COINS-GROUPED-PREVIEW"]
+          },
+          {
+            "row": "S17[3]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1033-1037",
+              "target": "Sections for denomination, earning, redemption and expiry/budget; read-only diff of submitted integer values, without a new reward formula."
+            },
+            "behavior": "The four grouped sections and current-to-draft stored-unit diff precede Save; valid edits update adjacent unit previews and the integer-valued diff.",
+            "behavioralTests": ["MN-COINS-GROUPED-PREVIEW", "MN-EDITORS-PAISE-UNITS"]
+          },
+          {
+            "row": "S17[4]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1059-1063",
+              "target": "Persist saved readback immediately, show Saved plus a separate summary-refresh error, and retain draft values on actual write failure."
+            },
+            "behavior": "The coin screen reports a successful configuration write separately from summary refresh failure and retains editable values after write rejection.",
+            "behavioralTests": ["MN-COIN-SAVE-PENDING-READBACK", "MN-COIN-SAVE-REJECTION-RECOVERABLE"]
+          },
+          {
+            "row": "S17[5]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1079-1083",
+              "target": "Keep one form controller, dirty-draft guard, keyboard-safe grouped view and visible save result; new composition only under the admin money leaf."
+            },
+            "behavior": "A screen refresh preserves dirty coin edits against newer server values; the grouped view remains leaf/parent gated and legacy settings remain available. Device keyboard/text-scale behavior is not claimed.",
+            "behavioralTests": [
+              "MN-COIN-REFRESH-PRESERVES-DIRTY-DRAFT",
+              "MN-COINS-GROUPED-PREVIEW",
+              "MN-COINS-LEGACY-COMPOSITION",
+              "MN-CLASS-C-PARENTS",
+              "MN-READBACK-LATEST-KEY"
+            ],
+            "deviceCapture": "NOT_VERIFIED"
+          },
+          {
+            "row": "S18[0]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1147-1151",
+              "target": "Scope-labelled current policy summary followed by grouped editor sections."
+            },
+            "behavior": "The grouped composition places a read-only summary of server-returned founding, standard, session, repeat, fixed and proposal values before the editable policy card; the scope note distinguishes configured policy from a booking quote.",
+            "behavioralTests": ["MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF"]
+          },
+          {
+            "row": "S18[1]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1173-1177",
+              "target": "Keep a grouped tier editor and a current-to-draft diff beside the existing Save action."
+            },
+            "behavior": "Standard tier diff renders in the editor card before Save and shows current versus submitted bp values.",
+            "behavioralTests": ["MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF"]
+          },
+          {
+            "row": "S18[2]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1199-1203",
+              "target": "Add scope-labelled fixed-tier and proposal-rate/cap sections using the existing RPC; preserve all stored omitted subtrees in the legacy form."
+            },
+            "behavior": "Grouped summary, editor and diff display the existing fixed/proposal subtrees and submit them through setCommissionConfig. Legacy screen payload omits those keys; the server-preservation contract remains covered.",
+            "behavioralTests": [
+              "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF",
+              "MN-COMMISSION-LEGACY-SAVE-PRESERVES-EXTENSIONS",
+              "MN-COMMISSION-PRESERVE-EXTENSIONS",
+              "MN-COIN-FEES-AUTH-OFF"
+            ]
+          },
+          {
+            "row": "S18[3]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1231-1235",
+              "target": "Separate existing session and standard/repeat groups with bp/percent units next to inputs."
+            },
+            "behavior": "Session-rate fields stay in their own headed group with the no-repeat-discount scope note; repeat discount/floor fields are explicitly labelled for standard jobs and retain bp units.",
+            "behavioralTests": ["MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF"]
+          },
+          {
+            "row": "S18[4]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1257-1261",
+              "target": "Filterable category rows with explicit Inherit default versus 0 bp, per-row status and authoritative reread after save."
+            },
+            "behavior": "Rows show server Current versus editable Draft status, distinguish Inherit default from a real 0 bp override, and only update Current after authoritative list readback; row pending/errors remain separate.",
+            "behavioralTests": [
+              "MN-CATEGORY-OVERRIDES-SEARCH",
+              "MN-CATEGORY-ZERO-IS-OVERRIDE",
+              "MN-CATEGORY-OVERRIDES-INTEGRATION",
+              "MN-CATEGORY-PENDING-ROW-LOCK",
+              "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE"
+            ]
+          },
+          {
+            "row": "S18[5]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1290-1294",
+              "target": "One controller with pending/dirty/saved/error state; guard draft loss and keep errors beside the action."
+            },
+            "behavior": "Policy and category saves retain independent pending, dirty, saved and error states; dirty drafts survive write/readback races and current values come from readback.",
+            "behavioralTests": [
+              "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
+              "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE",
+              "MN-CATEGORY-PENDING-ROW-LOCK",
+              "MN-CATEGORY-SAVE-FAILURE-READBACK-RECOVERABLE",
+              "MN-READBACK-LATEST-KEY"
+            ]
+          },
+          {
+            "row": "S21[0]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1350-1354",
+              "target": "Same contextual notice and existing Features destination under both old/new presentation."
+            },
+            "behavior": "Capability OFF prevents fee editor/save and the Features action routes to /admin/features for legacy and grouped layout-flag states.",
+            "behavioralTests": [
+              "MN-FEES-POLICY-OFF",
+              "MN-FEES-POLICY-OFF-GROUPED-ROUTE",
+              "MN-COIN-FEES-AUTH-OFF"
+            ]
+          },
+          {
+            "row": "S21[1]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1374-1378",
+              "target": "Persistent editor context above the grouped fields."
+            },
+            "behavior": "The new-booking-only and existing-booking-snapshot notice appears before fields in grouped and legacy fee composition.",
+            "behavioralTests": ["MN-FEES-DIFF-BEFORE-SAVE", "MN-FEES-LEGACY-COMPOSITION"]
+          },
+          {
+            "row": "S21[2]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1392-1396",
+              "target": "Group fixed rupee fees separately from proposal bp/min/max, with stored-unit preview beside display units."
+            },
+            "behavior": "All six grouped fee fields show unchanged and edited parser-derived paise/bp previews adjacent to display-unit inputs; previews are absent in legacy composition.",
+            "behavioralTests": ["MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS", "MN-FEES-LEGACY-COMPOSITION"]
+          },
+          {
+            "row": "S21[3]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1418-1422",
+              "target": "Compact diff of existing versus draft values before Save; leave rates/rounding/defaults unchanged."
+            },
+            "behavior": "The fee current-to-draft stored-value diff remains before Save; no client-side booking-price estimate or rate change is introduced.",
+            "behavioralTests": ["MN-FEES-DIFF-BEFORE-SAVE", "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS"]
+          },
+          {
+            "row": "S21[4]",
+            "source": {
+              "file": "docs/design/oorva/audit/money.json",
+              "lines": "1438-1442",
+              "target": "Latest-key guarded reads, dirty protection and separate save/readback states."
+            },
+            "behavior": "Fee write errors retain the dirty form; successful writes are distinct from failed/stalled refresh; later readback reconciles newer edits without claiming stale data current.",
+            "behavioralTests": [
+              "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
+              "MN-FEES-POST-WRITE-EDIT-PRESERVED",
+              "MN-READBACK-LATEST-KEY"
+            ]
+          }
+        ],
+        "runtimeEvidence": "NOT_RUN_PER_INSTRUCTION",
+        "keyboard": "NOT_VERIFIED",
+        "textScale": "NOT_VERIFIED",
+        "deviceCapture": "NOT_VERIFIED"
+      },
       "scope": "Only the six coordinator-locked files; no policy, RPC, authorization, schema, registry, locale, activation, or hosted-data changes."
     },
     "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
@@ -229,18 +462,26 @@
       "MN-EDITORS-FAIL-DIRTY",
       "MN-CLASS-C-PARENTS",
       "MN-CATEGORY-OVERRIDES-SEARCH",
+      "MN-CATEGORY-ZERO-IS-OVERRIDE",
       "MN-COIN-PAISE-BP-PREVIEWS",
+      "MN-COIN-SUMMARY-AS-OF-STALE-READ",
+      "MN-COIN-FEATURE-SWITCHES-SUCCESS",
+      "MN-COIN-FEATURE-SWITCH-FAILURE",
       "MN-COINS-GROUPED-PREVIEW",
       "MN-COINS-LEGACY-COMPOSITION",
       "MN-COIN-SAVE-PENDING-READBACK",
       "MN-COIN-SAVE-REJECTION-RECOVERABLE",
       "MN-COIN-POST-WRITE-EDIT-PRESERVED",
+      "MN-COIN-REFRESH-PRESERVES-DIRTY-DRAFT",
       "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY",
       "MN-COMMISSION-POLICY-REJECTION-RECOVERABLE",
+      "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF",
+      "MN-COMMISSION-LEGACY-SAVE-PRESERVES-EXTENSIONS",
       "MN-FEES-DIFF-BEFORE-SAVE",
       "MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS",
       "MN-FEES-LEGACY-COMPOSITION",
       "MN-FEES-POLICY-OFF",
+      "MN-FEES-POLICY-OFF-GROUPED-ROUTE",
       "MN-FEES-SAVE-REJECTION-READBACK-RECOVERABLE",
       "MN-FEES-POST-WRITE-EDIT-PRESERVED",
       "MN-CATEGORY-OVERRIDES-INTEGRATION",
@@ -268,7 +509,7 @@
     "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
-    "pendingDeltaMoneyReview": "d-o32-mn13-adjacent-421ed9ea",
+    "pendingDeltaMoneyReview": "d-o32-mn13-placement-complete-468357eb",
     "migrationClaims": []
   },
   "validation": {
@@ -487,6 +728,22 @@
         "failure": "MN-CATEGORY-OVERRIDES-INTEGRATION expected an abbreviated saved message; screen correctly included the full category name.",
         "fix": "Assert the full 'Yoga Session commission saved.' feedback; no behavior assertion removed."
       }
+    },
+    "placementCompletionLaneCi": {
+      "status": "PENDING_EXACT_HEAD_CI",
+      "workflowId": "422887280",
+      "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "requiredCases": [
+        "MN-COIN-SUMMARY-AS-OF-STALE-READ",
+        "MN-COIN-FEATURE-SWITCHES-SUCCESS",
+        "MN-COIN-FEATURE-SWITCH-FAILURE",
+        "MN-COIN-REFRESH-PRESERVES-DIRTY-DRAFT",
+        "MN-COMMISSION-CURRENT-POLICY-SCOPE-DIFF",
+        "MN-COMMISSION-LEGACY-SAVE-PRESERVES-EXTENSIONS",
+        "MN-CATEGORY-ZERO-IS-OVERRIDE",
+        "MN-FEES-POLICY-OFF-GROUPED-ROUTE"
+      ],
+      "sql": "NO_SQL_CHANGES"
     },
     "e2eLocalWorkflowId": "424250315",
     "windowsTestsBuildsOrPackages": "NOT_RUN_PER_INSTRUCTION",
