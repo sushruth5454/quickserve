@@ -74,7 +74,7 @@
       "S21[2] TESTED_MAIN_PROMOTED: MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS asserts all six initial and edited previews adjacent to their grouped inputs; parent-OFF legacy test asserts previews absent.",
       "S21[3] TESTED_MAIN_PROMOTED: the review precedes Save in ON, with legacy/OFF and save/readback recovery tests."
     ],
-    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to a test that exercises the described aspect, not necessarily every clause of the target. The MN12 app tests use mocked screen dependencies, with the actual TransactionCard exercised by MN12-DEDUCTION-CARD. Candidate 7a9c5f48 passed CI but was MONEY_BLOCKED; the subsequent deduction correction requires fresh exact-head CI and independent review. SQL/worker tests have separate prior batch evidence. MN13 owner is correcting all 17 rows independently. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to a test that exercises the described aspect, not necessarily every clause of the target. The MN12 app tests mock screen dependencies; MN12-DEDUCTION-CARD and MN12-REFUND-FULL-PARENT-REFERENCES render the actual TransactionCard. Candidate 725d5489 passed MONEY review and CI; the subsequent test-only correction needs exact-head CI. SQL/worker tests have separate prior batch evidence. MN13 owner is correcting all 17 rows independently. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
     "behavioralCoverage": {
       "S10": [
         {"tests":["MN-PROVIDER-PLACEMENT","MN12-PERIOD-BOUNDS"],"scope":"period selection, compact ON versus legacy OFF, bounded weekly and four-week amounts and all-time context"},
@@ -84,7 +84,7 @@
         {"tests":["MN-PROVIDER-PLACEMENT","MN-READINESS-RAILS"],"scope":"verified KYC copy and onboarding action"},
         {"tests":["MN-PROVIDER-PLACEMENT","MN12-PERIOD-BOUNDS"],"scope":"pending amount, full release year, scheduled and past-release awaiting wording"},
         {"tests":["MN-PROVIDER-PLACEMENT"],"scope":"statement capability on/off with payouts retained"},
-        {"tests":["MN-PAYOUT-SHARED-MODEL","MN12-DEDUCTION-CARD","MN-READBACK-EARNINGS-ERROR"],"scope":"both layouts' amounts, deduction direction, references and same-key refresh failure; new card assertion awaits exact-head CI"}
+        {"tests":["MN-PAYOUT-SHARED-MODEL","MN12-DEDUCTION-CARD","MN-READBACK-EARNINGS-ERROR"],"scope":"both layouts' amounts, deduction direction, references and same-key refresh failure; actual-card assertions passed CI at 725d5489"}
       ],
       "S13": [
         {"tests":["MN-AUDIT-PLACEMENT"],"scope":"full target and blank-all filter reads"},
@@ -144,7 +144,7 @@
       ],
       "S26": [
         {"tests":["MN-REFUND-QUEUE-PLACEMENT"],"scope":"ON problems before settings; legacy order retained"},
-        {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN-ADMIN-PARENT-XOR"],"scope":"refund/payment references, parent types and backend parent projection"},
+        {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN12-REFUND-FULL-PARENT-REFERENCES","MN-ADMIN-PARENT-XOR"],"scope":"full refund/payment and service/sports/pack references, service detail versus sports overview and no pack route; new assertion awaits exact-head CI"},
         {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN-REFUND-RETRY-CAP","MN-REFUND-RETRY-ALLOW","MN04-RETRY-VS-RETRY-PG"],"scope":"failed-only retry and capacity; queue/webhook/claim races pending owner validation"},
         {"tests":["MN-REFUND-QUEUE-PLACEMENT","MN12-PROCESSING-AGE"],"scope":"processing timestamp and age, refresh and no retry"},
         {"tests":["MN-REFUND-QUEUE-PLACEMENT"],"scope":"transfer state/time and payout triage link"},
@@ -155,7 +155,7 @@
         {"tests":["MN-STATEMENT-PLACEMENT","MN-STATEMENT-NET-CURRENT","MN-STATEMENT-FULL-REVERSAL"],"scope":"current totals and non-additive reversal history"},
         {"tests":["MN-STATEMENT-PLACEMENT","MN-DEMO-SESSION-ONESHOT","MN-DEMO-PACK-SESSION"],"scope":"demo exclusions and writer classification"},
         {"tests":["MN-STATEMENT-PLACEMENT"],"scope":"ON current/operational totals before deductions and OFF order"},
-        {"tests":["MN-STATEMENT-PLACEMENT","MN12-DEDUCTION-CARD"],"scope":"payout details route, read-only notice and deduction direction in actual ON card and legacy OFF layouts; new card assertion awaits exact-head CI"},
+        {"tests":["MN-STATEMENT-PLACEMENT","MN12-DEDUCTION-CARD"],"scope":"payout details route, read-only notice and deduction direction in actual ON card and legacy OFF layouts; actual-card assertions passed CI at 725d5489"},
         {"tests":["MN-STATEMENT-PLACEMENT"],"scope":"full transfer/UTR and qualified prior transfer time"},
         {"tests":["MN-STATEMENT-PLACEMENT","MN-READBACK-FOCUS-OFF"],"scope":"statement capability OFF and error versus empty"}
       ],
@@ -180,7 +180,7 @@
         "T MN-PROVIDER-PLACEMENT asserts verified state, explicit transfer-eligibility caveat and onboarding navigation; MN-READINESS-RAILS covers other verification values.",
         "T MN-PROVIDER-PLACEMENT and MN12-PERIOD-BOUNDS assert amount, scheduled full year and both scheduled/overdue awaiting wording. Runtime wrapping remains NOT_VERIFIED.",
         "T MN-PROVIDER-PLACEMENT exercises statement navigation when enabled and hides it when disabled while retaining payouts.",
-        "T MN-PAYOUT-SHARED-MODEL checks identical full amounts, references, reversal and timestamp in ON and both OFF cases; MN12-DEDUCTION-CARD checks actual card and OFF deduction direction, pending exact-head CI; MN-PROVIDER-PLACEMENT exercises stale error/retry."
+        "T MN-PAYOUT-SHARED-MODEL checks identical full amounts, references, reversal and timestamp in ON and both OFF cases; MN12-DEDUCTION-CARD checks actual card and OFF deduction direction, passed CI at 725d5489; MN-PROVIDER-PLACEMENT exercises stale error/retry."
       ],
       "S13": [
         "T MN-AUDIT-PLACEMENT applies a full UUID, blank all-target query and rejects invalid input without changing the active filter.",
@@ -217,7 +217,7 @@
       ],
       "S26": [
         "T MN-REFUND-QUEUE-PLACEMENT checks problems-before-settings in ON and legacy ordering.",
-        "T MN-REFUND-QUEUE-PLACEMENT checks full refund/payment IDs and service/sports/pack routes. This stuck-money projection is typed failed/processing only; queued/processed labels are exercised on S14 rather than invented in this queue.",
+        "T MN12-REFUND-FULL-PARENT-REFERENCES asserts full refund/payment and service/sports/pack IDs in actual cards plus ON, parent-OFF and leaf-OFF layouts; only service uses a specific booking detail route, sports opens the existing overview and pack has no route. New test awaits exact-head CI. MN08 owner confirmed that this queue intentionally contains only failed or stale-processing refunds; do not broaden it.",
         "T MN-REFUND-QUEUE-PLACEMENT checks failed-only UI retry and capacity error; MN-REFUND-RETRY-CAP/ALLOW cover existing server checks. MN04 real-PG race work is independently NOT_VERIFIED, not an MN12 stage dependency.",
         "T MN-REFUND-QUEUE-PLACEMENT and MN12-PROCESSING-AGE check timestamp/age, refresh and absence of processing retry.",
         "T MN-REFUND-QUEUE-PLACEMENT checks processing and failed transfer status, state-qualified timestamp, error and payout-triage navigation.",
@@ -228,7 +228,7 @@
         "T MN-STATEMENT-PLACEMENT asserts stored total and non-additive reversal wording; MN-STATEMENT-NET-CURRENT/FULL-REVERSAL separately cover server amounts.",
         "T MN-STATEMENT-PLACEMENT asserts demo exclusion; MN-DEMO-SESSION-ONESHOT/PACK-SESSION cover writer classification separately.",
         "T MN-STATEMENT-PLACEMENT checks ON current totals ahead of deductions, nonzero hold/failed values and OFF order.",
-        "T MN-STATEMENT-PLACEMENT checks read-only copy and service/sports routes, no target without a parent, plus legacy service navigation; MN12-DEDUCTION-CARD checks actual ON card and OFF deduction direction, pending exact-head CI.",
+        "T MN-STATEMENT-PLACEMENT checks read-only copy and service/sports routes, no target without a parent, plus legacy service navigation; MN12-DEDUCTION-CARD checks actual ON card and OFF deduction direction, passed CI at 725d5489.",
         "T MN-STATEMENT-PLACEMENT checks full transfer/UTR and prior-transfer wording in ON/OFF. Actual large-text wrapping remains NOT_VERIFIED.",
         "T MN-STATEMENT-PLACEMENT checks capability OFF, error/retry, loading and successful empty state; MN-READBACK-FOCUS-OFF covers the actual disabled hook."
       ],
@@ -247,9 +247,9 @@
       {
         "placement": "S26[1]",
         "owner": "O32-MN08 / MN-T08",
-        "requirement": "The refund transaction context calls for queued/processing/completed wording for supported parents.",
+        "requirement": "The problem queue shows full refund/payment and supported-parent references with a contextual link only where a route exists.",
         "evidence": "supabase/migrations/0139_o32_mn08_oorva.sql::admin_list_stuck_money returns only failed and 30-minute-stale processing refunds; app/src/lib/adminApi.ts::AdminStuckRefund has only those two states. S14 renders all four statuses, but that is not S26 coverage.",
-        "remaining": "OWNER_SCOPE_DECISION_REQUIRED: clarify whether queued/completed states must appear on S26, or provide an authorized safe read projection and focused tests. MN12 does not change the RPC or invent rows."
+        "remaining": "QUEUE_SCOPE_RESOLVED: coordinator reports MN08 owner confirmed failed/stale-processing-only is intentional; do not broaden the queue. The MN12 full-reference and supported-route test is awaiting exact-head CI."
       },
       {
         "placement": "S14[6]",
@@ -260,6 +260,7 @@
       }
     ],
     "behavioralTestSources": {
+      "MN12-REFUND-FULL-PARENT-REFERENCES": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN12-DEDUCTION-CARD": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN12-DEDUCTION-ZERO": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN12-PERIOD-BOUNDS": "app/src/features/money/__tests__/transactionPresentation.test.ts",
@@ -501,13 +502,23 @@
         "limitation": "O37A independent safety review, corrected tests, re-review and tested isolated integration remain pending; the correction is not claimed integrated or promoted into this lane."
       }
     },
-    "uiCorrections": "The candidate adds bounded local-calendar weekly earnings, explicit default/eligibility and scheduled-transfer copy, OFF reversal breakdown, grouped payout/transfer/reversal relationships without inventing receivable links, busy dispute inputs, explicit booking total, device-clock processing ages and prior-start labels, refund-action caller isolation, month selector on read failure, and receipt manual refresh plus distinct OFF/not-found states. After MONEY_BLOCKED on 7a9c5f48, payout breakdowns now give commission and GST signed deduction direction, while legacy avoids double signs; actual-card and zero-value tests await exact-head CI and independent re-review. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
-    "testTraceStatus": "Per-row notes distinguish asserted clauses from unresolved clauses; the deduction assertions need a fresh exact-head run. SQL and worker tests are outside this app-only lane; Batch142 worker/SQL results are recorded separately. MN04 isolated race validation remains independently pending and is not an O32-MN12 dependency. MN13 owner is correcting all 17 assigned rows."
+    "uiCorrections": "The candidate adds bounded local-calendar weekly earnings, explicit default/eligibility and scheduled-transfer copy, OFF reversal breakdown, grouped payout/transfer/reversal relationships without inventing receivable links, busy dispute inputs, explicit booking total, device-clock processing ages and prior-start labels, refund-action caller isolation, month selector on read failure, and receipt manual refresh plus distinct OFF/not-found states. After MONEY_BLOCKED on 7a9c5f48, payout breakdowns use signed deduction direction; corrected code passed MONEY review and CI at 725d5489. The added full-refund/parent test needs exact-head CI. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "testTraceStatus": "Per-row notes distinguish asserted clauses from unresolved clauses; the new full-refund/parent assertion needs a fresh exact-head run. SQL and worker tests are outside this app-only lane; Batch142 worker/SQL results are recorded separately. MN04 isolated race validation remains independently pending and is not an O32-MN12 dependency. MN13 owner is correcting all 17 assigned rows."
   },
   "validation": {
     "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
     "laneCi": "PENDING_EXACT_HEAD",
+    "reviewedCorrectedHeadCi": {
+      "runId": "47236568827",
+      "headSha": "725d5489c84361bee1235bbb6852bee7e7e68968",
+      "result": "SUCCESS",
+      "appSuites": "191 passed of 191",
+      "appCases": "1390 passed, 1 skipped of 1391",
+      "matchingFileCount": 1,
+      "matchingFileExecutedCases": 40,
+      "limitation": "Full Jest ran, not the prescribed selector argument; this predates the full-refund/parent test."
+    },
     "reviewedBlockedHeadCi": {
       "runId": "47234695555",
       "headSha": "7a9c5f48ad318688473b02886f68be7fe0b6d715",
@@ -558,13 +569,19 @@
       "status": "HISTORICAL_ONLY_FRESH_REVIEW_REQUIRED",
       "limitation": "Independent review passed MN12 code at f9b01287; subsequent MN12 production changes require a fresh independent MONEY review. It does not certify the full 71-row acceptance or pending owner validations."
     },
-    "latestMoneyReview": {
+    "blockedMoneyReview": {
       "result": "MONEY_BLOCKED",
       "reviewerId": "13dc4d79-41d7-453c-b10c-e05c655fbc6d",
       "reviewedHeadSha": "7a9c5f48ad318688473b02886f68be7fe0b6d715",
       "finding": "ON payout/statement cards displayed commission and GST as positive amounts while legacy layouts showed deductions.",
-      "status": "CORRECTION_UNREVIEWED",
-      "next": "Fresh independent MONEY review required on the corrected code."
+      "status": "HISTORICAL_BLOCKED_HEAD"
+    },
+    "latestMoneyReview": {
+      "result": "MONEY_PASS",
+      "reviewerId": "13dc4d79-41d7-453c-b10c-e05c655fbc6d",
+      "reviewedHeadSha": "725d5489c84361bee1235bbb6852bee7e7e68968",
+      "status": "PRODUCTION_CODE_UNCHANGED_AFTER_REVIEW",
+      "limitation": "Coordinator independently reported this exact-head MONEY_PASS. The subsequent change is test/evidence only; the review does not certify 71-row acceptance, owner work or runtime captures."
     },
     "batchAndPrivateE2e": "NOT_VERIFIED",
     "webPassAB": "NOT_VERIFIED",

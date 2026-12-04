@@ -41,6 +41,7 @@ describe('MN12 screen interaction regressions', () => {
   const ui: {
     flags: Record<string, boolean>;
     userId: string;
+    activeRole: string;
     data: unknown;
     key: string;
     scroll: jest.Mock;
@@ -62,7 +63,7 @@ describe('MN12 screen interaction regressions', () => {
     refreshing: boolean;
     renderActualCard: boolean;
   } = {
-    flags: {}, userId: 'user-a', data: null, key: '',
+    flags: {}, userId: 'user-a', activeRole: 'provider', data: null, key: '',
     scroll: jest.fn(), reload: jest.fn(), retry: jest.fn(),
     route: jest.fn(), confirm: jest.fn(), toast: jest.fn(), resolveDispute: jest.fn(), listAudit: jest.fn(),
     statementRead: jest.fn(), rpc: jest.fn(),
@@ -178,7 +179,7 @@ describe('MN12 screen interaction regressions', () => {
     }));
     jest.doMock('../../../lib/supabase', () => ({ supabase: { rpc: (...args: unknown[]) => ui.rpc(...args) } }));
     jest.doMock('../../../lib/auth', () => ({
-      useAuth: () => ({ userId: ui.userId, activeRole: 'provider' }),
+      useAuth: () => ({ userId: ui.userId, activeRole: ui.activeRole }),
     }));
     jest.doMock('../../../lib/featureFlags', () => ({
       useAppFeatureFlags: () => ({ isOn: (key: string) => isFeatureOn(ui.flags, key) }),
@@ -229,6 +230,7 @@ describe('MN12 screen interaction regressions', () => {
   beforeEach(() => {
     ui.flags = {};
     ui.userId = 'user-a';
+    ui.activeRole = 'provider';
     ui.data = null;
     ui.key = '';
     ui.scroll.mockReset();
@@ -958,6 +960,75 @@ describe('MN12 screen interaction regressions', () => {
     text = container.textContent ?? '';
     expect(text.indexOf('Closed-booking dispute window')).toBeLessThan(text.indexOf('Refunds needing attention'));
     expect(text).toContain('Refresh refund status');
+  });
+
+  it('MN12-REFUND-FULL-PARENT-REFERENCES keeps each supported parent and route scoped in ON and OFF', async () => {
+    ui.activeRole = 'admin';
+    ui.renderActualCard = true;
+    const parents = [
+      { kind: 'service', label: 'Service booking', parentId: '11111111-1111-4111-8111-111111111111',
+        refundId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', paymentId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' },
+      { kind: 'sports', label: 'Sports booking', parentId: '22222222-2222-4222-8222-222222222222',
+        refundId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', paymentId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee' },
+      { kind: 'pack', label: 'Pack purchase', parentId: '33333333-3333-4333-8333-333333333333',
+        refundId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', paymentId: 'ffffffff-ffff-4fff-8fff-ffffffffffff' },
+    ] as const;
+    ui.data = {
+      money: {
+        refunds: parents.map((parent) => ({
+          refund_id: parent.refundId, payment_id: parent.paymentId,
+          booking_id: parent.kind === 'service' ? parent.parentId : null,
+          sports_booking_id: parent.kind === 'sports' ? parent.parentId : null,
+          pack_purchase_id: parent.kind === 'pack' ? parent.parentId : null,
+          amount: 1250, status: parent.kind === 'sports' ? 'processing' : 'failed',
+          attempts: 1, last_error: null, created_at: '2026-01-01T00:00:00Z',
+          processing_started_at: parent.kind === 'sports' ? '2026-01-02T00:00:00Z' : null,
+        })),
+        transfers: [],
+      },
+      rules: { max_days_after_close: 30 },
+    };
+    for (const flags of [
+      { oorva_brand: true, oorva_admin_money_ux: true },
+      { oorva_brand: false, oorva_admin_money_ux: true },
+      { oorva_brand: true, oorva_admin_money_ux: false },
+    ]) {
+      ui.flags = flags;
+      const on = flags.oorva_brand && flags.oorva_admin_money_ux;
+      await render(RefundScreen);
+      for (const parent of parents) {
+        const row = [...container.querySelectorAll('article')].reverse().find((node) =>
+          node.textContent?.includes(`Refund ${parent.refundId} · Payment ${parent.paymentId}`));
+        expect(row).toBeTruthy();
+        if (!row) throw new Error(`Missing refund row for ${JSON.stringify(parent)}`);
+        expect(row.textContent).toContain(`${parent.label} ${parent.parentId}`);
+        if (on) {
+          const transaction = [...row.querySelectorAll('article')].find((node) => buttonNamed('Show references', node));
+          expect(transaction).toBeTruthy();
+          if (!transaction) throw new Error(`Missing transaction card for ${JSON.stringify(parent)}`);
+          await click(buttonNamed('Show references', transaction));
+          expect(transaction.textContent).toContain(parent.refundId);
+          expect(transaction.textContent).toContain(parent.paymentId);
+          expect(transaction.textContent).toContain(parent.parentId);
+        }
+        ui.route.mockClear();
+        if (parent.kind === 'service') {
+          await click(buttonNamed(on ? 'Open details' : 'Open booking', row));
+          expect(ui.route.mock.calls).toEqual([[{
+            pathname: '/admin/booking/[id]', params: { id: parent.parentId },
+          }]]);
+        } else if (parent.kind === 'sports') {
+          await click(buttonNamed(on ? 'Open details' : 'Open sports administration', row));
+          expect(ui.route.mock.calls).toEqual([['/admin/sports']]);
+        } else {
+          expect(buttonNamed('Open details', row)).toBeUndefined();
+          expect(buttonNamed('Open booking', row)).toBeUndefined();
+          expect(buttonNamed('Open sports administration', row)).toBeUndefined();
+          expect(ui.route).not.toHaveBeenCalled();
+        }
+      }
+    }
+    expect(ui.rpc).not.toHaveBeenCalled();
   });
 
   it('MN12-REFUND-ACTOR-SCOPE ignores a late retry failure after the actor changes', async () => {
