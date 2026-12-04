@@ -22,7 +22,7 @@
   ],
   "copyContract": {
     "enabled": "Oorva + Your world, closer. only when oorva_brand and oorva_external_brand are effectively ON",
-    "disabledOrUnknown": "Each allowlisted legacy context is returned byte-for-byte when either flag is OFF, missing, or errors; unrecognized input is never normalized.",
+    "disabledOrUnknown": "Each allowlisted legacy context is returned byte-for-byte when either flag is OFF, missing, or its lookup errors; unrecognized input is never normalized. Flag lookup errors emit a sanitized SQLSTATE-only warning before fallback.",
     "dynamicMilestone": "Only the fixed approved suffix is passed to the helper; v_milestone.label is concatenated unchanged.",
     "unlistedText": "No user-authored labels, historical rows, receipts, legal issuer, gateway/payout descriptors, or other copy are rewritten."
   },
@@ -38,15 +38,17 @@
     "cases": [
       "All five exact helper copy contexts under ON, child OFF, parent OFF, and missing parent/child flags; unknown text passthrough and helper execution privileges.",
       "Support reply authorization, contact masking, recipient, route, dedupe, and preserved private message.",
-      "Completion and delivery authorization, dynamic label preservation, notification routing/dedupe, and unchanged amounts/state.",
+      "Completion and delivery authorization, full order-insensitive link equality including an extra-key rejection check, dynamic label preservation, notification routing/dedupe, and unchanged amounts/state.",
       "Coin redemption comparison with Oorva ON and parent OFF, exact expected paise, quote/payment/ledger values and reason.",
-      "Proposal acceptance authorization and unchanged server-computed platform fee/total with the approved fee label."
+      "Latest-chain coin platform-cap edge: 1237-paise cap rounds down to 1230 with both ON and external OFF.",
+      "Transactional flag-read-error injection checks sanitized warning definition, exact legacy fallback and successful coin redemption; the original function is restored by rollback.",
+      "Proposal acceptance authorization, future-relative in-horizon validity, stale-preview rejection, and independently expected fee 13750 and total 113750 paise."
     ],
     "registrationRequested": [
       "node oorva_outbound_sql.test.mjs",
       "node parse.cjs ../migrations/0153_o35sql_oorva.sql"
     ],
-    "validation": "LANE_CI_PASS",
+    "validation": "LANE_CI_PENDING_REVIEW_FIX",
     "firstFailedRun": {
       "runId": "47303702234",
       "headSha": "19f6a44bcc1e217697d85daf6148b07921bc6a20",
@@ -69,7 +71,7 @@
         "tooling": "SKIPPED"
       }
     },
-    "note": "The first run's two test-only failures were fixed in the retry. This successful run validates the implementation/test head; a later exact-head Lane CI run is required after this evidence-only update."
+    "note": "The first run's two test-only failures were fixed in the retry. Review subsequently requested full delivery-link equality, future-relative fixtures, a sanitized flag-failure warning, and stronger latest-chain money tests. The listed successful run predates those changes; exact-head Lane CI and renewed MONEY/AUTH review are required."
   },
   "reviewRequired": [
     "money",

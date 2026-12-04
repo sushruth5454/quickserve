@@ -26,6 +26,16 @@ const oorvaCopy = [
   'Oorva platform fee — Your world, closer.',
 ];
 const brandKeys = ['oorva_brand', 'oorva_external_brand'];
+let nextSlot = 0;
+
+async function futureSlot() {
+  const slot = await one(`
+    select date_trunc('day', now() at time zone 'UTC') at time zone 'UTC'
+           + interval '14 days 4 hours 30 minutes'
+           + ($1::int * interval '1 day') as start_at
+  `, [nextSlot++]);
+  return new Date(slot.start_at);
+}
 
 async function setFlag(key, enabled) {
   await db.query(
@@ -137,7 +147,7 @@ async function makeBooking(fixture, {
   platformFee = 3000,
   totalAmount = 103000,
 } = {}) {
-  const start = '2027-04-12T04:30:00.000Z';
+  const start = (await futureSlot()).toISOString();
   return (await one(`
     insert into public.bookings (
       customer_id, provider_id, category_id, provider_service_id, address_id,
@@ -167,12 +177,8 @@ async function addMilestone(bookingId, dueRule, label = 'QuickServe milestone la
   `, [bookingId, label, dueRule])).id;
 }
 
-function eventStart(day) {
-  return new Date(`2027-04-${String(day).padStart(2, '0')}T10:00:00+05:30`);
-}
-
-async function createRequest(fixture, day) {
-  const start = eventStart(day);
+async function createRequest(fixture) {
+  const start = await futureSlot();
   const end = new Date(start.getTime() + 4 * 60 * 60 * 1000);
   const requestId = (await one(`
     insert into public.service_requests (
@@ -191,11 +197,10 @@ async function createRequest(fixture, day) {
     insert into public.request_private (request_id, address_id, venue_text)
     values ($1::uuid, $2::uuid, 'O35 venue'::text)
   `, [requestId, fixture.addressId]);
-  return requestId;
+  return { requestId, start };
 }
 
-async function createProposal(fixture, requestId, day) {
-  const start = eventStart(day);
+async function createProposal(fixture, { requestId, start }) {
   const proposalId = (await one(`
     insert into public.proposals (
       request_id, provider_id, provider_service_id, version, status, total,
@@ -224,15 +229,15 @@ async function createProposal(fixture, requestId, day) {
   return proposalId;
 }
 
-async function makeCoinFixture(label) {
+async function makeCoinFixture(label, platformFee = 50000) {
   const fixture = await makeFixture(label, 'inspect_quote');
   const bookingId = await makeBooking(fixture, {
     status: 'accepted',
     deliveryStatus: 'not_applicable',
     archetype: 'inspect_quote',
     visitFee: 100000,
-    platformFee: 50000,
-    totalAmount: 150000,
+    platformFee,
+    totalAmount: 100000 + platformFee,
   });
   const quoteId = (await one(`
     insert into public.quotes (
@@ -582,23 +587,165 @@ await scenario('O35SQL coin redemption copy does not change exact paise', async 
   }
 });
 
+await scenario('O35SQL latest-chain coin platform cap rounds down in exact paise', async () => {
+  const original = await saveBrandFlags();
+  const originalCoinFlag = await one(`
+    select enabled from public.feature_flags where key = 'coins_redemption'::text
+  `);
+  const originalConfig = await one(`
+    select value from public.app_config where key = 'coins'::text
+  `);
+  try {
+    await setFlag('coins_redemption', true);
+    await setFlag('oorva_brand', true);
+    await setFlag('oorva_external_brand', true);
+    await db.query(`
+      update public.app_config
+         set value = value || '{"coin_paise":10,"redeem_cap_bp":1000}'::jsonb
+       where key = 'coins'::text
+    `);
+    const definitions = await one(`
+      select pg_get_functiondef('public._apply_quote_coins(uuid,uuid,boolean)'::regprocedure)
+             as coin_function
+    `);
+    const on = await redeemCoins(await makeCoinFixture('coins-cap-on', 1237));
+    await setFlag('oorva_external_brand', false);
+    const off = await redeemCoins(await makeCoinFixture('coins-cap-off', 1237));
+    const actual = {
+      latestChainUsesBrandHelper: definitions.coin_function.includes('public._outbound_brand('),
+      on,
+      off,
+    };
+    check(actual.latestChainUsesBrandHelper
+      && on.before.balance === 20000 && off.before.balance === 20000
+      && on.before.platform_cap === 1237 && off.before.platform_cap === 1237
+      && on.expected === 1230 && off.expected === 1230
+      && on.applied === 1230 && off.applied === 1230
+      && on.state.coin_discount === 1230 && off.state.coin_discount === 1230
+      && on.state.quote_discount === 1230 && off.state.quote_discount === 1230
+      && on.state.coin_payment_amount === 1230 && off.state.coin_payment_amount === 1230
+      && on.state.ledger_delta === -1230 && off.state.ledger_delta === -1230
+      && on.state.reason === 'Seva Coins redeemed on an Oorva booking — Your world, closer.'
+      && off.state.reason === 'Seva Coins redeemed on a QuickServe booking'
+      && on.state.total_amount === 101237 && off.state.total_amount === 101237
+      && on.state.platform_fee === 1237 && off.state.platform_fee === 1237,
+    '0153 effective coin function keeps the 1237-paise platform cap and rounds both flag states to 1230 paise',
+    actual);
+  } finally {
+    if (originalConfig) {
+      await db.query(`
+        update public.app_config set value = $1::jsonb where key = 'coins'::text
+      `, [JSON.stringify(originalConfig.value)]);
+    }
+    if (originalCoinFlag) await setFlag('coins_redemption', originalCoinFlag.enabled);
+    await restoreBrandFlags(original);
+  }
+});
+
+await scenario('O35SQL flag lookup error warns and preserves coin redemption', async () => {
+  const original = await saveBrandFlags();
+  const originalCoinFlag = await one(`
+    select enabled from public.feature_flags where key = 'coins_redemption'::text
+  `);
+  let transactionOpen = false;
+  try {
+    await setFlag('coins_redemption', true);
+    await setFlag('oorva_brand', true);
+    await setFlag('oorva_external_brand', true);
+    const fixture = await makeCoinFixture('coins-flag-read-error');
+    const before = await one(`
+      select pg_get_functiondef('public._oorva_feature_enabled(text)'::regprocedure) as definition,
+             pg_get_functiondef('public._outbound_brand(text)'::regprocedure) as outbound
+    `);
+    await db.exec('begin');
+    transactionOpen = true;
+    await db.exec(`
+      create or replace function public._oorva_feature_enabled(p_key text)
+      returns boolean language plpgsql stable security definer
+      set search_path = pg_catalog, public
+      as $$
+      begin
+        raise exception using errcode = 'XX001', message = 'private flag lookup detail';
+      end;
+      $$;
+    `);
+    const direct = (await outboundValues([legacyCopy[3]]))[0];
+    const redemption = await redeemCoins(fixture);
+    const actual = {
+      direct,
+      redemption,
+      warningIncludesSqlstate: before.outbound.includes('raise warning')
+        && before.outbound.includes('SQLSTATE'),
+      warningOmitsExceptionText: !/sqlerrm/i.test(before.outbound),
+    };
+    check(actual.warningIncludesSqlstate && actual.warningOmitsExceptionText
+      && direct === legacyCopy[3]
+      && redemption.applied > 0 && redemption.applied === redemption.expected
+      && redemption.state.coin_discount === redemption.expected
+      && redemption.state.coin_payment_amount === redemption.expected
+      && redemption.state.ledger_delta === -redemption.expected
+      && redemption.state.reason === legacyCopy[3],
+    'flag-read failure falls back to legacy reason without preventing the money operation',
+    actual);
+    await db.exec('rollback');
+    transactionOpen = false;
+    const after = await one(`
+      select pg_get_functiondef('public._oorva_feature_enabled(text)'::regprocedure) as definition
+    `);
+    check(after.definition === before.definition,
+      'isolated flag-read failure injection is rolled back', { restored: after.definition === before.definition });
+  } finally {
+    if (transactionOpen) await db.exec('rollback');
+    if (originalCoinFlag) await setFlag('coins_redemption', originalCoinFlag.enabled);
+    await restoreBrandFlags(original);
+  }
+});
+
 await scenario('O35SQL proposal fee label preserves customer authorization and fee arithmetic', async () => {
   const original = await saveBrandFlags();
+  const feeConfig = await one(`
+    select value from public.app_config where key = 'platform_fees'::text
+  `);
   try {
     await setFlag('oorva_brand', true);
     await setFlag('oorva_external_brand', true);
+    await db.query(`
+      update public.app_config
+         set value = value || '{"proposal":{"bp":1375,"min":500,"max":40000}}'::jsonb
+       where key = 'platform_fees'::text
+    `);
     const fixture = await makeFixture('proposal');
-    const requestId = await createRequest(fixture, 12);
-    const proposalId = await createProposal(fixture, requestId, 12);
+    const request = await createRequest(fixture);
+    const proposalId = await createProposal(fixture, request);
+    const timing = await one(`
+      select r.event_start, r.event_end, r.expires_at, p.valid_until,
+             r.event_start > now() + interval '1 day' as safely_future,
+             r.event_start < now() + interval '30 days' as in_horizon,
+             p.valid_until > now() + interval '1 day' as valid,
+             p.valid_until < r.event_start as expires_before_event
+        from public.service_requests r
+        join public.proposals p on p.request_id = r.id
+       where r.id = $1::uuid and p.id = $2::uuid
+    `, [request.requestId, proposalId]);
     const wrongActor = await fails(() => as(
       fixture.provider,
       'authenticated',
       'select public.accept_proposal($1::uuid, $2::uuid)',
       [proposalId, fixture.addressId],
     ));
+    const stalePreview = await fails(() => as(
+      fixture.customer,
+      'authenticated',
+      'select public.accept_proposal($1::uuid, $2::uuid, $3::int, $4::int)',
+      [proposalId, fixture.addressId, 13751, 25000],
+    ));
+    const beforeAccept = await one(`
+      select count(*)::int as count
+        from public.bookings where proposal_id = $1::uuid
+    `, [proposalId]);
     const bookingId = (await as(fixture.customer, 'authenticated', `
-      select public.accept_proposal($1::uuid, $2::uuid) as id
-    `, [proposalId, fixture.addressId]))[0].id;
+      select public.accept_proposal($1::uuid, $2::uuid, $3::int, $4::int) as id
+    `, [proposalId, fixture.addressId, 13750, 25000]))[0].id;
     const result = await one(`
       select b.total_amount, b.platform_fee, p.total as proposal_total,
              s.label as fee_label, s.amount as fee_amount, s.due_rule,
@@ -609,17 +756,24 @@ await scenario('O35SQL proposal fee label preserves customer authorization and f
           on s.booking_id = b.id and s.obligation_kind = 'platform_fee'::text
        where b.id = $1::uuid
     `, [bookingId]);
-    const actual = { wrongActor, result };
+    const actual = { timing, wrongActor, stalePreview, beforeAccept, result };
     check(/only the customer/i.test(wrongActor ?? '')
+      && /fee preview changed/i.test(stalePreview ?? '') && beforeAccept.count === 0
+      && timing.safely_future && timing.in_horizon && timing.valid && timing.expires_before_event
       && result.fee_label === 'Oorva platform fee — Your world, closer.'
-      && result.fee_amount === result.platform_fee
-      && result.total_amount === result.proposal_total + result.platform_fee
+      && result.proposal_total === 100000 && result.platform_fee === 13750
+      && result.fee_amount === 13750 && result.total_amount === 113750
       && result.due_rule === 'at_booking'
       && result.purpose === 'platform_fee'
       && result.obligation_kind === 'platform_fee',
     'only the customer accepts; the future fee label changes without changing server-computed platform fee or total',
     actual);
   } finally {
+    if (feeConfig) {
+      await db.query(`
+        update public.app_config set value = $1::jsonb where key = 'platform_fees'::text
+      `, [JSON.stringify(feeConfig.value)]);
+    }
     await restoreBrandFlags(original);
   }
 });

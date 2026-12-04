@@ -6,9 +6,18 @@ language plpgsql
 security definer
 set search_path = pg_catalog, public
 as $$
+declare
+  v_enabled boolean;
 begin
-  if coalesce(public._oorva_feature_enabled('oorva_brand'), false)
-     and coalesce(public._oorva_feature_enabled('oorva_external_brand'), false) then
+  begin
+    v_enabled := coalesce(public._oorva_feature_enabled('oorva_brand'), false)
+      and coalesce(public._oorva_feature_enabled('oorva_external_brand'), false);
+  exception
+    when others then
+      raise warning 'Outbound brand flag lookup failed (SQLSTATE %); using legacy copy', SQLSTATE;
+      return p_legacy;
+  end;
+  if v_enabled then
     case p_legacy
       when 'QuickServe support replied' then
         return 'Oorva support replied — Your world, closer.';
@@ -25,9 +34,6 @@ begin
     end case;
   end if;
   return p_legacy;
-exception
-  when others then
-    return p_legacy;
 end;
 $$;
 
