@@ -202,6 +202,83 @@
         },
         "sqlSelection": "124 parse checks, 105 test files; 229/229 passed. The 0151 parser and unique recovery-context test both passed."
       }
+    },
+    "recoveryIdPrecisionCorrection": {
+      "baseSha": "b68473a458f019f9ff667f0a45a8d14afdd1fce4",
+      "branch": "lane/oorva-mn08-id-precision-b68473a4",
+      "claim": "MIG-O32-MN08-ID-TEXT",
+      "migration": "supabase/migrations/0152_o32_mn08_recovery_id_text.sql",
+      "function": "public.admin_get_booking(uuid)",
+      "responseChange": {
+        "path": "payout_recoveries[].id",
+        "before": "provider_receivable_recoveries.id bigint serialized as a JSON number",
+        "after": "rr.id::text serialized as a JSON string",
+        "typeContract": "AdminBookingDetail.payout_recoveries is optional for older servers; recovery id is unknown at the wire boundary, UUID keys are strings, amount is number (integer paise), at is string timestamp, source status fields are strings."
+      },
+      "legacyPayloadHandling": "MN12 may display an id as exact only when it is a string or a mathematically safe legacy integer. Unsafe/unexpected values must render UNVERIFIED/unavailable and must not be coerced or used as links/keys.",
+      "precisionAssessment": {
+        "onlyNewUnsafeNumericIdentifier": "provider_receivable_recoveries.id",
+        "otherRecoveryIds": "receivable_id, payout_transfer_id and payout_id are UUIDs.",
+        "nonIds": "amount is an integer; at is a timestamp; status fields are strings/enums.",
+        "source": "supabase/migrations/0011_payout_rails.sql declares id bigint generated always as identity."
+      },
+      "test": {
+        "path": "supabase/tests/oorva_o32_mn08_recovery_context.test.mjs",
+        "scenario": "MN-ADMIN-RECOVERY-ID-JSON-PRECISION",
+        "fixture": "Set the isolated identity sequence with SQL decimal text so the inserted id is 9007199254740993 without passing it through a JavaScript number.",
+        "assertion": "Call admin_get_booking(... )::text, JSON.parse the payload, and assert id is a string exactly equal to 9007199254740993."
+      },
+      "preserved": [
+        "0151 remains immutable; this is a forward replacement of public.admin_get_booking(uuid).",
+        "No stored rows are rewritten, no finance/auth behavior or amounts change, and no new operation is added.",
+        "Existing blocked MONEY review on checkpoint 901a64c2 and static AUTH_PASS are preserved; the previous MONEY_PASS/AUTH_PASS on 834b1aec does not cover this precision delta."
+      ],
+      "notVerified": [
+        "A stored recovery allocation and its transfer/payout status are not proof of actual bank settlement."
+      ],
+      "review": {
+        "blockedReview": {
+          "reviewer": "71d513d1-d1ef-449c-a1db-eaba6f850ed0",
+          "codeHead": "1a3bf660fc382f3cc371073fa892248f3f121e13",
+          "money": "MONEY_BLOCKED",
+          "auth": "AUTH_PASS",
+          "finding": "A JSON bigint recovery ID can be rounded by JavaScript JSON.parse when typed as string."
+        },
+        "correctedDeltaReview": {
+          "reviewer": "71d513d1-d1ef-449c-a1db-eaba6f850ed0",
+          "codeHead": "729b74b9c2060ecbd976aaf4edd8d0307cb32967",
+          "money": "MONEY_PASS",
+          "auth": "AUTH_PASS"
+        }
+      },
+      "validation": {
+        "localTestsBuildOrInstall": "not run by instruction",
+        "registration": {
+          "commit": "528878fd31aedc6b9713d87d4147bcfdc26f5e0c",
+          "testCommand": "node oorva_o32_mn08_recovery_context.test.mjs",
+          "testAlreadyRegistered": true,
+          "parserCommand": "node parse.cjs ../migrations/0152_o32_mn08_recovery_id_text.sql",
+          "parserRegistered": true,
+          "selectionProof": "Static run-all substring selection confirmed the parser command and unique test command each occur once."
+        },
+        "codespace": "HTTP 402; no Codespace tests run; use GitHub Actions fallback.",
+        "laneCi": {
+          "runId": "47253444431",
+          "event": "push",
+          "result": "SUCCESS",
+          "headSha": "729b74b9c2060ecbd976aaf4edd8d0307cb32967",
+          "jobs": {
+            "changes": "SUCCESS",
+            "sql": "SUCCESS",
+            "deno": "SUCCESS",
+            "app": "SUCCESS",
+            "private-postgres": "SKIPPED",
+            "tooling": "SKIPPED"
+          },
+          "sqlSelection": "125 parse checks, 105 test files; 230/230 passed. The 0152 parser and unique recovery-context test both passed.",
+          "appSelection": "Typecheck passed; 191 unit suites passed with 1,354 tests passed and 1 skipped."
+        }
+      }
     }
   }
 }

@@ -469,6 +469,7 @@ jobs:
              ("0149", "0149_o32_mn01_oorva.sql"),
              ("0150", "0150_o32_payout_oorva.sql"),
              ("0151", "0151_o32_mn08_recovery_context.sql"),
+             ("0152", "0152_o32_mn08_recovery_id_text.sql"),
           ]:
               if applied(version):
                   print(f"{version} already applied; skipped.")
