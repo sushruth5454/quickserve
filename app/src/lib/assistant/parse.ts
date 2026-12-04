@@ -296,7 +296,10 @@ export interface MappedAssistantError {
   code: string;
   kind: AssistantErrorKind;
   requestId: string | null;
+  messageSource: AssistantErrorMessageSource;
 }
+
+export type AssistantErrorMessageSource = 'server' | 'fallback' | 'fixed';
 
 const LIMITED = ['rate_limited', 'voice_limited', 'photo_limited', 'slow_down'];
 const DISABLED = ['ai_disabled', 'not_configured', 'voice_disabled', 'photos_disabled', 'origin_not_allowed'];
@@ -311,13 +314,14 @@ export function mapAssistantError(status: number | null, body: unknown): MappedA
   const code = str(o.code, 40) || (status == null ? 'network' : status === 401 ? 'unauthorized' : status === 429 ? 'rate_limited' : status >= 500 ? 'ai_unavailable' : 'internal');
   const requestId = strOrNull(o.request_id, 64);
   const server = str(o.error, 300);
-  if (code === 'aborted') return { message: 'Stopped.', code, kind: 'stopped', requestId };
+  const messageSource: AssistantErrorMessageSource = server ? 'server' : 'fallback';
+  if (code === 'aborted') return { message: 'Stopped.', code, kind: 'stopped', requestId, messageSource: 'fixed' };
   if (status == null || code === 'network') {
-    return { message: "You're offline or the connection dropped. Check your internet and try again.", code: 'network', kind: 'offline', requestId };
+    return { message: "You're offline or the connection dropped. Check your internet and try again.", code: 'network', kind: 'offline', requestId, messageSource: 'fallback' };
   }
-  if (code === 'unauthorized') return { message: server || 'Please sign in again.', code, kind: 'auth', requestId };
-  if (LIMITED.includes(code)) return { message: server || 'You have reached the AI message limit for now.', code, kind: 'limited', requestId };
-  if (DISABLED.includes(code)) return { message: server || 'QuickServe AI is not available right now. You can still book from the service list.', code, kind: 'disabled', requestId };
-  if (INPUT.includes(code)) return { message: server || 'Please check your message and try again.', code, kind: 'input', requestId };
-  return { message: server || 'QuickServe AI is unavailable right now. Please try again.', code, kind: 'retry', requestId };
+  if (code === 'unauthorized') return { message: server || 'Please sign in again.', code, kind: 'auth', requestId, messageSource };
+  if (LIMITED.includes(code)) return { message: server || 'You have reached the AI message limit for now.', code, kind: 'limited', requestId, messageSource };
+  if (DISABLED.includes(code)) return { message: server || 'QuickServe AI is not available right now. You can still book from the service list.', code, kind: 'disabled', requestId, messageSource };
+  if (INPUT.includes(code)) return { message: server || 'Please check your message and try again.', code, kind: 'input', requestId, messageSource };
+  return { message: server || 'QuickServe AI is unavailable right now. Please try again.', code, kind: 'retry', requestId, messageSource };
 }

@@ -3,7 +3,7 @@ import { mapAssistantError, parseAssistantReply, parseSlot, parseStageEvent, par
 import { composeDescription, draftToBookParams, readBookPrefill, selectedChips, slotParam, toggleChip } from '../assistant/prefill';
 import { applyStage, progressSummary, stageLabel, uiLanguage, type ProgressRow } from '../assistant/progress';
 import { createSseParser } from '../assistant/sse';
-import { AssistantError, linkedAbort, readEventStream } from '../assistant/stream';
+import { AssistantError, linkedAbort, readEventStream, toError } from '../assistant/stream';
 import { monthsBetween, starterPrompts } from '../assistant/suggestions';
 import type { DraftCard } from '../assistant/types';
 import { nextDays } from '../schedule';
@@ -154,6 +154,86 @@ describe('starterPrompts', () => {
 });
 
 describe('production-shaped failures', () => {
+  it('distinguishes locally synthesized fallback text from server-provided error text', () => {
+    const fallback = toError(503, { code: 'ai_disabled' }) as AssistantError & { messageSource?: string };
+    const server = toError(503, {
+      code: 'ai_disabled',
+      error: 'Server-maintained detail',
+      request_id: 'req-9',
+    }) as AssistantError & { messageSource?: string };
+    const fixed = new AssistantError('That took too long. Please try again.', 'timeout', 'retry') as AssistantError & {
+      messageSource?: string;
+    };
+
+    expect([fallback.message, fallback.messageSource]).toEqual([
+      'QuickServe AI is not available right now. You can still book from the service list.',
+      'fallback',
+    ]);
+    expect([server.message, server.kind, server.requestId, server.messageSource]).toEqual([
+      'Server-maintained detail',
+      'disabled',
+      'req-9',
+      'server',
+    ]);
+    expect(fixed.messageSource).toBe('fixed');
+  });
+
+  it('keeps exact QuickServe disabled/retry fallbacks and gives server error text precedence', () => {
+    expect(mapAssistantError(503, { code: 'ai_disabled' })).toEqual({
+      message: 'QuickServe AI is not available right now. You can still book from the service list.',
+      code: 'ai_disabled',
+      kind: 'disabled',
+      requestId: null,
+      messageSource: 'fallback',
+    });
+    expect(mapAssistantError(503, { code: 'ai_unavailable' })).toEqual({
+      message: 'QuickServe AI is unavailable right now. Please try again.',
+      code: 'ai_unavailable',
+      kind: 'retry',
+      requestId: null,
+      messageSource: 'fallback',
+    });
+    expect(mapAssistantError(503, { code: 'ai_unavailable', error: 'Server-maintained detail', request_id: 'req-9' })).toEqual({
+      message: 'Server-maintained detail',
+      code: 'ai_unavailable',
+      kind: 'retry',
+      requestId: 'req-9',
+      messageSource: 'server',
+    });
+  });
+
+  it('retains existing note, reason, and brief-detail parser caps', () => {
+    const note = 'n'.repeat(360);
+    const reason = 'r'.repeat(150);
+    const detail = 'd'.repeat(150);
+    const parsed = parseAssistantReply({
+      reply_text: 'ok',
+      cards: [
+        {
+          type: 'estimate',
+          category_slug: 'ac-repair',
+          category_name: 'AC Repair',
+          visit_fee: null,
+          typical_total: { low: 100, median: 200, high: 300, count: 10 },
+          note,
+        },
+        {
+          type: 'providers',
+          category_slug: 'ac-repair',
+          providers: [{ provider_id: 'p1', provider_service_id: 'ps1', visit_fee: 100, reason }],
+        },
+        draft({ brief: { ...draft().brief!, details: [detail] } }),
+      ],
+    });
+
+    const estimate = parsed.cards.find((card) => card.type === 'estimate');
+    const providers = parsed.cards.find((card) => card.type === 'providers');
+    const draftCard = parsed.cards.find((card) => card.type === 'draft');
+    expect(estimate?.type === 'estimate' ? estimate.note : null).toBe(note.slice(0, 300));
+    expect(providers?.type === 'providers' ? providers.providers[0]?.reason : null).toBe(reason.slice(0, 120));
+    expect(draftCard?.type === 'draft' ? draftCard.brief?.details[0] : null).toBe(detail.slice(0, 120));
+  });
+
   it('maps every server/network failure to a user action', () => {
     expect(mapAssistantError(null, null)).toMatchObject({ kind: 'offline', code: 'network' });
     expect(mapAssistantError(429, { code: 'rate_limited', error: 'You have used today\'s 30 AI messages.', request_id: 'r1' })).toEqual({
@@ -161,6 +241,7 @@ describe('production-shaped failures', () => {
       code: 'rate_limited',
       message: "You have used today's 30 AI messages.",
       requestId: 'r1',
+      messageSource: 'server',
     });
     expect(mapAssistantError(429, { code: 'slow_down' }).kind).toBe('limited');
     expect(mapAssistantError(503, { code: 'ai_disabled' }).kind).toBe('disabled');
