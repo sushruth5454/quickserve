@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>12 Refresh and focus states</title><link rel="stylesheet" href="mockup.css"></head>
+<body><div class="screen">
+<div class="issue">Target: UX-PERF-002 (focus refresh is background, no pull spinner, 20 s timeout), UX-CUST-007</div>
+<div class="header"><div class="grow"><div class="title">Dashboard</div><div class="sub">Updating in background</div></div></div>
+<div class="body" style="gap:16px">
+  <div class="card" style="padding:12px"><div class="row"><div class="grow"><div style="font-weight:600">Waiting for requests</div><div class="muted">Last updated just now</div></div><span class="muted" style="font-size:12px">Refreshing…</span></div></div>
+  <div class="card alt" style="padding:12px"><div class="muted">Background refresh</div><div class="secondary">No pull-to-refresh spinner is shown when the screen regains focus.</div></div>
+  <div class="alert warn"><strong>Still loading</strong><br>This is taking longer than usual. Retry if it does not finish.<br><span class="btn xs outline" style="display:inline-flex;margin-top:8px">Retry</span></div>
+  <div class="alert err"><strong>Couldn't refresh</strong><br>Request timed out after 20 seconds. Your last loaded data is shown.</div>
+</div>
+</div></body></html>
