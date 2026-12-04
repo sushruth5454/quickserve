@@ -60,12 +60,13 @@ describe('MN12 screen interaction regressions', () => {
     error: string | null;
     hasData: boolean;
     refreshing: boolean;
+    renderActualCard: boolean;
   } = {
     flags: {}, userId: 'user-a', data: null, key: '',
     scroll: jest.fn(), reload: jest.fn(), retry: jest.fn(),
     route: jest.fn(), confirm: jest.fn(), toast: jest.fn(), resolveDispute: jest.fn(), listAudit: jest.fn(),
     statementRead: jest.fn(), rpc: jest.fn(),
-    inputs: {}, params: {}, read: null, enabled: true, error: null, hasData: true, refreshing: false,
+    inputs: {}, params: {}, read: null, enabled: true, error: null, hasData: true, refreshing: false, renderActualCard: false,
   };
   let React: typeof import('react');
   let createRoot: (container: Element) => { render: (node: import('react').ReactNode) => void; unmount: () => void };
@@ -150,9 +151,12 @@ describe('MN12 screen interaction regressions', () => {
     jest.doMock('../../../components/Money', () => ({
       HeroAmount: ({ paise }: any) => React.createElement('span', { 'data-hero-paise': paise }, String(paise)),
     }));
-    jest.doMock('../../../components/money/TransactionCard', () => ({
-      TransactionCard: ({ transaction, onOpen }: any) =>
-        React.createElement('article', null,
+    jest.doMock('../../../components/money/TransactionCard', () => {
+      const actual = jest.requireActual('../../../components/money/TransactionCard') as typeof import('../../../components/money/TransactionCard');
+      return {
+        TransactionCard: ({ transaction, onOpen }: any) => ui.renderActualCard
+          ? React.createElement(actual.TransactionCard, { transaction, onOpen })
+          : React.createElement('article', null,
           transaction.title, transaction.amountText, transaction.statusLabel,
           ...transaction.qualifiers,
           ...transaction.breakdownRows.map((row: any) => `${row.label}: ${row.value}`),
@@ -160,7 +164,8 @@ describe('MN12 screen interaction regressions', () => {
           transaction.openTarget && onOpen
             ? React.createElement('button', { type: 'button', onClick: () => onOpen(transaction.openTarget) }, 'Open details')
             : null),
-    }));
+      };
+    });
     jest.doMock('../../../lib/api', () => ({
       getCommissionTerms: jest.fn(), getMyProvider: jest.fn(), listMyPayouts: jest.fn(), getReceipt: jest.fn(),
       getProviderStatement: (...args: unknown[]) => ui.statementRead(...args),
@@ -243,6 +248,7 @@ describe('MN12 screen interaction regressions', () => {
     ui.error = null;
     ui.hasData = true;
     ui.refreshing = false;
+    ui.renderActualCard = false;
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -302,8 +308,8 @@ describe('MN12 screen interaction regressions', () => {
     expect(onText).toContain('₹125.50');
     expect(onText).toContain('Partly reversed');
     expect(onText).toContain('Provider bill: ₹200');
-    expect(onText).toContain('Commission: ₹30');
-    expect(onText).toContain('GST on commission: ₹4.50');
+    expect(onText).toContain('Commission: −₹30');
+    expect(onText).toContain('GST on commission: −₹4.50');
     expect(onText).toContain('Recorded transfer reversals (not deducted again): ₹20');
     expect(onText).toContain('Prior transfer recorded at');
     expect(onText).toContain('transfer-full-id');
@@ -328,6 +334,71 @@ describe('MN12 screen interaction regressions', () => {
       expect(legacyRow?.textContent).toContain('utr-full-id');
     }
     expect(providerEarningsSource.match(/const transaction = presentProviderPayout\(p\)/g)).toHaveLength(2);
+  });
+
+  it('MN12-DEDUCTION-CARD renders payout and statement deductions with unchanged legacy amounts', async () => {
+    ui.renderActualCard = true;
+    const payout = {
+      id: 'payout-complete-id', status: 'partially_reversed', booking_id: 'booking-complete-id', sports_booking_id: null,
+      amount: 12550, gross: 20000, commission: 3000, gst_on_commission: 450, reversed_amount: 2000,
+      release_after: '2026-03-04T05:06:07Z', created_at: '2026-03-04T05:06:07Z',
+      transferred_at: '2026-03-05T05:06:07Z', razorpay_transfer_id: 'transfer-complete-id', utr: 'utr-complete-id',
+    };
+    const statement = {
+      payout_id: payout.id, booking_id: payout.booking_id, sports_booking_id: null, booking_ref: 'QS-complete',
+      date: '2026-03-04', gross: payout.gross, commission: payout.commission, gst_on_commission: payout.gst_on_commission,
+      reversed_amount: payout.reversed_amount, net: payout.amount, status: payout.status,
+      release_after: payout.release_after, transferred_at: payout.transferred_at,
+      razorpay_transfer_id: payout.razorpay_transfer_id, utr: payout.utr,
+    };
+    const snapshot = JSON.stringify({ payout, statement });
+    for (const context of [
+      { screen: ProviderScreen, data: { payouts: [payout], provider: null } },
+      { screen: StatementScreen, data: [statement] },
+    ]) {
+      ui.data = context.data;
+      ui.flags = { oorva_brand: true, oorva_provider_ux: true, provider_earnings_statement: true };
+      await render(context.screen);
+      const card = [...container.querySelectorAll('article')].find((node) => buttonNamed('Show references', node));
+      expect(card).toBeTruthy();
+      if (!card) throw new Error('Expected the actual transaction card to expose references');
+      expect(card?.textContent).toContain('Provider bill₹200');
+      expect(card?.textContent).toContain('Commission−₹30');
+      expect(card?.textContent).toContain('GST on commission−₹4.50');
+      expect(card?.textContent).toContain('Current payout amount recorded₹125.50');
+      expect(card?.textContent).toContain('Partly reversed');
+      expect(card?.textContent).toContain('Recorded transfer reversals (not deducted again)₹20');
+      expect(card?.textContent).not.toContain('transfer-complete-id');
+      await click(buttonNamed('Show references', card));
+      expect(card?.textContent).toContain('payout-complete-id');
+      expect(card?.textContent).toContain('booking-complete-id');
+      expect(card?.textContent).toContain('transfer-complete-id');
+      expect(card?.textContent).toContain('utr-complete-id');
+      await click(buttonNamed('Open details', card));
+      expect(ui.route).toHaveBeenLastCalledWith({ pathname: '/booking/[id]', params: { id: 'booking-complete-id' } });
+
+      for (const flags of [
+        { oorva_brand: false, oorva_provider_ux: true, provider_earnings_statement: true },
+        { oorva_brand: true, oorva_provider_ux: false, provider_earnings_statement: true },
+      ]) {
+        ui.flags = flags;
+        await render(context.screen);
+        const row = [...container.querySelectorAll('button')].find((node) =>
+          node.getAttribute('aria-label')?.includes(context.screen === ProviderScreen ? 'booking-complete-id' : 'QS-complete'));
+        expect(row).toBeTruthy();
+        expect(row?.textContent).toContain('₹125.50');
+        expect(row?.textContent).toContain('Partly reversed');
+        expect(row?.textContent).toContain('transfer-complete-id');
+        expect(row?.textContent).toContain('utr-complete-id');
+        if (context.screen === ProviderScreen) {
+          expect(row?.textContent).toContain('Billed ₹200 · Commission −₹30 · GST −₹4.50');
+        } else {
+          expect(row?.textContent).toContain('Commission−₹30');
+          expect(row?.textContent).toContain('GST on commission−₹4.50');
+        }
+      }
+    }
+    expect(JSON.stringify({ payout, statement })).toBe(snapshot);
   });
 
   it('MN-PROVIDER-PLACEMENT keeps period, all-time problems and readiness ahead of terms', async () => {
@@ -1201,6 +1272,15 @@ describe('money screen text presentation', () => {
       expect(cardSource).not.toContain('numberOfLines');
       expect(cardSource).toContain('critical');
       expect(cardSource).toContain('accessibilityState={{ expanded }}');
+    });
+
+    it('MN12-DEDUCTION-ZERO preserves zero values without fabricating a deduction', () => {
+      const view = presentMoneyTransaction({ ...input, commission: 0, gst: 0 })!;
+      expect(view.breakdownRows).toEqual(expect.arrayContaining([
+        { label: 'Commission', value: '₹0' },
+        { label: 'GST on commission', value: '₹0' },
+      ]));
+      expect(view.amountText).toBe('₹29.99');
     });
 
     it('MN-ADMIN-URGENCY-ORDER puts disputes and refund problems before history and settings on the new layout', () => {

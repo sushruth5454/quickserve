@@ -93,6 +93,11 @@ function openTarget(parent: MoneyParent, actor: MoneyActor): MoneyOpenTarget | n
   return { kind: parent.kind, id: parent.id };
 }
 
+function formatPayoutDeduction(value: number): string {
+  const signedValue = -value;
+  return signedValue < 0 ? `−${formatINR(-signedValue)}` : formatINR(signedValue);
+}
+
 export function presentMoneyTransaction(input: MoneyTransactionInput): MoneyTransactionView | null {
   const metadataRows: MoneyRow[] = [];
   if (input.parent) metadataRows.push({ label: `${input.parent.kind} reference`, value: input.parent.id });
@@ -153,9 +158,9 @@ export function presentMoneyTransaction(input: MoneyTransactionInput): MoneyTran
     }
     const breakdownRows = [
       { label: 'Provider bill', value: formatINR(input.gross) },
-      { label: 'Commission', value: formatINR(input.commission) },
+      { label: 'Commission', value: formatPayoutDeduction(input.commission) },
     ];
-    if (input.gst != null) breakdownRows.push({ label: 'GST on commission', value: formatINR(input.gst) });
+    if (input.gst != null) breakdownRows.push({ label: 'GST on commission', value: formatPayoutDeduction(input.gst) });
     if (input.reversal != null && input.reversal > 0) breakdownRows.push({ label: 'Recorded transfer reversals (not deducted again)', value: formatINR(input.reversal) });
     return { ...base, title: 'Current payout amount recorded', amountText: formatINR(input.amount), statusLabel: status.label, tone: status.tone, qualifiers: [status.detail], breakdownRows };
   }

@@ -359,8 +359,8 @@ export default function Earnings() {
                   const transaction = presentProviderPayout(p);
                   if (!transaction) return null;
                   const billed = transaction.breakdownRows.find((row) => row.label === 'Provider bill')?.value ?? formatINR(p.gross);
-                  const commission = transaction.breakdownRows.find((row) => row.label === 'Commission')?.value ?? formatINR(p.commission);
-                  const gst = transaction.breakdownRows.find((row) => row.label === 'GST on commission')?.value ?? formatINR(p.gst_on_commission);
+                  const commission = transaction.breakdownRows.find((row) => row.label === 'Commission')?.value ?? formatINR(-p.commission);
+                  const gst = transaction.breakdownRows.find((row) => row.label === 'GST on commission')?.value ?? formatINR(-p.gst_on_commission);
                   const reversal = transaction.breakdownRows.find((row) => row.label === 'Recorded transfer reversals (not deducted again)');
                   const detail = transaction.qualifiers[0] ?? '';
                   return (
@@ -393,7 +393,7 @@ export default function Earnings() {
                           {detail}
                         </Text>
                         <Text variant="footnote" color="muted" tabular critical>
-                          {`Billed ${billed} · Commission −${commission} · GST −${gst}`}
+                          {`Billed ${billed} · Commission ${commission} · GST ${gst}`}
                         </Text>
                         <Text variant="footnote" color="muted" tabular critical>
                           {`Net payout ${transaction.amountText}`}
