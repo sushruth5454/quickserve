@@ -196,7 +196,7 @@
         "previousValidatedCodeHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
         "candidateHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
         "reviewStatus": "PENDING_SAME_REVIEWER_RE_REVIEW",
-        "reviewTargetHeadSha": "cd6c9dd05886ac1de86070b4fe24f1dd7da4bd4e",
+        "reviewTargetHeadSha": "79920e06136dc6d70d0ae14752df617066a2f2de",
         "previousReview": {
           "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
           "result": "MONEY_BLOCKED",
@@ -579,6 +579,7 @@
         "implementation": "Every accepted authoritative switch read advances per-flag freshness even when unchanged; latest-request guards discard out-of-order reads. Commission discard is disabled and guarded while policy or category writes are pending, and becomes available after the write settles, before readback.",
         "tests": [
           "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+          "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
           "MN-READBACK-LATEST-REQUEST-ORDER",
           "MN-CATEGORY-DISCARD-WHILE-WRITE",
           "MN-COMMISSION-POLICY-POST-WRITE-EDIT-RECOVERY"
@@ -616,8 +617,9 @@
         "deltaId": "d-o32-mn13-ordering-4aba8e6d",
         "baseSha": "4aba8e6dd4b195ede403a459c3864d1404ed69f1",
         "candidateCodeHeadSha": "cd6c9dd05886ac1de86070b4fe24f1dd7da4bd4e",
+        "candidateLaneHeadSha": "79920e06136dc6d70d0ae14752df617066a2f2de",
         "branch": "lane/oorva-mn13-complete-468357eb",
-        "status": "CANDIDATE_CI_PENDING",
+        "status": "CI_PASS_PENDING_MONEY_REVIEW",
         "implementation": "Because CoinsConfig and the existing RPC wrapper expose no server revision or snapshot timestamp, a policy write marks both switch states UNVERIFIED. Request-start and pending-write stamps reject reads overlapping local policy or switch writes; policy responses never verify switch state. A later non-overlapping admin read restores the controls; failed reads keep the UNVERIFIED warning and retry action.",
         "sourceContract": [
           "app/src/lib/coins.ts:2-12 (CoinsConfig has policy fields and optional switch booleans, no version/timestamp)",
@@ -631,6 +633,23 @@
           "MN-COIN-FEATURE-SWITCH-FAILURE",
           "MN-READBACK-LATEST-REQUEST-ORDER"
         ],
+        "laneCi": {
+          "workflowId": "422887280",
+          "runId": "47248308795",
+          "headSha": "79920e06136dc6d70d0ae14752df617066a2f2de",
+          "result": "SUCCESS",
+          "appJob": "SUCCESS",
+          "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "appTestFileResult": "PASS",
+          "app": {
+            "unitTestSuitesPassed": 191,
+            "unitTestSuitesTotal": 191,
+            "testsPassed": 1370,
+            "testsSkipped": 1,
+            "testsTotal": 1371
+          },
+          "otherJobs": "SKIPPED_BY_CHANGED_PATHS"
+        },
         "changedFiles": [
           "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
           "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
@@ -743,7 +762,7 @@
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "pendingDeltaMoneyReview": "d-o32-mn13-ordering-4aba8e6d",
-    "pendingDeltaMoneyReviewHeadSha": "cd6c9dd05886ac1de86070b4fe24f1dd7da4bd4e",
+    "pendingDeltaMoneyReviewHeadSha": "79920e06136dc6d70d0ae14752df617066a2f2de",
     "migrationClaims": []
   },
   "validation": {
