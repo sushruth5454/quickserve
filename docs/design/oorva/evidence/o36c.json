@@ -407,6 +407,63 @@
         "privateE2E": "NOT RUN for this dependent correction. The predecessor Batch148 E2E remains failed; no replacement current-main batch or combined private E2E has passed."
       },
       "completionGate": "NOT DONE / NOT PROMOTABLE until the coordinator's replacement current-main batch passes its required private E2E and combined checks. Source-level fix is verified by Lane CI only."
+    },
+    {
+      "id": "d-o36c-reply-29e06e72",
+      "status": "CODE_GREEN_WITH_HANDOFF",
+      "branch": "lane/oorva-o36c-reply-brand",
+      "base": "29e06e720874d9c802cb137f7ef8f18e7461ca2f",
+      "dependency": "Batch149 must succeed and be promoted before this dependent correction can integrate.",
+      "decision": "For a fresh assistant-role reply only, render the approved tagline in a separate UI element after the assistant bubble when both effective brand flags are currently ON, the message was created with outbound branding enabled, the reply text has a whole Oorva token, and the reply does not already contain the tagline.",
+      "sourceTrace": [
+        "ai-assistant/agent.ts returns the model respond call's args as generated output.",
+        "ai-assistant/index.ts persists reply.reply_text under role assistant.",
+        "AssistantScreen stores fresh live assistant output and its creation-time outboundBrandCopy; turnsToMessages sets outboundBrandCopy to null for stored history."
+      ],
+      "files": [
+        "app\\src\\features\\assistant\\__tests__\\composition.test.tsx",
+        "app\\src\\features\\platformScreens\\AssistantScreen.tsx",
+        "docs\\design\\oorva\\evidence\\o36c.json"
+      ],
+      "implementation": {
+        "codeHead": "eb6c5a8dd6f947b76ad42f2a0fb5a85539a1e2fb",
+        "testHead": "e9655b274024a9fa15a2057330fe353649aa0c4d",
+        "behavior": [
+          "A case-insensitive whole-token Oorva check controls eligibility; the tagline is a separate Text sibling immediately after the live AssistantBubble.",
+          "The current dual-gated outboundBrandCopy and the message's creation-time marker are both required, so disabling either brand flag hides the suffix on the next render.",
+          "If reply_text already contains the exact tagline, no second suffix is rendered. The suffix logic does not modify the parsed assistant text or user text."
+        ],
+        "semanticLimit": "This is syntactic display eligibility, not semantic product-reference provenance. A quoted or echoed Oorva token can trigger the suffix, which remains outside the unchanged quote/reply bubble.",
+        "unchanged": [
+          "No model output schema, backend, tool, policy, history, transcript, or user-message changes.",
+          "No Batch149 or O35D files changed."
+        ]
+      },
+      "tests": [
+        "composition.test.tsx: live assistant output quoting/echoing Oorva remains unchanged by suffix rendering and receives one sibling tagline only with both flags ON.",
+        "composition.test.tsx: parent OFF, external OFF, missing/malformed flag, partial brand tokens, and already-present tagline produce no new suffix.",
+        "composition.test.tsx: disabling either flag after message creation hides the suffix; history and user messages containing Oorva remain unsuffixed."
+      ],
+      "validation": {
+        "testFirstRed": {
+          "runId": 47295941092,
+          "headSha": "e9655b274024a9fa15a2057330fe353649aa0c4d",
+          "result": "EXPECTED_FAILURE",
+          "details": "UI lint/typecheck passed; the composition suite had 2 intended failures for the missing live suffix: 2 failed, 1 skipped, 1,387 passed."
+        },
+        "laneCi": {
+          "workflow": "Lane CI (tests only)",
+          "runId": 47296389049,
+          "headSha": "eb6c5a8dd6f947b76ad42f2a0fb5a85539a1e2fb",
+          "result": "PASS",
+          "url": "https://github.com/sushruth5454/quickserve/actions/runs/47296389049",
+          "checks": "UI lint, typecheck, and unit tests passed; the exact assistant composition suite was selected.",
+          "unitTests": "191 suites passed; 1,389 tests passed, 1 skipped."
+        },
+        "windowsTestsBuildsOrPackages": "NOT RUN.",
+        "privateE2E": "NOT RUN by this dependent correction; wait for Batch149 success and promotion before integration validation."
+      },
+      "completionGate": "NOT DONE / NOT PROMOTABLE until Batch149 succeeds and is promoted and the coordinator runs the required combined checks."
     }
   ]
 }
