@@ -529,6 +529,130 @@ Deno.test("MN-REFUND-SUBMIT-PENDING: two worker cycles post once and keep the re
   }
 });
 
+Deno.test("MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once with no next-cycle post", async () => {
+  const refund = row({ amount: 20000, is_full: true });
+  const databaseRefund = {
+    status: "pending" as "pending" | "processing" | "refunded",
+    paymentStatus: "refund_pending" as "refund_pending" | "refund_processing" | "refunded",
+    paymentAmountPaise: 20000,
+    refundAmountPaise: 20000,
+    refundRows: 1,
+    attempts: 0,
+    gatewayRefundId: null as string | null,
+    processingStartedAt: null as number | null,
+  };
+  const returnedGatewayId = "rfnd-mn01-processed";
+  let postCalls = 0;
+  let gatewayLookups = 0;
+  let dueRowsClaimed = 0;
+  let submissionCallbacks = 0;
+  let processedCallbacks = 0;
+  let processedEvents = 0;
+  let completionNotifications = 0;
+  let statusRpcCallbacks = 0;
+  const submittedRequests: {
+    paymentId: string;
+    amount: number;
+    refundId: string;
+    paymentNote: string;
+    idempotencyKey: string;
+  }[] = [];
+
+  const worker: RefundWorkerPorts = {
+    claimStaleRefunds: async () => ({ data: [], error: null }),
+    loadSubmissionState: async () => ({
+      data: {
+        razorpay_refund_id: databaseRefund.gatewayRefundId,
+        gateway_retry_key: null,
+      },
+      error: null,
+    }),
+    getRefunds: async () => {
+      gatewayLookups++;
+      return [];
+    },
+    recordGatewayStatus: async () => {
+      statusRpcCallbacks++;
+      return { error: null };
+    },
+    requeueStaleRefund: async () => ({ error: null }),
+    claimDueRefunds: async () => {
+      if (databaseRefund.status !== "pending") return { data: [], error: null };
+      databaseRefund.status = "processing";
+      databaseRefund.paymentStatus = "refund_processing";
+      databaseRefund.processingStartedAt = 100;
+      dueRowsClaimed++;
+      return { data: [refund], error: null };
+    },
+    submitRefund: async (request) => {
+      postCalls++;
+      const paymentId = request.path.split("/")[2];
+      submittedRequests.push({
+        paymentId,
+        amount: request.body.amount,
+        refundId: request.body.notes.refund_id,
+        paymentNote: request.body.notes.payment_id,
+        idempotencyKey: request.headers["X-Refund-Idempotency"],
+      });
+      assertEquals(databaseRefund.status, "processing");
+      assertEquals(databaseRefund.paymentStatus, "refund_processing");
+      assertEquals(request.body.notes.payment_id, refund.payment_id);
+      assertEquals(request.headers["X-Refund-Idempotency"], refund.refund_id);
+      assertEquals(processedCallbacks, 0);
+      assertEquals(processedEvents, 0);
+      assertEquals(completionNotifications, 0);
+      return { id: returnedGatewayId, status: "processed" };
+    },
+    recordSubmission: async (refundId, gatewayRefundId, status) => {
+      submissionCallbacks++;
+      assertEquals(refundId, refund.refund_id);
+      assertEquals(gatewayRefundId, returnedGatewayId);
+      assertEquals(status, "processed");
+      databaseRefund.gatewayRefundId = gatewayRefundId;
+      databaseRefund.status = "refunded";
+      databaseRefund.paymentStatus = "refunded";
+      processedCallbacks++;
+      processedEvents++;
+      completionNotifications++;
+      return { error: null };
+    },
+    failRefund: async () => ({ error: null }),
+    logStaleRefundDeferred: () => undefined,
+  };
+
+  const firstCycle = await processRefundWorkerCycle(worker);
+  const nextCycle = await processRefundWorkerCycle(worker);
+
+  assertEquals(firstCycle.results.map((result) => result.action), ["completed"]);
+  assertEquals(nextCycle.stale_results, []);
+  assertEquals(nextCycle.results, []);
+  assertEquals(dueRowsClaimed, 1);
+  assertEquals(postCalls, 1);
+  assertEquals(gatewayLookups, 0);
+  assertEquals(submittedRequests, [{
+    paymentId: refund.razorpay_payment_id,
+    amount: 20000,
+    refundId: refund.refund_id,
+    paymentNote: refund.payment_id,
+    idempotencyKey: refund.refund_id,
+  }]);
+  assertEquals(submissionCallbacks, 1);
+  assertEquals(processedCallbacks, 1);
+  assertEquals(statusRpcCallbacks, 0);
+  assertEquals(processedEvents, 1);
+  assertEquals(completionNotifications, 1);
+  assertEquals(databaseRefund, {
+    status: "refunded",
+    paymentStatus: "refunded",
+    paymentAmountPaise: 20000,
+    refundAmountPaise: 20000,
+    refundRows: 1,
+    attempts: 0,
+    gatewayRefundId: returnedGatewayId,
+    processingStartedAt: 100,
+  });
+});
+
 Deno.test("stale refund failures are logged before a later due-claim error returns", async () => {
   const refund = row({ razorpay_refund_id: "rfnd-lookup-failed" });
   const events: string[] = [];

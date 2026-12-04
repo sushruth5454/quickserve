@@ -106,6 +106,16 @@
       "result": "EXPECTED_DENO_TYPECHECK_FAILURE",
       "finding": "The focused log-order regression first failed because RefundWorkerPorts lacked the stale-deferred logging callback."
     },
+    "processedSubmissionFollowup": {
+      "deltaId": "d-o32-mn01-processed-feecca9f",
+      "baseSha": "feecca9f017e471964e36470b32782d385b65b53",
+      "branch": "lane/oorva-mn01-processed-feecca9f",
+      "test": "MN-REFUND-SUBMIT-PROCESSED: fresh processed response resolves once with no next-cycle post",
+      "testScope": "Exercises processRefundWorkerCycle through the production worker orchestration with a mocked fresh processed response; asserts pre-completion processing state, exact 20,000-paise amount/payment/refund/idempotency values, returned gateway ID, one completion callback/event/notification, and no next-cycle POST.",
+      "productionBehaviorChanged": false,
+      "moneyReview": "Pending independent reviewer 2b4ba0ab; no new PASS claimed.",
+      "hostedAndLiveOperations": "Not performed."
+    },
     "retryContractTests": [
       "MN01-FAILED-RETRY-ROTATES-KEY-AND-PROCESSES-ONCE verifies timeout key stability, terminal-failure key rotation, duplicate failed replay recovery, and a single processed event/notification.",
       "MN01-ADMIN-RETRY-AFTER-FIFTH-FAILURE-RECONCILES-STALE-REPLAY verifies fifth failure, admin retry, stale failed-event replay, and eventual processing without recounting attempts.",
@@ -244,6 +254,7 @@
         },
         "denoEvidence": "176 passed, 0 failed; process-refunds/index.ts typechecked; MN-REFUND-SUBMIT-PENDING worker-cycle regression passed."
       },
+      "processedSubmissionFollowupLaneCi": "pending",
       "localTestsBuildInstall": "not run by instruction"
     }
   }
