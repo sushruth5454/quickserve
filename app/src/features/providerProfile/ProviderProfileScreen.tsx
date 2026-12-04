@@ -34,7 +34,10 @@ import {
 export default function ProviderDetailScreen() {
   const t = useTheme();
   const flags = useAppFeatureFlags();
-  const catalogueUxEnabled = flags.isOn('oorva_brand') && flags.isOn('oorva_catalogue_ux');
+  const catalogueUxEnabled = flags?.isOn?.('oorva_brand') === true
+    && flags?.isOn?.('oorva_catalogue_ux') === true;
+  const externalBrandingEnabled = flags?.isOn?.('oorva_brand') === true
+    && flags?.isOn?.('oorva_external_brand') === true;
   const insets = useSafeAreaInsets();
   const { id, preview, category: categorySlug } = useLocalSearchParams<{ id: string; preview?: string; category?: string }>();
   const isPreview = preview === '1';
@@ -201,7 +204,10 @@ export default function ProviderDetailScreen() {
   const share = async () => {
     haptics.tap();
     const url = Linking.createURL(`/provider/${provider.id}`);
-    await Share.share({ message: `Book ${name} on QuickServe: ${url}`, url }).catch(() => undefined);
+    const message = externalBrandingEnabled
+      ? `Book ${name} on Oorva: ${url}\n\nYour world, closer.`
+      : `Book ${name} on QuickServe: ${url}`;
+    await Share.share({ message, url }).catch(() => undefined);
   };
   const bookSelectedService = () => {
     if (!service) return;
