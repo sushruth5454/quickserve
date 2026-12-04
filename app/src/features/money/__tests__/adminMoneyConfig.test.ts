@@ -744,7 +744,7 @@ describe('admin money configuration editors', () => {
     await pressMoneyButton('Save coins configuration');
     expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.disabled).toBe(true);
     expect(moneySwitchInput('Earning')).toBeNull();
-    expect(moneySwitchInput('Redemption')).toBeNull();
+    expect(moneySwitchInput('Redemption')?.disabled).toBe(true);
     expect(testContainer?.textContent).toContain('Feature switch status is UNVERIFIED.');
 
     await testAct(async () => {
@@ -752,8 +752,9 @@ describe('admin money configuration editors', () => {
       await flushMoneyScreen();
     });
     expect(mockSetCoinsFeature).toHaveBeenCalledWith('coins_earning', true);
-    expect(moneySwitchInput('Earning')).toBeNull();
-    expect(moneySwitchInput('Redemption')).toBeNull();
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
+    expect(testContainer?.textContent).not.toContain('Feature switch status is UNVERIFIED.');
 
     mockCoinsConfig = {
       ...staleSavedConfig,
@@ -766,7 +767,8 @@ describe('admin money configuration editors', () => {
       await flushMoneyScreen();
     });
     expect(moneySwitchInput('Earning')).toBeNull();
-    expect(moneySwitchInput('Redemption')).toBeNull();
+    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
+    expect(testContainer?.textContent).toContain('Feature switch status is UNVERIFIED.');
     expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.disabled).toBe(false);
     expect(testContainer?.textContent).toContain('Coins configuration saved.');
     expect(testContainer?.textContent).not.toContain('Saving coin settings.');
@@ -877,16 +879,16 @@ describe('admin money configuration editors', () => {
       sameValueRead.resolve(observedConfig);
       await flushMoneyScreen();
     });
-    expect(moneySwitchInput('Earning')).toBeNull();
-    expect(moneySwitchInput('Redemption')).toBeNull();
-    expect(testContainer?.textContent).toContain('Feature switch status is UNVERIFIED.');
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
+    expect(testContainer?.textContent).not.toContain('Feature switch status is UNVERIFIED.');
 
     await testAct(async () => {
       olderRead.resolve(staleSavedConfig);
       await flushMoneyScreen();
     });
-    expect(moneySwitchInput('Earning')).toBeNull();
-    expect(moneySwitchInput('Redemption')).toBeNull();
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
 
     mockCoinConfigReadError = new Error('coin refresh after save unavailable');
     await testAct(async () => {
