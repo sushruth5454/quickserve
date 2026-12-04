@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { ScrollView, View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, Input, PriceRow, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { getBooking, resolveDispute, type AdminBookingDetail } from '../../lib/adminApi';
 import { useAuth } from '../../lib/auth';
@@ -46,9 +46,12 @@ export default function AdminBookingDetailScreen() {
   const { userId, activeRole } = useAuth();
   const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
   const t = useTheme();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const toast = useToast();
   const confirm = useConfirm();
   const scopeKey = `admin-booking:${userId ?? 'signed-out'}:admin:${activeRole}:${id ?? ''}`;
+  const disputeY = useRef<{ key: string; y: number | null }>({ key: scopeKey, y: null });
+  if (disputeY.current.key !== scopeKey) disputeY.current = { key: scopeKey, y: null };
   const scopeKeyRef = useRef(scopeKey);
   scopeKeyRef.current = scopeKey;
   const actionScopeRef = useRef<MoneyActionScope<AdminBookingActionState> | null>(null);
@@ -264,6 +267,7 @@ export default function AdminBookingDetailScreen() {
       header={<Header title={data.category} subtitle={id?.replaceAll('-', '').slice(0, 8).toUpperCase()} />}
       refreshing={readback.refreshing}
       onRefresh={load}
+      scrollRef={scrollRef}
     >
       {readback.hasData && readback.lastSuccessfulAt != null ? (
         <Card gap={t.spacing.xs}>
@@ -282,11 +286,24 @@ export default function AdminBookingDetailScreen() {
         </Text>
         <PriceRow label="Booking total" amount={b.total_amount ?? b.visit_fee ?? 0} emphasis="total" />
         {moneyLayoutEnabled ? (
-          <Button title="Audit log" variant="outline"
-            onPress={() => router.push({ pathname: '/admin/audit', params: { target: id } })} />
+          <>
+            <Button title="Audit log" variant="outline"
+              onPress={() => router.push({ pathname: '/admin/audit', params: { target: id } })} />
+            {disputed ? (
+              <Button title="Go to dispute resolution" variant="outline" onPress={() => {
+                if (disputeY.current.key === scopeKey && disputeY.current.y != null) {
+                  scrollRef.current?.scrollTo({ y: disputeY.current.y, animated: true });
+                }
+              }} />
+            ) : null}
+          </>
         ) : null}
       </Card>
-      {moneyLayoutEnabled ? disputePanel : null}
+      {moneyLayoutEnabled && disputePanel ? (
+        <View onLayout={(event) => {
+          if (disputeY.current.key === scopeKey) disputeY.current.y = event.nativeEvent.layout.y;
+        }}>{disputePanel}</View>
+      ) : null}
       {moneyLayoutEnabled ? navigation : null}
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Payments</Text>

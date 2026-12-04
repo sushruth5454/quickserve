@@ -424,7 +424,7 @@ describe('MN12 screen interaction regressions', () => {
     const text = container.textContent ?? '';
     expect(container.querySelector('[data-height="56"]')).toBeTruthy();
     expect(container.querySelector('[data-card-variant="outlined"]')).toBeTruthy();
-    expect(text).toContain('Earned this week');
+    expect(text).toContain('Recorded earnings this week');
     expect(text).toContain('All-time payout summaries');
     expect(text).toContain('Transfer recorded / offset');
     expect(text).toContain('₹64');
@@ -446,7 +446,7 @@ describe('MN12 screen interaction regressions', () => {
       button.getAttribute('aria-label')?.includes('Monthly statement')));
     expect(ui.route).toHaveBeenCalledWith('/earnings-statement');
     await click(buttonNamed('Last 4 weeks'));
-    expect(container.textContent).toContain('Earned in the last 4 weeks');
+    expect(container.textContent).toContain('Recorded earnings in the last 4 weeks');
     expect(ui.key).toContain(':month');
     ui.flags.provider_earnings_statement = false;
     await render(ProviderScreen);
@@ -456,6 +456,7 @@ describe('MN12 screen interaction regressions', () => {
     await render(ProviderScreen);
     expect(container.querySelector('[data-height="96"]')).toBeTruthy();
     expect(container.querySelector('[data-card-variant="elevated"]')).toBeTruthy();
+    expect(container.textContent).toContain('Earned in the last 4 weeks');
     expect(container.textContent).not.toContain('Manage payout details');
     ui.error = 'earnings read failed';
     await render(ProviderScreen);
@@ -593,6 +594,8 @@ describe('MN12 screen interaction regressions', () => {
     expect(text).toContain('Cash available for partial refund: ₹120');
     expect(text.indexOf('Resolve dispute')).toBeLessThan(text.indexOf('Timeline'));
     expect(text.indexOf('Resolve dispute')).toBeLessThan(text.indexOf('Payout problems'));
+    await click(buttonNamed('Go to dispute resolution'));
+    expect(ui.scroll).toHaveBeenCalledWith({ y: 20, animated: true });
     expect(text).toContain('Cash captured');
     expect(text).toContain('refund-queued · Payment payment-1');
     expect(text).toContain('₹10 · queued');
@@ -647,6 +650,7 @@ describe('MN12 screen interaction regressions', () => {
     expect(legacy.indexOf('Timeline')).toBeLessThan(legacy.indexOf('Refunds'));
     expect(legacy.indexOf('Refunds')).toBeLessThan(legacy.indexOf('Resolve dispute'));
     expect(legacy).toContain('Receivable receivable-1');
+    expect(buttonNamed('Go to dispute resolution')).toBeUndefined();
   });
 
   it('MN12-BOOKING-PAYOUT-CONTEXT groups only proven relationships and retains unmatched evidence', async () => {
@@ -676,6 +680,7 @@ describe('MN12 screen interaction regressions', () => {
     ui.flags = { oorva_brand: true, oorva_admin_money_ux: true };
     await render(AdminBookingScreen);
     let text = container.textContent ?? '';
+    expect(buttonNamed('Go to dispute resolution')).toBeUndefined();
     expect(text.indexOf('Payout one')).toBeLessThan(text.indexOf('Transfer one · Payout one'));
     expect(text.indexOf('Transfer one · Payout one')).toBeLessThan(text.indexOf('Reversal one · Transfer one'));
     expect(text.indexOf('Reversal one · Transfer one')).toBeLessThan(text.indexOf('Payout two'));
@@ -906,6 +911,7 @@ describe('MN12 screen interaction regressions', () => {
     const text = container.textContent ?? '';
     expect(text).toContain('Active filter: active');
     expect(text).toContain('Booking booking-0');
+    expect(text).toContain('View booking details');
     expect(text).toContain('disputed');
     expect(text).toContain('Cash captured ₹100');
     expect(text).toContain('Coins applied ₹50');
@@ -931,6 +937,7 @@ describe('MN12 screen interaction regressions', () => {
       expect(container.textContent).toContain('Failed attempts ₹40');
       expect(container.textContent).toContain('Net held ₹60');
       expect(container.textContent).not.toContain('Active filter: active');
+      expect(container.textContent).not.toContain('View booking details');
     }
   });
 
@@ -941,7 +948,8 @@ describe('MN12 screen interaction regressions', () => {
       amount: 9000, gross: 10000, commission: 1000,
       transfers: [{ id: `transfer-${id}`, status: transferStatus, amount: 9000, attempts: 1,
         booking_id: `booking-${id}`, sports_booking_id: null, pack_purchase_id: null,
-        rail: null, gateway_status: null, processing_started_at: null, last_error: null }],
+        rail: null, gateway_status: null, processing_started_at: null,
+        last_error: id === 'first' ? 'gateway failure' : null }],
     });
     ui.data = [payout('first', 'failed'), payout('second', 'failed'), payout('processing', 'processing')];
     ui.retry.mockRejectedValue(new Error('server capacity changed'));
@@ -951,6 +959,8 @@ describe('MN12 screen interaction regressions', () => {
     expect(card('first')).toBeTruthy();
     expect(card('second')).toBeTruthy();
     expect(card('processing')).toBeTruthy();
+    expect(card('first')?.textContent).toContain('Problem: Failed payout · Failed transfer · Recorded transfer error');
+    expect(card('second')?.textContent).toContain('Problem: Failed payout · Failed transfer');
     await click(buttonNamed('Retry payout', card('first')));
     expect(card('first')?.textContent).toContain('A note is required');
     expect(card('second')?.textContent).not.toContain('A note is required');
@@ -1016,6 +1026,8 @@ describe('MN12 screen interaction regressions', () => {
     await render(PayoutsScreen);
     let text = container.textContent ?? '';
     expect(text).toContain('Payout queue-1');
+    expect(text).toContain('Problem: Failed payout · Stale processing transfer');
+    expect(text.indexOf('Problem: Failed payout')).toBeLessThan(text.indexOf('Payout queue-1'));
     expect(text).toContain('Transfer transfer-1');
     expect(text).toContain('Stale processing (30+ minutes)');
     expect(text).toContain('Age at last screen update:');
@@ -1520,7 +1532,7 @@ describe('money screen text presentation', () => {
     });
 
     it('MN-ADMIN-URGENCY-ORDER puts disputes and refund problems before history and settings on the new layout', () => {
-      expect(adminBookingSource.indexOf('{moneyLayoutEnabled ? disputePanel : null}')).toBeLessThan(adminBookingSource.indexOf('<Text variant="title3">Payments</Text>'));
+      expect(adminBookingSource.indexOf('{moneyLayoutEnabled && disputePanel ? (')).toBeLessThan(adminBookingSource.indexOf('<Text variant="title3">Payments</Text>'));
       expect(adminBookingSource).toContain('{moneyLayoutEnabled ? timeline : disputePanel}');
       expect(adminRefundsSource.indexOf('<Text variant="title3">Refunds needing attention</Text>')).toBeLessThan(adminRefundsSource.indexOf('{moneyLayoutEnabled ? settings : null}'));
       expect(adminRefundsSource).toContain("refund.status === 'failed' ? (");

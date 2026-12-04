@@ -212,7 +212,9 @@ export default function Earnings() {
         />
         <View style={{ gap: 2 }}>
           <Text variant="footnote" color="muted">
-            {period === 'week' ? 'Earned this week' : 'Earned in the last 4 weeks'}
+            {moneyLayoutEnabled
+              ? period === 'week' ? 'Recorded earnings this week' : 'Recorded earnings in the last 4 weeks'
+              : period === 'week' ? 'Earned this week' : 'Earned in the last 4 weeks'}
           </Text>
           {!payouts ? <Skeleton width={160} height={36} /> : <HeroAmount paise={period === 'week' ? summary.weekTotal : summary.monthTotal} />}
         </View>

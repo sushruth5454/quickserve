@@ -130,11 +130,22 @@ export default function AdminPayoutsScreen() {
       {payouts?.map((payout) => {
         const canRetry = canRetryPayout(payout);
         const parent = getPayoutParent(payout);
+        const problemTypes: string[] = [];
+        if (payout.status === 'failed') problemTypes.push('Failed payout');
+        if (payout.transfers.some((transfer) => transfer.status === 'failed')) problemTypes.push('Failed transfer');
+        if (payout.transfers.some((transfer) => transfer.last_error != null)) problemTypes.push('Recorded transfer error');
+        if (payout.transfers.some((transfer) => {
+          const started = transfer.processing_started_at ? Date.parse(transfer.processing_started_at) : NaN;
+          return transfer.status === 'processing' && Number.isFinite(started) && Date.now() - started >= STALE_TRANSFER_MS;
+        })) problemTypes.push('Stale processing transfer');
         const parentLabel = parent
           ? `${parent.kind === 'pack' ? 'Pack purchase' : parent.kind === 'sports' ? 'Sports booking' : 'Service booking'} ${parent.id}`
           : 'Parent unavailable';
         return (
           <Card key={payout.id} gap={t.spacing.md}>
+            {moneyLayoutEnabled ? (
+              <Text variant="calloutStrong" critical>Problem: {problemTypes.length ? problemTypes.join(' · ') : 'Not specified in this read'}</Text>
+            ) : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: t.spacing.sm }}>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <Text variant="calloutStrong" critical>

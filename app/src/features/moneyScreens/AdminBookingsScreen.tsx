@@ -97,6 +97,7 @@ export default function AdminBookingsScreen() {
             </Text>
             <Text variant="captionStrong">Net held {formatINR(b.net_held_paise)}</Text>
           </View>
+          {moneyLayoutEnabled ? <Text variant="captionStrong" color="primaryText">View booking details</Text> : null}
         </Card>
       ))}
     </Screen>
