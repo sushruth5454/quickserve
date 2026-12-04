@@ -191,12 +191,12 @@
         "sourceTaskId": "MN-T13",
         "baseSha": "468357eb3c4afd438092613212d6d16bd78c45f3",
         "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
-        "status": "VALIDATED_CI_PENDING_MONEY_REVIEW",
+        "status": "VALIDATED_CI_MONEY_PASS",
         "validationStatus": "PASS",
         "previousValidatedCodeHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
         "candidateHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
-        "reviewStatus": "PENDING_SAME_REVIEWER_RE_REVIEW",
-        "reviewTargetHeadSha": "d33f5d60839e1d1893b586f96e37481eac7dee95",
+        "reviewStatus": "MONEY_PASS",
+        "reviewTargetHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265",
         "previousReview": {
           "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
           "result": "MONEY_BLOCKED",
@@ -293,7 +293,7 @@
             ]
           }
         ],
-        "latestReview": {
+        "previousAvailabilityReview": {
           "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
           "result": "MONEY_BLOCKED",
           "reviewedHeadSha": "7aade9a5185b2bb03364ebee7f23e310d33b44d3",
@@ -302,7 +302,7 @@
             "A pending policy-save RPC kept switch controls UNVERIFIED even after a successful flag refresh."
           ]
         },
-        "reviewFindings": [
+        "previousAvailabilityFindings": [
           {
             "finding": "Coin summary and switch configuration were read in one Promise.all, so summary failure discarded successful feature-state readback.",
             "correction": "Use independent readback controllers: summary errors preserve the stale summary and As-of warning while successful config read verifies switches; a failed config read alone leaves switches UNVERIFIED.",
@@ -317,6 +317,12 @@
             "behavioralTest": "MN-COIN-POLICY-SAVE-PENDING"
           }
         ],
+        "latestReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_PASS",
+          "reviewedHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265"
+        },
+        "reviewFindings": [],
         "changedFiles": [
           "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
           "app/src/features/moneyScreens/AdminCommissionScreen.tsx",
@@ -692,9 +698,9 @@
         "deltaId": "d-o32-mn13-readback-availability-7aade9a5",
         "baseSha": "7aade9a5185b2bb03364ebee7f23e310d33b44d3",
         "candidateCodeHeadSha": "f0b571f264689f9037e67c8311344440f5243791",
-        "candidateLaneHeadSha": "d33f5d60839e1d1893b586f96e37481eac7dee95",
+        "candidateLaneHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265",
         "branch": "lane/oorva-mn13-complete-468357eb",
-        "status": "CI_PASS_PENDING_MONEY_REVIEW",
+        "status": "CI_PASS_MONEY_PASS",
         "implementation": "Independent config and summary readback controllers keep summary failure/stale feedback separate from switch verification. A failed config read marks switch state UNVERIFIED. Policy save pending is not a switch freshness lock because policy RPC writes app_config('coins'), while switch writes update feature_flags; reads started before policy save remain stale candidates, and conflicting late policy responses trigger a fresh flag read.",
         "sourceContract": [
           "supabase/migrations/0047_coins_config.sql:52-61,79-144 (get_coins_config reads feature flags; admin_set_coins_config updates only app_config key 'coins')",
@@ -712,8 +718,8 @@
         ],
         "laneCi": {
           "workflowId": "422887280",
-          "runId": "47252245636",
-          "headSha": "d33f5d60839e1d1893b586f96e37481eac7dee95",
+          "runId": "47252686779",
+          "headSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265",
           "result": "SUCCESS",
           "appJob": "SUCCESS",
           "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
@@ -726,6 +732,11 @@
             "testsTotal": 1374
           },
           "otherJobs": "SKIPPED_BY_CHANGED_PATHS"
+        },
+        "independentMoneyReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_PASS",
+          "reviewedHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265"
         },
         "previousAttempt": {
           "runId": "47251435724",
@@ -860,15 +871,15 @@
     "D01": "APPROVED",
     "E1": "LATER_TESTED_BATCH_MAIN_PROMOTION_ONLY",
     "reviewRequired": ["MONEY"],
-    "moneyReview": "MONEY_BLOCKED_PENDING_RE_REVIEW",
+    "moneyReview": "MONEY_PASS",
     "currentMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
-    "currentMoneyReviewHeadSha": "7aade9a5185b2bb03364ebee7f23e310d33b44d3",
+    "currentMoneyReviewHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265",
     "previousMoneyPassHeadSha": "7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
     "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
-    "pendingDeltaMoneyReview": "d-o32-mn13-readback-availability-7aade9a5",
-    "pendingDeltaMoneyReviewHeadSha": "d33f5d60839e1d1893b586f96e37481eac7dee95",
+    "pendingDeltaMoneyReview": null,
+    "pendingDeltaMoneyReviewHeadSha": null,
     "migrationClaims": []
   },
   "validation": {
@@ -1089,19 +1100,25 @@
       }
     },
     "placementCompletionLaneCi": {
-      "status": "PASS_PENDING_SAME_REVIEWER_RE_REVIEW",
+      "status": "PASS_MONEY_PASS",
       "workflowId": "422887280",
-      "runId": "47238515731",
-      "validatedHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
+      "runId": "47252686779",
+      "validatedHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265",
       "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "selection": "Full app Jest suite; adminMoneyConfig.test.ts logged PASS on the exact head.",
       "app": {
         "uiLint": "PASS",
         "typecheck": "PASS",
         "unitTestSuitesPassed": 191,
         "unitTestSuitesTotal": 191,
-        "testsPassed": 1365,
+        "testsPassed": 1373,
         "testsSkipped": 1,
-        "testsTotal": 1366
+        "testsTotal": 1374
+      },
+      "independentMoneyReview": {
+        "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+        "result": "MONEY_PASS",
+        "reviewedHeadSha": "4bf00097a5c4900932065afa1b5d402b3c7f2265"
       },
       "requiredCases": [
         "MN-COIN-SUMMARY-AS-OF-STALE-READ",
