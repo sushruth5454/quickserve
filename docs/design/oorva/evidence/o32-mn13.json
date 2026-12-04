@@ -196,7 +196,7 @@
         "previousValidatedCodeHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
         "candidateHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
         "reviewStatus": "PENDING_SAME_REVIEWER_RE_REVIEW",
-        "reviewTargetHeadSha": "aa930304e48d7f3d31c6a0f67d7103e8a5df37e5",
+        "reviewTargetHeadSha": "f0b571f264689f9037e67c8311344440f5243791",
         "previousReview": {
           "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
           "result": "MONEY_BLOCKED",
@@ -691,7 +691,7 @@
       "coinReadbackAvailabilityCorrection": {
         "deltaId": "d-o32-mn13-readback-availability-7aade9a5",
         "baseSha": "7aade9a5185b2bb03364ebee7f23e310d33b44d3",
-        "candidateCodeHeadSha": "aa930304e48d7f3d31c6a0f67d7103e8a5df37e5",
+        "candidateCodeHeadSha": "f0b571f264689f9037e67c8311344440f5243791",
         "branch": "lane/oorva-mn13-complete-468357eb",
         "status": "CANDIDATE_CI_PENDING",
         "implementation": "Independent config and summary readback controllers keep summary failure/stale feedback separate from switch verification. A failed config read marks switch state UNVERIFIED. Policy save pending is not a switch freshness lock because policy RPC writes app_config('coins'), while switch writes update feature_flags; reads started before policy save remain stale candidates, and conflicting late policy responses trigger a fresh flag read.",
@@ -709,6 +709,17 @@
           "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE",
           "MN-READBACK-LATEST-REQUEST-ORDER"
         ],
+        "previousAttempt": {
+          "runId": "47251435724",
+          "headSha": "dab119207f1c8bc35a29f969499950afda79cd0b",
+          "result": "FAILURE",
+          "selectedTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "failingCases": [
+            "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE expected the unaffected switch to be hidden while another switch write was pending; it is correctly disabled during that write and independently verified after its read completes.",
+            "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION expected an UNVERIFIED state for a successful flag read started after a policy write; policy writes do not mutate feature flags, so that read is authoritative."
+          ],
+          "correction": "Updated only the mismatched assertions to reflect isolated policy and feature state; no production checks or behavioral coverage were weakened."
+        },
         "mainCatchUp": {
           "batch": "Batch143",
           "fromHeadSha": "7aade9a5185b2bb03364ebee7f23e310d33b44d3",
@@ -839,7 +850,7 @@
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "pendingDeltaMoneyReview": "d-o32-mn13-readback-availability-7aade9a5",
-    "pendingDeltaMoneyReviewHeadSha": "aa930304e48d7f3d31c6a0f67d7103e8a5df37e5",
+    "pendingDeltaMoneyReviewHeadSha": "f0b571f264689f9037e67c8311344440f5243791",
     "migrationClaims": []
   },
   "validation": {
