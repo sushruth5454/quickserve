@@ -139,6 +139,42 @@
     "nativeRuntime": "NOT_VERIFIED",
     "note": "Batch94 evidence is web E2E at its configured browser viewport; it does not measure OS large-text scaling or native layout."
   },
+  "d05OutboundCopyCorrection": {
+    "approval": "D05 explicitly approved by owner; this is a narrow MK21 share-copy correction, not a new audit.",
+    "source": "docs/design/oorva/d05-outbound-copy.md, App web document title/Public provider profile native share message rows",
+    "effectiveFlags": [
+      "oorva_brand",
+      "oorva_external_brand"
+    ],
+    "onMessage": "Book ${name} on Oorva: ${url}\n\nYour world, closer.",
+    "offMessage": "Book ${name} on QuickServe: ${url}",
+    "failClosed": "Both effective flags must resolve true through useAppFeatureFlags().isOn(); absent flags or unavailable flag state retain the exact legacy message. No flag activation is performed.",
+    "preserved": [
+      "Linking.createURL(`/provider/${provider.id}`) path and the same generated URL passed to Share.share.",
+      "Provider name interpolation, share action, hero back navigation, roles, preview, and profile composition.",
+      "No money/legal/identity, booking, or server behavior changed."
+    ],
+    "focusedCases": [
+      "MK-OUTBOUND-share-enabled",
+      "MK-OUTBOUND-share-legacy (external-brand leaf OFF)",
+      "MK-OUTBOUND-share-legacy (brand parent OFF)",
+      "MK-OUTBOUND-share-legacy (fallback with missing flag values)",
+      "MK-OUTBOUND-share-legacy (feature flags unavailable)"
+    ],
+    "validation": {
+      "windowsTestsBuildOrInstall": "NOT_RUN per task boundary",
+      "codespace": "NOT_RUN; task reported HTTP 402 limitation; no local Windows test/build/package fallback",
+      "laneCI": {
+        "runId": 47281333702,
+        "headSha": "5ddbf836662b402ab31816ed64be7dcf1cccf88d",
+        "status": "completed",
+        "conclusion": "success",
+        "selectedFile": "app/src/features/providerProfile/__tests__/ProviderProfileScreen.test.tsx",
+        "selectedFileResult": "PASS",
+        "suiteSummary": "191 suites passed; 1,378 tests passed and 1 skipped."
+      }
+    }
+  },
   "validation": {
     "sourceScope": "PASS",
     "gitDiffCheck": "PASS",

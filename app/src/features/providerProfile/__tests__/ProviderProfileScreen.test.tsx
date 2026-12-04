@@ -6,7 +6,7 @@ const mockRuntime: {
   id: string;
   category: string | undefined;
   preview: boolean;
-  features: Record<string, boolean>;
+  features: Record<string, boolean> | null;
   hookIndex: number;
   states: unknown[];
   load: ((guard: { isCurrent: () => boolean }) => Promise<void>) | null;
@@ -57,7 +57,7 @@ jest.mock('react', () => {
 
 jest.mock('react-native', () => ({ Share: { share: jest.fn() }, View: 'View' }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
-jest.mock('expo-linking', () => ({ createURL: () => 'quickserve://provider' }));
+jest.mock('expo-linking', () => ({ createURL: jest.fn(() => 'quickserve://provider') }));
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: () => ({
@@ -86,7 +86,16 @@ jest.mock('../../../lib/locationContext', () => ({
 jest.mock('../../../lib/haptics', () => ({ haptics: { tap: jest.fn() } }));
 jest.mock('../../../lib/onboarding', () => ({ onboardingApi: { getPublicProfile: jest.fn() } }));
 jest.mock('../../../lib/featureFlags', () => ({
-  useAppFeatureFlags: () => ({ isOn: (key: string) => mockRuntime.features[key] === true }),
+  useAppFeatureFlags: () => mockRuntime.features === null
+    ? undefined
+    : {
+        isOn: (key: string) => {
+          const { isFeatureOn } = jest.requireActual<typeof import('../../../lib/featureFlagModel')>(
+            '../../../lib/featureFlagModel',
+          );
+          return isFeatureOn(mockRuntime.features ?? {}, key);
+        },
+      },
 }));
 jest.mock('../../../lib/onboarding/availability', () => ({
   summarizeHours: () => [],
@@ -116,6 +125,11 @@ const ReactRuntime = require('react') as typeof import('react');
 const { getProviderDetail } = require('../../../lib/api') as { getProviderDetail: jest.Mock };
 const { onboardingApi } = require('../../../lib/onboarding') as {
   onboardingApi: { getPublicProfile: jest.Mock };
+};
+const { Share } = require('react-native') as { Share: { share: jest.Mock } };
+const Linking = require('expo-linking') as { createURL: jest.Mock };
+const { router } = require('expo-router') as {
+  router: { back: jest.Mock; push: jest.Mock; replace: jest.Mock };
 };
 const ProviderDetailScreen = require('../ProviderProfileScreen').default as typeof import('../ProviderProfileScreen').default;
 const PROFILE_SECTION_TYPES = [
@@ -225,11 +239,16 @@ beforeEach(() => {
   mockRuntime.id = 'provider-a';
   mockRuntime.category = undefined;
   mockRuntime.preview = false;
-  mockRuntime.features = { oorva_brand: false, oorva_catalogue_ux: false };
+  mockRuntime.features = { oorva_brand: false, oorva_catalogue_ux: false, oorva_external_brand: false };
   mockRuntime.hookIndex = 0;
   mockRuntime.states = [];
   mockRuntime.load = null;
   mockRuntime.lastRefresh = null;
+  Share.share.mockReset().mockResolvedValue({});
+  Linking.createURL.mockClear();
+  router.back.mockClear();
+  router.push.mockClear();
+  router.replace.mockClear();
   getProviderDetail.mockReset();
   onboardingApi.getPublicProfile.mockReset();
 });
@@ -386,5 +405,45 @@ describe('ProviderProfileScreen composition', () => {
     expect(footer?.props.cta).toMatchObject({ title: 'Switch to Pune', disabled: false });
     expect(textContent(above)).toContain(`${longName} works in Pune.`);
     expect(textContent(above)).toContain('Your location is Hyderabad');
+  });
+});
+
+describe('ProviderProfileScreen outbound share copy', () => {
+  it('MK-OUTBOUND-share-enabled uses approved Oorva copy and preserves provider URL and back navigation', async () => {
+    mockRuntime.features = {
+      oorva_brand: true,
+      oorva_catalogue_ux: false,
+      oorva_external_brand: true,
+    };
+    const tree = await loadProfile();
+    const hero = elements(tree, 'ProviderProfileHero')[0];
+
+    await (hero?.props.onShare as () => Promise<void>)();
+    expect(Linking.createURL).toHaveBeenCalledWith('/provider/provider-a');
+    expect(Share.share).toHaveBeenCalledWith({
+      message: 'Book Provider A on Oorva: quickserve://provider\n\nYour world, closer.',
+      url: 'quickserve://provider',
+    });
+
+    (hero?.props.onBack as () => void)();
+    expect(router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['external-brand leaf off', { oorva_brand: true, oorva_external_brand: false }],
+    ['brand parent off', { oorva_brand: false, oorva_external_brand: true }],
+    ['fallback with missing flag values', {}],
+    ['feature flags unavailable', null],
+  ])('MK-OUTBOUND-share-legacy keeps exact QuickServe message when %s', async (_state, features) => {
+    mockRuntime.features = features;
+    const tree = await loadProfile();
+    const hero = elements(tree, 'ProviderProfileHero')[0];
+
+    await (hero?.props.onShare as () => Promise<void>)();
+    expect(Linking.createURL).toHaveBeenCalledWith('/provider/provider-a');
+    expect(Share.share).toHaveBeenCalledWith({
+      message: 'Book Provider A on QuickServe: quickserve://provider',
+      url: 'quickserve://provider',
+    });
   });
 });
