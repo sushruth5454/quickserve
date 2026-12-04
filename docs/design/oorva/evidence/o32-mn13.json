@@ -196,7 +196,7 @@
         "previousValidatedCodeHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
         "candidateHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
         "reviewStatus": "PENDING_SAME_REVIEWER_RE_REVIEW",
-        "reviewTargetHeadSha": "5270d2c03aa83be1a632b4976ebaa7168476f0e9",
+        "reviewTargetHeadSha": "b6d6fa6bab7e4752575ffd205bca44f0f364e240",
         "previousReview": {
           "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
           "result": "MONEY_BLOCKED",
@@ -486,6 +486,7 @@
         "deltaId": "d-o32-mn13-coin-switch-ordering-5270d2c0",
         "baseSha": "5270d2c03aa83be1a632b4976ebaa7168476f0e9",
         "branch": "lane/oorva-mn13-complete-468357eb",
+        "candidateCodeHeadSha": "b6d6fa6bab7e4752575ffd205bca44f0f364e240",
         "status": "CANDIDATE_CI_PENDING",
         "implementation": "Reject a read started before the latest successful feature write while accepting later authoritative differing values. Merge feature-state changes acknowledged after a configuration save began so its delayed response cannot overwrite a newer switch.",
         "tests": [
@@ -595,7 +596,7 @@
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "pendingDeltaMoneyReview": "d-o32-mn13-coin-switch-ordering-5270d2c0",
-    "pendingDeltaMoneyReviewHeadSha": "5270d2c03aa83be1a632b4976ebaa7168476f0e9",
+    "pendingDeltaMoneyReviewHeadSha": "b6d6fa6bab7e4752575ffd205bca44f0f364e240",
     "migrationClaims": []
   },
   "validation": {
