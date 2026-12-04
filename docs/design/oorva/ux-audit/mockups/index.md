@@ -4,7 +4,7 @@ Static HTML mockups for the doc 20 redesign, at 390 px mobile width. Each file h
 
 Shared styles: `mockup.css` (direction D tokens from `docs/design/oorva/colours/design-tokens.json`; palette cross-checked against `app/src/branding/defaults.ts`).
 
-Status: HTML is committed. PNG renders are not yet included, because headless Edge hangs on the authoring machine. Render with `msedge --headless --screenshot --window-size=390,844` once the hang is resolved.
+Each screen has a PNG next to its HTML (`NN-name.png`, 390×844, device scale 1). The PNGs were rendered by the `Render UX audit mockups` workflow (`.github/workflows/render-mockups.yml`) with the GitHub-hosted runner's Chrome headless. Local headless Edge hangs on the authoring machine, so local rendering was not used. Re-run the workflow after editing any HTML.
 
 ## Provenance
 
