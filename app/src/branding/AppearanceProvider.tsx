@@ -9,14 +9,18 @@ import {
   type ReactNode,
 } from 'react';
 import { Image as NativeImage, Platform } from 'react-native';
-import { useFeatureControlState } from './FeatureFlagsProvider';
+import {
+  useFeatureControlState,
+  type FeatureControlFreshness,
+} from './FeatureFlagsProvider';
 import { validateAppearanceCandidate, preloadAppearanceAssets } from './api';
 import { OORVA_BRANDING_CANDIDATE } from './defaults';
+import { isFeatureOn } from '../lib/featureFlagModel';
 import {
-  createBrandHeadController,
   createBrandIdentityState,
   resolveBrandIdentity,
   type BrandHeadController,
+  syncBrandHeadMetadata,
   type ResolvedBrandIdentity,
 } from './identity';
 import type { BrandingV1 } from './types';
@@ -38,6 +42,20 @@ const DEFAULT_APPEARANCE_STATE: AppearanceState = {
 
 const AppearanceContext = createContext<AppearanceState>(DEFAULT_APPEARANCE_STATE);
 
+export function resolveEffectiveBrandHeadFlags(
+  features: Record<string, unknown>,
+  freshness: FeatureControlFreshness,
+): { brandOn: boolean; externalBrandOn: boolean } {
+  if (freshness !== 'cache' && freshness !== 'live') {
+    return { brandOn: false, externalBrandOn: false };
+  }
+
+  return {
+    brandOn: isFeatureOn(features, 'oorva_brand'),
+    externalBrandOn: isFeatureOn(features, 'oorva_external_brand'),
+  };
+}
+
 function faviconHref(identity: ResolvedBrandIdentity): string | null {
   const asset = identity.compactLight ?? identity.compactDark ?? identity.logoLight ?? identity.logoDark;
   if (typeof asset === 'string') return asset;
@@ -45,17 +63,31 @@ function faviconHref(identity: ResolvedBrandIdentity): string | null {
   return null;
 }
 
-function BrandHeadMetadata({ identity }: { identity: ResolvedBrandIdentity }) {
+function BrandHeadMetadata({
+  identity,
+  brandOn,
+  externalBrandOn,
+}: {
+  identity: ResolvedBrandIdentity;
+  brandOn: boolean;
+  externalBrandOn: boolean;
+}) {
   const controller = useRef<BrandHeadController | null>(null);
   const iconHref = faviconHref(identity);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    controller.current ??= createBrandHeadController(document);
-    if (identity.source === 'legacy') controller.current.restore();
-    else controller.current.show(identity, iconHref);
-    return () => controller.current?.restore();
+    controller.current = syncBrandHeadMetadata({
+      platform: Platform.OS,
+      documentRef: document,
+      controller: controller.current,
+      brandOn,
+      externalBrandOn,
+      faviconHref: iconHref,
+    });
   }, [
+    brandOn,
+    externalBrandOn,
     iconHref,
     identity.compactDark,
     identity.compactLight,
@@ -64,6 +96,11 @@ function BrandHeadMetadata({ identity }: { identity: ResolvedBrandIdentity }) {
     identity.logoLight,
     identity.source,
   ]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    return () => controller.current?.restore();
+  }, []);
 
   return null;
 }
@@ -96,10 +133,14 @@ export function createAppearanceProviderElement(
 }
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
-  const { features, appearanceCandidate, refresh } = useFeatureControlState();
+  const { features, freshness, appearanceCandidate, refresh } = useFeatureControlState();
   const brandingEnabled = features.oorva_brand === true;
   const runtimeFlag = features.branding_runtime === true;
   const runtimeEnabled = brandingEnabled && runtimeFlag;
+  const headFlags = useMemo(
+    () => resolveEffectiveBrandHeadFlags(features, freshness),
+    [features, freshness],
+  );
   const candidate = useMemo(
     () => validateAppearanceCandidate(appearanceCandidate),
     [appearanceCandidate],
@@ -149,7 +190,11 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     value,
     <>
       {children}
-      <BrandHeadMetadata identity={brandIdentity} />
+      <BrandHeadMetadata
+        identity={brandIdentity}
+        brandOn={headFlags.brandOn}
+        externalBrandOn={headFlags.externalBrandOn}
+      />
     </>,
   );
 }
