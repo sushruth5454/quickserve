@@ -4,7 +4,21 @@ Static HTML mockups for the doc 20 redesign, at 390 px mobile width. Each file h
 
 Shared styles: `mockup.css` (direction D tokens from `docs/design/oorva/colours/design-tokens.json`; palette cross-checked against `app/src/branding/defaults.ts`).
 
-Each screen has a PNG next to its HTML (`NN-name.png`, 390×844, device scale 1). The PNGs were rendered by the `Render UX audit mockups` workflow (`.github/workflows/render-mockups.yml`) with the GitHub-hosted runner's Chrome headless. Local headless Edge hangs on the authoring machine, so local rendering was not used. Re-run the workflow after editing any HTML.
+Each screen has a PNG next to its HTML (`NN-name.png`, 390×844, device scale 1), rendered with headless Chrome at 390×844.
+
+Re-render manually after editing any HTML (run from the repo root, with Chrome installed; the workflow was removed so it does not land on main):
+
+```powershell
+$chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+$dir = "docs\design\oorva\ux-audit\mockups"
+Get-ChildItem "$dir\*.html" | ForEach-Object {
+  & $chrome --headless=new --no-sandbox --disable-gpu --no-first-run --hide-scrollbars `
+    --user-data-dir="$env:TEMP\chrome-mockups" --window-size=390,844 --force-device-scale-factor=1 `
+    "--screenshot=$(Resolve-Path $dir)\$($_.BaseName).png" "file:///$(Resolve-Path $_.FullName)"
+}
+```
+
+On Linux or CI, use `google-chrome` instead of the path above. Local headless Edge hung on the authoring machine, so do not rely on it.
 
 ## Provenance
 
