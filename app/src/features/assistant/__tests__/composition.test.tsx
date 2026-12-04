@@ -319,6 +319,16 @@ function elements(node: unknown, type: unknown): Array<React.ReactElement<Record
   ];
 }
 
+function renderActualComponents(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(renderActualComponents);
+  if (!ReactRuntime.isValidElement(node)) return node;
+  const element = node as React.ReactElement<Record<string, any>>;
+  if (typeof element.type === 'function') {
+    return renderActualComponents((element.type as (props: Record<string, any>) => unknown)(element.props));
+  }
+  return ReactRuntime.cloneElement(element, { children: renderActualComponents(element.props.children) });
+}
+
 function textContents(tree: unknown): string[] {
   const content = (value: unknown): string[] =>
     Array.isArray(value)
@@ -472,22 +482,22 @@ describe('O36C assistant conversation and history composition', () => {
     expect(providers?.type).toBe('providers');
     expect(draft?.type).toBe('draft');
 
-    const estimateTree = ActualAssistantCards.EstimateCardView({
+    const estimateTree = renderActualComponents(ActualAssistantCards.EstimateCardView({
       card: estimate,
       outboundBrandCopy: OORVA_ASSISTANT_BRAND,
-    });
-    const providerTree = ActualAssistantCards.ProvidersCardView({
+    }));
+    const providerTree = renderActualComponents(ActualAssistantCards.ProvidersCardView({
       card: providers,
       onOpen: jest.fn(),
       onBook: jest.fn(),
       outboundBrandCopy: OORVA_ASSISTANT_BRAND,
-    });
-    const draftTree = ActualAssistantCards.DraftCardView({
+    }));
+    const draftTree = renderActualComponents(ActualAssistantCards.DraftCardView({
       card: draft,
       onReview: jest.fn(),
       outboundBrandCopy: OORVA_ASSISTANT_BRAND,
       showPhotoTagline: true,
-    });
+    }));
 
     expect(textContents(estimateTree)).toContain(note);
     expect(textContents(estimateTree)).toContain(OORVA_ASSISTANT_BRAND.tagline);
