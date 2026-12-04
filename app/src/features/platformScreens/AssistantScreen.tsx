@@ -92,6 +92,17 @@ const CHANGE_ADDRESS = 'Change address';
 let seq = 0;
 const nextId = () => `m${Date.now().toString(36)}${seq++}`;
 
+function outboundAssistantErrorMessage(error: AssistantError, brandCopy: AssistantOutboundBrandCopy | null): string {
+  if (!brandCopy || error.messageSource !== 'fallback') return error.message;
+  if (error.kind === 'disabled' && (error.code === 'ai_disabled' || error.code === 'not_configured')) {
+    return `${brandCopy.displayName} AI is not available right now. You can still book from the service list. ${brandCopy.tagline}`;
+  }
+  if (error.kind === 'retry') {
+    return `${brandCopy.displayName} AI is unavailable right now. Please try again. ${brandCopy.tagline}`;
+  }
+  return error.message;
+}
+
 function turnsToMessages(turns: StoredTurn[]): Msg[] {
   return turns.map((t): Msg =>
     t.role === 'user'
@@ -357,6 +368,7 @@ export default function AssistantScreen() {
       } catch (e) {
         if (!conversationGeneration.isCurrent(key) || !aiCapabilityRef.current) return;
         const err = e instanceof AssistantError ? e : new AssistantError('Something went wrong. Please try again.', 'internal', 'retry');
+        const errorMessage = outboundAssistantErrorMessage(err, outboundBrandCopyRef.current);
         if (err.kind === 'stopped') {
           track('assistant_stopped', { stage: rows.find((r) => r.status === 'active')?.key ?? null, after_ms: Date.now() - started });
           setMessages((m) => m.map((x) => (x.id === userId && x.role === 'user' ? { ...x, stopped: true } : x)));
@@ -368,7 +380,7 @@ export default function AssistantScreen() {
             {
               id: nextId(),
               role: 'error',
-              text: aiBusy ? '' : err.message,
+              text: aiBusy ? '' : errorMessage,
               retry: retryable ? input : null,
               kind: err.kind,
               requestId: err.requestId,

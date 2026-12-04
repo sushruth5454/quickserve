@@ -2,7 +2,13 @@
  * Pure stream helpers for the assistant client (no network/Supabase imports, so they are unit-tested in Jest):
  * the error type, Stop/timeout signal linking, and reading a server-sent-events body into stage callbacks + the final reply.
  */
-import { mapAssistantError, parseAssistantReply, parseStageEvent, type AssistantErrorKind } from './parse';
+import {
+  mapAssistantError,
+  parseAssistantReply,
+  parseStageEvent,
+  type AssistantErrorKind,
+  type AssistantErrorMessageSource,
+} from './parse';
 import { createSseParser } from './sse';
 import type { AssistantReply, StageEvent } from './types';
 export class AssistantError extends Error {
@@ -11,6 +17,7 @@ export class AssistantError extends Error {
     readonly code: string,
     readonly kind: AssistantErrorKind,
     readonly requestId: string | null = null,
+    readonly messageSource: AssistantErrorMessageSource = 'fixed',
   ) {
     super(message);
   }
@@ -27,7 +34,7 @@ export interface SendOptions {
 
 export function toError(status: number | null, detail: unknown): AssistantError {
   const m = mapAssistantError(status, detail);
-  return new AssistantError(m.message, m.code, m.kind, m.requestId);
+  return new AssistantError(m.message, m.code, m.kind, m.requestId, m.messageSource);
 }
 
 /** Own timeout + caller's Stop as one signal; tells them apart afterwards. */
