@@ -39,9 +39,12 @@ export type ResolvedBrandIdentity = {
 };
 
 export interface BrandHeadController {
-  show(identity: ResolvedBrandIdentity, faviconHref: string | null): void;
+  setTitle(title: string | null): void;
+  setFavicon(faviconHref: string | null): void;
   restore(): void;
 }
+
+export const OUTBOUND_WEB_DOCUMENT_TITLE = 'Oorva — Your world, closer.';
 
 export function createBrandIdentityState(
   brandOn: boolean,
@@ -79,11 +82,17 @@ export function createBrandHeadController(documentRef: Document): BrandHeadContr
   const originalIconHref = originalIcon?.getAttribute('href') ?? null;
   let activeIcon = originalIcon;
   let createdIcon = false;
-  let showingBrand = false;
+  let titleManaged = false;
+  let faviconManaged = false;
 
-  const restore = () => {
-    if (!showingBrand) return;
+  const restoreTitle = () => {
+    if (!titleManaged) return;
     documentRef.title = originalTitle;
+    titleManaged = false;
+  };
+
+  const restoreFavicon = () => {
+    if (!faviconManaged) return;
     if (createdIcon) {
       activeIcon?.remove();
       activeIcon = originalIcon;
@@ -92,30 +101,61 @@ export function createBrandHeadController(documentRef: Document): BrandHeadContr
       if (originalIconHadHref) originalIcon.setAttribute('href', originalIconHref ?? '');
       else originalIcon.removeAttribute('href');
     }
-    showingBrand = false;
+    faviconManaged = false;
   };
 
   return {
-    show(identity, faviconHref) {
-      if (identity.source === 'legacy') {
-        restore();
+    setTitle(title) {
+      if (title === null) {
+        restoreTitle();
         return;
       }
-
-      documentRef.title = identity.displayName;
-      if (faviconHref) {
-        if (!activeIcon) {
-          activeIcon = documentRef.createElement('link');
-          activeIcon.setAttribute('rel', 'icon');
-          documentRef.head.appendChild(activeIcon);
-          createdIcon = true;
-        }
-        activeIcon.setAttribute('href', faviconHref);
-      }
-      showingBrand = true;
+      documentRef.title = title;
+      titleManaged = true;
     },
-    restore,
+    setFavicon(faviconHref) {
+      if (!faviconHref) {
+        restoreFavicon();
+        return;
+      }
+      if (!activeIcon) {
+        activeIcon = documentRef.createElement('link');
+        activeIcon.setAttribute('rel', 'icon');
+        documentRef.head.appendChild(activeIcon);
+        createdIcon = true;
+      }
+      activeIcon.setAttribute('href', faviconHref);
+      faviconManaged = true;
+    },
+    restore() {
+      restoreTitle();
+      restoreFavicon();
+    },
   };
+}
+
+export function syncBrandHeadMetadata(input: {
+  platform: string;
+  documentRef: Document | undefined;
+  controller: BrandHeadController | null;
+  brandOn: boolean;
+  externalBrandOn: boolean;
+  faviconHref: string | null;
+}): BrandHeadController | null {
+  if (input.platform !== 'web' || !input.documentRef) return input.controller;
+
+  const controller =
+    input.controller ?? createBrandHeadController(input.documentRef);
+  if (!input.brandOn) {
+    controller.restore();
+    return controller;
+  }
+
+  controller.setFavicon(input.faviconHref);
+  controller.setTitle(
+    input.externalBrandOn ? OUTBOUND_WEB_DOCUMENT_TITLE : null,
+  );
+  return controller;
 }
 
 const LEGACY_NAME_BY_CONTEXT: Record<BrandContext, 'QuickServe' | 'Nearo'> = {

@@ -19,6 +19,7 @@ import { Image } from 'react-native';
 import validAppearance from '../fixtures/appearance-valid.json';
 import {
   createAppearanceProviderElement,
+  resolveEffectiveBrandHeadFlags,
   resolveAppearanceConfig,
   type AppearanceState,
 } from '../AppearanceProvider';
@@ -59,6 +60,46 @@ describe('O05A atomic appearance integration', () => {
   beforeEach(() => {
     process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://quickserve.example.test';
     prefetch.mockReset().mockResolvedValue(true);
+  });
+
+  it('uses the parent and external-brand effective feature gates only from known controls', () => {
+    expect(
+      resolveEffectiveBrandHeadFlags(
+        { oorva_brand: true, oorva_external_brand: true },
+        'live',
+      ),
+    ).toEqual({ brandOn: true, externalBrandOn: true });
+
+    expect(
+      resolveEffectiveBrandHeadFlags(
+        { oorva_brand: true, oorva_external_brand: false },
+        'cache',
+      ),
+    ).toEqual({ brandOn: true, externalBrandOn: false });
+
+    expect(
+      resolveEffectiveBrandHeadFlags(
+        { oorva_brand: false, oorva_external_brand: true },
+        'live',
+      ),
+    ).toEqual({ brandOn: false, externalBrandOn: false });
+
+    expect(resolveEffectiveBrandHeadFlags({}, 'live')).toEqual({
+      brandOn: false,
+      externalBrandOn: false,
+    });
+    expect(
+      resolveEffectiveBrandHeadFlags(
+        { oorva_brand: true, oorva_external_brand: true },
+        'error',
+      ),
+    ).toEqual({ brandOn: false, externalBrandOn: false });
+    expect(
+      resolveEffectiveBrandHeadFlags(
+        { oorva_brand: true, oorva_external_brand: true },
+        'fallback',
+      ),
+    ).toEqual({ brandOn: false, externalBrandOn: false });
   });
 
   it('UI-CACHE-01 publishes a complete immutable appearance only after preload', async () => {

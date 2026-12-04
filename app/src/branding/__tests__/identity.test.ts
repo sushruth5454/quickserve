@@ -21,7 +21,9 @@ import {
 import {
   createBrandHeadController,
   createBrandIdentityState,
+  OUTBOUND_WEB_DOCUMENT_TITLE,
   resolveBrandIdentity,
+  syncBrandHeadMetadata,
   type BrandContext,
   type BrandIdentityState,
   type ResolvedBrandIdentity,
@@ -182,12 +184,15 @@ function fakeLink(href: string | null) {
   };
 }
 
-function fakeBrandDocument(initialFavicon: string | null = '/quickserve.ico') {
+function fakeBrandDocument(
+  initialFavicon: string | null = '/quickserve.ico',
+  initialTitle = 'QuickServe',
+) {
   const originalIcon = initialFavicon === null ? null : fakeLink(initialFavicon);
   const createdIcons: ReturnType<typeof fakeLink>[] = [];
   const appended: HTMLLinkElement[] = [];
   const documentRef = {
-    title: 'QuickServe',
+    title: initialTitle,
     querySelector: jest.fn(() => originalIcon?.element ?? null),
     createElement: jest.fn(() => {
       const link = fakeLink(null);
@@ -499,39 +504,129 @@ describe('contextual brand identity', () => {
     },
   );
 
-  it('restores the original title and favicon when branding is turned off or unmounted', () => {
-    const { documentRef, originalIcon } = fakeBrandDocument('/quickserve.ico');
-    const controller = createBrandHeadController(documentRef);
-    const identity = resolveBrandIdentity(
-      'home',
-      createBrandIdentityState(true, false, OORVA_BRANDING_CANDIDATE),
+  it('gates only the web title on external branding while keeping the parent favicon', () => {
+    const { documentRef, originalIcon, appended } = fakeBrandDocument(
+      '/legacy.ico',
+      'Captured route-specific title',
     );
+    let controller: ReturnType<typeof createBrandHeadController> | null = null;
+    const sync = (brandOn: boolean, externalBrandOn: boolean) => {
+      controller = syncBrandHeadMetadata({
+        platform: 'web',
+        documentRef,
+        controller,
+        brandOn,
+        externalBrandOn,
+        faviconHref: '/oorva.ico',
+      });
+    };
 
-    controller.show(identity, '/oorva.ico');
-    expect(documentRef.title).toBe('Oorva');
+    expect(OUTBOUND_WEB_DOCUMENT_TITLE).toBe('Oorva — Your world, closer.');
+    sync(true, true);
+    expect(documentRef.title).toBe('Oorva — Your world, closer.');
     expect(originalIcon?.attributes.get('href')).toBe('/oorva.ico');
 
-    controller.show(legacy('QuickServe'), null);
-    expect(documentRef.title).toBe('QuickServe');
-    expect(originalIcon?.attributes.get('href')).toBe('/quickserve.ico');
+    sync(true, false);
+    expect(documentRef.title).toBe('Captured route-specific title');
+    expect(originalIcon?.attributes.get('href')).toBe('/oorva.ico');
+
+    sync(true, true);
+    expect(documentRef.title).toBe('Oorva — Your world, closer.');
+    expect(originalIcon?.attributes.get('href')).toBe('/oorva.ico');
+    sync(true, false);
+    expect(documentRef.title).toBe('Captured route-specific title');
+    expect(originalIcon?.attributes.get('href')).toBe('/oorva.ico');
+
+    sync(false, true);
+    expect(documentRef.title).toBe('Captured route-specific title');
+    expect(originalIcon?.attributes.get('href')).toBe('/legacy.ico');
+    expect(appended).toHaveLength(0);
   });
 
-  it('removes a candidate favicon it created when the original page had no favicon', () => {
-    const { documentRef, createdIcons, appended } = fakeBrandDocument(null);
-    const controller = createBrandHeadController(documentRef);
-    const identity = resolveBrandIdentity(
-      'home',
-      createBrandIdentityState(true, false, OORVA_BRANDING_CANDIDATE),
+  it('restores the original title and removes the created favicon when parent branding turns off', () => {
+    const { documentRef, createdIcons, appended } = fakeBrandDocument(
+      null,
+      'Captured page title',
     );
-
-    controller.show(identity, '/oorva.ico');
+    let controller: ReturnType<typeof createBrandHeadController> | null = null;
+    controller = syncBrandHeadMetadata({
+      platform: 'web',
+      documentRef,
+      controller,
+      brandOn: true,
+      externalBrandOn: true,
+      faviconHref: '/oorva.ico',
+    });
     expect(appended).toHaveLength(1);
     const createdIcon = createdIcons[0];
     if (!createdIcon) throw new Error('expected the candidate favicon to be created');
     expect(createdIcon.attributes.get('href')).toBe('/oorva.ico');
+    expect(documentRef.title).toBe(OUTBOUND_WEB_DOCUMENT_TITLE);
 
-    controller.restore();
-    expect(documentRef.title).toBe('QuickServe');
+    controller = syncBrandHeadMetadata({
+      platform: 'web',
+      documentRef,
+      controller,
+      brandOn: false,
+      externalBrandOn: true,
+      faviconHref: null,
+    });
+    expect(documentRef.title).toBe('Captured page title');
     expect(createdIcon.element.remove).toHaveBeenCalledTimes(1);
+
+    controller = syncBrandHeadMetadata({
+      platform: 'web',
+      documentRef,
+      controller,
+      brandOn: true,
+      externalBrandOn: false,
+      faviconHref: '/oorva.ico',
+    });
+    expect(documentRef.title).toBe('Captured page title');
+    expect(appended).toHaveLength(2);
+    controller = syncBrandHeadMetadata({
+      platform: 'web',
+      documentRef,
+      controller,
+      brandOn: false,
+      externalBrandOn: false,
+      faviconHref: null,
+    });
+    expect(createdIcons.every((icon) => icon.element.remove.mock.calls.length === 1)).toBe(true);
+  });
+
+  it('restores an original icon whose href was absent', () => {
+    const { documentRef, originalIcon } = fakeBrandDocument(null);
+    const icon = fakeLink(null);
+    (documentRef.querySelector as jest.Mock).mockReturnValue(icon.element);
+    const controller = createBrandHeadController(documentRef);
+
+    controller.setFavicon('/oorva.ico');
+    expect(icon.attributes.get('href')).toBe('/oorva.ico');
+    controller.setFavicon(null);
+
+    expect(icon.attributes.has('href')).toBe(false);
+    expect(originalIcon).toBeNull();
+  });
+
+  it('does not inspect or mutate the document outside web', () => {
+    const { documentRef, originalIcon, createdIcons, appended } =
+      fakeBrandDocument('/legacy.ico', 'Captured native-host title');
+    const controller = syncBrandHeadMetadata({
+      platform: 'ios',
+      documentRef,
+      controller: null,
+      brandOn: true,
+      externalBrandOn: true,
+      faviconHref: '/oorva.ico',
+    });
+
+    expect(controller).toBeNull();
+    expect(documentRef.title).toBe('Captured native-host title');
+    expect(documentRef.querySelector).not.toHaveBeenCalled();
+    expect(documentRef.createElement).not.toHaveBeenCalled();
+    expect(appended).toHaveLength(0);
+    expect(createdIcons).toHaveLength(0);
+    expect(originalIcon?.attributes.get('href')).toBe('/legacy.ico');
   });
 });

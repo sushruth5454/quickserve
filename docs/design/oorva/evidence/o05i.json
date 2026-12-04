@@ -75,5 +75,47 @@
     "lockedPathCheck": "PASS",
     "laneCi": "Exact-head run is performed after commit; run ID and outcome are reported in the handoff.",
     "runtimeDeviceEvidence": "NOT_VERIFIED"
+  },
+  "sameStageOwnerCorrection": {
+    "correctionId": "d-o05i-webtitle-f2025c4",
+    "planningP2": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+    "implementationBase": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+    "branch": "lane/oorva-o05i-outbound-f2025c4",
+    "parentMain": "feecca9f017e471964e36470b32782d385b65b53",
+    "verifiedAncestorHeads": {
+      "priorO05I": "bfc18878a3ecd25f1f6ddf8d694f9346564a763f",
+      "O05A": "91ac27fbe028101abdc620739d48e1bd8b1b11a6",
+      "O05B": "fad23c8e3267df4b0ebe7c85e5b85f3752e602f2"
+    },
+    "ownerDecisionSource": {
+      "path": "docs\\design\\oorva\\d05-outbound-copy.md",
+      "readOnly": true,
+      "title": "Oorva — Your world, closer.",
+      "legacyTitle": "Captured originalTitle at runtime; no fixed legacy literal is asserted."
+    },
+    "authorization": {
+      "E0": "approved",
+      "D05": "approved",
+      "E1": "tested batch only",
+      "publicBrandActivation": false,
+      "nativeIdentityChanges": false
+    },
+    "implementation": {
+      "titleGate": "Use the approved fixed web title only when effective oorva_brand and oorva_external_brand are both ON. The centralized isFeatureOn parent semantics apply; missing flags and non-live/cache freshness fail closed.",
+      "favicon": "Manage the approved branded favicon independently of the outbound title. External child OFF restores only the captured title; parent OFF and unmount restore title and original icon state.",
+      "restoration": "Capture and restore the runtime document title; preserve an original icon href, an icon without href, and the absence of an original icon without leaking created links.",
+      "scope": "No native app icon/splash/name, account/other identity, runtime theme, flag source/registration, legal copy, hosted/DB/gateway/credential work, or feature activation."
+    },
+    "changedFiles": [
+      "app\\src\\branding\\identity.ts",
+      "app\\src\\branding\\AppearanceProvider.tsx",
+      "app\\src\\branding\\__tests__\\identity.test.ts",
+      "app\\src\\branding\\__tests__\\appearance.test.tsx",
+      "docs\\design\\oorva\\evidence\\o05i.json"
+    ],
+    "validationPlan": {
+      "codespace": "No local Windows tests/builds/packages. Use the specified Lane CI fallback if Codespace returns HTTP 402.",
+      "laneCi": "After push, verify exact-head CI and that identity.test.ts and appearance.test.tsx both have nonzero selected tests."
+    }
   }
 }
