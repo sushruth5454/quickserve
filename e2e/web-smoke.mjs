@@ -666,8 +666,18 @@ await step('login', async () => {
   }
   await sendOtpFromUi(page, PHONE, 'existing customer');
 });
-await step('ux-otp-paste', async () => {
-  await page.getByLabel('6-digit verification code').waitFor({ state: 'visible' });
+await optional('ux-otp-paste', async () => {
+  const otpInput = page.getByLabel('6-digit verification code');
+  await otpInput.waitFor({ state: 'visible' });
+  try {
+    await otpInput.fill(OTP);
+    const filled = await otpInput.inputValue();
+    if (filled !== OTP) throw new Error(`OTP paste filled ${filled.length} digits, expected 6`);
+    await visible(OTP[0]);
+    await snap('ux-otp-paste');
+  } finally {
+    await otpInput.fill('');
+  }
 });
 await step('verify', async () => {
   await page.getByLabel('6-digit verification code').fill(OTP);
