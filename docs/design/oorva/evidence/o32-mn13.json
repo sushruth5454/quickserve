@@ -189,9 +189,11 @@
         "sourceTaskId": "MN-T13",
         "baseSha": "468357eb3c4afd438092613212d6d16bd78c45f3",
         "planningSourceSha": "b40e3ac3da80dc7dba677457413180bca6070222",
-        "status": "CANDIDATE",
-        "validationStatus": "PENDING_LANE_CI",
+        "status": "VALIDATED_CI_PENDING_MONEY_REVIEW",
+        "validationStatus": "PASS",
+        "candidateHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
         "reviewStatus": "PENDING_COORDINATOR_MONEY_REVIEW",
+        "reviewTargetHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
         "changedFiles": [
           "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
           "app/src/features/moneyScreens/AdminCommissionScreen.tsx",
@@ -510,6 +512,7 @@
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
     "pendingDeltaMoneyReview": "d-o32-mn13-placement-complete-468357eb",
+    "pendingDeltaMoneyReviewHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
     "migrationClaims": []
   },
   "validation": {
@@ -730,9 +733,20 @@
       }
     },
     "placementCompletionLaneCi": {
-      "status": "PENDING_EXACT_HEAD_CI",
+      "status": "PASS_PENDING_COORDINATOR_MONEY_REVIEW",
       "workflowId": "422887280",
+      "runId": "47235564177",
+      "validatedHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
       "appTestFile": "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+      "app": {
+        "uiLint": "PASS",
+        "typecheck": "PASS",
+        "unitTestSuitesPassed": 191,
+        "unitTestSuitesTotal": 191,
+        "testsPassed": 1362,
+        "testsSkipped": 1,
+        "testsTotal": 1363
+      },
       "requiredCases": [
         "MN-COIN-SUMMARY-AS-OF-STALE-READ",
         "MN-COIN-FEATURE-SWITCHES-SUCCESS",
