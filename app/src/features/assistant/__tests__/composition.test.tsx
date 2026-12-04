@@ -203,17 +203,19 @@ jest.mock('../../../lib/api', () => ({
 }));
 jest.mock('../../../lib/assistant/client', () => ({
   AssistantError: class AssistantError extends Error {
+    code: string;
     kind: string;
     requestId: string | null;
     messageSource: string;
     constructor(
       message: string,
-      _code: string,
+      code: string,
       kind: string,
       requestId: string | null = null,
       messageSource = 'fixed',
     ) {
       super(message);
+      this.code = code;
       this.kind = kind;
       this.requestId = requestId;
       this.messageSource = messageSource;
@@ -266,7 +268,13 @@ const ActualAssistantCards = jest.requireActual('../../../components/assistant/A
 };
 const OORVA_ASSISTANT_BRAND = { displayName: 'Oorva', tagline: 'Your world, closer.' } as const;
 const { AssistantError: MockAssistantError } = require('../../../lib/assistant/client') as {
-  AssistantError: new (message: string, code: string, kind: string, requestId?: string | null) => Error;
+  AssistantError: new (
+    message: string,
+    code: string,
+    kind: string,
+    requestId?: string | null,
+    messageSource?: 'server' | 'fallback' | 'fixed',
+  ) => Error;
 };
 const { parseAssistantReply } = require('../../../lib/assistant/parse') as typeof import('../../../lib/assistant/parse');
 const { HISTORY_LIMIT } = require('../../../lib/assistant/history') as typeof import('../../../lib/assistant/history');
