@@ -25,6 +25,25 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Configure public checkout project
+        env:
+          PUBLIC_PROJECT_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          let origin;
+          try {
+            const url = new URL(process.env.PUBLIC_PROJECT_URL || '');
+            if (url.protocol === 'https:' && /^[a-z0-9]+\.supabase\.co$/.test(url.hostname) &&
+                !url.username && !url.password && !url.port && url.pathname === '/' &&
+                !url.search && !url.hash) origin = url.origin;
+          } catch {
+            // Invalid or absent configuration leaves checkout branding disabled.
+          }
+          if (!origin) console.warn('Checkout branding disabled: public project origin is unavailable.');
+          fs.writeFileSync('web/checkout/public-config.json',
+            JSON.stringify(origin ? { supabaseOrigin: origin } : {}) + '\n');
+          NODE
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
