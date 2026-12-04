@@ -244,7 +244,12 @@
           "auth": "AUTH_PASS",
           "finding": "A JSON bigint recovery ID can be rounded by JavaScript JSON.parse when typed as string."
         },
-        "correctedDeltaReview": "Pending same independent reviewer MONEY/AUTH re-review."
+        "correctedDeltaReview": {
+          "reviewer": "71d513d1-d1ef-449c-a1db-eaba6f850ed0",
+          "codeHead": "729b74b9c2060ecbd976aaf4edd8d0307cb32967",
+          "money": "MONEY_PASS",
+          "auth": "AUTH_PASS"
+        }
       },
       "validation": {
         "localTestsBuildOrInstall": "not run by instruction",
@@ -257,7 +262,22 @@
           "selectionProof": "Static run-all substring selection confirmed the parser command and unique test command each occur once."
         },
         "codespace": "HTTP 402; no Codespace tests run; use GitHub Actions fallback.",
-        "laneCi": "not started"
+        "laneCi": {
+          "runId": "47253444431",
+          "event": "push",
+          "result": "SUCCESS",
+          "headSha": "729b74b9c2060ecbd976aaf4edd8d0307cb32967",
+          "jobs": {
+            "changes": "SUCCESS",
+            "sql": "SUCCESS",
+            "deno": "SUCCESS",
+            "app": "SUCCESS",
+            "private-postgres": "SKIPPED",
+            "tooling": "SKIPPED"
+          },
+          "sqlSelection": "125 parse checks, 105 test files; 230/230 passed. The 0152 parser and unique recovery-context test both passed.",
+          "appSelection": "Typecheck passed; 191 unit suites passed with 1,354 tests passed and 1 skipped."
+        }
       }
     }
   }
