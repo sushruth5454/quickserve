@@ -556,17 +556,17 @@ describe('admin money configuration editors', () => {
     expect(mockReadbackReloadCount).toBe(0);
   });
 
-  it('MN-COIN-SWITCH-READBACK-RECOVERABLE unlocks after RPC and preserves a later toggle through stale/error readback', async () => {
-    const enabledConfig: CoinsConfig = {
+  it('MN-COIN-SWITCH-READBACK-RECOVERABLE rejects pre-write reads but accepts a later independent server change', async () => {
+    const initialConfig: CoinsConfig = {
       ...adminCoinsConfig,
-      coins_earning_enabled: true,
+      coins_earning_enabled: false,
       coins_redemption_enabled: true,
     };
-    const staleConfig = { ...enabledConfig, coins_earning_enabled: false };
-    const delayedRead = deferred<CoinsConfig>();
-    mockCoinsConfig = enabledConfig;
-    mockReadbackData = { config: enabledConfig, summary: adminCoinSummary };
-    mockGetAdminCoinsConfig.mockImplementationOnce(() => delayedRead.promise);
+    const preWriteConfig = { ...initialConfig };
+    const preWriteRead = deferred<CoinsConfig>();
+    mockCoinsConfig = initialConfig;
+    mockReadbackData = { config: initialConfig, summary: adminCoinSummary };
+    mockGetAdminCoinsConfig.mockImplementationOnce(() => preWriteRead.promise);
     mockSetCoinsFeature.mockImplementation(async (key: 'coins_earning' | 'coins_redemption', enabled: boolean) => {
       mockCoinsConfig = {
         ...mockCoinsConfig,
@@ -577,37 +577,100 @@ describe('admin money configuration editors', () => {
     });
     await mountMoneyScreen(AdminCoinsScreen);
 
+    await pressMoneyButton('Refresh screen');
     await toggleMoneySwitch('Earning');
-    expect(mockSetCoinsFeature).toHaveBeenNthCalledWith(1, 'coins_earning', false);
+    expect(mockSetCoinsFeature).toHaveBeenNthCalledWith(1, 'coins_earning', true);
     expect(moneySwitchInput('Earning')?.disabled).toBe(false);
     expect(moneySwitchInput('Redemption')?.disabled).toBe(false);
     expect(testContainer?.textContent).not.toContain('Saving earning switch…');
-
-    mockGetAdminCoinsConfig.mockResolvedValueOnce(staleConfig);
-    await toggleMoneySwitch('Earning');
-    expect(mockSetCoinsFeature).toHaveBeenNthCalledWith(2, 'coins_earning', true);
     expect(moneySwitchInput('Earning')?.checked).toBe(true);
-    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
-    expect(testContainer?.textContent).not.toContain('Saving earning switch…');
 
     await testAct(async () => {
-      delayedRead.resolve(staleConfig);
+      preWriteRead.resolve(preWriteConfig);
       await flushMoneyScreen();
     });
     expect(moneySwitchInput('Earning')?.checked).toBe(true);
 
+    mockCoinsConfig = { ...mockCoinsConfig, coins_earning_enabled: false };
+    await pressMoneyButton('Refresh screen');
+    expect(moneySwitchInput('Earning')?.checked).toBe(false);
+    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+
     mockGetAdminCoinSummary.mockRejectedValueOnce(new Error('coin summary refresh unavailable'));
     await pressMoneyButton('Refresh screen');
-    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Earning')?.checked).toBe(false);
     expect(moneySwitchInput('Earning')?.disabled).toBe(false);
     expect(testContainer?.textContent).toContain('coin summary refresh unavailable');
     expect(testContainer?.textContent).not.toContain('Saving earning switch…');
 
     await pressMoneyButton('Retry coin summary refresh');
-    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Earning')?.checked).toBe(false);
     expect(moneySwitchInput('Earning')?.disabled).toBe(false);
     expect(testContainer?.textContent).not.toContain('coin summary refresh unavailable');
-    expect(mockReadbackReloadCount).toBe(4);
+    expect(mockReadbackReloadCount).toBe(5);
+  });
+
+  it('MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE keeps a newer toggle after a delayed config response and failed refresh', async () => {
+    const initialConfig: CoinsConfig = {
+      ...adminCoinsConfig,
+      coins_earning_enabled: false,
+      coins_redemption_enabled: false,
+    };
+    const staleSavedConfig: CoinsConfig = {
+      ...initialConfig,
+      earn_rate_bp: 150,
+      coins_earning_enabled: false,
+    };
+    const pendingConfigWrite = deferred<CoinsConfig>();
+    const pendingReadback = deferred<CoinsConfig>();
+    mockCoinsConfig = initialConfig;
+    mockReadbackData = { config: initialConfig, summary: adminCoinSummary };
+    mockSetAdminCoinsConfig.mockImplementationOnce(() => pendingConfigWrite.promise);
+    mockSetCoinsFeature.mockImplementation(async (key: 'coins_earning' | 'coins_redemption', enabled: boolean) => {
+      mockCoinsConfig = {
+        ...mockCoinsConfig,
+        ...(key === 'coins_earning'
+          ? { coins_earning_enabled: enabled }
+          : { coins_redemption_enabled: enabled }),
+      };
+    });
+    await mountMoneyScreen(AdminCoinsScreen);
+    await changeMoneyInput('Earn rate (basis points)', '150');
+    await pressMoneyButton('Save coins configuration');
+    expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.disabled).toBe(true);
+
+    await toggleMoneySwitch('Earning');
+    expect(mockSetCoinsFeature).toHaveBeenCalledWith('coins_earning', true);
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+
+    mockCoinsConfig = { ...staleSavedConfig, coins_earning_enabled: true };
+    mockGetAdminCoinsConfig.mockImplementationOnce(() => pendingReadback.promise);
+    await testAct(async () => {
+      pendingConfigWrite.resolve(staleSavedConfig);
+      await flushMoneyScreen();
+    });
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+    expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.disabled).toBe(false);
+    expect(testContainer?.textContent).toContain('Coins configuration saved.');
+    expect(testContainer?.textContent).not.toContain('Saving coin settings.');
+
+    await testAct(async () => {
+      pendingReadback.reject(new Error('coin summary refresh unavailable'));
+      await flushMoneyScreen();
+    });
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+    expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.value).toBe('150');
+    expect(testContainer?.textContent).toContain('coin summary refresh unavailable');
+    expect(testContainer?.textContent).toContain('Coins configuration saved.');
+
+    await pressMoneyButton('Retry coin summary refresh');
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.value).toBe('150');
+    expect(testContainer?.textContent).not.toContain('coin summary refresh unavailable');
+    expect(mockReadbackReloadCount).toBe(3);
   });
 
   it('MN-COINS-GROUPED-PREVIEW shows denomination, earning, redemption and expiry/budget sections', async () => {

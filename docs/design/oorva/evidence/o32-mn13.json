@@ -196,13 +196,13 @@
         "previousValidatedCodeHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
         "candidateHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
         "reviewStatus": "PENDING_SAME_REVIEWER_RE_REVIEW",
-        "reviewTargetHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
-        "latestReview": {
+        "reviewTargetHeadSha": "5270d2c03aa83be1a632b4976ebaa7168476f0e9",
+        "previousReview": {
           "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
           "result": "MONEY_BLOCKED",
           "reviewedHeadSha": "7b381c438c939f7b9f4f40abf6f740f7bb6fd6dc"
         },
-        "reviewFindings": [
+        "previousReviewFindings": [
           {
             "finding": "Repeat adjustments also apply to fixed and proposal archetypes; only time-based uses a separate commission function.",
             "source": "supabase/migrations/0075_f2_commission_correctness.sql:66-102,122-125",
@@ -227,6 +227,27 @@
               "MN-COIN-SWITCH-READBACK-RECOVERABLE",
               "MN-COIN-SUMMARY-AS-OF-STALE-READ"
             ]
+          }
+        ],
+        "latestReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_BLOCKED",
+          "reviewedHeadSha": "5270d2c03aa83be1a632b4976ebaa7168476f0e9",
+          "findings": [
+            "A later authoritative coin-switch read could be masked indefinitely by the local successful value.",
+            "A delayed coin-configuration response could overwrite a later acknowledged feature-switch change."
+          ]
+        },
+        "reviewFindings": [
+          {
+            "finding": "A later authoritative coin-switch read could be masked indefinitely by the local successful value.",
+            "correction": "Version local successful feature writes; reject reads that began before such a write, but accept later authoritative differing server values.",
+            "behavioralTest": "MN-COIN-SWITCH-READBACK-RECOVERABLE"
+          },
+          {
+            "finding": "A delayed coin-configuration response could overwrite a later acknowledged feature-switch change.",
+            "correction": "Capture feature-state versions at configuration-save start and merge later acknowledged feature state into the delayed response.",
+            "behavioralTest": "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE"
           }
         ],
         "changedFiles": [
@@ -263,6 +284,7 @@
               "MN-COIN-FEATURE-SWITCHES-SUCCESS",
               "MN-COIN-FEATURE-SWITCH-FAILURE",
               "MN-COIN-SWITCH-READBACK-RECOVERABLE",
+              "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE",
               "MN-COINS-LEGACY-COMPOSITION",
               "MN-COIN-FEES-AUTH-OFF"
             ]
@@ -460,6 +482,22 @@
         "textScale": "NOT_VERIFIED",
         "deviceCapture": "NOT_VERIFIED"
       },
+      "coinSwitchOrderingCorrection": {
+        "deltaId": "d-o32-mn13-coin-switch-ordering-5270d2c0",
+        "baseSha": "5270d2c03aa83be1a632b4976ebaa7168476f0e9",
+        "branch": "lane/oorva-mn13-complete-468357eb",
+        "status": "CANDIDATE_CI_PENDING",
+        "implementation": "Reject a read started before the latest successful feature write while accepting later authoritative differing values. Merge feature-state changes acknowledged after a configuration save began so its delayed response cannot overwrite a newer switch.",
+        "tests": [
+          "MN-COIN-SWITCH-READBACK-RECOVERABLE",
+          "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE"
+        ],
+        "readbackRecovery": "Deferred readback rejection is followed by a successful retry; switch status remains unlocked and truthful.",
+        "runtimeEvidence": "NOT_RUN_PER_INSTRUCTION",
+        "keyboard": "NOT_VERIFIED",
+        "textScale": "NOT_VERIFIED",
+        "deviceCapture": "NOT_VERIFIED"
+      },
       "scope": "Only the six coordinator-locked files; no policy, RPC, authorization, schema, registry, locale, activation, or hosted-data changes."
     },
     "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
@@ -551,13 +589,13 @@
     "reviewRequired": ["MONEY"],
     "moneyReview": "MONEY_BLOCKED_PENDING_RE_REVIEW",
     "currentMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
-    "currentMoneyReviewHeadSha": "7b381c438c939f7b9f4f40abf6f740f7bb6fd6dc",
+    "currentMoneyReviewHeadSha": "5270d2c03aa83be1a632b4976ebaa7168476f0e9",
     "previousMoneyPassHeadSha": "7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
     "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
-    "pendingDeltaMoneyReview": "d-o32-mn13-placement-complete-468357eb",
-    "pendingDeltaMoneyReviewHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
+    "pendingDeltaMoneyReview": "d-o32-mn13-coin-switch-ordering-5270d2c0",
+    "pendingDeltaMoneyReviewHeadSha": "5270d2c03aa83be1a632b4976ebaa7168476f0e9",
     "migrationClaims": []
   },
   "validation": {

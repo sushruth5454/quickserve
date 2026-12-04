@@ -34,6 +34,8 @@ function SummaryLine({ label, value }: { label: string; value: string }) {
   );
 }
 
+type CoinFeatureFlagKey = 'coins_earning_enabled' | 'coins_redemption_enabled';
+
 export default function AdminCoinsScreen() {
   const t = useTheme();
   const toast = useToast();
@@ -48,7 +50,15 @@ export default function AdminCoinsScreen() {
   const [draftDirty, setDraftDirty] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const draftDirtyRef = useRef(false);
-  const featureStateOverridesRef = useRef<Partial<Pick<CoinsConfig, 'coins_earning_enabled' | 'coins_redemption_enabled'>>>({});
+  const featureStateRef = useRef<Partial<Record<CoinFeatureFlagKey, boolean>>>({});
+  const featureWriteVersionsRef = useRef<Record<CoinFeatureFlagKey, number>>({
+    coins_earning_enabled: 0,
+    coins_redemption_enabled: 0,
+  });
+  const featureStateVersionsRef = useRef<Record<CoinFeatureFlagKey, number>>({
+    coins_earning_enabled: 0,
+    coins_redemption_enabled: 0,
+  });
   const scopeKey = `admin-coins:${userId ?? 'signed-out'}:admin:${activeRole}:configuration-summary`;
   const editorScopeRef = useRef(scopeKey);
 
@@ -56,8 +66,9 @@ export default function AdminCoinsScreen() {
     key: scopeKey,
     enabled: Boolean(userId),
     read: async () => {
+      const featureWriteVersionsAtStart = { ...featureWriteVersionsRef.current };
       const [nextConfig, summary] = await Promise.all([getAdminCoinsConfig(), getAdminCoinSummary()]);
-      return { config: nextConfig, summary };
+      return { config: nextConfig, summary, featureWriteVersionsAtStart };
     },
   });
   const load = readback.reload;
@@ -73,29 +84,43 @@ export default function AdminCoinsScreen() {
     setSavedNotice(false);
     setFormError(null);
     setFeatureError(null);
-    featureStateOverridesRef.current = {};
+    featureStateRef.current = {};
+    featureWriteVersionsRef.current = {
+      coins_earning_enabled: 0,
+      coins_redemption_enabled: 0,
+    };
+    featureStateVersionsRef.current = {
+      coins_earning_enabled: 0,
+      coins_redemption_enabled: 0,
+    };
   }, [scopeKey]);
 
   useEffect(() => {
-    const serverConfig = readback.data?.config;
+    const data = readback.data;
+    const serverConfig = data?.config;
     if (!serverConfig) return;
     const configWithCurrentFeatureWrites = { ...serverConfig };
-    const earningOverride = featureStateOverridesRef.current.coins_earning_enabled;
-    if (earningOverride !== undefined) {
-      if (serverConfig.coins_earning_enabled === earningOverride) {
-        delete featureStateOverridesRef.current.coins_earning_enabled;
-      } else {
-        configWithCurrentFeatureWrites.coins_earning_enabled = earningOverride;
+    const readFeatureWriteVersions = data.featureWriteVersionsAtStart ?? {
+      coins_earning_enabled: 0,
+      coins_redemption_enabled: 0,
+    };
+    const reconcileFeatureFlag = (key: CoinFeatureFlagKey) => {
+      const latestLocalValue = featureStateRef.current[key];
+      if (featureWriteVersionsRef.current[key] > readFeatureWriteVersions[key]) {
+        if (latestLocalValue !== undefined) configWithCurrentFeatureWrites[key] = latestLocalValue;
+        return;
       }
-    }
-    const redemptionOverride = featureStateOverridesRef.current.coins_redemption_enabled;
-    if (redemptionOverride !== undefined) {
-      if (serverConfig.coins_redemption_enabled === redemptionOverride) {
-        delete featureStateOverridesRef.current.coins_redemption_enabled;
-      } else {
-        configWithCurrentFeatureWrites.coins_redemption_enabled = redemptionOverride;
+
+      const serverValue = serverConfig[key];
+      if (serverValue !== undefined) {
+        if (latestLocalValue !== serverValue) featureStateVersionsRef.current[key] += 1;
+        featureStateRef.current[key] = serverValue;
+      } else if (latestLocalValue !== undefined) {
+        configWithCurrentFeatureWrites[key] = latestLocalValue;
       }
-    }
+    };
+    reconcileFeatureFlag('coins_earning_enabled');
+    reconcileFeatureFlag('coins_redemption_enabled');
     setConfig(configWithCurrentFeatureWrites);
     setDraft((current) => reconcileMoneyDraft(current, coinsConfigToDraft(serverConfig), draftDirtyRef.current));
   }, [readback.data]);
@@ -126,6 +151,7 @@ export default function AdminCoinsScreen() {
       setFormError((e as Error).message);
       return;
     }
+    const featureStateVersionsAtStart = { ...featureStateVersionsRef.current };
     setSavingConfig(true);
     let saved: CoinsConfig;
     try {
@@ -135,8 +161,24 @@ export default function AdminCoinsScreen() {
       setSavingConfig(false);
       return;
     }
-    setConfig(saved);
-    setDraft(coinsConfigToDraft(saved));
+    const savedWithCurrentFeatureState = { ...saved };
+    const mergeFeatureFlag = (key: CoinFeatureFlagKey) => {
+      const changedSinceSaveStarted = featureStateVersionsRef.current[key] !== featureStateVersionsAtStart[key];
+      const savedValue = saved[key];
+      const latestKnownValue = featureStateRef.current[key];
+      if (changedSinceSaveStarted && latestKnownValue !== undefined) {
+        savedWithCurrentFeatureState[key] = latestKnownValue;
+      } else if (savedValue !== undefined) {
+        if (latestKnownValue !== savedValue) featureStateVersionsRef.current[key] += 1;
+        featureStateRef.current[key] = savedValue;
+      } else if (latestKnownValue !== undefined) {
+        savedWithCurrentFeatureState[key] = latestKnownValue;
+      }
+    };
+    mergeFeatureFlag('coins_earning_enabled');
+    mergeFeatureFlag('coins_redemption_enabled');
+    setConfig(savedWithCurrentFeatureState);
+    setDraft(coinsConfigToDraft(savedWithCurrentFeatureState));
     draftDirtyRef.current = false;
     setDraftDirty(false);
     setSavedNotice(true);
@@ -156,7 +198,9 @@ export default function AdminCoinsScreen() {
       return;
     }
     const configKey = key === 'coins_earning' ? 'coins_earning_enabled' : 'coins_redemption_enabled';
-    featureStateOverridesRef.current[configKey] = enabled;
+    featureWriteVersionsRef.current[configKey] += 1;
+    featureStateVersionsRef.current[configKey] += 1;
+    featureStateRef.current[configKey] = enabled;
     setConfig((current) => current ? { ...current, [configKey]: enabled } : current);
     setFeatureError(null);
     toast({ message: `${key === 'coins_earning' ? 'Earning' : 'Redemption'} ${enabled ? 'enabled' : 'paused'}`, tone: 'success' });
