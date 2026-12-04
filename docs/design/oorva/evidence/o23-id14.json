@@ -212,10 +212,15 @@
         "Info screen passes the approved subject only when both effective flags are ON; external OFF, parent OFF, and missing flags pass no subject.",
         "Existing deletion confirmation cancel and recorded/email outcome tests remain."
       ],
-      "status": "AUTHORED_NOT_RUN"
+      "status": "PASS; all outbound correction suites were selected on the exact final evidence head."
     },
     "review": {
-      "focusedAuthReview": "REQUIRED; coordinator to obtain."
+      "focusedAuthReview": {
+        "status": "AUTH_PASS",
+        "reviewer": "08d6d1b4-2096-449a-bd77-e318b9064869",
+        "reviewedHead": "568349ab754364bd81c737fccfc477cb8011c98d",
+        "priorDisposition": "REQUIRED; coordinator to obtain."
+      }
     },
     "validation": {
       "status": "PASS",
@@ -233,6 +238,20 @@
       ],
       "codespace": "HTTP 402; GitHub Actions fallback used.",
       "windowsTestsBuildsOrInstalls": "NOT RUN"
+    },
+    "finalExactHeadValidation": {
+      "runId": 47282032731,
+      "head": "568349ab754364bd81c737fccfc477cb8011c98d",
+      "workflow": "Lane CI (tests only)",
+      "result": "PASS",
+      "appJob": "PASS: UI lint, typecheck, and unit tests.",
+      "requiredSuites": [
+        "src/lib/__tests__/supabaseApi.test.ts: PASS",
+        "src/components/__tests__/accountComposition.test.tsx: PASS",
+        "src/components/__tests__/InfoScreen.policyScope.test.tsx: PASS"
+      ],
+      "jestCounts": "191 suites passed; 1377 passed, 1 skipped (1378 total).",
+      "nonAppJobs": "SKIPPED."
     }
   }
 }
