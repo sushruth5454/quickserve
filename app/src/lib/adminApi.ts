@@ -291,7 +291,7 @@ export interface AdminBookingDetail {
     created_at: string;
   }[];
   payout_recoveries?: {
-    id: string;
+    id: unknown;
     receivable_id: string;
     payout_transfer_id: string;
     payout_id: string;
