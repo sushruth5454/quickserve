@@ -400,8 +400,13 @@ describe('MN12 screen interaction regressions', () => {
         amount, gross: amount, commission: 0, gst_on_commission: 0,
         release_after: '2099-06-15T12:00:00Z', created_at: createdAt, transferred_at: null,
       });
+      const now = new Date();
+      const nextWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      nextWeek.setDate(nextWeek.getDate() - ((nextWeek.getDay() + 6) % 7) + 7);
       ui.data = { payouts: [
         payout('current', '2026-03-04T10:00:00Z', 1250),
+        payout('last-millisecond', new Date(nextWeek.getTime() - 1).toISOString(), 300),
+        payout('next-week', nextWeek.toISOString(), 8800),
         payout('future', '2099-03-04T10:00:00Z', 9900),
       ], provider: null };
       for (const flags of [
@@ -412,11 +417,11 @@ describe('MN12 screen interaction regressions', () => {
         ui.flags = flags;
         await render(ProviderScreen);
         await click(buttonNamed('This week'));
-        expect(container.querySelector('[data-hero-paise]')?.getAttribute('data-hero-paise')).toBe('1250');
+        expect(container.querySelector('[data-hero-paise]')?.getAttribute('data-hero-paise')).toBe('1550');
         expect(container.textContent).toContain('scheduled');
         expect(container.textContent).toContain('awaiting transfer');
         await click(buttonNamed('Last 4 weeks'));
-        expect(container.querySelector('[data-hero-paise]')?.getAttribute('data-hero-paise')).toBe('1250');
+        expect(container.querySelector('[data-hero-paise]')?.getAttribute('data-hero-paise')).toBe('1550');
       }
       ui.data = { payouts: [{ ...payout('overdue', '2026-03-04T10:00:00Z', 1250),
         release_after: '2026-03-01T10:00:00Z' }], provider: null };

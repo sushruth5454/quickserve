@@ -74,7 +74,7 @@
       "S21[2] TESTED_MAIN_PROMOTED: MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS asserts all six initial and edited previews adjacent to their grouped inputs; parent-OFF legacy test asserts previews absent.",
       "S21[3] TESTED_MAIN_PROMOTED: the review precedes Save in ON, with legacy/OFF and save/readback recovery tests."
     ],
-    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to a test that exercises the described aspect, not necessarily every clause of the target. The MN12 app tests use mocked screen dependencies; the unchanged code/tests passed at candidate head 03506198, with a final evidence-only exact-head run still pending. SQL/worker tests have separate prior batch evidence. MN13 owner is correcting all 17 rows independently. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to a test that exercises the described aspect, not necessarily every clause of the target. The MN12 app tests use mocked screen dependencies; candidate 03506198 passed, but the subsequent calendar-boundary correction and its assertion require fresh exact-head CI. SQL/worker tests have separate prior batch evidence. MN13 owner is correcting all 17 rows independently. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
     "behavioralCoverage": {
       "S10": [
         {"tests":["MN-PROVIDER-PLACEMENT","MN12-PERIOD-BOUNDS"],"scope":"period selection, compact ON versus legacy OFF, bounded weekly and four-week amounts and all-time context"},
@@ -173,7 +173,7 @@
     "mn12ClauseVerification": {
       "convention": "Each array index is the frozen zero-based placement row. Code pointers are mn12Trace below. T means app/src/features/money/__tests__/transactionPresentation.test.ts; other test paths are in behavioralTestSources or testLocations. These are assertions read in source, not a claim that the current head has run or that native rendering is verified.",
       "S10": [
-        "T MN-PROVIDER-PLACEMENT asserts ON/OFF chart height, period labels and all-time context; MN12-PERIOD-BOUNDS asserts week/four-week totals exclude an out-of-period future row in ON, parent-OFF and leaf-OFF.",
+        "T MN-PROVIDER-PLACEMENT asserts ON/OFF chart height, period labels and all-time context; MN12-PERIOD-BOUNDS asserts inclusive/exclusive local-week boundaries and week/four-week totals in ON, parent-OFF and leaf-OFF. DST runtime behavior has not been separately exercised.",
         "T MN-PROVIDER-PLACEMENT asserts the stored transferred bucket and recorded label; its transaction copy says bank confirmation is unavailable.",
         "T MN-PROVIDER-ATTENTION-SCROLL exercises both measured links and absence of retry; its model test checks missing measurements.",
         "T MN-PROVIDER-PLACEMENT asserts readiness and problems precede standard terms and the default-not-quotation wording.",
@@ -499,8 +499,8 @@
         "limitation": "O37A independent safety review, corrected tests, re-review and tested isolated integration remain pending; the correction is not claimed integrated or promoted into this lane."
       }
     },
-    "uiCorrections": "Candidate code at 03506198 adds bounded weekly earnings, explicit default/eligibility and scheduled-transfer copy, OFF reversal breakdown, grouped payout/transfer/reversal relationships without inventing receivable links, busy dispute inputs, explicit booking total, device-clock processing ages and prior-start labels, refund-action caller isolation, month selector on read failure, and receipt manual refresh plus distinct OFF/not-found states. Candidate CI passed; fresh MONEY review and final evidence-only exact-head CI remain pending. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
-    "testTraceStatus": "Per-row notes distinguish asserted clauses from unresolved clauses; assertions passed on code head 03506198, with final evidence-only exact-head CI pending. SQL and worker tests are outside this app-only lane; Batch142 worker/SQL results are recorded separately. MN04 isolated race validation remains independently pending and is not an O32-MN12 dependency. MN13 owner is correcting all 17 assigned rows."
+    "uiCorrections": "The candidate adds bounded local-calendar weekly earnings, explicit default/eligibility and scheduled-transfer copy, OFF reversal breakdown, grouped payout/transfer/reversal relationships without inventing receivable links, busy dispute inputs, explicit booking total, device-clock processing ages and prior-start labels, refund-action caller isolation, month selector on read failure, and receipt manual refresh plus distinct OFF/not-found states. Candidate 03506198 passed CI before the calendar-boundary correction; fresh MONEY review and final exact-head CI remain pending. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "testTraceStatus": "Per-row notes distinguish asserted clauses from unresolved clauses; the changed boundary assertion needs a fresh exact-head run. SQL and worker tests are outside this app-only lane; Batch142 worker/SQL results are recorded separately. MN04 isolated race validation remains independently pending and is not an O32-MN12 dependency. MN13 owner is correcting all 17 assigned rows."
   },
   "validation": {
     "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
@@ -515,7 +515,8 @@
       "matchingFileCount": 1,
       "matchingFileExecutedCases": 38,
       "selectorEvidence": "Full Jest ran without a selector argument; the executed transactionPresentation.test.ts suite reported that the prescribed regex matches one file and that 38 cases executed.",
-      "otherJobs": "Backend, private PostgreSQL, tooling and SQL jobs skipped by the app-only change filter; none are claimed as run in this CI."
+      "otherJobs": "Backend, private PostgreSQL, tooling and SQL jobs skipped by the app-only change filter; none are claimed as run in this CI.",
+      "limitation": "Historical: the subsequent local-calendar boundary correction changes code and a test."
     },
     "previousLaneCi": {
       "runId": "47185128789",

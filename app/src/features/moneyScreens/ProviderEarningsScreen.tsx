@@ -121,8 +121,10 @@ export default function Earnings() {
     const between = (from: Date, to: Date) => sum(earned.filter((p) => new Date(p.created_at) >= from && new Date(p.created_at) < to));
 
     const week = Array.from({ length: 7 }).map((_, i) => {
-      const from = new Date(startOfWeek.getTime() + i * DAY);
-      const to = new Date(from.getTime() + DAY);
+      const from = new Date(startOfWeek);
+      from.setDate(from.getDate() + i);
+      const to = new Date(from);
+      to.setDate(to.getDate() + 1);
       return {
         short: from.toLocaleDateString('en-IN', { weekday: 'narrow' }),
         long: from.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }),
@@ -131,8 +133,10 @@ export default function Earnings() {
       };
     });
     const month = Array.from({ length: 4 }).map((_, i) => {
-      const from = new Date(startOfWeek.getTime() - (3 - i) * 7 * DAY);
-      const to = new Date(from.getTime() + 7 * DAY);
+      const from = new Date(startOfWeek);
+      from.setDate(from.getDate() - (3 - i) * 7);
+      const to = new Date(from);
+      to.setDate(to.getDate() + 7);
       return { short: fmtDay(from), long: `Week of ${fmtDay(from)}`, value: between(from, to), future: false };
     });
     const todayIndex = (sod.getDay() + 6) % 7;
