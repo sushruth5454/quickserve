@@ -86,7 +86,30 @@
       "testScope": "Exercises processRefundWorkerCycle through the production worker orchestration with a mocked fresh processed response and persisted database state; asserts pre-completion processing state, exact 20,000-paise amount/payment/refund/idempotency values, returned gateway ID, one completion callback/event/notification, and no next-cycle POST. Test double models failRefund backoff and rejects recordSubmission unless the row is processing; the successful processed path asserts zero failRefund calls.",
       "productionBehaviorChanged": false,
       "moneyReview": "Pending independent reviewer 2b4ba0ab; no new PASS claimed.",
-      "hostedAndLiveOperations": "Not performed."
+      "hostedAndLiveOperations": "Not performed.",
+      "reviewer2TestDoubleCorrection": {
+        "result": "Implemented; independent reviewer 2 re-review pending.",
+        "redRun": {
+          "runId": "47273482172",
+          "headSha": "ca637149ff009de84c908c5eaf7122ef53e8d2e3",
+          "result": "DENO_TYPECHECK_FAILURE",
+          "finding": "The fake databaseRefund state omitted failed-status and retry-time fields; the state model was corrected."
+        },
+        "passingLaneCi": {
+          "runId": "47274403909",
+          "headSha": "ca637149ff009de84c908c5eaf7122ef53e8d2e3",
+          "result": "SUCCESS",
+          "selection": {
+            "changes": "success",
+            "deno": "success",
+            "sql": "success",
+            "app": "skipped",
+            "tooling": "skipped",
+            "private-postgres": "skipped"
+          },
+          "denoEvidence": "177 passed, 0 failed; pending and fresh processed worker tests passed."
+        }
+      }
     },
     "reviewer2Followup": {
       "reviewer": "2b4ba0ab",
