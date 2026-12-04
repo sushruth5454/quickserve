@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { checkoutBrandDisplay, resolveCheckoutBrand, startCheckoutBrand } from "../../../web/checkout/brand-display.js";
 import { paymentStatus } from "../../../web/checkout/payment-status.js";
+import { createPublicBrandReader, handleOutboundBrandGet } from "./outbound-brand-get.ts";
 import checkoutHtml from "../../../web/checkout/index.html" with { type: "text" };
 import pagesWorkflow from "../../../.github/workflows/pages.yml" with { type: "text" };
 
@@ -92,6 +93,58 @@ Deno.test("checkout resolves only pinned, keyless, same-origin configuration and
       "GET https://checkout.example/checkout/public-config.json",
       `GET ${verifyUrl}`,
     ]);
+  }
+});
+
+Deno.test("checkout GET crosses the actual public reader into an isolated anonymous RPC", async () => {
+  const cases = [
+    { payload: on, expected: on, status: 200 },
+    { payload: { oorva_brand: true, oorva_external_brand: false }, expected: { oorva_brand: true, oorva_external_brand: false }, status: 200 },
+    { payload: { oorva_brand: false, oorva_external_brand: true }, expected: { oorva_brand: false, oorva_external_brand: true }, status: 200 },
+    { payload: { oorva_brand: true }, expected: legacy, status: 200 },
+    { payload: { error: "unavailable" }, expected: legacy, status: 503 },
+  ];
+  for (const item of cases) {
+    let rpcCount = 0;
+    let getCount = 0;
+    let warnings = 0;
+    let rpcRequest: { url: string; method: string; apikey: string | null; authorization: string | null } | null = null;
+    let browserRequest: { url: string; method: string | undefined; credentials: RequestCredentials | undefined; headers: HeadersInit | undefined } | null = null;
+    const anonKey = "synthetic-anon-key";
+    const rpcFetch: typeof fetch = async (input, init) => {
+      rpcCount++;
+      const request = new Request(input, init);
+      rpcRequest = {
+        url: request.url, method: request.method, apikey: request.headers.get("apikey"),
+        authorization: request.headers.get("authorization"),
+      };
+      return new Response(JSON.stringify(item.payload), {
+        status: item.status,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+    const read = createPublicBrandReader(project, anonKey, rpcFetch);
+    const browserFetch = async (url: string, init: RequestInit) => {
+      if (url === "https://checkout.example/checkout/public-config.json") {
+        return new Response(JSON.stringify({ supabaseOrigin: project }));
+      }
+      browserRequest = { url, method: init.method, credentials: init.credentials, headers: init.headers };
+      getCount++;
+      const response = await handleOutboundBrandGet(read, () => { warnings++; });
+      assert(!(await response.clone().text()).includes(anonKey));
+      return response;
+    };
+    const result = await resolveCheckoutBrand({ fetch: browserFetch, pageUrl, verifyUrl });
+    const failed = item.status !== 200 || !("oorva_external_brand" in item.payload);
+    assertEquals(result, { flags: item.expected, warning: failed });
+    assertEquals([getCount, rpcCount, warnings], [1, 1, failed ? 1 : 0]);
+    assertEquals(browserRequest, { url: verifyUrl, method: "GET", credentials: "omit", headers: undefined });
+    const observed = (() => rpcRequest)();
+    assert(observed !== null);
+    assertEquals(observed.url, `${project}/rest/v1/rpc/get_app_features`);
+    assertEquals(observed.method, "POST");
+    assertEquals(observed.apikey, anonKey);
+    assert(observed.authorization === null || observed.authorization === `Bearer ${anonKey}`);
   }
 });
 

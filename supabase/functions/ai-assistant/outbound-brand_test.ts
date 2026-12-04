@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertMatch } from "jsr:@std/assert@1";
+import { outboundBrandEnabled } from "../_shared/outbound-brand.ts";
 import { buildJobBrief, renderBrief } from "./brief.ts";
 import {
   assistantBrandError,
@@ -52,8 +53,6 @@ Deno.test("approved AI display copy preserves data and existing field limits", (
   assertEquals(rankProviders([row], [], now, clock, null, 3, true)[0].reason, "4 jobs done on Oorva — Your world, closer.");
   assertEquals(rankProviders([{ ...row, jobs_completed: 0 }], [], now, clock, null, 3, true)[0].reason, "New on Oorva — Your world, closer.");
   assertEquals(estimateCard(stats, 3, 180, true).note, "Based on 10 AC jobs on Oorva in the last 180 days. The pro sends an itemised quote after inspecting. Your world, closer.");
-  const long = { ...stats, category_name: "User category ".repeat(30) };
-  assertEquals(estimateCard(long, 3, 180, true).note, estimateCard(long, 3, 180).note);
   const reply = composeReply({
     respond: { reply_text: "My QuickServe appliance is leaking", show_estimate: true }, slug: "ac", categoryName: "AC",
     draft: null, searchRows: null, stats, history: [], now, clock, minPriceSamples: 3,
@@ -61,6 +60,34 @@ Deno.test("approved AI display copy preserves data and existing field limits", (
   });
   assertEquals(reply.reply_text, "My QuickServe appliance is leaking");
   assertEquals(reply.cards[0].note, estimateCard(stats, 3, 180, true).note);
+});
+
+Deno.test("long estimate changes only the fixed brand text under both flags", () => {
+  const category = `QuickServe user's category ${"x".repeat(300)}`;
+  const long = { ...stats, category_name: category };
+  const prefix = `Based on 10 ${category} jobs on `;
+  const suffix = " in the last 180 days. The pro sends an itemised quote after inspecting.";
+  const expectedOff = `${prefix}QuickServe${suffix}`;
+  const expectedOn = `${prefix}Oorva${suffix}`;
+  assert(expectedOn.length > 300);
+  for (const flags of [
+    { oorva_brand: true, oorva_external_brand: false },
+    { oorva_brand: false, oorva_external_brand: true },
+    { oorva_brand: true },
+    null,
+  ]) {
+    assertEquals(estimateCard(long, 3, 180, outboundBrandEnabled(flags)).note, expectedOff);
+  }
+  const note = estimateCard(long, 3, 180, outboundBrandEnabled({ oorva_brand: true, oorva_external_brand: true })).note;
+  assertEquals(note, expectedOn);
+  assert(note.includes(category));
+  assert(!note.endsWith("Your world, closer."));
+  assertEquals(note.slice(0, 300), expectedOff.slice(0, 300));
+  const moderate = { ...stats, category_name: `QuickServe category ${"x".repeat(170)}` };
+  const moderateNote = estimateCard(moderate, 3, 180, true).note;
+  assert(moderateNote.length <= 300);
+  assert(moderateNote.includes("jobs on Oorva"));
+  assert(!moderateNote.endsWith("Your world, closer."));
 });
 
 Deno.test("photo branding changes only the generated detail and preserves the 600-character brief", () => {

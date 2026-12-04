@@ -7,7 +7,7 @@
   "originalPlanSha": "b40e3ac3da80dc7dba677457413180bca6070222",
   "approvedCopy": "docs/design/oorva/d05-outbound-copy.md",
   "referenceSourceTasks": ["PF-T10", "MN-T05", "CM-T15"],
-  "implementationStatus": "CODE_GREEN_PENDING_INTEGRATION",
+  "implementationStatus": "CORRECTION_PENDING_NOT_GREEN",
   "flags": {
     "required": ["oorva_brand", "oorva_external_brand"],
     "externalDefault": false,
@@ -17,7 +17,8 @@
     "AI policies, transcription header, injection reminder, generated fixed display text, and explicit error text use approved Oorva copy only under both flags.",
     "Tool declarations, user-authored text, model output and historical rows are not rewritten.",
     "Checkout asynchronously reads a keyless same-origin project-origin configuration and the pinned verify-payment GET; missing registration or any invalid or stale result fails closed to legacy. The existing POST gateway and verification path is retained.",
-    "The verify-payment GET uses the server-side Supabase anon client and returns only the two boolean flags. Official Supabase Edge Function documentation lists SUPABASE_URL and SUPABASE_ANON_KEY as default variables; no production environment was queried."
+    "The verify-payment GET uses the server-side Supabase anon client and returns only the two boolean flags. Official Supabase Edge Function documentation lists SUPABASE_URL and SUPABASE_ANON_KEY as default variables; no production environment was queried.",
+    "Long estimates select Oorva only in the fixed template when both flags are effective; dynamic category content is retained verbatim. O36C owns the separate display outside the client note cap."
   ],
   "validation": {
     "codespace": "NOT_VERIFIED: owner confirmed HTTP 402 outage; no retry",
@@ -34,7 +35,7 @@
         "supabase/functions/verify-payment/brand-display_test.ts": 19,
         "supabase/functions/verify-payment/outbound-brand-get_test.ts": 2
       },
-      "note": "Code head passed after Pages and private-E2E registration. The following evidence-only commit requires its own exact-head Lane CI."
+      "note": "This run predates the long-estimate and anonymous RPC integration correction; the correction needs its own exact-head Lane CI."
     },
     "expectedDenoFiles": [
       "supabase/functions/_shared/outbound-brand_test.ts",
@@ -54,7 +55,8 @@
   },
   "handoffs": [
     "Pages and local E2E registrations are in the lane; private browser execution, independent AUTH and MONEY review, and current-main batch validation remain with the coordinator.",
-    "O36C owner: separately render the approved tagline for capped AI fields and determine safe product-reference handling without mutating customer input or history. Oversized estimate notes and photo briefs that would displace existing content retain legacy copy.",
+    "O36C owner: add an independently gated Oorva label outside the estimate note cap for category text that clips the fixed system brand; preserve the note, separate tagline and history.",
+    "Model reply suffix is unresolved: the respond tool supplies free-form reply_text with no trusted product-reference provenance. The existing contract cannot distinguish a product mention from quoted or echoed customer content without guessing, changing the tool schema or adding instructions.",
     "O35-MN05 confirmed-status helper is merged; combined browser and money review remain pending.",
     "O05I/O05B: app web title; O14-MK21 and O28-ID16: shares; O23-ID14: account-deletion email; O36C: app AI fallbacks."
   ],

@@ -365,7 +365,8 @@ export function estimateCard(s: PriceStats, minSamples: number, lookbackDays: nu
   const total =
     s.total_count >= minSamples ? { low: round10(s.total_p25), median: round10(s.total_median), high: round10(s.total_p75), count: s.total_count } : null;
   const legacyNote = `Based on ${s.total_count} ${s.category_name} jobs on QuickServe in the last ${lookbackDays} days. The pro sends an itemised quote after inspecting.`;
-  const brandedNote = `Based on ${s.total_count} ${s.category_name} jobs on Oorva in the last ${lookbackDays} days. The pro sends an itemised quote after inspecting. Your world, closer.`;
+  const brandedBase = `Based on ${s.total_count} ${s.category_name} jobs on Oorva in the last ${lookbackDays} days. The pro sends an itemised quote after inspecting.`;
+  const brandedNote = `${brandedBase} Your world, closer.`;
   return {
     type: "estimate" as const,
     category_slug: s.category_slug,
@@ -373,7 +374,7 @@ export function estimateCard(s: PriceStats, minSamples: number, lookbackDays: nu
     visit_fee: visit,
     typical_total: total,
     note: total
-      ? outboundBrand && brandedNote.length <= 300 ? brandedNote : legacyNote
+      ? outboundBrand ? (brandedNote.length <= 300 ? brandedNote : brandedBase) : legacyNote
       : "Not enough recent jobs yet to show a typical total. The pro sends an itemised quote after inspecting.",
   };
 }

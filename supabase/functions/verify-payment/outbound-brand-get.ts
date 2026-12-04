@@ -1,3 +1,4 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
 import { readOutboundBrandFlags } from "../_shared/outbound-brand.ts";
 
 const headers = {
@@ -8,6 +9,14 @@ const headers = {
   "Content-Type": "application/json",
   "X-Content-Type-Options": "nosniff",
 };
+
+export function createPublicBrandReader(projectUrl: string, anonKey: string, fetcher?: typeof fetch) {
+  const client = createClient(projectUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    ...(fetcher ? { global: { fetch: fetcher } } : {}),
+  });
+  return () => client.rpc("get_app_features");
+}
 
 export async function handleOutboundBrandGet(
   read: () => PromiseLike<{ data: unknown; error: unknown }>,
