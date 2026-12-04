@@ -7,6 +7,24 @@ import { CategoryIcon, iconForSlug } from '../CategoryIcon';
 import { skillLabel } from '../ProviderCard';
 import { Avatar, Badge, Button, Card, Divider, Text } from '../ui';
 
+export interface AssistantOutboundBrandCopy {
+  displayName: 'Oorva';
+  tagline: 'Your world, closer.';
+}
+
+export const OORVA_ASSISTANT_BRAND_COPY: AssistantOutboundBrandCopy = {
+  displayName: 'Oorva',
+  tagline: 'Your world, closer.',
+};
+
+function OutboundTagline({ brandCopy }: { brandCopy: AssistantOutboundBrandCopy }) {
+  return (
+    <Text variant="caption" color="textSecondary">
+      {brandCopy.tagline}
+    </Text>
+  );
+}
+
 function CardTitle({ icon, title, color }: { icon: keyof typeof Ionicons.glyphMap; title: string; color?: string }) {
   const t = useTheme();
   return (
@@ -116,7 +134,13 @@ export function DiagnosisCardView({ card }: { card: DiagnosisCard }) {
   );
 }
 
-export function EstimateCardView({ card }: { card: EstimateCard }) {
+export function EstimateCardView({
+  card,
+  outboundBrandCopy,
+}: {
+  card: EstimateCard;
+  outboundBrandCopy?: AssistantOutboundBrandCopy | null;
+}) {
   const t = useTheme();
   const v = card.visit_fee;
   const tot = card.typical_total;
@@ -157,11 +181,24 @@ export function EstimateCardView({ card }: { card: EstimateCard }) {
           {card.note}
         </Text>
       ) : null}
+      {outboundBrandCopy && card.note && card.typical_total && !card.note.trimEnd().endsWith(outboundBrandCopy.tagline) ? (
+        <OutboundTagline brandCopy={outboundBrandCopy} />
+      ) : null}
     </Card>
   );
 }
 
-function ProviderRow({ p, onOpen, onBook }: { p: ProviderPick; onOpen: () => void; onBook: () => void }) {
+function ProviderRow({
+  p,
+  onOpen,
+  onBook,
+  outboundBrandCopy,
+}: {
+  p: ProviderPick;
+  onOpen: () => void;
+  onBook: () => void;
+  outboundBrandCopy?: AssistantOutboundBrandCopy | null;
+}) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
@@ -200,12 +237,19 @@ function ProviderRow({ p, onOpen, onBook }: { p: ProviderPick; onOpen: () => voi
             </Text>
           </View>
           {p.reason ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Ionicons name={p.previously_booked ? 'heart' : 'sparkles'} size={12} color={t.colors.primaryText} />
-              <Text variant="caption" color="primaryText" style={{ flex: 1 }}>
-                {p.reason}
-              </Text>
-            </View>
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Ionicons name={p.previously_booked ? 'heart' : 'sparkles'} size={12} color={t.colors.primaryText} />
+                <Text variant="caption" color="primaryText" style={{ flex: 1 }}>
+                  {p.reason}
+                </Text>
+              </View>
+              {outboundBrandCopy && !p.reason.trimEnd().endsWith(outboundBrandCopy.tagline) ? (
+                <View style={{ marginLeft: 16 }}>
+                  <OutboundTagline brandCopy={outboundBrandCopy} />
+                </View>
+              ) : null}
+            </>
           ) : null}
           {p.evidence_quotes?.[0] ? (
             <Text variant="caption" color="muted" numberOfLines={2}>
@@ -223,10 +267,12 @@ export function ProvidersCardView({
   card,
   onOpen,
   onBook,
+  outboundBrandCopy,
 }: {
   card: ProvidersCard;
   onOpen: (p: ProviderPick) => void;
   onBook: (p: ProviderPick) => void;
+  outboundBrandCopy?: AssistantOutboundBrandCopy | null;
 }) {
   const t = useTheme();
   return (
@@ -235,7 +281,7 @@ export function ProvidersCardView({
       {card.providers.map((p, i) => (
         <View key={p.provider_service_id} style={{ gap: t.spacing.md }}>
           {i > 0 ? <Divider /> : null}
-          <ProviderRow p={p} onOpen={() => onOpen(p)} onBook={() => onBook(p)} />
+          <ProviderRow p={p} onOpen={() => onOpen(p)} onBook={() => onBook(p)} outboundBrandCopy={outboundBrandCopy} />
         </View>
       ))}
     </Card>
@@ -269,7 +315,17 @@ function DraftRow({ icon, label, value, hint, note }: { icon: keyof typeof Ionic
   );
 }
 
-export function DraftCardView({ card, onReview }: { card: DraftCard; onReview: () => void }) {
+export function DraftCardView({
+  card,
+  onReview,
+  outboundBrandCopy,
+  showPhotoTagline = false,
+}: {
+  card: DraftCard;
+  onReview: () => void;
+  outboundBrandCopy?: AssistantOutboundBrandCopy | null;
+  showPhotoTagline?: boolean;
+}) {
   const t = useTheme();
   const where = [card.address.label, card.address.area, card.address.city].filter(Boolean).join(', ');
   return (
@@ -313,6 +369,7 @@ export function DraftCardView({ card, onReview }: { card: DraftCard; onReview: (
               note="To be confirmed by the pro on inspection"
             />
           ) : null}
+          {showPhotoTagline && outboundBrandCopy ? <OutboundTagline brandCopy={outboundBrandCopy} /> : null}
         </>
       ) : (
         <DraftRow icon="document-text-outline" label="Problem" value={card.description} />

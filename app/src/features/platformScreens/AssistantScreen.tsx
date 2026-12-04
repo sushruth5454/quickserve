@@ -5,7 +5,15 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
-import { DiagnosisCardView, DraftCardView, EstimateCardView, ProvidersCardView, SafetyCardView } from '../../components/assistant/AssistantCards';
+import {
+  DiagnosisCardView,
+  DraftCardView,
+  EstimateCardView,
+  OORVA_ASSISTANT_BRAND_COPY,
+  ProvidersCardView,
+  SafetyCardView,
+  type AssistantOutboundBrandCopy,
+} from '../../components/assistant/AssistantCards';
 import { AssistantBubble, FeedbackBar, HandoffCard, QuickReplies, StarterList, UserBubble, type FeedbackValue } from '../../components/assistant/ChatBits';
 import { Composer } from '../../components/assistant/Composer';
 import { ProgressSteps } from '../../components/assistant/ProgressSteps';
@@ -66,6 +74,8 @@ type Msg =
       feedback: FeedbackValue;
       progress: ProgressRow[];
       elapsedMs: number | null;
+      outboundBrandCopy: AssistantOutboundBrandCopy | null;
+      photoBriefTagline: boolean;
     }
   | { id: string; role: 'error'; text: string; retry: Retry | VoiceRetry | null; kind: AssistantErrorKind; requestId: string | null; aiBusy?: boolean };
 
@@ -81,6 +91,17 @@ const CHANGE_ADDRESS = 'Change address';
 
 let seq = 0;
 const nextId = () => `m${Date.now().toString(36)}${seq++}`;
+
+function outboundAssistantErrorMessage(error: AssistantError, brandCopy: AssistantOutboundBrandCopy | null): string {
+  if (!brandCopy || error.messageSource !== 'fallback') return error.message;
+  if (error.kind === 'disabled' && (error.code === 'ai_disabled' || error.code === 'not_configured')) {
+    return `${brandCopy.displayName} AI is not available right now. You can still book from the service list. ${brandCopy.tagline}`;
+  }
+  if (error.kind === 'retry') {
+    return `${brandCopy.displayName} AI is unavailable right now. Please try again. ${brandCopy.tagline}`;
+  }
+  return error.message;
+}
 
 function turnsToMessages(turns: StoredTurn[]): Msg[] {
   return turns.map((t): Msg =>
@@ -99,6 +120,8 @@ function turnsToMessages(turns: StoredTurn[]): Msg[] {
           feedback: t.feedback ?? null,
           progress: [],
           elapsedMs: null,
+          outboundBrandCopy: null,
+          photoBriefTagline: false,
         },
   );
 }
@@ -107,14 +130,18 @@ export default function AssistantScreen() {
   const t = useTheme();
   const translate = useT();
   const identity = useBrandIdentity('assistant');
-  const assistantName = `${identity.displayName} AI`;
   const flags = useAppFeatureFlags();
+  const outboundBrandCopy =
+    flags.isOn('oorva_brand') && flags.isOn('oorva_external_brand') && identity.displayName === 'Oorva'
+      ? OORVA_ASSISTANT_BRAND_COPY
+      : null;
+  const outboundBrandCopyRef = useRef(outboundBrandCopy);
+  outboundBrandCopyRef.current = outboundBrandCopy;
+  const assistantName = outboundBrandCopy ? `${outboundBrandCopy.displayName} AI` : 'QuickServe AI';
   const aiOn = aiAssistantEnabled && flags.isOn('ai_assistant');
   const compositionOn = aiOn && flags.isOn('oorva_ai_ux');
-  const assistantSubtitle = compositionOn
-    ? identity.tagline ?? "Describe the problem. I'll find the right pro."
-    : "Describe the problem. I'll find the right pro.";
-  const historyLabel = identity.source === 'legacy' ? 'Past conversations' : `Past conversations with ${assistantName}`;
+  const assistantSubtitle = outboundBrandCopy?.tagline ?? "Describe the problem. I'll find the right pro.";
+  const historyLabel = outboundBrandCopy ? `Past conversations with ${assistantName}` : 'Past conversations';
   const aiCapabilityRef = useRef(aiOn);
   aiCapabilityRef.current = aiOn;
   const toast = useToast();
@@ -325,6 +352,8 @@ export default function AssistantScreen() {
               feedback: null,
               progress: rows.map((r) => (r.status === 'active' ? { ...r, status: 'done' } : r)),
               elapsedMs,
+              outboundBrandCopy: outboundBrandCopyRef.current,
+              photoBriefTagline: !!input.image,
             },
           ]);
         });
@@ -339,6 +368,7 @@ export default function AssistantScreen() {
       } catch (e) {
         if (!conversationGeneration.isCurrent(key) || !aiCapabilityRef.current) return;
         const err = e instanceof AssistantError ? e : new AssistantError('Something went wrong. Please try again.', 'internal', 'retry');
+        const errorMessage = outboundAssistantErrorMessage(err, outboundBrandCopyRef.current);
         if (err.kind === 'stopped') {
           track('assistant_stopped', { stage: rows.find((r) => r.status === 'active')?.key ?? null, after_ms: Date.now() - started });
           setMessages((m) => m.map((x) => (x.id === userId && x.role === 'user' ? { ...x, stopped: true } : x)));
@@ -350,7 +380,7 @@ export default function AssistantScreen() {
             {
               id: nextId(),
               role: 'error',
-              text: aiBusy ? '' : err.message,
+              text: aiBusy ? '' : errorMessage,
               retry: retryable ? input : null,
               kind: err.kind,
               requestId: err.requestId,
@@ -615,7 +645,13 @@ export default function AssistantScreen() {
           />
         }
       >
-        <EmptyState icon="sparkles-outline" title={`${assistantName} is not available`} message="You can still find a pro and book from the service list." actionLabel="Browse services" onAction={() => router.replace('/')} />
+        <EmptyState
+          icon="sparkles-outline"
+          title={outboundBrandCopy ? `${assistantName} is not available right now.` : `${assistantName} is not available`}
+          message={outboundBrandCopy ? `You can still book from the service list. ${outboundBrandCopy.tagline}` : 'You can still find a pro and book from the service list.'}
+          actionLabel="Browse services"
+          onAction={() => router.replace('/')}
+        />
       </Screen>
     );
   }
@@ -661,7 +697,14 @@ export default function AssistantScreen() {
       footer={
         <View style={{ gap: t.spacing.sm }}>
           {!aiOn ? (
-            <InlineAlert message={`${assistantName} is unavailable. You can review this conversation, but new AI requests are disabled.`} tone="warning" />
+            <InlineAlert
+              message={
+                outboundBrandCopy
+                  ? `${assistantName} is switched off right now. You can still book from the service list. ${outboundBrandCopy.tagline}`
+                  : 'QuickServe AI is unavailable. You can review this conversation, but new AI requests are disabled.'
+              }
+              tone="warning"
+            />
           ) : !canStartAiWork ? (
             <InlineAlert message="This conversation is read-only until it loads. Retry loading it or start a new chat to send a request." tone="warning" />
           ) : (
@@ -858,12 +901,13 @@ export default function AssistantScreen() {
                   case 'diagnosis':
                     return <DiagnosisCardView key={key} card={c} />;
                   case 'estimate':
-                    return <EstimateCardView key={key} card={c} />;
+                    return <EstimateCardView key={key} card={c} outboundBrandCopy={m.outboundBrandCopy} />;
                   case 'providers':
                     return (
                       <ProvidersCardView
                         key={key}
                         card={c}
+                        outboundBrandCopy={m.outboundBrandCopy}
                         onOpen={(p) => {
                           if (conversationGeneration.isCurrent(screenGeneration)) router.push({ pathname: '/provider/[id]', params: { id: p.provider_id } });
                         }}
@@ -871,7 +915,15 @@ export default function AssistantScreen() {
                       />
                     );
                   case 'draft':
-                    return <DraftCardView key={key} card={c} onReview={() => reviewDraftForScreen(c)} />;
+                    return (
+                      <DraftCardView
+                        key={key}
+                        card={c}
+                        onReview={() => reviewDraftForScreen(c)}
+                        outboundBrandCopy={m.outboundBrandCopy}
+                        showPhotoTagline={m.photoBriefTagline}
+                      />
+                    );
                   default:
                     return null;
                 }
