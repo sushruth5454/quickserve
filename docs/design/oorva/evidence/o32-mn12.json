@@ -74,7 +74,7 @@
       "S21[2] TESTED_MAIN_PROMOTED: MN-FEES-ADJACENT-STORED-UNIT-PREVIEWS asserts all six initial and edited previews adjacent to their grouped inputs; parent-OFF legacy test asserts previews absent.",
       "S21[3] TESTED_MAIN_PROMOTED: the review precedes Save in ON, with legacy/OFF and save/readback recovery tests."
     ],
-    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to a test that exercises the described aspect, not necessarily every clause of the target. The MN12 app tests use mocked screen dependencies; new and changed assertions are pending exact-head CI. SQL/worker tests have separate prior batch evidence. MN13 owner is correcting all 17 rows independently. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
+    "behavioralCoverageConvention": "Arrays below are in zero-based placement order. Each entry links to a test that exercises the described aspect, not necessarily every clause of the target. The MN12 app tests use mocked screen dependencies; the unchanged code/tests passed at candidate head 03506198, with a final evidence-only exact-head run still pending. SQL/worker tests have separate prior batch evidence. MN13 owner is correcting all 17 rows independently. Combined MN12 batch, runtime/device evidence and 71-row acceptance remain NOT_VERIFIED.",
     "behavioralCoverage": {
       "S10": [
         {"tests":["MN-PROVIDER-PLACEMENT","MN12-PERIOD-BOUNDS"],"scope":"period selection, compact ON versus legacy OFF, bounded weekly and four-week amounts and all-time context"},
@@ -243,6 +243,22 @@
         "T MN-RECEIPT-DISCLOSURE-ORDER exercises caller/payment key, manual refresh, initial error/retry, not-found and distinct capability-OFF state; MN-READBACK-FOCUS-OFF and MN-RECEIPT-READBACK-ERROR cover hook behavior separately."
       ]
     },
+    "crossOwnerHandoffs": [
+      {
+        "placement": "S26[1]",
+        "owner": "O32-MN08 / MN-T08",
+        "requirement": "The refund transaction context calls for queued/processing/completed wording for supported parents.",
+        "evidence": "supabase/migrations/0139_o32_mn08_oorva.sql::admin_list_stuck_money returns only failed and 30-minute-stale processing refunds; app/src/lib/adminApi.ts::AdminStuckRefund has only those two states. S14 renders all four statuses, but that is not S26 coverage.",
+        "remaining": "OWNER_SCOPE_DECISION_REQUIRED: clarify whether queued/completed states must appear on S26, or provide an authorized safe read projection and focused tests. MN12 does not change the RPC or invent rows."
+      },
+      {
+        "placement": "S14[6]",
+        "owner": "O32-MN08 / MN-T08",
+        "requirement": "Adjustment/recovery context should be next to its payout without inventing relationships.",
+        "evidence": "supabase/migrations/0086_o3_admin_money_visibility.sql::admin_get_booking returns booking-level receivables without recovery transfer IDs. supabase/migrations/0011_payout_rails.sql defines provider_receivable_recoveries with receivable_id and payout_transfer_id.",
+        "remaining": "OWNER_SCOPE_DECISION_REQUIRED: current UI groups linked reversals by their actual transfer and labels receivables at booking scope. A payout-specific recovery grouping would require a verified authorized projection of actual recovery links; cross-booking recoveries must not be inferred."
+      }
+    ],
     "behavioralTestSources": {
       "MN12-PERIOD-BOUNDS": "app/src/features/money/__tests__/transactionPresentation.test.ts",
       "MN12-BOOKING-PAYOUT-CONTEXT": "app/src/features/money/__tests__/transactionPresentation.test.ts",
@@ -483,13 +499,24 @@
         "limitation": "O37A independent safety review, corrected tests, re-review and tested isolated integration remain pending; the correction is not claimed integrated or promoted into this lane."
       }
     },
-    "uiCorrections": "Current candidate adds bounded weekly earnings, explicit default/eligibility and scheduled-transfer copy, OFF reversal breakdown, grouped payout/transfer/reversal relationships without inventing receivable links, busy dispute inputs, explicit booking total, device-clock processing ages and prior-start labels, refund-action caller isolation, month selector on read failure, and receipt manual refresh plus distinct OFF/not-found states. Focused assertions are present but exact-head CI and fresh MONEY review are pending. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
-    "testTraceStatus": "Per-row notes distinguish asserted clauses from untested clauses; current-head test results are pending. SQL and worker tests are outside this app-only lane; Batch142 worker/SQL results are recorded separately. MN04 isolated race validation remains independently pending and is not an O32-MN12 dependency. MN13 owner is correcting all 17 assigned rows."
+    "uiCorrections": "Candidate code at 03506198 adds bounded weekly earnings, explicit default/eligibility and scheduled-transfer copy, OFF reversal breakdown, grouped payout/transfer/reversal relationships without inventing receivable links, busy dispute inputs, explicit booking total, device-clock processing ages and prior-start labels, refund-action caller isolation, month selector on read failure, and receipt manual refresh plus distinct OFF/not-found states. Candidate CI passed; fresh MONEY review and final evidence-only exact-head CI remain pending. Device, keyboard and text-scale behavior remains NOT_VERIFIED.",
+    "testTraceStatus": "Per-row notes distinguish asserted clauses from unresolved clauses; assertions passed on code head 03506198, with final evidence-only exact-head CI pending. SQL and worker tests are outside this app-only lane; Batch142 worker/SQL results are recorded separately. MN04 isolated race validation remains independently pending and is not an O32-MN12 dependency. MN13 owner is correcting all 17 assigned rows."
   },
   "validation": {
     "windowsBuildTestsOrInstall": "NOT_RUN_PER_INSTRUCTION",
     "codespace": "Owner reports HTTP 402 quota outage; Lane CI fallback authorized.",
     "laneCi": "PENDING_EXACT_HEAD",
+    "latestCandidateCodeCi": {
+      "runId": "47233738801",
+      "headSha": "0350619873766f0412e7cf0140a3e8ca09565c6c",
+      "result": "SUCCESS",
+      "appSuites": "191 passed of 191",
+      "appCases": "1388 passed, 1 skipped of 1389",
+      "matchingFileCount": 1,
+      "matchingFileExecutedCases": 38,
+      "selectorEvidence": "Full Jest ran without a selector argument; the executed transactionPresentation.test.ts suite reported that the prescribed regex matches one file and that 38 cases executed.",
+      "otherJobs": "Backend, private PostgreSQL, tooling and SQL jobs skipped by the app-only change filter; none are claimed as run in this CI."
+    },
     "previousLaneCi": {
       "runId": "47185128789",
       "headSha": "f9b0128792a6b4dfd42aafc2ee730870d5aef331",
