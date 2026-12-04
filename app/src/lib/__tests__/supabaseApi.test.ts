@@ -93,17 +93,40 @@ describe('deleteAddress', () => {
 });
 
 describe('requestAccountDeletion', () => {
-  it('returns recorded when the RPC succeeds', async () => {
+  it('returns recorded without opening email when the RPC succeeds', async () => {
     (supabase.rpc as jest.Mock).mockResolvedValue({ data: null, error: null });
 
-    await expect(requestAccountDeletion()).resolves.toBe('recorded');
+    await expect(requestAccountDeletion({
+      emailSubject: 'Delete my Oorva account — Your world, closer.',
+    })).resolves.toBe('recorded');
     expect(supabase.rpc).toHaveBeenCalledWith('request_account_deletion');
     expect(openURL).not.toHaveBeenCalled();
   });
 
-  it('opens the configured support email only when the RPC fails', async () => {
+  it('uses the approved branded subject and preserves the encoded user ID, body, and support contact on fallback', async () => {
+    (supabase.rpc as jest.Mock).mockResolvedValue({ data: null, error: { message: 'RPC unavailable' } });
+
+    await expect(requestAccountDeletion({
+      emailSubject: 'Delete my Oorva account — Your world, closer.',
+    })).resolves.toBe('email');
+    expect(openURL).toHaveBeenCalledWith(
+      `mailto:${supportContact.email}?subject=Delete%20my%20Oorva%20account%20%E2%80%94%20Your%20world%2C%20closer.&body=Please%20delete%20my%20account%20and%20personal%20data.%0A%0AUser%20ID%3A%20user-1`,
+    );
+    expect(supabase.rpc).toHaveBeenCalledWith('request_account_deletion');
+  });
+
+  it('uses the exact QuickServe subject for default and unrelated callers on fallback', async () => {
     (supabase.rpc as jest.Mock).mockResolvedValue({ data: null, error: { message: 'RPC unavailable' } });
     await expect(requestAccountDeletion()).resolves.toBe('email');
-    expect(openURL).toHaveBeenCalledWith(expect.stringContaining(`mailto:${supportContact.email}`));
+    expect(openURL).toHaveBeenCalledWith(
+      `mailto:${supportContact.email}?subject=Delete%20my%20QuickServe%20account&body=Please%20delete%20my%20account%20and%20personal%20data.%0A%0AUser%20ID%3A%20user-1`,
+    );
+  });
+
+  it('surfaces email-launch errors when the request RPC fails', async () => {
+    (supabase.rpc as jest.Mock).mockResolvedValue({ data: null, error: { message: 'RPC unavailable' } });
+    openURL.mockRejectedValue(new Error('Email app unavailable'));
+
+    await expect(requestAccountDeletion()).rejects.toThrow('Email app unavailable');
   });
 });

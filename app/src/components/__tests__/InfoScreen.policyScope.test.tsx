@@ -8,6 +8,8 @@ import { Linking } from 'react-native';
 import { useConfirm, useToast } from '../ui';
 import { useTheme } from '../../theme';
 
+const mockFlags: Record<string, boolean> = {};
+
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('expo-router', () => ({ useLocalSearchParams: jest.fn() }));
 jest.mock('react-native', () => ({
@@ -29,7 +31,12 @@ jest.mock('../../lib/config', () => ({
 }));
 jest.mock('../../lib/auth', () => ({ useAuth: jest.fn() }));
 jest.mock('../../lib/featureFlags', () => ({
-  useAppFeatureFlags: () => ({ isOn: () => false }),
+  useAppFeatureFlags: () => ({
+    isOn: (key: string) => {
+      if (mockFlags[key] !== true) return false;
+      return key !== 'oorva_external_brand' || mockFlags.oorva_brand === true;
+    },
+  }),
 }));
 jest.mock('../../branding/useBrandIdentity', () => ({
   useBrandIdentity: () => ({ displayName: 'QuickServe' }),
@@ -89,6 +96,7 @@ async function submitDeletion(topic: string, outcome: 'recorded' | 'email') {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  for (const key of Object.keys(mockFlags)) delete mockFlags[key];
   mockUseTheme.mockReturnValue({
     spacing: { sm: 8, md: 12, lg: 16, xl: 24 },
     radii: { sm: 8 },
@@ -143,6 +151,52 @@ describe('Info screen policy scope', () => {
     await submitDeletion('privacy', 'email');
 
     expect(mockToast.mock.calls[0][0].message).toContain('Send the message to submit your deletion request');
+    expect(mockToast.mock.calls[0][0].message).not.toContain('Deletion request recorded');
+  });
+
+  it('uses the approved subject only when both brand flags are effective and fails closed for missing flags', async () => {
+    const cases = [
+      {
+        flags: { oorva_brand: true, oorva_external_brand: true },
+        expectedArgs: [{ emailSubject: 'Delete my Oorva account — Your world, closer.' }],
+      },
+      {
+        flags: { oorva_brand: true, oorva_external_brand: false },
+        expectedArgs: [],
+      },
+      {
+        flags: { oorva_brand: false, oorva_external_brand: true },
+        expectedArgs: [],
+      },
+      {
+        flags: {},
+        expectedArgs: [],
+      },
+    ];
+
+    for (const testCase of cases) {
+      for (const key of Object.keys(mockFlags)) delete mockFlags[key];
+      Object.assign(mockFlags, testCase.flags);
+      mockRequestAccountDeletion.mockClear();
+
+      await submitDeletion('privacy', 'email');
+
+      expect(mockRequestAccountDeletion.mock.calls[0]).toEqual(testCase.expectedArgs);
+    }
+  });
+
+  it('surfaces email-launch errors without implying the request was recorded', async () => {
+    mockRequestAccountDeletion.mockRejectedValue(new Error('Email app unavailable'));
+    const tree = renderTopic('privacy', { user: { id: 'guest' } });
+    const button = collectButtons(tree).find(({ props }) => props.title === 'Request account deletion');
+
+    expect(button).toBeDefined();
+    button!.props.onPress();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mockToast).toHaveBeenCalledWith({ message: 'Email app unavailable', tone: 'error' });
     expect(mockToast.mock.calls[0][0].message).not.toContain('Deletion request recorded');
   });
 
