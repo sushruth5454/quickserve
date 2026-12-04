@@ -8,9 +8,15 @@ function pending() {
   };
 }
 
-/** @param {{ transportError?: boolean, httpStatus?: number, body?: unknown }} options */
+/** @param {{ transportError?: boolean, httpStatus?: number, body?: unknown, brandEnabled?: boolean, externalBrandEnabled?: boolean }} options */
 export function paymentStatus(options = {}) {
-  const { transportError = false, httpStatus, body } = options;
+  const {
+    transportError = false,
+    httpStatus,
+    body,
+    brandEnabled = false,
+    externalBrandEnabled = false,
+  } = options;
   if (
     transportError ||
     !Number.isInteger(httpStatus) ||
@@ -29,7 +35,9 @@ export function paymentStatus(options = {}) {
       return {
         outcome: "captured_applied",
         tone: "success",
-        message: "Payment confirmed. You can close this page and return to QuickServe.",
+        message: brandEnabled === true && externalBrandEnabled === true
+          ? "Payment confirmed. You can close this page and return to Oorva. Your world, closer."
+          : "Payment confirmed. You can close this page and return to QuickServe.",
       };
     case "captured_refund_queued":
       return {
