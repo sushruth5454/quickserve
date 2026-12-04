@@ -16,7 +16,7 @@ const mockRuntime: {
 } = {
   hookIndex: 0,
   hooks: [],
-  flags: { ai_assistant: true, oorva_brand: false, oorva_ai_ux: false, archetypes: {} },
+  flags: { ai_assistant: true, oorva_brand: false, oorva_external_brand: false, oorva_ai_ux: false, archetypes: {} },
   params: {},
   identityContexts: [],
   collectEffects: false,
@@ -105,6 +105,14 @@ jest.mock('react-native', () => ({
   TextInput: 'TextInput',
   View: 'View',
 }));
+jest.mock('../../../components/CategoryIcon', () => ({
+  CategoryIcon: 'CategoryIcon',
+  iconForSlug: () => 'home',
+}));
+jest.mock('../../../components/ProviderCard', () => ({
+  skillLabel: { certified: 'Certified', expert: 'Expert', skilled: 'Skilled' },
+}));
+jest.mock('../../../lib/money', () => ({ formatINR: (amount: number) => `₹${amount}` }));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   default: { View: 'AnimatedView' },
@@ -118,13 +126,21 @@ jest.mock('react-native-reanimated', () => ({
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('expo-image', () => ({ Image: 'Image' }));
-jest.mock('expo-image-picker', () => ({}));
+jest.mock('expo-image-picker', () => ({
+  launchCameraAsync: jest.fn(async () => ({ canceled: false, assets: [{ base64: 'cGhvdG8=', uri: 'photo://new', mimeType: 'image/jpeg' }] })),
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: false, assets: [{ base64: 'cGhvdG8=', uri: 'photo://new', mimeType: 'image/jpeg' }] })),
+  requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
+}));
 jest.mock('expo-router', () => ({
   router: mockRouter,
   useLocalSearchParams: () => mockRuntime.params,
 }));
 jest.mock('../../../components/ui', () => ({
+  Avatar: 'Avatar',
+  Badge: 'Badge',
   Button: 'Button',
+  Card: 'Card',
+  Divider: 'Divider',
   EmptyState: 'EmptyState',
   ErrorState: 'ErrorState',
   Header: 'Header',
@@ -187,10 +203,11 @@ jest.mock('../../../lib/api', () => ({
 jest.mock('../../../lib/assistant/client', () => ({
   AssistantError: class AssistantError extends Error {
     kind: string;
-    requestId: string | null = null;
-    constructor(message: string, _code: string, kind: string) {
+    requestId: string | null;
+    constructor(message: string, _code: string, kind: string, requestId: string | null = null) {
       super(message);
       this.kind = kind;
+      this.requestId = requestId;
     }
   },
   sendToAssistant: (...args: unknown[]) => mockSendToAssistant(...args),
@@ -233,13 +250,21 @@ const { TextComposer } = require('../../../components/assistant/TextComposer') a
 const { ProgressSteps: ActualProgressSteps } = jest.requireActual<typeof import('../../../components/assistant/ProgressSteps')>(
   '../../../components/assistant/ProgressSteps',
 );
+const ActualAssistantCards = jest.requireActual('../../../components/assistant/AssistantCards') as Record<
+  string,
+  (props: Record<string, unknown>) => React.ReactElement
+>;
+const OORVA_ASSISTANT_BRAND = { displayName: 'Oorva', tagline: 'Your world, closer.' } as const;
+const { AssistantError: MockAssistantError } = require('../../../lib/assistant/client') as {
+  AssistantError: new (message: string, code: string, kind: string, requestId?: string | null) => Error;
+};
 const { parseAssistantReply } = require('../../../lib/assistant/parse') as typeof import('../../../lib/assistant/parse');
 const { HISTORY_LIMIT } = require('../../../lib/assistant/history') as typeof import('../../../lib/assistant/history');
 
 function resetRuntime() {
   mockRuntime.hookIndex = 0;
   mockRuntime.hooks = [];
-  mockRuntime.flags = { ai_assistant: true, oorva_brand: false, oorva_ai_ux: false, archetypes: {} };
+  mockRuntime.flags = { ai_assistant: true, oorva_brand: false, oorva_external_brand: false, oorva_ai_ux: false, archetypes: {} };
   mockRuntime.params = {};
   mockRuntime.identityContexts = [];
   mockRuntime.collectEffects = false;
@@ -292,20 +317,88 @@ function elements(node: unknown, type: unknown): Array<React.ReactElement<Record
   ];
 }
 
+function textContents(tree: unknown): string[] {
+  const content = (value: unknown): string[] =>
+    Array.isArray(value)
+      ? value.flatMap(content)
+      : typeof value === 'string' || typeof value === 'number'
+        ? [String(value)]
+        : [];
+  return elements(tree, 'Text').flatMap((element) => content(element.props.children));
+}
+
+function textContents(tree: unknown): string[] {
+  const content = (value: unknown): string[] =>
+    Array.isArray(value)
+      ? value.flatMap(content)
+      : typeof value === 'string' || typeof value === 'number'
+        ? [String(value)]
+        : [];
+  return elements(tree, 'Text').flatMap((element) => content(element.props.children));
+}
+
+function cappedAssistantReply() {
+  const note = 'Estimate note '.repeat(30);
+  const reason = 'Provider reason '.repeat(12);
+  const detail = 'Customer detail '.repeat(12);
+  const reply = parseAssistantReply({
+    reply_text: 'QuickServe appeared in the customer words; keep this answer unchanged.',
+    user_turn: { voice: false, transcript_original: null, transcript_en: null, photo: true },
+    cards: [
+      {
+        type: 'estimate',
+        category_slug: 'ac-repair',
+        category_name: 'AC Repair',
+        visit_fee: { min: 100, median: 150, max: 200, count: 4 },
+        typical_total: { low: 500, median: 700, high: 900, count: 10 },
+        note,
+      },
+      {
+        type: 'providers',
+        category_slug: 'ac-repair',
+        category_name: 'AC Repair',
+        providers: [{
+          provider_id: 'p-1',
+          provider_service_id: 'ps-1',
+          name: 'Ravi',
+          visit_fee: 150,
+          jobs_completed: 3,
+          reason,
+        }],
+      },
+      {
+        type: 'draft',
+        category_slug: 'ac-repair',
+        category_name: 'AC Repair',
+        provider: { provider_id: 'p-1', provider_service_id: 'ps-1', name: 'Ravi', visit_fee: 150 },
+        brief: {
+          issue_summary: 'AC not cooling',
+          customer_reported: 'QuickServe appeared in the customer words',
+          details: [detail],
+        },
+        description: 'AC not cooling',
+        slot: { type: 'asap', label: 'As soon as possible' },
+        address: { label: 'Home', area: 'Madhapur', city: 'Hyderabad' },
+      },
+    ],
+  });
+  return { reply, note: note.slice(0, 300), reason: reason.slice(0, 120), detail: detail.slice(0, 120) };
+}
+
 describe('O36C assistant conversation and history composition', () => {
   beforeEach(resetRuntime);
 
   it('gates only the new conversation composition while identity remains controlled by oorva_brand', () => {
-    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_ai_ux: false, archetypes: {} };
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_external_brand: true, oorva_ai_ux: false, archetypes: {} };
     const legacyLeaf = render(() => AssistantScreen());
     const legacyHeader = elements(legacyLeaf, 'Header')[0];
     expect(legacyHeader?.props.title).toBe('Oorva AI');
-    expect(legacyHeader?.props.subtitle).toBe("Describe the problem. I'll find the right pro.");
+    expect(legacyHeader?.props.subtitle).toBe('Your world, closer.');
     expect(elements(legacyLeaf, 'Pressable').some((item) => item.props.testID === 'o36c-assistant-composition')).toBe(false);
     expect(mockRuntime.identityContexts).toContain('assistant');
 
     resetRuntime();
-    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_ai_ux: true, archetypes: {} };
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_external_brand: true, oorva_ai_ux: true, archetypes: {} };
     const composed = render(() => AssistantScreen());
     const composedHeader = elements(composed, 'Header')[0];
     expect(composedHeader?.props.title).toBe('Oorva AI');
@@ -314,7 +407,7 @@ describe('O36C assistant conversation and history composition', () => {
 
     for (const flags of [
       { ai_assistant: true, oorva_brand: false, oorva_ai_ux: true, archetypes: {} },
-      { ai_assistant: false, oorva_brand: true, oorva_ai_ux: true, archetypes: {} },
+      { ai_assistant: false, oorva_brand: true, oorva_external_brand: true, oorva_ai_ux: true, archetypes: {} },
     ]) {
       resetRuntime();
       mockRuntime.flags = flags;
@@ -323,12 +416,174 @@ describe('O36C assistant conversation and history composition', () => {
     }
   });
 
+  it('uses the approved Oorva disabled display only when both brand flags are effective', () => {
+    const cases: Array<{
+      label: string;
+      flags: Record<string, unknown>;
+      title: string;
+      emptyTitle: string;
+      emptyMessage: string;
+    }> = [
+      {
+        label: 'external brand ON with parent ON and AI leaf OFF',
+        flags: { ai_assistant: false, oorva_brand: true, oorva_external_brand: true, oorva_ai_ux: false },
+        title: 'Oorva AI',
+        emptyTitle: 'Oorva AI is not available right now.',
+        emptyMessage: 'You can still book from the service list. Your world, closer.',
+      },
+      {
+        label: 'external brand OFF',
+        flags: { ai_assistant: false, oorva_brand: true, oorva_external_brand: false },
+        title: 'QuickServe AI',
+        emptyTitle: 'QuickServe AI is not available',
+        emptyMessage: 'You can still find a pro and book from the service list.',
+      },
+      {
+        label: 'brand parent OFF',
+        flags: { ai_assistant: false, oorva_brand: false, oorva_external_brand: true },
+        title: 'QuickServe AI',
+        emptyTitle: 'QuickServe AI is not available',
+        emptyMessage: 'You can still find a pro and book from the service list.',
+      },
+      {
+        label: 'external flag missing',
+        flags: { ai_assistant: false, oorva_brand: true },
+        title: 'QuickServe AI',
+        emptyTitle: 'QuickServe AI is not available',
+        emptyMessage: 'You can still find a pro and book from the service list.',
+      },
+      {
+        label: 'external flag malformed',
+        flags: { ai_assistant: false, oorva_brand: true, oorva_external_brand: 'true' },
+        title: 'QuickServe AI',
+        emptyTitle: 'QuickServe AI is not available',
+        emptyMessage: 'You can still find a pro and book from the service list.',
+      },
+    ];
+
+    for (const testCase of cases) {
+      resetRuntime();
+      mockRuntime.flags = testCase.flags;
+      const tree = render(() => AssistantScreen());
+      expect(elements(tree, 'Header')[0]?.props.title).toBe(testCase.title);
+      expect(elements(tree, 'EmptyState')[0]?.props.title).toBe(testCase.emptyTitle);
+      expect(elements(tree, 'EmptyState')[0]?.props.message).toBe(testCase.emptyMessage);
+    }
+  });
+
+  it('renders the separate approved tagline beside capped structured fields without rewriting them', () => {
+    const { reply, note, reason, detail } = cappedAssistantReply();
+    const estimate = reply.cards.find((card) => card.type === 'estimate');
+    const providers = reply.cards.find((card) => card.type === 'providers');
+    const draft = reply.cards.find((card) => card.type === 'draft');
+    expect(estimate?.type).toBe('estimate');
+    expect(providers?.type).toBe('providers');
+    expect(draft?.type).toBe('draft');
+
+    const estimateTree = ActualAssistantCards.EstimateCardView({
+      card: estimate,
+      outboundBrandCopy: OORVA_ASSISTANT_BRAND,
+    });
+    const providerTree = ActualAssistantCards.ProvidersCardView({
+      card: providers,
+      onOpen: jest.fn(),
+      onBook: jest.fn(),
+      outboundBrandCopy: OORVA_ASSISTANT_BRAND,
+    });
+    const draftTree = ActualAssistantCards.DraftCardView({
+      card: draft,
+      onReview: jest.fn(),
+      outboundBrandCopy: OORVA_ASSISTANT_BRAND,
+      showPhotoTagline: true,
+    });
+
+    expect(textContents(estimateTree)).toContain(note);
+    expect(textContents(estimateTree)).toContain(OORVA_ASSISTANT_BRAND.tagline);
+    expect(textContents(providerTree)).toContain(reason);
+    expect(textContents(providerTree)).toContain(OORVA_ASSISTANT_BRAND.tagline);
+    expect(textContents(draftTree)).toContain(`• ${detail}`);
+    expect(textContents(draftTree)).toContain(OORVA_ASSISTANT_BRAND.tagline);
+    expect(estimate?.type === 'estimate' ? estimate.note : null).toBe(note);
+    expect(providers?.type === 'providers' ? providers.providers[0]?.reason : null).toBe(reason);
+    expect(draft?.type === 'draft' ? draft.brief?.details[0] : null).toBe(detail);
+  });
+
+  it('passes outbound branding only to new eligible displays and keeps user text and stored history unchanged', async () => {
+    const { reply } = cappedAssistantReply();
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_external_brand: true, oorva_ai_ux: false };
+    mockSendToAssistant.mockResolvedValue(reply);
+    const initial = render(() => AssistantScreen());
+    const initialComposer = elements(initial, 'Composer')[0];
+    const attach = initialComposer?.props.attach;
+    const choosePhoto = elements(attach, 'Pressable')[0]?.props.onPress as (() => void) | undefined;
+    choosePhoto?.();
+    await settlePromises();
+    const withPhoto = render(() => AssistantScreen());
+    const onSend = elements(withPhoto, 'Composer')[0]?.props.onSend as ((text: string) => void) | undefined;
+    onSend?.('The customer typed QuickServe');
+    await settlePromises();
+
+    const live = render(() => AssistantScreen());
+    expect((mockSendToAssistant.mock.calls[0]?.[0] as { image?: unknown })?.image).toBeDefined();
+    expect(elements(live, 'UserBubble').some((item) => item.props.text === 'The customer typed QuickServe')).toBe(true);
+    expect(elements(live, 'AssistantBubble').some((item) => item.props.text === reply.reply_text)).toBe(true);
+    expect(elements(live, 'EstimateCardView')[0]?.props.outboundBrandCopy).toEqual(OORVA_ASSISTANT_BRAND);
+    expect(elements(live, 'ProvidersCardView')[0]?.props.outboundBrandCopy).toEqual(OORVA_ASSISTANT_BRAND);
+    expect(elements(live, 'DraftCardView')[0]?.props.outboundBrandCopy).toEqual(OORVA_ASSISTANT_BRAND);
+    expect(elements(live, 'DraftCardView')[0]?.props.showPhotoTagline).toBe(true);
+
+    resetRuntime();
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_external_brand: true, oorva_ai_ux: false };
+    mockRuntime.params = { conversation: 'stored-conversation' };
+    mockLoadConversation.mockResolvedValue([
+      { id: 21, role: 'user', text: 'Stored customer text mentioning QuickServe' },
+      {
+        id: 22,
+        role: 'assistant',
+        text: reply.reply_text,
+        cards: reply.cards,
+        quickReplies: [],
+        language: 'en',
+        feedback: null,
+        handoff: null,
+      },
+    ]);
+    mockRuntime.collectEffects = true;
+    render(() => AssistantScreen());
+    runEffects();
+    await settlePromises();
+    const history = render(() => AssistantScreen());
+    expect(elements(history, 'UserBubble').some((item) => item.props.text === 'Stored customer text mentioning QuickServe')).toBe(true);
+    expect(elements(history, 'AssistantBubble').some((item) => item.props.text === reply.reply_text)).toBe(true);
+    expect(elements(history, 'EstimateCardView')[0]?.props.outboundBrandCopy).toBeNull();
+    expect(elements(history, 'ProvidersCardView')[0]?.props.outboundBrandCopy).toBeNull();
+    expect(elements(history, 'DraftCardView')[0]?.props.outboundBrandCopy).toBeNull();
+    expect(elements(history, 'DraftCardView')[0]?.props.showPhotoTagline).toBe(false);
+  });
+
+  it('preserves server-provided error wording, classification, and request id when outbound branding is on', async () => {
+    const serverError = new MockAssistantError('Server-maintained detail', 'ai_unavailable', 'retry', 'req-9');
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_external_brand: true, oorva_ai_ux: true };
+    mockSendToAssistant.mockRejectedValue(serverError);
+    const initial = render(() => AssistantScreen());
+    const onSend = elements(initial, 'Composer')[0]?.props.onSend as ((text: string) => void) | undefined;
+    onSend?.('A new question');
+    await settlePromises();
+
+    const failed = render(() => AssistantScreen());
+    const error = elements(failed, 'AssistantBubble').find((item) => item.props.error);
+    expect(error?.props.text).toBe('Server-maintained detail (Ref req-9)');
+    expect(error?.props.actionLabel).toBeUndefined();
+    expect(mockSendToAssistant).toHaveBeenCalledTimes(1);
+  });
+
   it('uses the assistant identity in history while retaining the actual history limit and destination', async () => {
     const legacy = render(() => AssistantHistoryScreen());
     expect(elements(legacy, 'Header')[0]?.props.subtitle).toBe(`Your last ${HISTORY_LIMIT} chats with QuickServe AI`);
 
     resetRuntime();
     mockRuntime.flags.oorva_brand = true;
+    mockRuntime.flags.oorva_external_brand = true;
     mockListConversations.mockResolvedValue([
       { id: 'conversation-42', title: 'Kitchen tap repair', updatedAt: '2026-11-30T12:00:00.000Z' },
     ]);
@@ -353,7 +608,7 @@ describe('O36C assistant conversation and history composition', () => {
   });
 
   it('does not start an AI request through a stale composer callback after ai_assistant turns off', async () => {
-    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_ai_ux: true, archetypes: {} };
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_external_brand: true, oorva_ai_ux: true, archetypes: {} };
     const beforeOff = render(() => AssistantScreen());
     const onSend = elements(beforeOff, 'Composer')[0]?.props.onSend as ((text: string) => void) | undefined;
     expect(onSend).toBeDefined();
