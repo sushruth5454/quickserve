@@ -117,5 +117,91 @@
       }
     ],
     "currentMainLaneCi": "pending"
+  },
+  "recoveryCorrection": {
+    "baseSha": "468357eb3c4afd438092613212d6d16bd78c45f3",
+    "branch": "lane/oorva-mn08-recovery-468357eb",
+    "claim": "MIG-O32-MN08-RECOVERY",
+    "migration": "supabase/migrations/0151_o32_mn08_recovery_context.sql",
+    "function": "public.admin_get_booking(uuid)",
+    "additiveResponseShape": {
+      "path": "payout_recoveries[]",
+      "fields": [
+        "id",
+        "receivable_id",
+        "payout_transfer_id",
+        "payout_id",
+        "amount",
+        "at",
+        "receivable_status",
+        "payout_status",
+        "transfer_status"
+      ],
+      "semantics": [
+        "Each row follows provider_receivable_recoveries.payout_transfer_id -> payout_transfers.id -> payouts.id, and receivable_id -> provider_receivables.id.",
+        "Rows are scoped by the linked payout's booking_id matching the requested booking, so actual deductions from earlier-booking or unassigned receivables appear beside the payout that funded them.",
+        "payout_id and statuses are read from the linked transfer/payout/receivable. No link is inferred from booking or provider alone.",
+        "The recovery row has no status column. The output exposes the linked receivable, payout and transfer statuses separately; the stored allocation amount is not a bank-settlement claim.",
+        "Existing receivable amount/recovered/status and payout.amount remain unchanged; no net amount is recomputed."
+      ],
+      "emptyAndScope": [
+        "A booking with no payout-transfer recovery rows receives payout_recoveries: [].",
+        "Recoveries from receivables with another or null booking_id are included only when their stored payout_transfer belongs to the requested booking.",
+        "A recovery through another booking's payout is excluded even when its receivable belongs to the requested booking.",
+        "No receivable booking ID, unrelated booking details, gateway IDs, UTRs or private bank data are returned in payout_recoveries."
+      ]
+    },
+    "tests": [
+      "MN-ADMIN-RECEIVABLE-RECOVERY-CONTEXT"
+    ],
+    "review": {
+      "blockedCheckpointReview": {
+        "reviewer": "71d513d1",
+        "codeHead": "901a64c2",
+        "money": "BLOCKED",
+        "auth": "PASS (static)",
+        "finding": "Projection was scoped to the receivable booking, omitting recoveries allocated against the requested booking's payout when the receivable belonged to another or unassigned booking."
+      },
+      "correctedDeltaReview": {
+        "reviewer": "71d513d1-d1ef-449c-a1db-eaba6f850ed0",
+        "codeHead": "834b1aec7235f4c1fb7eb4f7c09da36e23f5f02f",
+        "money": "MONEY_PASS",
+        "auth": "AUTH_PASS"
+      }
+    },
+    "validation": {
+      "localTestsBuildOrInstall": "not run by instruction",
+      "correctionReview": "pending same independent reviewer MONEY/AUTH re-review",
+      "registration": {
+        "commit": "75b0a0140bd771cb2bea04fef4f27003a71d0b07",
+        "testCommand": "node oorva_o32_mn08_recovery_context.test.mjs",
+        "parserCommand": "node parse.cjs ../migrations/0151_o32_mn08_recovery_context.sql",
+        "selectionProof": "Static run-all substring selection: each unique command occurs once."
+      },
+      "Codespace": "HTTP 402; no Codespace checks run; using GitHub Actions fallback.",
+      "preCorrectionExactHeadLaneCi": [
+        {
+          "runId": "47240493360",
+          "event": "workflow_dispatch",
+          "result": "SUCCESS",
+          "headSha": "920982d2e8ca3e49798fcbbdf413538a2ba9a308"
+        }
+      ],
+      "currentCorrectionLaneCi": {
+        "runId": "47242650231",
+        "event": "push",
+        "result": "SUCCESS",
+        "headSha": "834b1aec7235f4c1fb7eb4f7c09da36e23f5f02f",
+        "jobs": {
+          "changes": "SUCCESS",
+          "sql": "SUCCESS",
+          "deno": "SUCCESS",
+          "app": "SKIPPED",
+          "private-postgres": "SKIPPED",
+          "tooling": "SKIPPED"
+        },
+        "sqlSelection": "124 parse checks, 105 test files; 229/229 passed. The 0151 parser and unique recovery-context test both passed."
+      }
+    }
   }
 }
