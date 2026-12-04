@@ -403,6 +403,24 @@ function cappedAssistantReply() {
   return { reply, note: note.slice(0, 300), reason: reason.slice(0, 120), detail: detail.slice(0, 120) };
 }
 
+function parsedEstimateCard(categoryName: string, note: string) {
+  const estimate = parseAssistantReply({
+    reply_text: '',
+    cards: [
+      {
+        type: 'estimate',
+        category_slug: 'home-repair',
+        category_name: categoryName,
+        visit_fee: { min: 100, median: 150, max: 200, count: 4 },
+        typical_total: { low: 500, median: 700, high: 900, count: 10 },
+        note,
+      },
+    ],
+  }).cards.find((card) => card.type === 'estimate');
+  if (!estimate || estimate.type !== 'estimate') throw new Error('Expected estimate card');
+  return estimate;
+}
+
 describe('O36C assistant conversation and history composition', () => {
   beforeEach(resetRuntime);
 
@@ -434,6 +452,69 @@ describe('O36C assistant conversation and history composition', () => {
     }
   });
 
+  it('uses the parent brand for assistant identity while outbound copy remains dual-gated', () => {
+    const cases: Array<{
+      label: string;
+      flags: Record<string, unknown>;
+      assistantName: string;
+      subtitle: string;
+    }> = [
+      {
+        label: 'parent and external ON',
+        flags: { ai_assistant: true, oorva_brand: true, oorva_external_brand: true, oorva_ai_ux: false },
+        assistantName: 'Oorva AI',
+        subtitle: 'Your world, closer.',
+      },
+      {
+        label: 'parent ON and external OFF',
+        flags: { ai_assistant: true, oorva_brand: true, oorva_external_brand: false, oorva_ai_ux: false },
+        assistantName: 'Oorva AI',
+        subtitle: "Describe the problem. I'll find the right pro.",
+      },
+      {
+        label: 'parent OFF and external ON',
+        flags: { ai_assistant: true, oorva_brand: false, oorva_external_brand: true, oorva_ai_ux: false },
+        assistantName: 'QuickServe AI',
+        subtitle: "Describe the problem. I'll find the right pro.",
+      },
+      {
+        label: 'parent and external OFF',
+        flags: { ai_assistant: true, oorva_brand: false, oorva_external_brand: false, oorva_ai_ux: false },
+        assistantName: 'QuickServe AI',
+        subtitle: "Describe the problem. I'll find the right pro.",
+      },
+      {
+        label: 'external flag missing',
+        flags: { ai_assistant: true, oorva_brand: true, oorva_ai_ux: false },
+        assistantName: 'Oorva AI',
+        subtitle: "Describe the problem. I'll find the right pro.",
+      },
+      {
+        label: 'external flag malformed',
+        flags: { ai_assistant: true, oorva_brand: true, oorva_external_brand: 'true', oorva_ai_ux: false },
+        assistantName: 'Oorva AI',
+        subtitle: "Describe the problem. I'll find the right pro.",
+      },
+    ];
+
+    for (const testCase of cases) {
+      resetRuntime();
+      mockRuntime.flags = testCase.flags;
+      const tree = render(() => AssistantScreen());
+      const header = elements(tree, 'Header')[0];
+      expect(header?.props.title).toBe(testCase.assistantName);
+      expect(header?.props.subtitle).toBe(testCase.subtitle);
+      expect(elements(header?.props.right, 'IconButton')[0]?.props.accessibilityLabel).toBe(
+        testCase.assistantName === 'Oorva AI' ? 'Past conversations with Oorva AI' : 'Past conversations',
+      );
+
+      const composerName = elements(tree, 'Composer')[0]?.props.assistantName as string | undefined;
+      expect(composerName).toBe(testCase.assistantName);
+      const composerTree = render(() => TextComposer({ busy: false, onSend: jest.fn(), assistantName: composerName }));
+      expect(elements(composerTree, 'TextInput')[0]?.props.accessibilityLabel).toBe(`Message ${testCase.assistantName}`);
+    }
+  });
+
   it('uses the approved Oorva disabled display only when both brand flags are effective', () => {
     const cases: Array<{
       label: string;
@@ -452,7 +533,7 @@ describe('O36C assistant conversation and history composition', () => {
       {
         label: 'external brand OFF',
         flags: { ai_assistant: false, oorva_brand: true, oorva_external_brand: false },
-        title: 'QuickServe AI',
+        title: 'Oorva AI',
         emptyTitle: 'QuickServe AI is not available',
         emptyMessage: 'You can still find a pro and book from the service list.',
       },
@@ -466,14 +547,14 @@ describe('O36C assistant conversation and history composition', () => {
       {
         label: 'external flag missing',
         flags: { ai_assistant: false, oorva_brand: true },
-        title: 'QuickServe AI',
+        title: 'Oorva AI',
         emptyTitle: 'QuickServe AI is not available',
         emptyMessage: 'You can still find a pro and book from the service list.',
       },
       {
         label: 'external flag malformed',
         flags: { ai_assistant: false, oorva_brand: true, oorva_external_brand: 'true' },
-        title: 'QuickServe AI',
+        title: 'Oorva AI',
         emptyTitle: 'QuickServe AI is not available',
         emptyMessage: 'You can still find a pro and book from the service list.',
       },
@@ -525,6 +606,65 @@ describe('O36C assistant conversation and history composition', () => {
     expect(estimate?.type === 'estimate' ? estimate.note : null).toBe(note);
     expect(providers?.type === 'providers' ? providers.providers[0]?.reason : null).toBe(reason);
     expect(draft?.type === 'draft' ? draft.brief?.details[0] : null).toBe(detail);
+  });
+
+  it('renders a separate Oorva identity when the capped dynamic estimate note may hide it', () => {
+    const categoryName = `QuickServe ${'long category '.repeat(24)}`;
+    const fullNote = `Based on 10 ${categoryName} jobs on Oorva in the last 180 days. The pro sends an itemised quote after inspecting.`;
+    const estimate = parsedEstimateCard(categoryName, fullNote);
+    const cappedNote = fullNote.slice(0, 300);
+    expect(estimate.note).toBe(cappedNote);
+    expect(estimate.note).toContain('QuickServe');
+    expect(estimate.note).not.toContain('jobs on Oorva');
+    expect(estimate.category_name).toBe(categoryName.slice(0, 60));
+
+    const brandedTree = renderActualComponents(
+      ActualAssistantCards.EstimateCardView({ card: estimate, outboundBrandCopy: OORVA_ASSISTANT_BRAND }),
+    );
+    const brandedText = textContents(brandedTree);
+    expect(brandedText).toContain(cappedNote);
+    expect(brandedText).toContain('Oorva');
+    expect(brandedText).toContain(OORVA_ASSISTANT_BRAND.tagline);
+    expect(brandedText.filter((text) => text === OORVA_ASSISTANT_BRAND.tagline)).toHaveLength(1);
+
+    const legacyTree = renderActualComponents(
+      ActualAssistantCards.EstimateCardView({ card: estimate, outboundBrandCopy: null }),
+    );
+    const legacyText = textContents(legacyTree);
+    expect(legacyText).toContain(cappedNote);
+    expect(legacyText).not.toContain('Oorva');
+    expect(legacyText).not.toContain(OORVA_ASSISTANT_BRAND.tagline);
+  });
+
+  it('does not append a second tagline when a complete estimate note already ends with it', () => {
+    const tagline = OORVA_ASSISTANT_BRAND.tagline;
+    const note = `Based on 10 AC repair jobs on Oorva in the last 180 days. ${tagline}`;
+    const estimate = parsedEstimateCard('AC repair', note);
+    const tree = renderActualComponents(
+      ActualAssistantCards.EstimateCardView({ card: estimate, outboundBrandCopy: OORVA_ASSISTANT_BRAND }),
+    );
+    expect(textContents(tree).join('\n').split(tagline).length - 1).toBe(1);
+  });
+
+  it('keeps new estimate identity gated by both parent and external flags', async () => {
+    const { reply } = cappedAssistantReply();
+    const cases = [
+      { flags: { ai_assistant: true, oorva_brand: true, oorva_external_brand: false }, expected: null },
+      { flags: { ai_assistant: true, oorva_brand: false, oorva_external_brand: true }, expected: null },
+    ];
+
+    for (const testCase of cases) {
+      resetRuntime();
+      mockRuntime.flags = testCase.flags;
+      mockSendToAssistant.mockResolvedValue(reply);
+      const initial = render(() => AssistantScreen());
+      const onSend = elements(initial, 'Composer')[0]?.props.onSend as ((text: string) => void) | undefined;
+      onSend?.('A new estimate request');
+      await settlePromises();
+
+      const live = render(() => AssistantScreen());
+      expect(elements(live, 'EstimateCardView')[0]?.props.outboundBrandCopy).toBe(testCase.expected);
+    }
   });
 
   it('passes outbound branding only to new eligible displays and keeps user text and stored history unchanged', async () => {
