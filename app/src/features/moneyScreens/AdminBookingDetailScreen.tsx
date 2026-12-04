@@ -211,7 +211,8 @@ export default function AdminBookingDetailScreen() {
     !isMatchedRecovery(row) && (!recoveryRecord(row) || recoveryId(row.id) === null)) ?? false;
   const recoveryDetails = (row: Record<string, unknown>, index: number) => {
     const id = recoveryId(row.id);
-    const amount = typeof row.amount === 'number' && Number.isSafeInteger(row.amount) && row.amount >= 0
+    const amount = typeof row.amount === 'number' && Number.isSafeInteger(row.amount)
+      && row.amount > 0 && row.amount <= 2147483647
       ? formatINR(row.amount)
       : 'UNVERIFIED / unavailable';
     const at = typeof row.at === 'string' && row.at.trim() && Number.isFinite(Date.parse(row.at))

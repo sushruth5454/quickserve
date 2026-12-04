@@ -763,7 +763,7 @@ describe('MN12 screen interaction regressions', () => {
       expect(a?.textContent).not.toContain('unsafe-receivable');
       expect(b?.textContent).toContain('Recovery ID UNVERIFIED / unavailable');
       expect(b?.textContent).toContain('unsafe-receivable');
-      expect(b?.textContent).toContain('Recorded recovery amount ₹0 · Recorded at UNVERIFIED / unavailable');
+      expect(b?.textContent).toContain('Recorded recovery amount UNVERIFIED / unavailable · Recorded at UNVERIFIED / unavailable');
       expect(b?.textContent).toContain('Receivable status UNVERIFIED / unavailable · Payout status UNVERIFIED / unavailable · Transfer status UNVERIFIED / unavailable');
       expect(b?.textContent).not.toContain('9007199254740992');
       const text = container.textContent ?? '';
@@ -831,6 +831,37 @@ describe('MN12 screen interaction regressions', () => {
     expect(text).toContain('Recorded recovery amount UNVERIFIED / unavailable · Recorded at UNVERIFIED / unavailable');
     expect(text).toContain('Receivable UNVERIFIED / unavailable');
     expect(text).not.toContain('9223372036854775808');
+  });
+
+  it('MN12-RECOVERY-AMOUNT-VALIDITY shows only positive database-range integer paise', async () => {
+    ui.flags = { oorva_brand: true, oorva_admin_money_ux: true };
+    const values: unknown[] = [1, 2147483647, 0, -1, 1.5, 2147483648, null, '1250', NaN, Infinity];
+    ui.data = {
+      booking: { id: 'booking-1', status: 'completed', total_amount: 10000, visit_fee: 0, refund_amount: 0 },
+      category: 'Service', customer: { id: 'customer', name: 'Customer', phone: null },
+      provider: { id: 'provider', name: 'Provider', phone: null }, address: null,
+      events: [], payments: [], refunds: [], reversals: [], receivables: [],
+      payouts: [{ id: 'payout-a', gross: 10000, commission: 1000, amount: 9000,
+        status: 'failed', release_after: '2026-01-03T10:00:00Z', transferred_at: null }],
+      transfers: [{ id: 'transfer-a', payout_id: 'payout-a', status: 'failed', last_error: null,
+        attempts: 1, amount: 9000, rail: null, gateway_status: null, transferred_at: null }],
+      payout_recoveries: values.map((amount, index) => ({
+        id: String(index + 1), receivable_id: `receivable-${index}`, payout_transfer_id: 'transfer-a',
+        payout_id: 'payout-a', amount, at: '2026-10-01T10:00:00Z',
+        receivable_status: 'open', payout_status: 'failed', transfer_status: 'failed',
+      })),
+    };
+    await render(AdminBookingScreen);
+    for (let index = 0; index < values.length; index += 1) {
+      const row = [...container.querySelectorAll('div')].find((node) =>
+        [...node.children].some((child) => child.textContent === `Recovery ID ${index + 1}`));
+      expect(row).toBeTruthy();
+      const expected = index === 0 ? '₹0.01' : index === 1 ? '₹2,14,74,836.47' : 'UNVERIFIED / unavailable';
+      expect(row?.textContent).toContain(`Recorded recovery amount ${expected} ·`);
+      expect(row?.textContent).toContain(`Receivable receivable-${index} · Payout payout-a · Transfer transfer-a`);
+    }
+    expect(container.textContent).toContain('Current payout amount recorded ₹90');
+    expect(container.textContent).not.toContain('Recorded recovery amount ₹0 ·');
   });
 
   it('MN-BOOKING-CLEAR-FILTER resets search and status and offers a same-key retry', async () => {
