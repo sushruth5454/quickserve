@@ -519,6 +519,8 @@ describe('MN12 screen interaction regressions', () => {
     expect(text.indexOf('Payment problem')).toBeLessThan(text.indexOf('Payout verification'));
     expect(text.indexOf('Payout verification')).toBeLessThan(text.indexOf('Standard jobs'));
     expect(text.indexOf('Monthly statement')).toBeLessThan(text.indexOf('Standard jobs'));
+    expect(text.indexOf('Jobs & payouts')).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf('Jobs & payouts')).toBeLessThan(text.indexOf('Standard jobs'));
     expect(text).toContain('Standard-job terms are defaults, not a quotation for every booking.');
     expect(text).toContain('Monthly statement');
     const nextPayout = [...container.querySelectorAll('button')].find((button) =>
