@@ -163,8 +163,14 @@
     },
     "validation": {
       "localTestsBuildOrInstall": "not run by instruction",
-      "Codespace": "pending coordinator package-only registration and selector proof",
-      "LaneCi": "not started"
+      "registration": {
+        "commit": "75b0a0140bd771cb2bea04fef4f27003a71d0b07",
+        "testCommand": "node oorva_o32_mn08_recovery_context.test.mjs",
+        "parserCommand": "node parse.cjs ../migrations/0151_o32_mn08_recovery_context.sql",
+        "selectionProof": "Static run-all substring selection: each unique command occurs once."
+      },
+      "Codespace": "HTTP 402; no Codespace checks run; using GitHub Actions fallback.",
+      "LaneCi": "pending exact-head GitHub Actions fallback."
     }
   }
 }
