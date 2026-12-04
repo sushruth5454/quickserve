@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Switch, View } from 'react-native';
 import { Button, Card, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
 import {
@@ -35,6 +35,7 @@ function SummaryLine({ label, value }: { label: string; value: string }) {
 }
 
 type CoinFeatureFlagKey = 'coins_earning_enabled' | 'coins_redemption_enabled';
+type CoinFeatureStatus = 'verified' | 'unverified';
 
 export default function AdminCoinsScreen() {
   const t = useTheme();
@@ -47,6 +48,7 @@ export default function AdminCoinsScreen() {
   const [featureError, setFeatureError] = useState<string | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
   const [savingFeature, setSavingFeature] = useState<'coins_earning' | 'coins_redemption' | null>(null);
+  const savingFeatureRef = useRef<'coins_earning' | 'coins_redemption' | null>(null);
   const [draftDirty, setDraftDirty] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const draftDirtyRef = useRef(false);
@@ -59,6 +61,29 @@ export default function AdminCoinsScreen() {
     coins_earning_enabled: 0,
     coins_redemption_enabled: 0,
   });
+  const featureWriteRequestVersionsRef = useRef<Record<CoinFeatureFlagKey, number>>({
+    coins_earning_enabled: 0,
+    coins_redemption_enabled: 0,
+  });
+  const featureWriteInFlightRef = useRef<Record<CoinFeatureFlagKey, number>>({
+    coins_earning_enabled: 0,
+    coins_redemption_enabled: 0,
+  });
+  const configWriteVersionRef = useRef(0);
+  const configWriteInFlightRef = useRef(0);
+  const [featureStatus, setFeatureStatus] = useState<Record<CoinFeatureFlagKey, CoinFeatureStatus>>({
+    coins_earning_enabled: 'unverified',
+    coins_redemption_enabled: 'unverified',
+  });
+  const featureStatusRef = useRef<Record<CoinFeatureFlagKey, CoinFeatureStatus>>({
+    coins_earning_enabled: 'unverified',
+    coins_redemption_enabled: 'unverified',
+  });
+  const updateFeatureStatus = useCallback((key: CoinFeatureFlagKey, status: CoinFeatureStatus) => {
+    const next = { ...featureStatusRef.current, [key]: status };
+    featureStatusRef.current = next;
+    setFeatureStatus(next);
+  }, []);
   const scopeKey = `admin-coins:${userId ?? 'signed-out'}:admin:${activeRole}:configuration-summary`;
   const editorScopeRef = useRef(scopeKey);
 
@@ -67,8 +92,20 @@ export default function AdminCoinsScreen() {
     enabled: Boolean(userId),
     read: async () => {
       const featureWriteVersionsAtStart = { ...featureWriteVersionsRef.current };
+      const featureWriteRequestVersionsAtStart = { ...featureWriteRequestVersionsRef.current };
+      const featureWriteInFlightAtStart = { ...featureWriteInFlightRef.current };
+      const configWriteVersionAtStart = configWriteVersionRef.current;
+      const configWriteInFlightAtStart = configWriteInFlightRef.current;
       const [nextConfig, summary] = await Promise.all([getAdminCoinsConfig(), getAdminCoinSummary()]);
-      return { config: nextConfig, summary, featureWriteVersionsAtStart };
+      return {
+        config: nextConfig,
+        summary,
+        featureWriteVersionsAtStart,
+        featureWriteRequestVersionsAtStart,
+        featureWriteInFlightAtStart,
+        configWriteVersionAtStart,
+        configWriteInFlightAtStart,
+      };
     },
   });
   const load = readback.reload;
@@ -93,6 +130,23 @@ export default function AdminCoinsScreen() {
       coins_earning_enabled: 0,
       coins_redemption_enabled: 0,
     };
+    featureWriteRequestVersionsRef.current = {
+      coins_earning_enabled: 0,
+      coins_redemption_enabled: 0,
+    };
+    featureWriteInFlightRef.current = {
+      coins_earning_enabled: 0,
+      coins_redemption_enabled: 0,
+    };
+    configWriteVersionRef.current = 0;
+    configWriteInFlightRef.current = 0;
+    savingFeatureRef.current = null;
+    const resetFeatureStatus = {
+      coins_earning_enabled: 'unverified' as const,
+      coins_redemption_enabled: 'unverified' as const,
+    };
+    featureStatusRef.current = resetFeatureStatus;
+    setFeatureStatus(resetFeatureStatus);
   }, [scopeKey]);
 
   useEffect(() => {
@@ -104,10 +158,27 @@ export default function AdminCoinsScreen() {
       coins_earning_enabled: 0,
       coins_redemption_enabled: 0,
     };
+    const readFeatureWriteRequestVersions = data.featureWriteRequestVersionsAtStart ?? {
+      coins_earning_enabled: 0,
+      coins_redemption_enabled: 0,
+    };
+    const readFeatureWriteInFlight = data.featureWriteInFlightAtStart ?? {
+      coins_earning_enabled: 0,
+      coins_redemption_enabled: 0,
+    };
+    // No server revision links this read to a policy-write acknowledgement.
+    const configWriteOverlapped = (data.configWriteInFlightAtStart ?? 0) > 0
+      || configWriteVersionRef.current > (data.configWriteVersionAtStart ?? 0)
+      || configWriteInFlightRef.current > 0;
     const reconcileFeatureFlag = (key: CoinFeatureFlagKey) => {
       const latestLocalValue = featureStateRef.current[key];
-      if (featureWriteVersionsRef.current[key] > readFeatureWriteVersions[key]) {
+      const featureWriteOverlapped = readFeatureWriteInFlight[key] > 0
+        || featureWriteRequestVersionsRef.current[key] > readFeatureWriteRequestVersions[key]
+        || featureWriteInFlightRef.current[key] > 0
+        || featureWriteVersionsRef.current[key] > readFeatureWriteVersions[key];
+      if (configWriteOverlapped || featureWriteOverlapped) {
         if (latestLocalValue !== undefined) configWithCurrentFeatureWrites[key] = latestLocalValue;
+        updateFeatureStatus(key, 'unverified');
         return;
       }
 
@@ -115,15 +186,25 @@ export default function AdminCoinsScreen() {
       if (serverValue !== undefined) {
         featureStateVersionsRef.current[key] += 1;
         featureStateRef.current[key] = serverValue;
+        updateFeatureStatus(key, 'verified');
       } else if (latestLocalValue !== undefined) {
         configWithCurrentFeatureWrites[key] = latestLocalValue;
+        updateFeatureStatus(key, 'unverified');
+      } else {
+        updateFeatureStatus(key, 'unverified');
       }
     };
     reconcileFeatureFlag('coins_earning_enabled');
     reconcileFeatureFlag('coins_redemption_enabled');
+    if (
+      featureStatusRef.current.coins_earning_enabled === 'verified'
+      && featureStatusRef.current.coins_redemption_enabled === 'verified'
+    ) {
+      setFeatureError(null);
+    }
     setConfig(configWithCurrentFeatureWrites);
     setDraft((current) => reconcileMoneyDraft(current, coinsConfigToDraft(serverConfig), draftDirtyRef.current));
-  }, [readback.data]);
+  }, [readback.data, updateFeatureStatus]);
 
   const updateDraft = (key: keyof CoinsDraft, value: string) => {
     draftDirtyRef.current = true;
@@ -151,28 +232,48 @@ export default function AdminCoinsScreen() {
       setFormError((e as Error).message);
       return;
     }
+    if (configWriteInFlightRef.current > 0) return;
     const featureStateVersionsAtStart = { ...featureStateVersionsRef.current };
+    const featureWriteRequestVersionsAtStart = { ...featureWriteRequestVersionsRef.current };
+    configWriteVersionRef.current += 1;
+    configWriteInFlightRef.current += 1;
+    // The policy response cannot confirm which switch snapshot is newest.
+    updateFeatureStatus('coins_earning_enabled', 'unverified');
+    updateFeatureStatus('coins_redemption_enabled', 'unverified');
     setSavingConfig(true);
     let saved: CoinsConfig;
     try {
       saved = await setAdminCoinsConfig(nextConfig);
     } catch (e) {
+      configWriteInFlightRef.current = Math.max(0, configWriteInFlightRef.current - 1);
       setFormError((e as Error).message);
       setSavingConfig(false);
       return;
     }
+    configWriteInFlightRef.current = Math.max(0, configWriteInFlightRef.current - 1);
     const savedWithCurrentFeatureState = { ...saved };
     const mergeFeatureFlag = (key: CoinFeatureFlagKey) => {
       const changedSinceSaveStarted = featureStateVersionsRef.current[key] !== featureStateVersionsAtStart[key];
+      const featureWriteStartedSinceSave = featureWriteRequestVersionsRef.current[key]
+        !== featureWriteRequestVersionsAtStart[key];
+      const featureWriteStillPending = featureWriteInFlightRef.current[key] > 0;
       const savedValue = saved[key];
       const latestKnownValue = featureStateRef.current[key];
-      if (changedSinceSaveStarted && latestKnownValue !== undefined) {
-        savedWithCurrentFeatureState[key] = latestKnownValue;
-      } else if (savedValue !== undefined) {
-        if (latestKnownValue !== savedValue) featureStateVersionsRef.current[key] += 1;
-        featureStateRef.current[key] = savedValue;
+      const responseConflictsWithKnownState = savedValue !== undefined
+        && latestKnownValue !== undefined
+        && savedValue !== latestKnownValue;
+      const stateIsAmbiguous = changedSinceSaveStarted
+        || featureWriteStartedSinceSave
+        || featureWriteStillPending
+        || featureStatusRef.current[key] === 'unverified'
+        || responseConflictsWithKnownState;
+      if (stateIsAmbiguous) {
+        if (latestKnownValue !== undefined) savedWithCurrentFeatureState[key] = latestKnownValue;
+        updateFeatureStatus(key, 'unverified');
       } else if (latestKnownValue !== undefined) {
         savedWithCurrentFeatureState[key] = latestKnownValue;
+      } else {
+        updateFeatureStatus(key, 'unverified');
       }
     };
     mergeFeatureFlag('coins_earning_enabled');
@@ -188,19 +289,29 @@ export default function AdminCoinsScreen() {
   };
 
   const setFeature = async (key: 'coins_earning' | 'coins_redemption', enabled: boolean) => {
+    const configKey = key === 'coins_earning' ? 'coins_earning_enabled' : 'coins_redemption_enabled';
+    if (savingFeatureRef.current != null || featureStatusRef.current[configKey] !== 'verified') return;
+    savingFeatureRef.current = key;
+    featureWriteRequestVersionsRef.current[configKey] += 1;
+    featureWriteInFlightRef.current[configKey] += 1;
+    updateFeatureStatus(configKey, 'unverified');
     setSavingFeature(key);
     setFeatureError(null);
     try {
       await setCoinsFeature(key, enabled);
     } catch (e) {
+      featureWriteInFlightRef.current[configKey] = Math.max(0, featureWriteInFlightRef.current[configKey] - 1);
       setFeatureError((e as Error).message);
+      savingFeatureRef.current = null;
       setSavingFeature(null);
       return;
     }
-    const configKey = key === 'coins_earning' ? 'coins_earning_enabled' : 'coins_redemption_enabled';
+    featureWriteInFlightRef.current[configKey] = Math.max(0, featureWriteInFlightRef.current[configKey] - 1);
+    savingFeatureRef.current = null;
     featureWriteVersionsRef.current[configKey] += 1;
     featureStateVersionsRef.current[configKey] += 1;
     featureStateRef.current[configKey] = enabled;
+    updateFeatureStatus(configKey, 'unverified');
     setConfig((current) => current ? { ...current, [configKey]: enabled } : current);
     setFeatureError(null);
     toast({ message: `${key === 'coins_earning' ? 'Earning' : 'Redemption'} ${enabled ? 'enabled' : 'paused'}`, tone: 'success' });
@@ -219,6 +330,7 @@ export default function AdminCoinsScreen() {
       configDiff = null;
     }
   }
+  const hasUnverifiedFeature = Object.values(featureStatus).some((status) => status === 'unverified');
 
   return (
     <Screen
@@ -261,24 +373,38 @@ export default function AdminCoinsScreen() {
             <Text variant="footnote" color="muted">Switches take effect on the server immediately. Existing wallet balances are retained.</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md }}>
               <Text variant="calloutStrong" style={{ flex: 1 }}>Earning</Text>
-              <Switch
-                value={!!config.coins_earning_enabled}
-                disabled={savingFeature != null}
-                onValueChange={(enabled) => void setFeature('coins_earning', enabled)}
-              />
+              {featureStatus.coins_earning_enabled === 'verified' ? (
+                <Switch
+                  value={!!config.coins_earning_enabled}
+                  disabled={savingFeature != null}
+                  onValueChange={(enabled) => void setFeature('coins_earning', enabled)}
+                />
+              ) : (
+                <Text variant="caption" color="muted">Earning status UNVERIFIED</Text>
+              )}
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md }}>
               <Text variant="calloutStrong" style={{ flex: 1 }}>Redemption</Text>
-              <Switch
-                value={!!config.coins_redemption_enabled}
-                disabled={savingFeature != null}
-                onValueChange={(enabled) => void setFeature('coins_redemption', enabled)}
-              />
+              {featureStatus.coins_redemption_enabled === 'verified' ? (
+                <Switch
+                  value={!!config.coins_redemption_enabled}
+                  disabled={savingFeature != null}
+                  onValueChange={(enabled) => void setFeature('coins_redemption', enabled)}
+                />
+              ) : (
+                <Text variant="caption" color="muted">Redemption status UNVERIFIED</Text>
+              )}
             </View>
             {savingFeature ? (
               <Text variant="footnote" color="muted">
                 Saving {savingFeature === 'coins_earning' ? 'earning' : 'redemption'} switch…
               </Text>
+            ) : null}
+            {hasUnverifiedFeature ? (
+              <>
+                <InlineAlert message="Feature switch status is UNVERIFIED. Refresh before relying on ON/OFF state." />
+                <Button title="Refresh feature status" size="sm" variant="outline" onPress={() => void load()} />
+              </>
             ) : null}
             <InlineAlert message={featureError} />
           </Card>

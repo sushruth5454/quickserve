@@ -518,7 +518,7 @@ describe('admin money configuration editors', () => {
     expect(moneySwitchInput('Earning')?.checked).toBe(true);
     expect(moneySwitchInput('Redemption')?.checked).toBe(true);
     await toggleMoneySwitch('Earning');
-    expect(moneySwitchInput('Earning')?.disabled).toBe(true);
+    expect(moneySwitchInput('Earning')).toBeNull();
     expect(moneySwitchInput('Redemption')?.disabled).toBe(true);
     expect(testContainer?.textContent).toContain('Saving earning switch…');
     await testAct(async () => {
@@ -541,7 +541,7 @@ describe('admin money configuration editors', () => {
     expect(mockSetAdminCoinsConfig).not.toHaveBeenCalled();
   });
 
-  it('MN-COIN-FEATURE-SWITCH-FAILURE keeps the switch state and shows the server error', async () => {
+  it('MN-COIN-FEATURE-SWITCH-FAILURE marks the state unverified and recovers after a refresh', async () => {
     const enabledConfig: CoinsConfig = {
       ...adminCoinsConfig,
       coins_earning_enabled: true,
@@ -554,12 +554,19 @@ describe('admin money configuration editors', () => {
 
     await toggleMoneySwitch('Earning');
     expect(mockSetCoinsFeature).toHaveBeenCalledWith('coins_earning', false);
-    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Earning')).toBeNull();
     expect(moneySwitchInput('Redemption')?.checked).toBe(true);
-    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
     expect(testContainer?.textContent).toContain('feature update refused');
+    expect(testContainer?.textContent).toContain('Feature switch status is UNVERIFIED.');
     expect(mockToast).not.toHaveBeenCalled();
     expect(mockReadbackReloadCount).toBe(0);
+
+    await pressMoneyButton('Refresh feature status');
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
+    expect(testContainer?.textContent).not.toContain('Feature switch status is UNVERIFIED.');
+    expect(testContainer?.textContent).not.toContain('feature update refused');
+    expect(mockReadbackReloadCount).toBe(1);
   });
 
   it('MN-COIN-SWITCH-READBACK-RECOVERABLE rejects pre-write reads but accepts a later independent server change', async () => {
@@ -570,6 +577,7 @@ describe('admin money configuration editors', () => {
     };
     const preWriteConfig = { ...initialConfig };
     const preWriteRead = deferred<CoinsConfig>();
+    mockReadbackLatestOnly = true;
     mockCoinsConfig = initialConfig;
     mockReadbackData = { config: initialConfig, summary: adminCoinSummary };
     mockGetAdminCoinsConfig.mockImplementationOnce(() => preWriteRead.promise);
@@ -616,7 +624,7 @@ describe('admin money configuration editors', () => {
     expect(mockReadbackReloadCount).toBe(5);
   });
 
-  it('MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE keeps a newer toggle after a delayed config response and failed refresh', async () => {
+  it('MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE keeps an acknowledged toggle unverified until recovery', async () => {
     const initialConfig: CoinsConfig = {
       ...adminCoinsConfig,
       coins_earning_enabled: false,
@@ -629,10 +637,12 @@ describe('admin money configuration editors', () => {
     };
     const pendingConfigWrite = deferred<CoinsConfig>();
     const pendingReadback = deferred<CoinsConfig>();
+    const pendingFeatureWrite = deferred<void>();
     mockCoinsConfig = initialConfig;
     mockReadbackData = { config: initialConfig, summary: adminCoinSummary };
     mockSetAdminCoinsConfig.mockImplementationOnce(() => pendingConfigWrite.promise);
     mockSetCoinsFeature.mockImplementation(async (key: 'coins_earning' | 'coins_redemption', enabled: boolean) => {
+      await pendingFeatureWrite.promise;
       mockCoinsConfig = {
         ...mockCoinsConfig,
         ...(key === 'coins_earning'
@@ -642,32 +652,34 @@ describe('admin money configuration editors', () => {
     });
     await mountMoneyScreen(AdminCoinsScreen);
     await changeMoneyInput('Earn rate (basis points)', '150');
+    await toggleMoneySwitch('Earning');
+    expect(testContainer?.textContent).toContain('Saving earning switch…');
     await pressMoneyButton('Save coins configuration');
     expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.disabled).toBe(true);
+    expect(moneySwitchInput('Earning')).toBeNull();
+    expect(moneySwitchInput('Redemption')).toBeNull();
+    expect(testContainer?.textContent).toContain('Feature switch status is UNVERIFIED.');
 
-    await toggleMoneySwitch('Earning');
+    await testAct(async () => {
+      pendingFeatureWrite.resolve(undefined);
+      await flushMoneyScreen();
+    });
     expect(mockSetCoinsFeature).toHaveBeenCalledWith('coins_earning', true);
-    expect(moneySwitchInput('Earning')?.checked).toBe(true);
-    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
-    await toggleMoneySwitch('Redemption');
-    expect(mockSetCoinsFeature).toHaveBeenCalledWith('coins_redemption', true);
-    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
-    expect(moneySwitchInput('Redemption')?.disabled).toBe(false);
+    expect(moneySwitchInput('Earning')).toBeNull();
+    expect(moneySwitchInput('Redemption')).toBeNull();
 
     mockCoinsConfig = {
       ...staleSavedConfig,
       coins_earning_enabled: true,
-      coins_redemption_enabled: true,
+      coins_redemption_enabled: false,
     };
     mockGetAdminCoinsConfig.mockImplementationOnce(() => pendingReadback.promise);
     await testAct(async () => {
       pendingConfigWrite.resolve(staleSavedConfig);
       await flushMoneyScreen();
     });
-    expect(moneySwitchInput('Earning')?.checked).toBe(true);
-    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
-    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
-    expect(moneySwitchInput('Redemption')?.disabled).toBe(false);
+    expect(moneySwitchInput('Earning')).toBeNull();
+    expect(moneySwitchInput('Redemption')).toBeNull();
     expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.disabled).toBe(false);
     expect(testContainer?.textContent).toContain('Coins configuration saved.');
     expect(testContainer?.textContent).not.toContain('Saving coin settings.');
@@ -676,23 +688,21 @@ describe('admin money configuration editors', () => {
       pendingReadback.reject(new Error('coin summary refresh unavailable'));
       await flushMoneyScreen();
     });
-    expect(moneySwitchInput('Earning')?.checked).toBe(true);
-    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
-    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
-    expect(moneySwitchInput('Redemption')?.disabled).toBe(false);
+    expect(moneySwitchInput('Earning')).toBeNull();
+    expect(moneySwitchInput('Redemption')).toBeNull();
     expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.value).toBe('150');
     expect(testContainer?.textContent).toContain('coin summary refresh unavailable');
     expect(testContainer?.textContent).toContain('Coins configuration saved.');
 
     await pressMoneyButton('Retry coin summary refresh');
     expect(moneySwitchInput('Earning')?.checked).toBe(true);
-    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
     expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.value).toBe('150');
     expect(testContainer?.textContent).not.toContain('coin summary refresh unavailable');
-    expect(mockReadbackReloadCount).toBe(4);
+    expect(mockReadbackReloadCount).toBe(3);
   });
 
-  it('MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION preserves both switches across same-value refresh and out-of-order reads', async () => {
+  it('MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION keeps both states unverified across same-value and out-of-order reads', async () => {
     const observedConfig: CoinsConfig = {
       ...adminCoinsConfig,
       coins_earning_enabled: true,
@@ -726,35 +736,91 @@ describe('admin money configuration editors', () => {
       sameValueRead.resolve(observedConfig);
       await flushMoneyScreen();
     });
-    expect(moneySwitchInput('Earning')?.checked).toBe(true);
-    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
+    expect(moneySwitchInput('Earning')).toBeNull();
+    expect(moneySwitchInput('Redemption')).toBeNull();
+    expect(testContainer?.textContent).toContain('Feature switch status is UNVERIFIED.');
 
     await testAct(async () => {
       olderRead.resolve(staleSavedConfig);
       await flushMoneyScreen();
     });
-    expect(moneySwitchInput('Earning')?.checked).toBe(true);
-    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
+    expect(moneySwitchInput('Earning')).toBeNull();
+    expect(moneySwitchInput('Redemption')).toBeNull();
 
     mockCoinConfigReadError = new Error('coin refresh after save unavailable');
     await testAct(async () => {
       pendingConfigWrite.resolve(staleSavedConfig);
       await flushMoneyScreen();
     });
-    expect(moneySwitchInput('Earning')?.checked).toBe(true);
-    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
-    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
-    expect(moneySwitchInput('Redemption')?.disabled).toBe(false);
+    expect(moneySwitchInput('Earning')).toBeNull();
+    expect(moneySwitchInput('Redemption')).toBeNull();
     expect(testContainer?.textContent).toContain('Coins configuration saved.');
+    expect(testContainer?.querySelector<HTMLButtonElement>('button[aria-label="Refresh feature status"]')?.disabled).toBe(false);
     expect(testContainer?.textContent).toContain('coin refresh after save unavailable');
 
     mockCoinConfigReadError = null;
     mockCoinsConfig = observedConfig;
-    await pressMoneyButton('Retry coin summary refresh');
+    await pressMoneyButton('Refresh feature status');
     expect(moneySwitchInput('Earning')?.checked).toBe(true);
     expect(moneySwitchInput('Redemption')?.checked).toBe(false);
     expect(testContainer?.textContent).not.toContain('coin refresh after save unavailable');
     expect(mockReadbackReloadCount).toBe(4);
+  });
+
+  it('MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED refuses stale opposite flags until a later refresh', async () => {
+    const confirmedConfig: CoinsConfig = {
+      ...adminCoinsConfig,
+      coins_earning_enabled: true,
+      coins_redemption_enabled: false,
+    };
+    const staleRefreshConfig: CoinsConfig = {
+      ...confirmedConfig,
+      coins_earning_enabled: false,
+      coins_redemption_enabled: true,
+    };
+    const savedConfig: CoinsConfig = { ...confirmedConfig, earn_rate_bp: 150 };
+    const pendingRefresh = deferred<CoinsConfig>();
+    const pendingConfigWrite = deferred<CoinsConfig>();
+    mockReadbackLatestOnly = true;
+    mockCoinsConfig = confirmedConfig;
+    mockReadbackData = { config: confirmedConfig, summary: adminCoinSummary };
+    mockGetAdminCoinsConfig.mockImplementationOnce(() => pendingRefresh.promise);
+    mockSetAdminCoinsConfig.mockImplementationOnce(() => pendingConfigWrite.promise);
+    await mountMoneyScreen(AdminCoinsScreen);
+
+    await pressMoneyButton('Refresh screen');
+    await changeMoneyInput('Earn rate (basis points)', '150');
+    await pressMoneyButton('Save coins configuration');
+    expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.disabled).toBe(true);
+
+    await testAct(async () => {
+      pendingRefresh.resolve(staleRefreshConfig);
+      await flushMoneyScreen();
+    });
+    expect(moneySwitchInput('Earning')).toBeNull();
+    expect(moneySwitchInput('Redemption')).toBeNull();
+    expect(testContainer?.textContent).toContain('Feature switch status is UNVERIFIED.');
+
+    mockCoinConfigReadError = new Error('post-save coin refresh unavailable');
+    await testAct(async () => {
+      pendingConfigWrite.resolve(savedConfig);
+      await flushMoneyScreen();
+    });
+    expect(moneySwitchInput('Earning')).toBeNull();
+    expect(moneySwitchInput('Redemption')).toBeNull();
+    expect(testContainer?.textContent).toContain('Coins configuration saved.');
+    expect(testContainer?.textContent).toContain('post-save coin refresh unavailable');
+    expect(testContainer?.textContent).toContain('Refresh feature status');
+
+    mockCoinConfigReadError = null;
+    mockCoinsConfig = savedConfig;
+    await pressMoneyButton('Refresh feature status');
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
+    expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.value).toBe('150');
+    expect(testContainer?.textContent).not.toContain('Feature switch status is UNVERIFIED.');
+    expect(testContainer?.textContent).not.toContain('post-save coin refresh unavailable');
+    expect(mockReadbackReloadCount).toBe(3);
   });
 
   it('MN-COINS-GROUPED-PREVIEW shows denomination, earning, redemption and expiry/budget sections', async () => {
