@@ -70,7 +70,7 @@ import {
   confirmProviderDeactivation,
   shouldPrioritizeCredentialRepairs,
 } from '../../identityScreens/ProviderProfileIndexScreen';
-import { profileSectionReturnTarget } from '../../identityScreens/ProviderProfileDetailScreen';
+import { leaveProfileSection, profileSectionReturnTarget } from '../../identityScreens/ProviderProfileDetailScreen';
 import type { OnboardingData } from '../useOnboardingData';
 
 function requirement(
@@ -158,6 +158,17 @@ describe('O26-ID17 provider onboarding composition', () => {
     expect(profileSectionReturnTarget('services')).toBe('/provider-profile/services');
     expect(profileSectionReturnTarget('hub')).toBe('/provider-profile');
     expect(profileSectionReturnTarget(undefined)).toBe('/provider-profile');
+  });
+
+  it('UX-NAV-002 goes back in history when possible, else replaces with the return target', () => {
+    const nav = { back: jest.fn(), canGoBack: jest.fn(() => true), replace: jest.fn() };
+    leaveProfileSection('/provider-profile', nav);
+    expect(nav.back).toHaveBeenCalledTimes(1);
+    expect(nav.replace).not.toHaveBeenCalled();
+    nav.canGoBack.mockReturnValue(false);
+    leaveProfileSection('/provider-profile/services', nav);
+    expect(nav.back).toHaveBeenCalledTimes(1);
+    expect(nav.replace).toHaveBeenCalledWith('/provider-profile/services');
   });
 
   it('ID-REQUIRED-DOC-FIRST promotes only actionable canonical required credential repairs', () => {

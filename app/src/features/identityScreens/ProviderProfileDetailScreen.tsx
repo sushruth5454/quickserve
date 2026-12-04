@@ -11,11 +11,17 @@ export function profileSectionReturnTarget(returnTo?: string): '/provider-profil
   return returnTo === 'services' ? '/provider-profile/services' : '/provider-profile';
 }
 
+/** Back to the screen the user came from; falls back to the section's parent when there is no history (deep link, refresh). */
+export function leaveProfileSection(returnPath: ReturnType<typeof profileSectionReturnTarget>, nav: Pick<typeof router, 'back' | 'canGoBack' | 'replace'> = router) {
+  if (nav.canGoBack()) nav.back();
+  else nav.replace(returnPath);
+}
+
 function useProviderProfileDetailController() {
   const { section, returnTo } = useLocalSearchParams<{ section: string; returnTo?: string }>();
   const { data, error, readState, reload } = useOnboardingData({ enabled: true });
   const returnPath = profileSectionReturnTarget(returnTo);
-  const done = () => (router.canGoBack() ? router.back() : router.replace(returnPath));
+  const done = () => leaveProfileSection(returnPath);
   const reloadAfterMutation = useCallback(
     (options?: { afterMutation?: boolean }) => reload({ afterMutation: true, ...options }),
     [reload],
