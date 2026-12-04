@@ -3,11 +3,12 @@
   "sourceTaskId": "MN-T05",
   "sourceFindingId": "MN-F05",
   "implementationBaseSha": "ec6cc74983c3441d115e2f0d548e2dc7e13f0259",
-  "implementationStatus": "CODE_GREEN_FOR_REVIEWED_CODE_HEAD",
+  "implementationStatus": "D05_OUTBOUND_COPY_IMPLEMENTED_AWAITING_VALIDATION_AND_MONEY_REVIEW",
   "changes": [
     "Map verified recorder results to captured/applied, captured/refund-queued, review-required, combined refund-and-review, or confirmation-pending.",
     "Expose the display outcome from verify-payment without changing existing HTTP error or recorder acknowledgement behavior.",
-    "Render success only for an explicitly applied outcome; render refund/review as warnings and unknown/failure as confirmation pending."
+    "Render success only for an explicitly applied outcome; render refund/review as warnings and unknown/failure as confirmation pending.",
+    "For captured/applied only, use approved Oorva confirmation copy only when both optional brand flags are strictly true; default and every other result retain existing copy."
   ],
   "validation": {
     "suite": "deno",
@@ -29,9 +30,23 @@
   "gates": {
     "e0": "approved",
     "d01": "approved",
-    "e1": "not-approved",
-    "focusedMoneyReview": "PASS",
+    "d05Outbound": "approved",
+    "e1": "tested-batch-only; no production or hosted E2E authorization",
+    "focusedMoneyReview": "required for d-o35mn05-outbound-f2025c4",
     "reviewedCodeHead": "14f8ea76afe0044ea35da094ba9db4212092e886"
+  },
+  "outboundCopyCorrection": {
+    "id": "d-o35mn05-outbound-f2025c4",
+    "planningP2": "f2025c4d8143980df010ed8a9d96eac0931ed811",
+    "approvedText": "Payment confirmed. You can close this page and return to Oorva. Your world, closer.",
+    "api": "paymentStatus(options) accepts optional boolean brandEnabled and externalBrandEnabled; both must be strictly true to use the approved text. Defaults and all other outcomes retain existing copy.",
+    "codespaceDeno": {
+      "status": "PENDING"
+    },
+    "laneCi": {
+      "status": "PENDING"
+    },
+    "productionActions": false
   },
   "productionActions": false
 }
