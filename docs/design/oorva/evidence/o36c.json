@@ -413,7 +413,12 @@
       "status": "CODE_GREEN_WITH_HANDOFF",
       "branch": "lane/oorva-o36c-reply-brand",
       "base": "29e06e720874d9c802cb137f7ef8f18e7461ca2f",
-      "dependency": "Batch149 must succeed and be promoted before this dependent correction can integrate.",
+      "dependency": {
+        "batch149Head": "a6763f1129c53390a4eea9e275262ab7437f5cd7",
+        "laneCiRunId": 47293592954,
+        "privateE2ERunId": 47293592784,
+        "status": "PASSED_AND_PROMOTED"
+      },
       "decision": "For a fresh assistant-role reply only, render the approved tagline in a separate UI element after the assistant bubble when both effective brand flags are currently ON, the message was created with outbound branding enabled, the reply text has a whole Oorva token, and the reply does not already contain the tagline.",
       "sourceTrace": [
         "ai-assistant/agent.ts returns the model respond call's args as generated output.",
@@ -461,9 +466,9 @@
           "unitTests": "191 suites passed; 1,389 tests passed, 1 skipped."
         },
         "windowsTestsBuildsOrPackages": "NOT RUN.",
-        "privateE2E": "NOT RUN by this dependent correction; wait for Batch149 success and promotion before integration validation."
+        "privateE2E": "NOT RUN for this reply-brand correction. Batch149 predecessor passed and was promoted; no current-main integration batch or combined private E2E for this suffix has run."
       },
-      "completionGate": "NOT DONE / NOT PROMOTABLE until Batch149 succeeds and is promoted and the coordinator runs the required combined checks."
+      "completionGate": "Batch149 prerequisite is satisfied. This dependent reply-brand correction is not DONE until the coordinator runs and passes its current-main integration batch and required combined checks."
     }
   ]
 }
