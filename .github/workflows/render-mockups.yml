@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.ref_name }}
 
       - name: Render PNGs
         run: |
@@ -50,4 +50,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/design/oorva/ux-audit/mockups/*.png
           git commit -m "WP1: render mockup PNGs (390x844)" || echo "no changes"
-          git push origin HEAD:"${{ inputs.ref }}"
+          git push origin HEAD:"${{ inputs.ref || github.ref_name }}"
