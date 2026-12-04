@@ -34,7 +34,7 @@
       "ownerCi": "47244676097 SUCCESS at evidence head 702063f37d9b91aebb07dae57c86a6b1d832e1dc; coordinator reports 229 SQL checks.",
       "batchLaneCi": "47246167845 SUCCESS at b68473a458f019f9ff667f0a45a8d14afdd1fce4.",
       "batchPrivateE2e": "47246168956 SUCCESS at b68473a458f019f9ff667f0a45a8d14afdd1fce4; coordinator reports 0151 applied in local E2E.",
-      "backendDeployment": "NOT_VERIFIED",
+      "backendDeployment": "Run 47259892916 SUCCESS at main 547bb090; its log says 0151 already applied and skipped.",
       "mn12Ui": "Historical 0151-only handoff: the shared API type was missing and numeric bigint IDs were not reliably lossless."
     },
     "mn08RecoveryIdFixForward": {
@@ -43,7 +43,7 @@
       "batchLaneCi": "47255830672 SUCCESS at 547bb090cbe685aa8c67864e295d070d0c89949c.",
       "batchPrivateE2e": "47255831567 SUCCESS at 547bb090cbe685aa8c67864e295d070d0c89949c; coordinator reports 0152 applied in private E2E.",
       "independentReview": "Coordinator reports MONEY_PASS and AUTH_PASS by reviewer 71d513d1.",
-      "backendDeployment": "NOT_VERIFIED",
+      "backendDeployment": "Run 47259892916 SUCCESS at main 547bb090; its log says 0152 dry run succeeded and 0152 applied and migration version recorded. Hosted E2E is separate and still running per coordinator.",
       "contract": "0152 serializes recovery id as text; AdminBookingDetail.payout_recoveries remains optional and its id is unknown for safe handling of legacy numeric responses.",
       "mn12Ui": "Recovery presentation is implemented in this candidate; exact-head CI and fresh MONEY review are pending."
     },
@@ -276,7 +276,7 @@
         "owner": "O32-MN08 / MN-T08",
         "requirement": "Adjustment/recovery context should be next to its payout without inventing relationships.",
         "evidence": "Main 547bb090 includes 0152, which returns rr.id::text, and the optional payout_recoveries shared API type with id: unknown; older 0151 may still return a numeric bigint. UI validates ID and matches both payout_id and payout_transfer_id before displaying recovery details.",
-        "remaining": "CANDIDATE_UI_REVIEW_PENDING: the new screen tests and exact-head CI, fresh independent MONEY review, combined batch and private E2E remain pending. Current-main backend deployment is NOT_VERIFIED; old and malformed responses remain explicitly unverified rather than treated as empty."
+        "remaining": "CANDIDATE_UI_REVIEW_PENDING: the new screen tests and exact-head CI, fresh independent MONEY review, combined batch and private E2E remain pending. Backend 0152 deployment is logged in successful run 47259892916; old and malformed responses remain explicitly unverified rather than treated as empty. Hosted E2E remains separate."
       }
     ],
     "behavioralTestSources": {

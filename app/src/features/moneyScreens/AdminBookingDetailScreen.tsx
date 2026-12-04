@@ -381,7 +381,13 @@ export default function AdminBookingDetailScreen() {
       </Card>
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Provider receivables</Text>
-        {moneyLayoutEnabled ? <Text variant="caption" color="muted">Receivables shown here are for this booking; recovery records are shown with their payout transfer.</Text> : null}
+        {moneyLayoutEnabled ? (
+          <Text variant="caption" color="muted">
+            Receivables shown here are for this booking. {recoveries === null
+              ? 'Payout recovery context is unavailable for this read.'
+              : 'Matched recovery records are shown with their payout transfer.'}
+          </Text>
+        ) : null}
         {data.receivables.length ? data.receivables.map((receivable) => (
           <Text key={receivable.id} variant="footnote" critical>
             Receivable {receivable.id} · {formatINR(receivable.amount - receivable.recovered)} outstanding · {receivable.status} · {receivable.reason}

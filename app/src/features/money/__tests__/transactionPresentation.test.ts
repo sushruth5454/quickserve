@@ -684,7 +684,7 @@ describe('MN12 screen interaction regressions', () => {
     expect(text).toContain('Transfer orphan · Payout missing');
     expect(text).toContain('Reversals without a matching transfer');
     expect(text).toContain('Reversal orphan · Transfer missing');
-    expect(text).toContain('Receivables shown here are for this booking; recovery records are shown with their payout transfer.');
+    expect(text).toContain('Receivables shown here are for this booking. Payout recovery context is unavailable for this read.');
     expect(text).toContain('Receivable receivable · ₹8 outstanding');
     for (const id of ['one', 'two', 'orphan']) {
       expect(text.split(`Reversal ${id} · Transfer`).length - 1).toBe(1);
@@ -767,6 +767,9 @@ describe('MN12 screen interaction regressions', () => {
       expect(b?.textContent).toContain('Receivable status UNVERIFIED / unavailable · Payout status UNVERIFIED / unavailable · Transfer status UNVERIFIED / unavailable');
       expect(b?.textContent).not.toContain('9007199254740992');
       const text = container.textContent ?? '';
+      if (flags.oorva_brand && flags.oorva_admin_money_ux) {
+        expect(text).toContain('Matched recovery records are shown with their payout transfer.');
+      }
       expect(text).toContain('Some recovery rows could not be matched');
       expect(text).toContain('Unmatched recovery ID UNVERIFIED / unavailable.');
       expect(text).not.toContain('unrelated-secret-id');
