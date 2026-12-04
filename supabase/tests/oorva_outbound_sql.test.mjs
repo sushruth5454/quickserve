@@ -406,7 +406,7 @@ await scenario('O35SQL support reply preserves masking route and dedupe', async 
     check(/conversation not found/i.test(unauthorized ?? '')
       && notification?.user_id === customer
       && notification.title === 'Oorva support replied — Your world, closer.'
-      && !/9876543210|person@example\\.com|https:\\/\\//.test(notification.body)
+      && !/9876543210|person@example\.com|https:\/\//.test(notification.body)
       && notification.data.url === `/support/${threadId}`
       && notification.data.thread_id === threadId
       && notification.collapse_key === `support:${threadId}`

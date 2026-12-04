@@ -46,8 +46,8 @@
       "node oorva_outbound_sql.test.mjs",
       "node parse.cjs ../migrations/0153_o35sql_oorva.sql"
     ],
-    "validation": "NOT_RUN_PAUSED_FOR_COORDINATOR_REGISTRATION",
-    "note": "The author is pausing at the worker-files-only checkpoint; no test, parser, build, Codespace, or Lane CI pass is claimed."
+    "validation": "NOT_RUN_LANE_CI_PENDING",
+    "note": "Coordinator registration has selection proof only; this stage has not yet run tests, parser, build, Codespace, or Lane CI."
   },
   "reviewRequired": [
     "money",
@@ -68,7 +68,9 @@
       "node oorva_outbound_sql.test.mjs",
       "node parse.cjs ../migrations/0153_o35sql_oorva.sql"
     ],
-    "state": "PENDING_COORDINATOR_ROUNDTRIP"
+    "commitSha": "73c1a43bc577a43d15400d08ad080573856bec1a",
+    "selectionProof": "SELECTION PASS (not test execution): oorva_outbound_sql selects node oorva_outbound_sql.test.mjs; o35sql_oorva.sql selects node parse.cjs ../migrations/0153_o35sql_oorva.sql.",
+    "state": "COMPLETED_SELECTION_PASS"
   },
   "locks": [
     "file:supabase\\migrations\\0153_o35sql_oorva.sql",

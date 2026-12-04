@@ -486,8 +486,7 @@ begin
     booking_id, quote_id, seq, obligation_type, label, amount, due_rule, due_at,
     status, purpose, obligation_kind
   ) values (
-    v_booking, v_quote, v_seq, 'platform_fee',
-    public._outbound_brand('QuickServe platform fee'), v_platform_fee, 'at_booking', now(),
+    v_booking, v_quote, v_seq, 'platform_fee', public._outbound_brand('QuickServe platform fee'), v_platform_fee, 'at_booking', now(),
     'due', 'platform_fee', 'platform_fee'
   );
 
