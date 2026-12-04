@@ -43,6 +43,7 @@ describe('MN12 screen interaction regressions', () => {
     userId: string;
     activeRole: string;
     data: unknown;
+    readbackBySuffix: Record<string, unknown> | null;
     key: string;
     scroll: jest.Mock;
     reload: jest.Mock;
@@ -63,7 +64,7 @@ describe('MN12 screen interaction regressions', () => {
     refreshing: boolean;
     renderActualCard: boolean;
   } = {
-    flags: {}, userId: 'user-a', activeRole: 'provider', data: null, key: '',
+    flags: {}, userId: 'user-a', activeRole: 'provider', data: null, readbackBySuffix: null, key: '',
     scroll: jest.fn(), reload: jest.fn(), retry: jest.fn(),
     route: jest.fn(), confirm: jest.fn(), toast: jest.fn(), resolveDispute: jest.fn(), listAudit: jest.fn(),
     statementRead: jest.fn(), rpc: jest.fn(),
@@ -82,6 +83,8 @@ describe('MN12 screen interaction regressions', () => {
   let AdminBookingScreen: import('react').ComponentType;
   let RefundScreen: import('react').ComponentType;
   let StatementScreen: import('react').ComponentType;
+  let CoinsScreen: import('react').ComponentType;
+  let FeesScreen: import('react').ComponentType;
 
   beforeAll(() => {
     React = require('react') as typeof import('react');
@@ -98,6 +101,10 @@ describe('MN12 screen interaction regressions', () => {
         View,
         ScrollView: 'div',
         Linking: { openURL: jest.fn() },
+        Switch: ({ value, disabled, onValueChange }: any) => React.createElement('input', {
+          type: 'checkbox', checked: Boolean(value), disabled,
+          onChange: (event: { currentTarget: { checked: boolean } }) => onValueChange(event.currentTarget.checked),
+        }),
         Pressable: ({ children, onPress, accessibilityLabel }: any) =>
           React.createElement('button', { type: 'button', onClick: onPress, 'aria-label': accessibilityLabel }, children),
       };
@@ -176,6 +183,11 @@ describe('MN12 screen interaction regressions', () => {
       listAudit: (...args: unknown[]) => ui.listAudit(...args),
       getBooking: jest.fn(), resolveDispute: (...args: unknown[]) => ui.resolveDispute(...args),
       listStuckMoney: jest.fn(),
+      getPlatformFees: jest.fn(), setPlatformFees: jest.fn(),
+    }));
+    jest.doMock('../../../lib/coinsConfigApi', () => ({
+      getAdminCoinSummary: jest.fn(), getAdminCoinsConfig: jest.fn(),
+      setAdminCoinsConfig: jest.fn(), setCoinsFeature: jest.fn(),
     }));
     jest.doMock('../../../lib/supabase', () => ({ supabase: { rpc: (...args: unknown[]) => ui.rpc(...args) } }));
     jest.doMock('../../../lib/auth', () => ({
@@ -203,8 +215,10 @@ describe('MN12 screen interaction regressions', () => {
         ui.key = key;
         ui.enabled = enabled;
         ui.read = read;
+        const suffix = ui.readbackBySuffix && Object.keys(ui.readbackBySuffix).find((item) => key.endsWith(item));
+        const data = suffix ? ui.readbackBySuffix![suffix] : ui.data;
         return {
-          data: ui.data, hasData: ui.hasData, error: ui.error, lastSuccessfulAt: ui.hasData ? 1 : null,
+          data, hasData: ui.hasData, error: ui.error, lastSuccessfulAt: ui.hasData ? 1 : null,
           refreshing: ui.refreshing, reload: ui.reload,
         };
       },
@@ -225,6 +239,8 @@ describe('MN12 screen interaction regressions', () => {
     AdminBookingScreen = require('../../moneyScreens/AdminBookingDetailScreen').default;
     RefundScreen = require('../../moneyScreens/AdminRefundsScreen').default;
     StatementScreen = require('../../moneyScreens/EarningsStatementScreen').default;
+    CoinsScreen = require('../../moneyScreens/AdminCoinsScreen').default;
+    FeesScreen = require('../../moneyScreens/AdminFeesScreen').default;
   });
 
   beforeEach(() => {
@@ -232,6 +248,7 @@ describe('MN12 screen interaction regressions', () => {
     ui.userId = 'user-a';
     ui.activeRole = 'provider';
     ui.data = null;
+    ui.readbackBySuffix = null;
     ui.key = '';
     ui.scroll.mockReset();
     ui.reload.mockReset().mockResolvedValue(undefined);
@@ -273,6 +290,71 @@ describe('MN12 screen interaction regressions', () => {
   function buttonNamed(label: string, parent: ParentNode = container): Element | undefined {
     return [...parent.querySelectorAll('button')].find((button) => button.textContent === label);
   }
+
+  it('MN12-COIN-EXPIRY-PLACEMENT retains the months field and draft review in grouped and legacy layouts', async () => {
+    ui.activeRole = 'admin';
+    const config = {
+      coin_paise: 10, earn_rate_bp: 100, per_txn_cap_paise: null, first_txn_bonus_paise: 1000,
+      monthly_cap_paise: 100000, redeem_cap_bp: 1000, expiry_months: 6, pilot_budget_paise: null,
+      coins_earning_enabled: true, coins_redemption_enabled: false,
+    };
+    ui.readbackBySuffix = {
+      ':configuration': { config },
+      ':summary': { issued_paise: 1000, redeemed_paise: 0, expired_paise: 0,
+        outstanding_paise: 1000, budget_paise: null, budget_left_paise: null },
+    };
+    ui.flags = { oorva_brand: true, oorva_admin_money_ux: true };
+    await render(CoinsScreen);
+    const expiry = container.querySelector('[data-input="Expiry (months)"]');
+    expect(expiry?.textContent).toBe('Expiry (months):6');
+    expect(expiry?.closest('article')?.textContent).toContain('Expiry and budget');
+    expect(expiry?.closest('article')?.textContent).toContain('Pilot budget (paise; blank = none)');
+    ui.inputs['Expiry (months)'] = '12';
+    await click(expiry);
+    expect(container.querySelector('[data-input="Expiry (months)"]')?.textContent).toBe('Expiry (months):12');
+    expect(container.textContent).toContain('Current: 6 months · Draft: 12 months');
+    for (const flags of [
+      { oorva_brand: false, oorva_admin_money_ux: true },
+      { oorva_brand: true, oorva_admin_money_ux: false },
+    ]) {
+      ui.flags = flags;
+      await render(CoinsScreen);
+      expect(container.querySelector('[data-input="Expiry (months)"]')?.textContent).toBe('Expiry (months):12');
+      expect(container.textContent).not.toContain('Expiry and budget');
+      expect(container.textContent).not.toContain('Current → draft · review only');
+    }
+    expect(config.expiry_months).toBe(6);
+  });
+
+  it('MN12-FEE-GROUP-PLACEMENT separates fixed and proposal inputs only in the grouped layout', async () => {
+    ui.activeRole = 'admin';
+    ui.data = { inspect_quote: 2900, time_based_session: 2900, pack: 4900,
+      proposal: { bp: 100, min: 9900, max: 49900 } };
+    ui.flags = { oorva_brand: true, oorva_admin_money_ux: true, platform_fee_settings: true };
+    await render(FeesScreen);
+    const section = (label: string) => container.querySelector(`[data-input="${label}"]`)?.closest('article');
+    const fixed = section('Inspect booking platform fee (₹)');
+    const proposal = section('Proposal fee rate (%)');
+    expect(fixed).toBeTruthy();
+    expect(proposal).toBeTruthy();
+    expect(fixed).not.toBe(proposal);
+    expect(fixed?.textContent).toContain('Fixed platform fees');
+    expect(proposal?.textContent).toContain('Proposal fee terms');
+    expect(section('Time-based session fee (₹)')).toBe(fixed);
+    expect(section('Session pack fee (₹)')).toBe(fixed);
+    expect(section('Proposal fee minimum (₹)')).toBe(proposal);
+    expect(section('Proposal fee maximum (₹)')).toBe(proposal);
+    for (const flags of [
+      { oorva_brand: false, oorva_admin_money_ux: true, platform_fee_settings: true },
+      { oorva_brand: true, oorva_admin_money_ux: false, platform_fee_settings: true },
+    ]) {
+      ui.flags = flags;
+      await render(FeesScreen);
+      expect(section('Inspect booking platform fee (₹)')).toBe(section('Proposal fee rate (%)'));
+      expect(container.textContent).not.toContain('Fixed platform fees');
+      expect(container.textContent).not.toContain('Proposal fee terms');
+    }
+  });
 
   it('MN-PROVIDER-ATTENTION-SCROLL links each ON summary to an affected measured row, not a retry', async () => {
     ui.flags = { oorva_brand: true, oorva_provider_ux: true };
@@ -436,8 +518,12 @@ describe('MN12 screen interaction regressions', () => {
     expect(text).toContain('2099');
     expect(text.indexOf('Payment problem')).toBeLessThan(text.indexOf('Payout verification'));
     expect(text.indexOf('Payout verification')).toBeLessThan(text.indexOf('Standard jobs'));
+    expect(text.indexOf('Monthly statement')).toBeLessThan(text.indexOf('Standard jobs'));
     expect(text).toContain('Standard-job terms are defaults, not a quotation for every booking.');
     expect(text).toContain('Monthly statement');
+    const nextPayout = [...container.querySelectorAll('button')].find((button) =>
+      button.getAttribute('aria-label')?.startsWith('Next payout:'));
+    expect(nextPayout?.textContent?.indexOf('Next payout')).toBeLessThan(nextPayout?.textContent?.indexOf('₹125.50') ?? -1);
     const manage = [...container.querySelectorAll('button')].find((button) =>
       button.getAttribute('aria-label')?.includes('Manage payout details'));
     await click(manage);
@@ -590,6 +676,11 @@ describe('MN12 screen interaction regressions', () => {
     const text = container.textContent ?? '';
     expect(text).toContain('Booking booking-1');
     expect(text).toContain('Customer → Provider');
+    const bookingSummary = [...container.querySelectorAll('article')].find((node) =>
+      node.textContent?.includes('Booking booking-1'));
+    expect(bookingSummary?.textContent).toContain('disputed');
+    expect(bookingSummary?.textContent).toContain('Customer → Provider');
+    expect(buttonNamed('Audit log', bookingSummary)).toBeTruthy();
     expect(text).toContain('Booking total: ₹400');
     expect(text).toContain('Cash available for partial refund: ₹120');
     expect(text.indexOf('Resolve dispute')).toBeLessThan(text.indexOf('Timeline'));
@@ -603,6 +694,8 @@ describe('MN12 screen interaction regressions', () => {
     expect(text).toContain('₹10 · processed');
     expect(text).toContain('₹10 · failed attempt');
     expect(text).toContain('Transfer transfer-1 · Payout payout-1');
+    expect(text).toContain('Transfer amount recorded ₹120');
+    expect(text).toContain('Rail route · Gateway failed');
     expect(text).toContain('Prior transfer recorded at');
     expect(text).toContain('Reversal reversal-1 · Transfer transfer-1');
     expect(text).toContain('Receivable receivable-1 · ₹15 outstanding');
@@ -873,6 +966,7 @@ describe('MN12 screen interaction regressions', () => {
     ui.flags = { oorva_brand: true, oorva_admin_money_ux: true };
     ui.data = [];
     await render(BookingsScreen);
+    expect(container.textContent).toContain('No matching bookings');
     await click(container.querySelector('[data-input="Search"]'));
     await click(buttonNamed('Disputes'));
     expect(ui.key).toContain(':disputed:needle');
@@ -910,12 +1004,17 @@ describe('MN12 screen interaction regressions', () => {
     await render(BookingsScreen);
     const text = container.textContent ?? '';
     expect(text).toContain('Active filter: active');
+    expect(text.indexOf('Search:')).toBeLessThan(text.indexOf('ActiveDisputesAll'));
+    expect(text.indexOf('ActiveDisputesAll')).toBeLessThan(text.indexOf('Active filter: active'));
     expect(text).toContain('Booking booking-0');
+    expect(text).toContain('Customer → Provider');
+    expect(text).toContain('Pune');
     expect(text).toContain('View booking details');
     expect(text).toContain('disputed');
     expect(text).toContain('Cash captured ₹100');
     expect(text).toContain('Coins applied ₹50');
     expect(text).toContain('Booking total ₹200');
+    expect(text).toContain('Legacy paid total ₹150');
     expect(text).toContain('Demo captured ₹0');
     expect(text).toContain('Refund pending ₹10');
     expect(text).toContain('Processing ₹20');
@@ -960,6 +1059,7 @@ describe('MN12 screen interaction regressions', () => {
     expect(card('second')).toBeTruthy();
     expect(card('processing')).toBeTruthy();
     expect(card('first')?.textContent).toContain('Problem: Failed payout · Failed transfer · Recorded transfer error');
+    expect(card('first')?.textContent).toContain('gateway failure');
     expect(card('second')?.textContent).toContain('Problem: Failed payout · Failed transfer');
     await click(buttonNamed('Retry payout', card('first')));
     expect(card('first')?.textContent).toContain('A note is required');
@@ -1103,6 +1203,12 @@ describe('MN12 screen interaction regressions', () => {
     expect(text).toContain('Stale processing (30+ minutes)');
     expect(text).toContain('Age at last screen update:');
     expect(text).toContain('Transfer failed-transfer');
+    const transferSection = [...container.querySelectorAll('article')].find((node) =>
+      node.textContent?.includes('Transfers needing attention'));
+    expect(transferSection?.textContent).toContain('₹10 · processing');
+    expect(transferSection?.textContent).toContain('₹5 · failed');
+    expect(transferSection?.textContent).toContain('Stale processing (30+ minutes)');
+    expect(transferSection?.textContent).toContain('Prior processing started');
     expect(text).toContain('Prior processing started');
     expect(text).toContain('gateway refused');
     const processingCard = [...container.querySelectorAll('article')].reverse().find((node) =>
@@ -1307,13 +1413,19 @@ describe('MN12 screen interaction regressions', () => {
     expect(text).toContain('utr-full-id');
     expect(text).toContain('Prior transfer recorded at');
     expect(text).toContain('Pending transfer₹30');
+    await click(container.querySelector('[data-screen-refresh]'));
+    expect(ui.reload).toHaveBeenCalled();
     const originalStatementRows = ui.data;
     ui.data = [...(originalStatementRows as unknown[]),
       { ...row, payout_id: 'held', status: 'frozen', net: 4000 },
-      { ...row, payout_id: 'failed', status: 'failed', net: 5000 }];
+      { ...row, payout_id: 'failed', status: 'failed', net: 5000 },
+      { ...row, payout_id: 'recorded', status: 'transferred', net: 700 }];
     await render(StatementScreen);
     expect(container.textContent).toContain('On hold · dispute₹40');
     expect(container.textContent).toContain('Payment problem₹50');
+    expect(container.textContent).toContain('Transfer recorded');
+    expect(container.textContent).toContain('bank confirmation is not available here.');
+    expect(container.textContent).not.toMatch(/paid to bank/i);
     ui.data = originalStatementRows;
     await render(StatementScreen);
     await click(buttonNamed('Open details'));
@@ -1335,6 +1447,10 @@ describe('MN12 screen interaction regressions', () => {
     expect(ui.key).not.toBe(priorKey);
     await ui.read!();
     expect(ui.statementRead).toHaveBeenCalledTimes(1);
+    const [from, to] = ui.key.split(':').slice(-2);
+    expect(from).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(ui.statementRead).toHaveBeenCalledWith(from, to);
     ui.flags.oorva_brand = false;
     await render(StatementScreen);
     text = container.textContent ?? '';
@@ -1435,15 +1551,19 @@ describe('MN12 screen interaction regressions', () => {
     expect(text).toContain('Not issued');
     expect(text).toContain('Provider: Provider');
     expect(text).toContain('Billed to: Customer');
+    expect(text).toContain('QS-original · Service');
     expect(text).toContain('Issued at:');
     expect(text).toContain('Release timing follows the terms stored for this booking.');
     const receiptRow = (label: string) => [...container.querySelectorAll('div')].find((node) =>
       node.children.length === 2 && node.children[0]?.textContent === label)?.textContent;
     expect(receiptRow('Platform fee')).toBe('Platform fee₹5');
+    expect(receiptRow('Original service')).toBe('Original service₹100');
+    expect(receiptRow('Service subtotal')).toBe('Service subtotal₹100');
     expect(receiptRow('Seva Coins (funded by Oorva)')).toBe('Seva Coins (funded by Oorva)−₹1');
     expect(receiptRow('Total')).toBe('Total₹104');
     expect(receiptRow('Balance at issue time')).toBe('Balance at issue time₹0');
     expect(receiptRow('Original payment on receipt (Online)')).toBe('Original payment on receipt (Online)₹100');
+    expect(receiptRow('Visit fee')).toBe('Visit fee−₹10');
     expect(JSON.stringify(receipt.snapshot)).toBe(before);
     expect(ui.key).toBe('receipt:user-a:provider:payment-1');
     await click(container.querySelector('[data-screen-refresh]'));
