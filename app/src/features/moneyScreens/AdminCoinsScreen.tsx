@@ -53,14 +53,6 @@ export default function AdminCoinsScreen() {
   const [savedNotice, setSavedNotice] = useState(false);
   const draftDirtyRef = useRef(false);
   const featureStateRef = useRef<Partial<Record<CoinFeatureFlagKey, boolean>>>({});
-  const featureWriteVersionsRef = useRef<Record<CoinFeatureFlagKey, number>>({
-    coins_earning_enabled: 0,
-    coins_redemption_enabled: 0,
-  });
-  const featureStateVersionsRef = useRef<Record<CoinFeatureFlagKey, number>>({
-    coins_earning_enabled: 0,
-    coins_redemption_enabled: 0,
-  });
   const featureWriteRequestVersionsRef = useRef<Record<CoinFeatureFlagKey, number>>({
     coins_earning_enabled: 0,
     coins_redemption_enabled: 0,
@@ -87,29 +79,31 @@ export default function AdminCoinsScreen() {
   const scopeKey = `admin-coins:${userId ?? 'signed-out'}:admin:${activeRole}:configuration-summary`;
   const editorScopeRef = useRef(scopeKey);
 
-  const readback = useMoneyReadback({
-    key: scopeKey,
+  const configReadback = useMoneyReadback({
+    key: `${scopeKey}:configuration`,
     enabled: Boolean(userId),
     read: async () => {
-      const featureWriteVersionsAtStart = { ...featureWriteVersionsRef.current };
       const featureWriteRequestVersionsAtStart = { ...featureWriteRequestVersionsRef.current };
       const featureWriteInFlightAtStart = { ...featureWriteInFlightRef.current };
       const configWriteVersionAtStart = configWriteVersionRef.current;
-      const configWriteInFlightAtStart = configWriteInFlightRef.current;
-      const [nextConfig, summary] = await Promise.all([getAdminCoinsConfig(), getAdminCoinSummary()]);
+      const nextConfig = await getAdminCoinsConfig();
       return {
         config: nextConfig,
-        summary,
-        featureWriteVersionsAtStart,
         featureWriteRequestVersionsAtStart,
         featureWriteInFlightAtStart,
         configWriteVersionAtStart,
-        configWriteInFlightAtStart,
       };
     },
   });
-  const load = readback.reload;
-  const summary: AdminCoinSummary | null = readback.data?.summary ?? null;
+  const summaryReadback = useMoneyReadback({
+    key: `${scopeKey}:summary`,
+    enabled: Boolean(userId),
+    read: getAdminCoinSummary,
+  });
+  const load = async () => {
+    await Promise.all([configReadback.reload(), summaryReadback.reload()]);
+  };
+  const summary: AdminCoinSummary | null = summaryReadback.data ?? null;
 
   useLayoutEffect(() => {
     if (editorScopeRef.current === scopeKey) return;
@@ -122,14 +116,6 @@ export default function AdminCoinsScreen() {
     setFormError(null);
     setFeatureError(null);
     featureStateRef.current = {};
-    featureWriteVersionsRef.current = {
-      coins_earning_enabled: 0,
-      coins_redemption_enabled: 0,
-    };
-    featureStateVersionsRef.current = {
-      coins_earning_enabled: 0,
-      coins_redemption_enabled: 0,
-    };
     featureWriteRequestVersionsRef.current = {
       coins_earning_enabled: 0,
       coins_redemption_enabled: 0,
@@ -150,14 +136,10 @@ export default function AdminCoinsScreen() {
   }, [scopeKey]);
 
   useEffect(() => {
-    const data = readback.data;
+    const data = configReadback.data;
     const serverConfig = data?.config;
     if (!serverConfig) return;
     const configWithCurrentFeatureWrites = { ...serverConfig };
-    const readFeatureWriteVersions = data.featureWriteVersionsAtStart ?? {
-      coins_earning_enabled: 0,
-      coins_redemption_enabled: 0,
-    };
     const readFeatureWriteRequestVersions = data.featureWriteRequestVersionsAtStart ?? {
       coins_earning_enabled: 0,
       coins_redemption_enabled: 0,
@@ -166,16 +148,13 @@ export default function AdminCoinsScreen() {
       coins_earning_enabled: 0,
       coins_redemption_enabled: 0,
     };
-    // No server revision links this read to a policy-write acknowledgement.
-    const configWriteOverlapped = (data.configWriteInFlightAtStart ?? 0) > 0
-      || configWriteVersionRef.current > (data.configWriteVersionAtStart ?? 0)
-      || configWriteInFlightRef.current > 0;
+    // A pre-save read can race the response snapshot; later reads remain valid because policy writes touch a separate key.
+    const configWriteOverlapped = configWriteVersionRef.current > (data.configWriteVersionAtStart ?? 0);
     const reconcileFeatureFlag = (key: CoinFeatureFlagKey) => {
       const latestLocalValue = featureStateRef.current[key];
       const featureWriteOverlapped = readFeatureWriteInFlight[key] > 0
         || featureWriteRequestVersionsRef.current[key] > readFeatureWriteRequestVersions[key]
-        || featureWriteInFlightRef.current[key] > 0
-        || featureWriteVersionsRef.current[key] > readFeatureWriteVersions[key];
+        || featureWriteInFlightRef.current[key] > 0;
       if (configWriteOverlapped || featureWriteOverlapped) {
         if (latestLocalValue !== undefined) configWithCurrentFeatureWrites[key] = latestLocalValue;
         updateFeatureStatus(key, 'unverified');
@@ -184,7 +163,6 @@ export default function AdminCoinsScreen() {
 
       const serverValue = serverConfig[key];
       if (serverValue !== undefined) {
-        featureStateVersionsRef.current[key] += 1;
         featureStateRef.current[key] = serverValue;
         updateFeatureStatus(key, 'verified');
       } else if (latestLocalValue !== undefined) {
@@ -204,7 +182,13 @@ export default function AdminCoinsScreen() {
     }
     setConfig(configWithCurrentFeatureWrites);
     setDraft((current) => reconcileMoneyDraft(current, coinsConfigToDraft(serverConfig), draftDirtyRef.current));
-  }, [readback.data, updateFeatureStatus]);
+  }, [configReadback.data, updateFeatureStatus]);
+
+  useEffect(() => {
+    if (!configReadback.error) return;
+    updateFeatureStatus('coins_earning_enabled', 'unverified');
+    updateFeatureStatus('coins_redemption_enabled', 'unverified');
+  }, [configReadback.error, updateFeatureStatus]);
 
   const updateDraft = (key: keyof CoinsDraft, value: string) => {
     draftDirtyRef.current = true;
@@ -233,13 +217,8 @@ export default function AdminCoinsScreen() {
       return;
     }
     if (configWriteInFlightRef.current > 0) return;
-    const featureStateVersionsAtStart = { ...featureStateVersionsRef.current };
-    const featureWriteRequestVersionsAtStart = { ...featureWriteRequestVersionsRef.current };
     configWriteVersionRef.current += 1;
     configWriteInFlightRef.current += 1;
-    // The policy response cannot confirm which switch snapshot is newest.
-    updateFeatureStatus('coins_earning_enabled', 'unverified');
-    updateFeatureStatus('coins_redemption_enabled', 'unverified');
     setSavingConfig(true);
     let saved: CoinsConfig;
     try {
@@ -253,26 +232,14 @@ export default function AdminCoinsScreen() {
     configWriteInFlightRef.current = Math.max(0, configWriteInFlightRef.current - 1);
     const savedWithCurrentFeatureState = { ...saved };
     const mergeFeatureFlag = (key: CoinFeatureFlagKey) => {
-      const changedSinceSaveStarted = featureStateVersionsRef.current[key] !== featureStateVersionsAtStart[key];
-      const featureWriteStartedSinceSave = featureWriteRequestVersionsRef.current[key]
-        !== featureWriteRequestVersionsAtStart[key];
-      const featureWriteStillPending = featureWriteInFlightRef.current[key] > 0;
       const savedValue = saved[key];
       const latestKnownValue = featureStateRef.current[key];
       const responseConflictsWithKnownState = savedValue !== undefined
         && latestKnownValue !== undefined
         && savedValue !== latestKnownValue;
-      const stateIsAmbiguous = changedSinceSaveStarted
-        || featureWriteStartedSinceSave
-        || featureWriteStillPending
-        || featureStatusRef.current[key] === 'unverified'
-        || responseConflictsWithKnownState;
-      if (stateIsAmbiguous) {
-        if (latestKnownValue !== undefined) savedWithCurrentFeatureState[key] = latestKnownValue;
-        updateFeatureStatus(key, 'unverified');
-      } else if (latestKnownValue !== undefined) {
-        savedWithCurrentFeatureState[key] = latestKnownValue;
-      } else {
+      if (latestKnownValue !== undefined) savedWithCurrentFeatureState[key] = latestKnownValue;
+      // The policy RPC has no flag version; a conflicting response needs a fresh flag read.
+      if (featureStatusRef.current[key] !== 'verified' || responseConflictsWithKnownState) {
         updateFeatureStatus(key, 'unverified');
       }
     };
@@ -308,8 +275,6 @@ export default function AdminCoinsScreen() {
     }
     featureWriteInFlightRef.current[configKey] = Math.max(0, featureWriteInFlightRef.current[configKey] - 1);
     savingFeatureRef.current = null;
-    featureWriteVersionsRef.current[configKey] += 1;
-    featureStateVersionsRef.current[configKey] += 1;
     featureStateRef.current[configKey] = enabled;
     updateFeatureStatus(configKey, 'unverified');
     setConfig((current) => current ? { ...current, [configKey]: enabled } : current);
@@ -335,31 +300,45 @@ export default function AdminCoinsScreen() {
   return (
     <Screen
       header={<Header title="Coins" subtitle="Wallet policy and liability" />}
-      refreshing={readback.refreshing}
+      refreshing={configReadback.refreshing || summaryReadback.refreshing}
       onRefresh={load}
     >
-      {readback.error && !readback.hasData ? (
-        <ErrorState message={readback.error} onRetry={() => void load()} />
-      ) : !config || !draft || !summary ? (
+      {configReadback.error && !configReadback.hasData ? (
+        <ErrorState message={configReadback.error} onRetry={() => void configReadback.reload()} />
+      ) : !config || !draft ? (
         <Skeleton height={520} radius={t.radii.lg} />
       ) : (
         <>
           <Card gap={t.spacing.md}>
             <Text variant="title3">Program summary</Text>
-            {readback.error ? <InlineAlert message={`Refresh failed; showing the last successful coin summary. ${readback.error}`} /> : null}
-            {savedNotice ? <InlineAlert message="Coins configuration saved." /> : null}
-            {readback.hasData && readback.lastSuccessfulAt != null ? (
-              <Text variant="caption" color="muted">As of {formatMoneyReadAt(readback.lastSuccessfulAt)}</Text>
+            {summaryReadback.error ? (
+              <InlineAlert message={summaryReadback.hasData
+                ? `Refresh failed; showing the last successful coin summary. ${summaryReadback.error}`
+                : `Coin summary unavailable. ${summaryReadback.error}`} />
             ) : null}
-            {readback.error ? <Button title="Retry coin summary refresh" size="sm" variant="outline" onPress={() => void load()} /> : null}
-            <SummaryLine label="Earned and bonus issued" value={formatINR(summary.issued_paise)} />
-            <SummaryLine label="Redeemed" value={formatINR(summary.redeemed_paise)} />
-            <SummaryLine label="Expired" value={formatINR(summary.expired_paise)} />
-            <SummaryLine label="Outstanding liability" value={formatINR(summary.outstanding_paise)} />
-            <SummaryLine
-              label="Pilot budget"
-              value={summary.budget_paise == null ? 'No cap' : `${formatINR(summary.budget_paise)} · ${formatINR(summary.budget_left_paise ?? 0)} left`}
-            />
+            {savedNotice ? <InlineAlert message="Coins configuration saved." /> : null}
+            {summaryReadback.hasData && summaryReadback.lastSuccessfulAt != null ? (
+              <Text variant="caption" color="muted">As of {formatMoneyReadAt(summaryReadback.lastSuccessfulAt)}</Text>
+            ) : null}
+            {summaryReadback.error ? (
+              <Button title="Retry coin summary refresh" size="sm" variant="outline" onPress={() => void summaryReadback.reload()} />
+            ) : null}
+            {summary ? (
+              <>
+                <SummaryLine label="Earned and bonus issued" value={formatINR(summary.issued_paise)} />
+                <SummaryLine label="Redeemed" value={formatINR(summary.redeemed_paise)} />
+                <SummaryLine label="Expired" value={formatINR(summary.expired_paise)} />
+                <SummaryLine label="Outstanding liability" value={formatINR(summary.outstanding_paise)} />
+                <SummaryLine
+                  label="Pilot budget"
+                  value={summary.budget_paise == null ? 'No cap' : `${formatINR(summary.budget_paise)} · ${formatINR(summary.budget_left_paise ?? 0)} left`}
+                />
+              </>
+            ) : summaryReadback.error ? (
+              <Text variant="footnote" color="muted">The coin summary will appear after a successful refresh.</Text>
+            ) : (
+              <Text variant="footnote" color="muted">Loading coin summary…</Text>
+            )}
           </Card>
 
           {draftDirty ? (
@@ -371,6 +350,9 @@ export default function AdminCoinsScreen() {
           <Card gap={t.spacing.md}>
             <Text variant="title3">Feature switches</Text>
             <Text variant="footnote" color="muted">Switches take effect on the server immediately. Existing wallet balances are retained.</Text>
+            {configReadback.error ? (
+              <InlineAlert message={`Feature status refresh failed; switch state is UNVERIFIED. ${configReadback.error}`} />
+            ) : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md }}>
               <Text variant="calloutStrong" style={{ flex: 1 }}>Earning</Text>
               {featureStatus.coins_earning_enabled === 'verified' ? (
@@ -403,7 +385,7 @@ export default function AdminCoinsScreen() {
             {hasUnverifiedFeature ? (
               <>
                 <InlineAlert message="Feature switch status is UNVERIFIED. Refresh before relying on ON/OFF state." />
-                <Button title="Refresh feature status" size="sm" variant="outline" onPress={() => void load()} />
+                <Button title="Refresh feature status" size="sm" variant="outline" onPress={() => void configReadback.reload()} />
               </>
             ) : null}
             <InlineAlert message={featureError} />

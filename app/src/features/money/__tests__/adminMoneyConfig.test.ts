@@ -161,19 +161,43 @@ jest.doMock('../useMoneyReadback', () => {
       enabled: boolean;
       read: () => Promise<unknown>;
     }) => {
+      const readbackData = mockReadbackData as {
+        config?: CoinsConfig;
+        summary?: unknown;
+      } | null;
+      const initialData = key.startsWith('admin-coins:') && key.endsWith(':configuration')
+        ? readbackData?.config
+          ? {
+            config: readbackData.config,
+            featureWriteRequestVersionsAtStart: {
+              coins_earning_enabled: 0,
+              coins_redemption_enabled: 0,
+            },
+            featureWriteInFlightAtStart: {
+              coins_earning_enabled: 0,
+              coins_redemption_enabled: 0,
+            },
+            configWriteVersionAtStart: 0,
+          }
+          : null
+        : key.startsWith('admin-coins:') && key.endsWith(':summary')
+          ? readbackData?.summary ?? null
+          : mockReadbackData;
       const [snapshot, setSnapshot] = ReactModule.useState(() => ({
-        data: mockReadbackData,
-        hasData: mockReadbackData != null,
+        data: initialData,
+        hasData: initialData != null,
         loading: false,
         refreshing: false,
         error: null as string | null,
-        lastSuccessfulAt: mockReadbackData == null ? null : 1,
+        lastSuccessfulAt: initialData == null ? null : 1,
       }));
       const requestVersionRef = ReactModule.useRef(0);
       const reload = ReactModule.useCallback(async () => {
         if (!enabled) return;
         const requestVersion = ++requestVersionRef.current;
-        mockReadbackReloadCount += 1;
+        if (!(key.startsWith('admin-coins:') && key.endsWith(':summary'))) {
+          mockReadbackReloadCount += 1;
+        }
         setSnapshot((current) => ({
           ...current,
           loading: !current.hasData,
@@ -200,7 +224,7 @@ jest.doMock('../useMoneyReadback', () => {
             error: error instanceof Error ? error.message : String(error),
           }));
         }
-      }, [enabled, read]);
+      }, [enabled, key, read]);
       return { ...snapshot, key, enabled, reload };
     },
   };
@@ -569,6 +593,69 @@ describe('admin money configuration editors', () => {
     expect(mockReadbackReloadCount).toBe(1);
   });
 
+  it('MN-COIN-SUMMARY-READ-FAILURE keeps independently confirmed switches visible and retryable', async () => {
+    const enabledConfig: CoinsConfig = {
+      ...adminCoinsConfig,
+      coins_earning_enabled: true,
+      coins_redemption_enabled: true,
+    };
+    mockCoinsConfig = enabledConfig;
+    mockReadbackData = { config: enabledConfig, summary: null };
+    mockSetCoinsFeature.mockImplementation(async (key: 'coins_earning' | 'coins_redemption', enabled: boolean) => {
+      mockCoinsConfig = {
+        ...mockCoinsConfig,
+        ...(key === 'coins_earning'
+          ? { coins_earning_enabled: enabled }
+          : { coins_redemption_enabled: enabled }),
+      };
+    });
+    await mountMoneyScreen(AdminCoinsScreen);
+    mockGetAdminCoinSummary.mockRejectedValueOnce(new Error('summary refresh unavailable'));
+
+    await toggleMoneySwitch('Earning');
+    expect(moneySwitchInput('Earning')?.checked).toBe(false);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
+    expect(testContainer?.textContent).toContain('Coin summary unavailable. summary refresh unavailable');
+    expect(testContainer?.textContent).not.toContain('Feature switch status is UNVERIFIED.');
+    expect(mockToast).toHaveBeenLastCalledWith({ message: 'Earning paused', tone: 'success' });
+
+    await pressMoneyButton('Retry coin summary refresh');
+    expect(moneySwitchInput('Earning')?.checked).toBe(false);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
+    expect(testContainer?.textContent).not.toContain('summary refresh unavailable');
+    expect(testContainer?.textContent).not.toContain('Feature switch status is UNVERIFIED.');
+    expect(testContainer?.textContent).toContain('As of');
+    expect(testContainer?.textContent).toContain('Outstanding liability₹10');
+    expect(mockReadbackReloadCount).toBe(1);
+  });
+
+  it('MN-COIN-FEATURE-READ-FAILURE keeps switch states unverified until the config read succeeds', async () => {
+    const initialConfig: CoinsConfig = {
+      ...adminCoinsConfig,
+      coins_earning_enabled: true,
+      coins_redemption_enabled: false,
+    };
+    mockCoinsConfig = initialConfig;
+    mockReadbackData = { config: initialConfig, summary: adminCoinSummary };
+    await mountMoneyScreen(AdminCoinsScreen);
+
+    mockCoinConfigReadError = new Error('feature config unavailable');
+    await pressMoneyButton('Refresh screen');
+    expect(moneySwitchInput('Earning')).toBeNull();
+    expect(moneySwitchInput('Redemption')).toBeNull();
+    expect(testContainer?.textContent).toContain('Feature switch status is UNVERIFIED.');
+    expect(testContainer?.textContent).toContain('Feature status refresh failed; switch state is UNVERIFIED. feature config unavailable');
+    expect(testContainer?.textContent).toContain('As of');
+
+    mockCoinConfigReadError = null;
+    await pressMoneyButton('Refresh feature status');
+    expect(moneySwitchInput('Earning')?.checked).toBe(true);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(false);
+    expect(testContainer?.textContent).not.toContain('Feature switch status is UNVERIFIED.');
+    expect(testContainer?.textContent).not.toContain('feature config unavailable');
+    expect(mockReadbackReloadCount).toBe(2);
+  });
+
   it('MN-COIN-SWITCH-READBACK-RECOVERABLE rejects pre-write reads but accepts a later independent server change', async () => {
     const initialConfig: CoinsConfig = {
       ...adminCoinsConfig,
@@ -621,7 +708,7 @@ describe('admin money configuration editors', () => {
     expect(moneySwitchInput('Earning')?.checked).toBe(false);
     expect(moneySwitchInput('Earning')?.disabled).toBe(false);
     expect(testContainer?.textContent).not.toContain('coin summary refresh unavailable');
-    expect(mockReadbackReloadCount).toBe(5);
+    expect(mockReadbackReloadCount).toBe(4);
   });
 
   it('MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE keeps an acknowledged toggle unverified until recovery', async () => {
@@ -694,12 +781,66 @@ describe('admin money configuration editors', () => {
     expect(testContainer?.textContent).toContain('coin summary refresh unavailable');
     expect(testContainer?.textContent).toContain('Coins configuration saved.');
 
-    await pressMoneyButton('Retry coin summary refresh');
+    await pressMoneyButton('Refresh feature status');
     expect(moneySwitchInput('Earning')?.checked).toBe(true);
     expect(moneySwitchInput('Redemption')?.checked).toBe(false);
     expect(testContainer?.querySelector<HTMLInputElement>('input[aria-label="Earn rate (basis points)"]')?.value).toBe('150');
     expect(testContainer?.textContent).not.toContain('coin summary refresh unavailable');
     expect(mockReadbackReloadCount).toBe(3);
+  });
+
+  it('MN-COIN-POLICY-SAVE-PENDING allows independent flag refresh and preserves the policy draft through late response', async () => {
+    const initialConfig: CoinsConfig = {
+      ...adminCoinsConfig,
+      coins_earning_enabled: true,
+      coins_redemption_enabled: false,
+    };
+    const refreshedFlags: CoinsConfig = {
+      ...initialConfig,
+      coins_earning_enabled: false,
+      coins_redemption_enabled: true,
+    };
+    const latePolicyResponse: CoinsConfig = {
+      ...initialConfig,
+      earn_rate_bp: 150,
+      coins_earning_enabled: true,
+      coins_redemption_enabled: false,
+    };
+    const pendingPolicyWrite = deferred<CoinsConfig>();
+    mockCoinsConfig = initialConfig;
+    mockReadbackData = { config: initialConfig, summary: adminCoinSummary };
+    mockSetAdminCoinsConfig.mockImplementationOnce(() => pendingPolicyWrite.promise);
+    await mountMoneyScreen(AdminCoinsScreen);
+
+    await changeMoneyInput('Earn rate (basis points)', '150');
+    await pressMoneyButton('Save coins configuration');
+    const earnRateInput = testContainer?.querySelector<HTMLInputElement>(
+      'input[aria-label="Earn rate (basis points)"]',
+    );
+    expect(earnRateInput?.disabled).toBe(true);
+
+    mockCoinsConfig = { ...refreshedFlags, earn_rate_bp: 100 };
+    await pressMoneyButton('Refresh screen');
+    expect(moneySwitchInput('Earning')?.checked).toBe(false);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
+    expect(moneySwitchInput('Earning')?.disabled).toBe(false);
+    expect(moneySwitchInput('Redemption')?.disabled).toBe(false);
+    expect(earnRateInput?.value).toBe('150');
+    expect(testContainer?.textContent).toContain('Unsaved coin configuration edits are preserved while server settings refresh.');
+
+    mockCoinsConfig = { ...refreshedFlags, earn_rate_bp: 150 };
+    await testAct(async () => {
+      pendingPolicyWrite.resolve(latePolicyResponse);
+      await flushMoneyScreen();
+    });
+    expect(moneySwitchInput('Earning')?.checked).toBe(false);
+    expect(moneySwitchInput('Redemption')?.checked).toBe(true);
+    expect(earnRateInput?.disabled).toBe(false);
+    expect(earnRateInput?.value).toBe('150');
+    expect(testContainer?.textContent).toContain('Coins configuration saved.');
+    expect(testContainer?.textContent).not.toContain('Feature switch status is UNVERIFIED.');
+    expect(testContainer?.textContent).not.toContain('Unsaved coin configuration edits');
+    expect(mockReadbackReloadCount).toBe(2);
   });
 
   it('MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION keeps both states unverified across same-value and out-of-order reads', async () => {
@@ -890,7 +1031,7 @@ describe('admin money configuration editors', () => {
     expect(denominationInput?.disabled).toBe(true);
     expect(testContainer?.textContent).toContain('Saving coin settings. Editing is paused until the write completes.');
 
-    mockCoinConfigReadError = new Error('coin summary unavailable');
+    mockGetAdminCoinSummary.mockRejectedValueOnce(new Error('coin summary unavailable'));
     await testAct(async () => {
       pendingWrite.resolve(savedConfig);
       await flushMoneyScreen();
@@ -901,11 +1042,10 @@ describe('admin money configuration editors', () => {
     expect(testContainer?.textContent).toContain('coin summary unavailable');
     expect(testContainer?.textContent).not.toContain('Unsaved coin configuration edits');
 
-    mockCoinConfigReadError = null;
     await pressMoneyButton('Retry coin summary refresh');
     expect(denominationInput?.value).toBe('100');
     expect(testContainer?.textContent).not.toContain('coin summary unavailable');
-    expect(mockReadbackReloadCount).toBe(2);
+    expect(mockReadbackReloadCount).toBe(1);
   });
 
   it('MN-COIN-POST-WRITE-EDIT-PRESERVED keeps new edits made while config readback is pending', async () => {
