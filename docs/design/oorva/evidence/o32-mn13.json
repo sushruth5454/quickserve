@@ -196,7 +196,7 @@
         "previousValidatedCodeHeadSha": "903e2a530da8a267690357d05887d11113ee91f8",
         "candidateHeadSha": "22d0106ab6cde14e3090621a29ffc079ca59026d",
         "reviewStatus": "PENDING_SAME_REVIEWER_RE_REVIEW",
-        "reviewTargetHeadSha": "a6770861bf088e9e654fe05a6daecfb678e1f2d6",
+        "reviewTargetHeadSha": "cd6c9dd05886ac1de86070b4fe24f1dd7da4bd4e",
         "previousReview": {
           "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
           "result": "MONEY_BLOCKED",
@@ -250,7 +250,7 @@
             "behavioralTest": "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE"
           }
         ],
-        "latestReview": {
+        "previousOrderingReview": {
           "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
           "result": "MONEY_BLOCKED",
           "reviewedHeadSha": "856586c1a2d87c9c987c1a921e6423a0bb503efd",
@@ -259,7 +259,7 @@
             "A same-value authoritative switch refresh does not advance state freshness, allowing a delayed config response to overwrite it."
           ]
         },
-        "reviewFindings": [
+        "previousOrderingFindings": [
           {
             "finding": "Discarding during a category write can remove the submitted draft before RPC acknowledgement.",
             "correction": "Disable and guard discard while either commission policy or a category write is pending; release after the RPC settles, before readback, and retain acknowledged row values.",
@@ -269,6 +269,25 @@
             "finding": "A same-value authoritative switch read must count as a newer observation than a delayed configuration response.",
             "correction": "Advance each feature state's freshness version for every accepted authoritative read, even when its boolean value equals the cached value; the readback controller rejects older out-of-order requests.",
             "behavioralTests": [
+              "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+              "MN-READBACK-LATEST-REQUEST-ORDER"
+            ]
+          }
+        ],
+        "latestReview": {
+          "reviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
+          "result": "MONEY_BLOCKED",
+          "reviewedHeadSha": "4aba8e6dd4b195ede403a459c3864d1404ed69f1",
+          "findings": [
+            "A read started before config save can resolve during the save and be mistaken for newer switch state; the delayed config response may then overwrite the actual switch value."
+          ]
+        },
+        "reviewFindings": [
+          {
+            "finding": "A refresh overlapping a config write cannot be ordered against the unversioned feature flags in the write response.",
+            "correction": "Stamp read starts and local write starts/acks. Treat overlapping read/write snapshots as UNVERIFIED, do not let the config response confirm switch values, and provide a later authoritative refresh path.",
+            "behavioralTests": [
+              "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
               "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
               "MN-READBACK-LATEST-REQUEST-ORDER"
             ]
@@ -303,13 +322,14 @@
               "lines": "977-981",
               "target": "Keep near summary with explicit ON/OFF semantics and server-save feedback."
             },
-            "behavior": "Earning and redemption remain independent immediate server writes, with both controls locked while either write is pending, success feedback, and a switch-local failure alert; policy Save is not invoked.",
+            "behavior": "Earning and redemption remain independent immediate server writes. ON/OFF controls render only from a non-overlapping authoritative read; overlapping config/switch writes show UNVERIFIED with a retry path, and policy Save never acts as a switch write.",
             "behavioralTests": [
               "MN-COIN-FEATURE-SWITCHES-SUCCESS",
               "MN-COIN-FEATURE-SWITCH-FAILURE",
               "MN-COIN-SWITCH-READBACK-RECOVERABLE",
               "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE",
               "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+              "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
               "MN-READBACK-LATEST-REQUEST-ORDER",
               "MN-COINS-LEGACY-COMPOSITION",
               "MN-COIN-FEES-AUTH-OFF"
@@ -342,11 +362,12 @@
               "lines": "1059-1063",
               "target": "Persist saved readback immediately, show Saved plus a separate summary-refresh error, and retain draft values on actual write failure."
             },
-            "behavior": "The coin screen reports a successful configuration write separately from summary refresh failure and retains editable values after write rejection.",
+            "behavior": "A successful configuration write remains distinct from summary refresh failure; switch state is UNVERIFIED after a policy write until a later non-overlapping read confirms it, and actual write rejection retains editable values.",
             "behavioralTests": [
               "MN-COIN-SAVE-PENDING-READBACK",
               "MN-COIN-SAVE-REJECTION-RECOVERABLE",
-              "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION"
+              "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+              "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED"
             ]
           },
           {
@@ -591,6 +612,35 @@
         "textScale": "NOT_VERIFIED",
         "deviceCapture": "NOT_VERIFIED"
       },
+      "coinFlagSnapshotOrderingCorrection": {
+        "deltaId": "d-o32-mn13-ordering-4aba8e6d",
+        "baseSha": "4aba8e6dd4b195ede403a459c3864d1404ed69f1",
+        "candidateCodeHeadSha": "cd6c9dd05886ac1de86070b4fe24f1dd7da4bd4e",
+        "branch": "lane/oorva-mn13-complete-468357eb",
+        "status": "CANDIDATE_CI_PENDING",
+        "implementation": "Because CoinsConfig and the existing RPC wrapper expose no server revision or snapshot timestamp, a policy write marks both switch states UNVERIFIED. Request-start and pending-write stamps reject reads overlapping local policy or switch writes; policy responses never verify switch state. A later non-overlapping admin read restores the controls; failed reads keep the UNVERIFIED warning and retry action.",
+        "sourceContract": [
+          "app/src/lib/coins.ts:2-12 (CoinsConfig has policy fields and optional switch booleans, no version/timestamp)",
+          "app/src/lib/coinsConfigApi.ts:27-32 (existing RPC wrappers return CoinsConfig or feature RPC response; no version token)"
+        ],
+        "tests": [
+          "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
+          "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+          "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE",
+          "MN-COIN-SWITCH-READBACK-RECOVERABLE",
+          "MN-COIN-FEATURE-SWITCH-FAILURE",
+          "MN-READBACK-LATEST-REQUEST-ORDER"
+        ],
+        "changedFiles": [
+          "app/src/features/moneyScreens/AdminCoinsScreen.tsx",
+          "app/src/features/money/__tests__/adminMoneyConfig.test.ts",
+          "docs/design/oorva/evidence/o32-mn13.json"
+        ],
+        "runtimeEvidence": "NOT_RUN_PER_INSTRUCTION",
+        "keyboard": "NOT_VERIFIED",
+        "textScale": "NOT_VERIFIED",
+        "deviceCapture": "NOT_VERIFIED"
+      },
       "scope": "Only the six coordinator-locked files; no policy, RPC, authorization, schema, registry, locale, activation, or hosted-data changes."
     },
     "serverContracts": "RPC names, arguments, authorization checks, database policy, fee settings gate, and stored booking fee snapshots are unchanged.",
@@ -642,7 +692,9 @@
       "MN-COIN-FEATURE-SWITCHES-SUCCESS",
       "MN-COIN-FEATURE-SWITCH-FAILURE",
       "MN-COIN-SWITCH-READBACK-RECOVERABLE",
+      "MN-COIN-CONFIG-SAVE-INTERLEAVED-FEATURE-WRITE",
       "MN-COIN-SAVE-INTERLEAVED-AUTH-OBSERVATION",
+      "MN-COIN-REFRESH-BEFORE-CONFIG-SAVE-UNVERIFIED",
       "MN-READBACK-LATEST-REQUEST-ORDER",
       "MN-COINS-GROUPED-PREVIEW",
       "MN-COINS-LEGACY-COMPOSITION",
@@ -685,13 +737,13 @@
     "reviewRequired": ["MONEY"],
     "moneyReview": "MONEY_BLOCKED_PENDING_RE_REVIEW",
     "currentMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
-    "currentMoneyReviewHeadSha": "856586c1a2d87c9c987c1a921e6423a0bb503efd",
+    "currentMoneyReviewHeadSha": "4aba8e6dd4b195ede403a459c3864d1404ed69f1",
     "previousMoneyPassHeadSha": "7527b428e4fd19bfa4dd16e7bf733accb8bfa3e1",
     "previousMoneyReviewId": "f030c051-f4a8-4bcd-9a08-a37a2fcf938b",
     "previousMoneyReviewHeadSha": "a61f38136635ac4a0f353b6cec47a9b728906a6b",
     "codeGreen": "NOT_MARKED",
-    "pendingDeltaMoneyReview": "d-o32-mn13-ordering-856586c1",
-    "pendingDeltaMoneyReviewHeadSha": "a6770861bf088e9e654fe05a6daecfb678e1f2d6",
+    "pendingDeltaMoneyReview": "d-o32-mn13-ordering-4aba8e6d",
+    "pendingDeltaMoneyReviewHeadSha": "cd6c9dd05886ac1de86070b4fe24f1dd7da4bd4e",
     "migrationClaims": []
   },
   "validation": {
