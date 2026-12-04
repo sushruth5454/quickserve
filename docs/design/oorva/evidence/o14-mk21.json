@@ -164,7 +164,15 @@
     "validation": {
       "windowsTestsBuildOrInstall": "NOT_RUN per task boundary",
       "codespace": "NOT_RUN; task reported HTTP 402 limitation; no local Windows test/build/package fallback",
-      "laneCI": "PENDING exact-head push"
+      "laneCI": {
+        "runId": 47281333702,
+        "headSha": "5ddbf836662b402ab31816ed64be7dcf1cccf88d",
+        "status": "completed",
+        "conclusion": "success",
+        "selectedFile": "app/src/features/providerProfile/__tests__/ProviderProfileScreen.test.tsx",
+        "selectedFileResult": "PASS",
+        "suiteSummary": "191 suites passed; 1,378 tests passed and 1 skipped."
+      }
     }
   },
   "validation": {
