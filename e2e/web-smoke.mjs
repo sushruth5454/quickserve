@@ -1278,7 +1278,8 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
       await applyFlags(originalFlags);
     }
   });
-}\nawait optional('home-top-rated', async () => {
+}
+await optional('home-top-rated', async () => {
   await go('/');
   await page.getByText(TOP_RATED_HOME_TITLE, { exact: true }).first().scrollIntoViewIfNeeded();
   await page.mouse.move(195, 420);
