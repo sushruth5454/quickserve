@@ -1,4 +1,5 @@
 import { sanitizeProps } from '../analyticsProps';
+import { setRuntimeBrandName } from '../../branding/runtimeBrandName';
 import { mapAssistantError, parseAssistantReply, parseSlot, parseStageEvent, parseTranscription } from '../assistant/parse';
 import { composeDescription, draftToBookParams, readBookPrefill, selectedChips, slotParam, toggleChip } from '../assistant/prefill';
 import { applyStage, progressSummary, stageLabel, uiLanguage, type ProgressRow } from '../assistant/progress';
@@ -461,5 +462,16 @@ describe('analytics props never carry free text', () => {
         nothing: null,
       }),
     ).toEqual({ category: 'ac-repair', total_ms: 3241.568, streamed: true, stages: { understanding: 1900, pros: 270 } });
+  });
+});
+describe('brand-aware fallback copy', () => {
+  afterEach(() => setRuntimeBrandName(null));
+
+  it('names the active brand in synthesized fallbacks and restores the legacy name', () => {
+    setRuntimeBrandName('Oorva');
+    expect(mapAssistantError(503, { code: 'ai_disabled' }).message).toBe('Oorva AI is not available right now. You can still book from the service list.');
+    expect(mapAssistantError(503, { code: 'ai_unavailable' }).message).toBe('Oorva AI is unavailable right now. Please try again.');
+    setRuntimeBrandName(null);
+    expect(mapAssistantError(503, { code: 'ai_unavailable' }).message).toBe('QuickServe AI is unavailable right now. Please try again.');
   });
 });

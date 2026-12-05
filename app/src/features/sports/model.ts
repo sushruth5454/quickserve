@@ -4,6 +4,7 @@ import type {
   SportsPaymentMode,
   SportsSlotAvailability,
 } from './api';
+import { getRuntimeBrandName } from '../../branding/runtimeBrandName';
 import { formatINR } from '../../lib/money';
 
 export type { SportsPaymentMode, SportsSlotAvailability } from './api';
@@ -314,10 +315,10 @@ export function resolveSportsResourceSettings(
   };
 }
 
-export function getSportsHomePaymentNotice(onlinePaymentsEnabled: boolean): string {
+export function getSportsHomePaymentNotice(onlinePaymentsEnabled: boolean, brandName = getRuntimeBrandName()): string {
   return onlinePaymentsEnabled
     ? 'Pay at the venue or online where available.'
-    : 'Pay at the venue. QuickServe does not collect sports booking payments.';
+    : `Pay at the venue. ${brandName} does not collect sports booking payments.`;
 }
 
 export function getSportsCancellationConfirmationMessage(refundPaise: number): string {

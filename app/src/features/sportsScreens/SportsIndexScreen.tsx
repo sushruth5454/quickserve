@@ -14,6 +14,7 @@ import { getSportsHomePaymentNotice } from '../sports/model';
 import { useAuth } from '../../lib/auth';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { supabase } from '../../lib/supabase';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useTheme } from '../../theme';
 
 export { getSportsHomePaymentNotice } from '../sports/model';
@@ -112,6 +113,7 @@ function useSportsIndexController() {
 
 export default function SportsIndexScreen() {
   const t = useTheme();
+  const brandIdentity = useBrandIdentity('home');
   const state = useSportsIndexController();
   const presentation = getSportsHomePresentation({
     userId: state.userId,
@@ -234,7 +236,7 @@ export default function SportsIndexScreen() {
               </View>
             )}
             <Text variant="caption" color="muted" style={{ textAlign: 'center' }}>
-              {getSportsHomePaymentNotice(state.onlinePaymentsEnabled)}
+              {getSportsHomePaymentNotice(state.onlinePaymentsEnabled, brandIdentity.displayName)}
             </Text>
           </>
         )}

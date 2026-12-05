@@ -1,3 +1,4 @@
+import { getRuntimeBrandName } from '../../branding/runtimeBrandName';
 import { formatINR } from '../../lib/money';
 import type { BookingArchetype, BookingStatus, Payment, PaymentSchedule } from '../../lib/types';
 
@@ -73,6 +74,7 @@ export function heroCopy(p: {
   startWindowReason?: string | null;
   startOpensAt?: string | null;
   serverNow?: string;
+  brandName?: string;
 }): BookingHeroCopy {
   const { first } = p;
   const refundLine = 'No further work is scheduled. Check Payments below for charges and any refund.';
@@ -123,7 +125,7 @@ export function heroCopy(p: {
         return { title: `${first} marked the job done`, subtitle: 'Check the work, then share your completion code if everything is right.' };
       case 'completed':
       case 'closed':
-        return { title: 'Job completed', subtitle: 'Thanks for booking with QuickServe.' };
+        return { title: 'Job completed', subtitle: `Thanks for booking with ${p.brandName ?? getRuntimeBrandName()}.` };
       case 'closed_no_work':
         return p.closureReason === 'quote_declined'
           ? { title: 'Quote declined — no further work', subtitle: 'Check Payments below for the inspection charge and any refund.' }

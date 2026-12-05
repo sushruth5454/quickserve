@@ -1,6 +1,7 @@
 /**
  * Provider onboarding copy in one place so it can move to the i18n layer (Hindi/Telugu) without touching screens.
  */
+import { getRuntimeBrandName } from '../../branding/runtimeBrandName';
 import type { SkillLevel } from '../types';
 import type { GoLiveReason, GoLiveState, Gender } from './types';
 
@@ -45,9 +46,9 @@ export const BIO_MAX = 500;
 export const BIO_GOOD = 'AC technician for 6 years. I service split and window ACs, do gas refills and installations, and carry my own vacuum pump. Daikin-trained.';
 export const BIO_BAD = 'Good work. Call me.';
 
-export const PROVIDER_TERMS_SUMMARY = [
+export const providerTermsSummary = (brandName: string): string[] => [
   'For jobs that require an itemized quote, work starts only after the quote is approved. Fixed-price and proposal work follows the accepted package or proposal and its payment schedule.',
-  'Payments stay in the app. Taking payment outside QuickServe is not allowed.',
+  `Payments stay in the app. Taking payment outside ${brandName} is not allowed.`,
   'Commission can vary by service. Earnings shows the current policy; quote previews show the booking-specific rate when a quote is needed.',
   'Payouts are sent to your verified bank account after the 24-hour dispute window.',
   'You follow the safety rules, keep customer details private and behave professionally.',
@@ -81,7 +82,7 @@ export interface ReasonCopy {
   section?: 'payouts' | 'portfolio' | 'services' | null;
 }
 
-export function reasonCopy(r: GoLiveReason, docLabel?: string): ReasonCopy {
+export function reasonCopy(r: GoLiveReason, docLabel?: string, brandName = getRuntimeBrandName()): ReasonCopy {
   const doc = docLabel ?? r.doc_type ?? 'document';
   switch (r.code) {
     case 'payout_missing':
@@ -111,7 +112,7 @@ export function reasonCopy(r: GoLiveReason, docLabel?: string): ReasonCopy {
     case 'no_active_service':
       return { title: 'Turn on a service', body: 'You have no active services. Add or resume one.', section: 'services' };
     case 'admin_note':
-      return { title: 'Message from QuickServe', body: r.detail || '', section: null };
+      return { title: `Message from ${brandName}`, body: r.detail || '', section: null };
   }
 }
 

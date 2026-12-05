@@ -1,6 +1,7 @@
 import { getSportsHomePresentation, shouldLoadSportsBusinessVenues } from '../../api';
 import { isSportsFamilyUxEnabled } from '../../../sportsScreens/SportsIndexScreen';
 
+jest.mock('../../../../branding/useBrandIdentity', () => ({ useBrandIdentity: () => ({ displayName: 'QuickServe', source: 'legacy' }) }));
 jest.mock('expo-router', () => ({
   router: {
     back: jest.fn(),

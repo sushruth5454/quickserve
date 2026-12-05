@@ -2,6 +2,7 @@
  * Defensive parsing of assistant replies: the screen only ever renders what passes these checks, so a malformed or
  * partial server/model response degrades to plain text instead of crashing or showing invented data.
  */
+import { getRuntimeBrandName } from '../../branding/runtimeBrandName';
 import type {
   AssistantCard,
   AssistantLanguage,
@@ -321,7 +322,7 @@ export function mapAssistantError(status: number | null, body: unknown): MappedA
   }
   if (code === 'unauthorized') return { message: server || 'Please sign in again.', code, kind: 'auth', requestId, messageSource };
   if (LIMITED.includes(code)) return { message: server || 'You have reached the AI message limit for now.', code, kind: 'limited', requestId, messageSource };
-  if (DISABLED.includes(code)) return { message: server || 'QuickServe AI is not available right now. You can still book from the service list.', code, kind: 'disabled', requestId, messageSource };
+  if (DISABLED.includes(code)) return { message: server || `${getRuntimeBrandName()} AI is not available right now. You can still book from the service list.`, code, kind: 'disabled', requestId, messageSource };
   if (INPUT.includes(code)) return { message: server || 'Please check your message and try again.', code, kind: 'input', requestId, messageSource };
-  return { message: server || 'QuickServe AI is unavailable right now. Please try again.', code, kind: 'retry', requestId, messageSource };
+  return { message: server || `${getRuntimeBrandName()} AI is unavailable right now. Please try again.`, code, kind: 'retry', requestId, messageSource };
 }

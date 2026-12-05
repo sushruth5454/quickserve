@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useTheme } from '../../theme';
 
 export interface ComposerProps {
@@ -30,9 +31,11 @@ export function TextComposer({
   onStop,
   attach,
   canSendEmpty,
-  assistantName = 'QuickServe AI',
+  assistantName: assistantNameProp,
 }: Pick<ComposerProps, 'busy' | 'onSend' | 'onStop' | 'attach' | 'canSendEmpty' | 'assistantName'> & { mic?: ReactNode }) {
   const t = useTheme();
+  const identity = useBrandIdentity('assistant');
+  const assistantName = assistantNameProp ?? ` AI`;
   const [text, setText] = useState('');
   const canSend = (!!text.trim() || !!canSendEmpty) && !busy;
   const submit = () => {

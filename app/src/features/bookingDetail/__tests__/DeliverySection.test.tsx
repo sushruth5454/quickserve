@@ -4,6 +4,7 @@ import { DeliverySection } from '../DeliverySection';
 import { selectDeliveryFooterAction, type BookingUiCapabilities } from '../capabilities';
 import { bookingTermsPlacement } from '../BookingDetailScreen';
 
+jest.mock('../../../branding/useBrandIdentity', () => ({ useBrandIdentity: () => ({ displayName: 'QuickServe', source: 'legacy' }) }));
 jest.mock('../../../components/ui', () => ({
   BottomSheet: 'BottomSheet',
   Button: 'Button',

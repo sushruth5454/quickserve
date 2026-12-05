@@ -7,6 +7,7 @@ import type { FeedbackReason } from '../../lib/assistant/history';
 import type { StarterPrompt } from '../../lib/assistant/suggestions';
 import type { HandoffReason } from '../../lib/assistant/types';
 import { supportContact } from '../../lib/config';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useTheme } from '../../theme';
 import { Button, Chip, Text } from '../ui';
 
@@ -142,16 +143,17 @@ export function FeedbackBar({ value, onRate }: { value: FeedbackValue; onRate: (
   );
 }
 
-const HANDOFF_COPY: Record<HandoffReason, string> = {
+const handoffCopy = (brandName: string): Record<HandoffReason, string> => ({
   safety: 'Unsure what to do safely? Our support team can help.',
   low_confidence: "Not sure this is right? Talk to a person on our support team.",
   frustrated: "Sorry this isn't helping. Our support team can take it from here.",
-  asked_human: 'Talk to a person on the QuickServe support team.',
-};
+  asked_human: `Talk to a person on the ${brandName} support team.`,
+});
 
 /** "Talk to support" handoff, offered by the server (safety, low confidence, frustration or on request). */
 export function HandoffCard({ reason, requestId, onContact }: { reason: HandoffReason; requestId: string | null; onContact?: (channel: string) => void }) {
   const t = useTheme();
+  const identity = useBrandIdentity('support');
   const ref = requestId ? ` (ref ${requestId.slice(0, 8)})` : '';
   const open = (channel: string, url: string) => {
     onContact?.(channel);
@@ -165,7 +167,7 @@ export function HandoffCard({ reason, requestId, onContact }: { reason: HandoffR
       <View style={{ flexDirection: 'row', gap: t.spacing.sm, alignItems: 'flex-start' }}>
         <Ionicons name="people-outline" size={18} color={t.colors.primaryText} />
         <Text variant="subhead" style={{ flex: 1 }}>
-          {HANDOFF_COPY[reason]}
+          {handoffCopy(identity.displayName)[reason]}
         </Text>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
@@ -176,7 +178,7 @@ export function HandoffCard({ reason, requestId, onContact }: { reason: HandoffR
             size="sm"
             variant="outline"
             leftIcon="logo-whatsapp"
-            onPress={() => open('whatsapp', `https://wa.me/${supportContact.whatsapp}?text=${encodeURIComponent(`Hi QuickServe, I need help${ref}.`)}`)}
+            onPress={() => open('whatsapp', `https://wa.me/${supportContact.whatsapp}?text=${encodeURIComponent(`Hi ${identity.displayName}, I need help${ref}.`)}`)}
           />
         ) : null}
         <Button
@@ -184,7 +186,7 @@ export function HandoffCard({ reason, requestId, onContact }: { reason: HandoffR
           size="sm"
           variant="outline"
           leftIcon="mail-outline"
-          onPress={() => open('email', `mailto:${supportContact.email}?subject=${encodeURIComponent(`QuickServe AI help${ref}`)}`)}
+          onPress={() => open('email', `mailto:${supportContact.email}?subject=${encodeURIComponent(`${identity.displayName} AI help${ref}`)}`)}
         />
       </View>
     </View>

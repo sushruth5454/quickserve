@@ -6,13 +6,14 @@ import { supportContact } from '../../lib/config';
 import { requestAccountDeletion } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useTheme } from '../../theme';
 
 type Topic = 'safety' | 'terms' | 'privacy' | 'help';
 
 const OORVA_ACCOUNT_DELETION_EMAIL_SUBJECT = 'Delete my Oorva account — Your world, closer.';
 
-const CONTENT: Record<Topic, { title: string; intro: string; points: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] }> = {
+const contentFor = (brandName: string): Record<Topic, { title: string; intro: string; points: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] }> => ({
   safety: {
     title: 'Safety & booking details',
     intro: 'Review the protections and support details shown for your booking.',
@@ -28,7 +29,7 @@ const CONTENT: Record<Topic, { title: string; intro: string; points: { icon: key
     title: 'Terms & privacy policy',
     intro: 'A plain-language summary. The full documents are available from support@quickserve.app.',
     points: [
-      { icon: 'document-text-outline', title: 'Using QuickServe', body: 'QuickServe connects you with independent service providers. Providers set their own visit fee and rates.' },
+      { icon: 'document-text-outline', title: `Using ${brandName}`, body: `${brandName} connects you with independent service providers. Providers set their own visit fee and rates.` },
       { icon: 'cash-outline', title: 'Fees', body: 'A one-time platform fee is added to the final bill. The visit fee is adjusted in the final bill.' },
       { icon: 'return-down-back-outline', title: 'Cancellations & refunds', body: 'Cancel for free until a pro accepts. Refunds go back to your original payment method.' },
       { icon: 'eye-off-outline', title: 'Your data', body: 'We use your phone number to sign you in and your location to find nearby pros. Numbers are never shown to the other party.' },
@@ -50,10 +51,11 @@ const CONTENT: Record<Topic, { title: string; intro: string; points: { icon: key
       { icon: 'key-outline', title: 'Changed your number?', body: 'Explain that you can no longer receive codes and ask support for next steps. Never share your one-time verification code.' },
     ],
   },
-};
+});
 
 export default function InfoDetailScreen() {
   const t = useTheme();
+  const identity = useBrandIdentity('account');
   const toast = useToast();
   const confirm = useConfirm();
   const { session } = useAuth();
@@ -61,7 +63,7 @@ export default function InfoDetailScreen() {
   const compositionEnabled = flags.isOn('oorva_brand') && flags.isOn('oorva_account_ux');
   const { topic } = useLocalSearchParams<{ topic: string }>();
   const key: Topic = topic === 'terms' || topic === 'privacy' || topic === 'help' ? topic : 'safety';
-  const c = CONTENT[key];
+  const c = contentFor(identity.displayName)[key];
 
   const deleteAccount = async () => {
     const ok = await confirm({

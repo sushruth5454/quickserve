@@ -47,6 +47,7 @@ import { registerForPush } from '../../lib/push';
 import { bookingRef, dayLabel, scheduleLabel } from '../../lib/schedule';
 import type { Booking, BookingAddress, BookingEvent, BookingOtps, Payment, PaymentSchedule as PaymentScheduleRow, Quote, Review, ReviewInput } from '../../lib/types';
 import { useUnread } from '../../lib/unreadContext';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useTheme } from '../../theme';
 import { getMyProviderBusinessContext, getServiceBookingUiState } from '../merchantStaff/api';
 import { formatMoneyReadAt } from '../money/moneyReadback';
@@ -222,6 +223,7 @@ export function bookingDetailSectionNodes(
 
 export default function BookingDetailScreen() {
   const t = useTheme();
+  const brandIdentity = useBrandIdentity('account');
   const toast = useToast();
   const confirm = useConfirm();
   const { bookingLayoutEnabled, creatorLayoutEnabled } = useBookingLayoutFlags();
@@ -824,6 +826,7 @@ export default function BookingDetailScreen() {
     startWindowReason: capabilities.start_window_reason,
     startOpensAt: capabilities.start_opens_at,
     serverNow: capabilities.server_now,
+    brandName: brandIdentity.displayName,
   });
   const pro = booking.providers;
   const helpItems: HelpItem[] = [
