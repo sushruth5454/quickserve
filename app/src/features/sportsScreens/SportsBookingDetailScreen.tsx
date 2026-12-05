@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Platform, View } from 'react-native';
-import { Button, Card, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
+import { View } from 'react-native';
+import { Button, Card, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { cancelSportsBooking, decideSportsBooking, getCustomerSportsBooking, previewSportsCancellation, type CustomerSportsBookingDetail } from '../sports/api';
 import {
   getSportsBookingActions,
@@ -28,6 +28,7 @@ function slotLabel(value: string) {
 
 function useSportsBookingDetailController() {
   const toast = useToast();
+  const confirm = useConfirm();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useAuth();
   const [booking, setBooking] = useState<CustomerSportsBookingDetail | null>(null);
@@ -119,30 +120,23 @@ function useSportsBookingDetailController() {
         return;
       }
       const message = getSportsCancellationConfirmationMessage(preview.refund_paise);
-      if (Platform.OS === 'web') {
-        if (!window.confirm(`Cancel this booking? ${message}`)) return;
-        await cancelSportsBooking(booking.id, isOwner ? reason.trim() : '');
-        toast({ message: 'Booking cancelled', tone: 'success' });
-        await load();
-      } else {
-        Alert.alert('Cancel booking?', message, [
-          { text: 'Keep booking', style: 'cancel' },
-          {
-            text: 'Cancel booking',
-            style: 'destructive',
-            onPress: () => void act(
-              () => cancelSportsBooking(booking.id, isOwner ? reason.trim() : ''),
-              'Booking cancelled',
-            ),
-          },
-        ]);
-      }
+      const confirmed = await confirm({
+        destructive: true,
+        title: 'Cancel booking?',
+        message,
+        confirmLabel: 'Cancel booking',
+        cancelLabel: 'Keep booking',
+      });
+      if (!confirmed) return;
+      await cancelSportsBooking(booking.id, isOwner ? reason.trim() : '');
+      toast({ message: 'Booking cancelled', tone: 'success' });
+      await load();
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
       setBusy(false);
     }
-  }, [act, booking, busy, isOwner, load, reason, toast]);
+  }, [booking, busy, confirm, isOwner, load, reason, toast]);
 
   return {
     actions,

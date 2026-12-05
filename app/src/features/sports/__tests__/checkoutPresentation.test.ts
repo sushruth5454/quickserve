@@ -4,6 +4,8 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('react-native', () => ({ Pressable: 'Pressable', View: 'View' }));
 jest.mock('../../../components/market/PriceFooter', () => ({ PriceFooter: () => null }));
+jest.mock('../../../lib/haptics', () => ({ haptics: { select: jest.fn(), warning: jest.fn(), success: jest.fn(), light: jest.fn() } }));
+jest.mock('../../../components/schedule', () => ({ DateField: 'DateField', ScheduleSummary: 'ScheduleSummary', SlotPicker: 'SlotPicker' }));
 jest.mock('../../../components/ui', () => ({
   Button: () => null,
   Card: () => null,

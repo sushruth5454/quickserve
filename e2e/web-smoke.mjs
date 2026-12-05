@@ -553,7 +553,11 @@ if (E2E_FLAGS_ON) {
         hour: 'numeric',
         minute: '2-digit',
       });
-      await guestPage.getByRole('radio', { name: timeLabel, exact: true }).click();
+      const escapedLabel = timeLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      await guestPage.getByRole('radio', { name: timeLabel, exact: true })
+        .or(guestPage.getByRole('button', { name: new RegExp(`^${escapedLabel}(,|$)`) }))
+        .first()
+        .click();
       selectedSlot = { date: candidateDate, startsAt, timeLabel };
       break;
     }

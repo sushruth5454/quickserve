@@ -26,6 +26,8 @@ jest.mock('react-native', () => ({
   useWindowDimensions: () => ({ width: 390, fontScale: 1 }),
 }));
 jest.mock('expo-image', () => ({ Image: 'Image' }));
+jest.mock('../../../lib/haptics', () => ({ haptics: { select: jest.fn(), warning: jest.fn(), success: jest.fn(), light: jest.fn() } }));
+jest.mock('../../../components/schedule', () => ({ DateField: 'DateField', ScheduleSummary: 'ScheduleSummary', SlotPicker: 'SlotPicker' }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('../../../components/market/ChipRow', () => ({ ChipRow: 'ChipRow' }));
 jest.mock('../../../components/market/ListingCard', () => ({ ListingCard: 'ListingCard' }));

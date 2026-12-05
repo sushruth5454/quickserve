@@ -39,6 +39,7 @@ export default function SportsVenueManagementScreen() {
   const selectedIsOwner = screenMode === 'owner';
   const showCreateForm = state.isCreatingVenue || (state.hasLoaded && state.venues.length === 0);
   const venueOpsUxEnabled = flags.isOn('oorva_venue_ops_ux');
+  const schedulePickersEnabled = venueOpsUxEnabled && flags.isOn('oorva_brand');
 
   return (
     <Screen header={<Header title="My sports venues" subtitle="Manage courts, hours, prices and requests" onBack={() => router.back()} />}>
@@ -72,9 +73,9 @@ export default function SportsVenueManagementScreen() {
                     {renderResourceEditor(state, actions, t.spacing)}
                     {state.resourceId ? (
                       <>
-                        {renderOpeningHours(state, actions, t.spacing)}
-                        {renderPriceRules(state, actions, t.spacing)}
-                        {renderUnavailableTimes(state, actions, t.spacing)}
+                        {renderOpeningHours(state, actions, t.spacing, schedulePickersEnabled)}
+                        {renderPriceRules(state, actions, t.spacing, schedulePickersEnabled)}
+                        {renderUnavailableTimes(state, actions, t.spacing, schedulePickersEnabled)}
                       </>
                     ) : null}
                   </>,

@@ -3,7 +3,8 @@ import { router, type Href } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { PriceFooter } from '../../components/market/PriceFooter';
-import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, TextArea, useToast } from '../../components/ui';
+import { DateField, ScheduleSummary, SlotPicker } from '../../components/schedule';
+import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text, TextArea, useToast } from '../../components/ui';
 import { useT } from '../../i18n';
 import { requireSignIn } from '../../lib/authGate';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
@@ -29,6 +30,7 @@ import {
   slotCellState,
 } from './model';
 import { sportsVenueBookingReturnTo } from './bookingPresentation';
+import { getSportsRun, getSportsSlotItems } from './slotItems';
 import { useSportsReadRefresh } from './useSportsReadRefresh';
 
 function indiaDate(offsetDays = 0) {
@@ -232,6 +234,10 @@ export function SportsVenueBookingScreen({ venueId }: { venueId: string }) {
     ? getAvailableSportsDurations(slots ?? [], selectedStart, effectiveParticipants, multiSlotEnabled ? 4 : 1)
     : [];
   const duration = durationOptions.includes(selectedDuration) ? selectedDuration : durationOptions[0] ?? 1;
+  const selectedRun = selectedStart ? getSportsRun(slots ?? [], selectedStart, duration) : [];
+  const selectedRunKeys = selectedRun.map((slot) => slot.starts_at);
+  const selectedRunEnd = selectedRun[selectedRun.length - 1]?.ends_at;
+  const slotItems = getSportsSlotItems(slots ?? [], selectedRunKeys, effectiveParticipants);
   const effectiveBookingMode = resource?.booking_mode === 'instant' && instantBookingEnabled ? 'instant' : 'approval';
   const estimatedTotal = getSportsEstimatedTotal(slots ?? [], selectedStart, duration);
   const cancellationPolicyLabel = getSportsCancellationPolicyLabel(venue?.cancellation_policy);
@@ -385,6 +391,40 @@ export function SportsVenueBookingScreen({ venueId }: { venueId: string }) {
     setSelectedDuration(1);
   };
 
+  const rejectSlot = (reason: 'unavailable' | 'gap' | 'max') => {
+    setError(reason === 'max'
+      ? `You can book up to ${multiSlotEnabled ? 4 : 1} slots at a time.`
+      : reason === 'gap'
+        ? 'Pick slots that run back to back.'
+        : 'That slot is not available.');
+  };
+
+  const chooseSlots = (keys: string[]) => {
+    idempotencyKey.current.reset();
+    const read = slotReadRef.current;
+    if (keys.length === 0 || !read || !areSportsSlotContextIdentitiesEqual(read.context, currentSlotContextRef.current)) {
+      selectedSlotRef.current = null;
+      setSelectedSlot(null);
+      setError(null);
+      return;
+    }
+    const allowed = getAvailableSportsDurations(
+      read.slots,
+      keys[0]!,
+      effectiveParticipants,
+      multiSlotEnabled ? 4 : 1,
+    );
+    if (!allowed.includes(keys.length)) {
+      rejectSlot(allowed.length ? 'max' : 'unavailable');
+      return;
+    }
+    const nextSelection = { startsAt: keys[0]!, context: read.context };
+    selectedSlotRef.current = nextSelection;
+    setSelectedSlot(nextSelection);
+    setSelectedDuration(keys.length);
+    setError(null);
+  };
+
   const book = async () => {
     const chosenSlot = selectedSlotRef.current;
     const bookingContext = currentSlotContextRef.current;
@@ -535,6 +575,19 @@ export function SportsVenueBookingScreen({ venueId }: { venueId: string }) {
               <>
                 <View style={{ gap: t.spacing.xs }}>
                   <Text variant="footnoteStrong">Choose a date</Text>
+                  {familyUxEnabled ? (
+                    <DateField
+                      mode="single"
+                      value={[date]}
+                      minDate={indiaDate(1)}
+                      maxDate={indiaDate(14)}
+                      label="Date"
+                      onChange={(next) => {
+                        const nextDate = next[0];
+                        if (nextDate) chooseDate(nextDate);
+                      }}
+                    />
+                  ) : (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xs }}>
                     {dateOptions.map((option) => (
                       <Button
@@ -546,8 +599,23 @@ export function SportsVenueBookingScreen({ venueId }: { venueId: string }) {
                       />
                     ))}
                   </View>
+                  )}
                 </View>
-                {!slots ? (
+                {familyUxEnabled && slots ? (
+                  <View style={{ gap: t.spacing.sm }}>
+                    <SlotPicker
+                      slots={slotItems}
+                      selection={multiSlotEnabled ? 'contiguous' : 'single'}
+                      value={selectedRunKeys}
+                      onChange={chooseSlots}
+                      maxContiguous={multiSlotEnabled ? 4 : 1}
+                      onReject={rejectSlot}
+                    />
+                    {selectedStart ? (
+                      <ScheduleSummary schedule={{ kind: 'slot', start: selectedStart, end: selectedRunEnd }} />
+                    ) : null}
+                  </View>
+                ) : !slots ? (
                   <Skeleton height={88} radius={t.radii.md} />
                 ) : slotCells.length === 0 ? (
                   <EmptyState icon="time-outline" title="No free slots" message="Choose another date or court." compact />
@@ -596,7 +664,7 @@ export function SportsVenueBookingScreen({ venueId }: { venueId: string }) {
                     })}
                   </View>
                 )}
-                {multiSlotEnabled && selectedStart ? (
+                {multiSlotEnabled && selectedStart && !familyUxEnabled ? (
                   <View style={{ gap: t.spacing.sm }}>
                     <Text variant="footnoteStrong">Duration</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
