@@ -93,9 +93,10 @@ export async function auditSchedule(page, { chips = false } = {}) {
       if (!chipEls.length) problems.push('no slot chips are visible');
       if (widths.length && Math.max(...widths) - Math.min(...widths) > 1.5) problems.push(`slot chip widths differ: ${JSON.stringify([...new Set(widths)])}`);
       for (const el of chipEls) {
-        const lines = (el.innerText ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
-        if (lines.length > 1 && /^\d{1,2}(?::\d{2})?$/.test(lines[0] ?? '')) {
-          problems.push(`chip label wraps onto two lines: ${JSON.stringify(lines)}`);
+        for (const leaf of el.querySelectorAll('*')) {
+          if (leaf.children.length !== 0 || !(leaf.textContent ?? '').trim() || !visible(leaf)) continue;
+          const lineHeight = parseFloat(getComputedStyle(leaf).lineHeight) || parseFloat(getComputedStyle(leaf).fontSize) * 1.3;
+          if (leaf.getBoundingClientRect().height > lineHeight * 1.5) problems.push(`chip text wraps onto two lines: ${JSON.stringify(leaf.textContent)}`);
         }
       }
     }

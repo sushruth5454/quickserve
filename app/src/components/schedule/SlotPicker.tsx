@@ -5,7 +5,7 @@ import { useTheme } from '../../theme';
 import { Button } from '../ui/Button';
 import { Text } from '../ui/Text';
 import { ChipGrid, SlotChip } from './SlotChip';
-import { groupSlotsByDayPart, resolveSlotColumns, slotLabel, toggleSlot, type SlotItem, type SlotSelectionMode, type SlotToggleResult } from './slotSelection';
+import { groupSlotsByDayPart, resolveSlotColumns, slotChipLabel, toggleSlot, type SlotItem, type SlotSelectionMode, type SlotToggleResult } from './slotSelection';
 
 export interface SlotPickerProps {
   slots: readonly SlotItem[];
@@ -81,7 +81,7 @@ export function SlotPicker({
             {group.slots.map((slot) => (
               <SlotChip
                 key={slot.key}
-                label={slotLabel(slot)}
+                label={slotChipLabel(slot)}
                 priceLabel={slot.priceLabel}
                 state={slot.state}
                 selected={value.includes(slot.key)}

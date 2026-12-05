@@ -2,6 +2,7 @@ import {
   groupSlotsByDayPart,
   isContiguousRun,
   resolveSlotColumns,
+  slotChipLabel,
   slotLabel,
   toggleSlot,
   type SlotItem,
@@ -36,6 +37,12 @@ describe('slotLabel and grouping', () => {
     expect(slotLabel({ key: 'a', start: ist(18), state: 'available' })).toBe('6:00 PM');
     expect(slotLabel({ key: 'a', start: ist(18), end: ist(19, 30), state: 'available' })).toBe('6:00 PM – 7:30 PM');
     expect(slotLabel({ key: 'a', start: ist(18), label: 'Court 1', state: 'available' })).toBe('Court 1');
+  });
+
+  it('shows only the start time on priced chips and the full window otherwise', () => {
+    expect(slotChipLabel({ key: 'a', start: ist(18), end: ist(19), priceLabel: '₹300 / slot', state: 'available' })).toBe('6:00 PM');
+    expect(slotChipLabel({ key: 'a', start: ist(10), end: ist(12), state: 'available' })).toBe('10 AM – 12 PM');
+    expect(slotChipLabel({ key: 'a', start: ist(10), end: ist(11), label: 'Court 1', priceLabel: '₹1', state: 'available' })).toBe('Court 1');
   });
 
   it('groups by India start hour, in time order, omitting empty groups', () => {

@@ -3906,50 +3906,81 @@ await step('me-customer-again', async () => {
 });
 
 // ---------- Interaction consistency (doc 21): calendar, slot and time pickers ----------
-const CX6_RESULTS = [];
-async function cx6At320(fn) {
-  const original = page.viewportSize() ?? { width: 393, height: 852 };
-  await page.setViewportSize({ width: 320, height: 844 });
+async function cx6At320(fn, pg = page) {
+  const original = pg.viewportSize() ?? { width: 393, height: 852 };
+  await pg.setViewportSize({ width: 320, height: 844 });
   try {
     await fn();
   } finally {
-    await page.setViewportSize(original);
+    await pg.setViewportSize(original);
   }
 }
 // Opens a DateField, proves the CalendarSheet appeared, audits and captures it at 393 and 320 px, then picks a day.
-async function cx6Calendar(fieldName, shotName, { fromOffset = 1 } = {}) {
-  await openField(page, fieldName);
-  await assertCalendarOpen(page);
-  await auditSchedule(page);
-  await snap(`${shotName}-393`);
+async function cx6Calendar(fieldName, shotName, { fromOffset = 1, pg = page } = {}) {
+  await openField(pg, fieldName);
+  await assertCalendarOpen(pg);
+  await auditSchedule(pg);
+  await snap(`${shotName}-393`, pg);
   await cx6At320(async () => {
-    await auditSchedule(page);
-    await snap(`${shotName}-320`);
-  });
-  const picked = await pickFirstEnabledDay(page, fromOffset);
-  await closeSheet(page);
+    await auditSchedule(pg);
+    await snap(`${shotName}-320`, pg);
+  }, pg);
+  const picked = await pickFirstEnabledDay(pg, fromOffset);
+  await closeSheet(pg);
   return picked;
 }
-async function cx6Slots(shotName, { chips = true } = {}) {
-  await auditSchedule(page, { chips });
-  await snap(`${shotName}-393`);
+async function cx6Slots(shotName, { chips = true, pg = page } = {}) {
+  await auditSchedule(pg, { chips });
+  await snap(`${shotName}-393`, pg);
   await cx6At320(async () => {
-    await auditSchedule(page, { chips });
-    await snap(`${shotName}-320`);
-  });
+    await auditSchedule(pg, { chips });
+    await snap(`${shotName}-320`, pg);
+  }, pg);
 }
-// Provider-side/owner screens depend on seeded ownership; a failure is logged as SKIPPED instead of failing the run.
-async function cx6Soft(name, fn) {
-  console.log(`> cx6-${name} (soft)`);
-  try {
-    await fn();
-    CX6_RESULTS.push(`${name}: PASS`);
-    console.log(`  CX6 PASS ${name}`);
-  } catch (e) {
-    const reason = String(e?.message ?? e).split('\n')[0];
-    CX6_RESULTS.push(`${name}: SKIPPED (${reason})`);
-    console.log(`  CX6 SKIPPED ${name}: ${reason}`);
+// doc 21 "Prices": the screen must render a PriceBreakdown row labelled with a money total.
+async function cx6Prices(pg, rowLabel, shotName) {
+  const row = pg.getByLabel(rowLabel).locator('visible=true').first();
+  await row.scrollIntoViewIfNeeded();
+  await row.waitFor({ state: 'visible', timeout: 15000 });
+  console.log(`  price row: ${await row.getAttribute('aria-label')}`);
+  if (shotName) await snap(`${shotName}-393`, pg);
+}
+// Local-only fixtures for screens the seeded demo data does not expose to the Ravi/customer E2E identities.
+async function cx6Db(sql) {
+  if (process.env.DEMO_PROJECT !== '1' || process.env.PROJECT_REF !== 'local' || process.env.SUPABASE_MGMT_URL !== 'http://127.0.0.1:54399') {
+    throw new Error('CX6 fixtures are restricted to the disposable local E2E backend');
   }
+  const token = process.env.SUPABASE_ACCESS_TOKEN;
+  if (!token) throw new Error('local Management API token is missing');
+  const response = await fetch('http://127.0.0.1:54399/v1/projects/local/database/query', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'quickserve-oorva-private-e2e' },
+    body: JSON.stringify({ query: sql }),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`local query failed (${response.status}): ${text.slice(0, 300)}`);
+  const result = text.trim() ? JSON.parse(text) : [];
+  if (result?.error) throw new Error(`local query error: ${JSON.stringify(result.error)}`);
+  return result;
+}
+// Makes Ravi an active manager of a seeded demo provider for the duration of fn; the previous membership is restored.
+async function cx6AsManagerOf(ownerId, fn) {
+  const previous = await cx6Db(`select role, active from public.business_members where owner_id = '${ownerId}' and member_id = '${RAVI}'`);
+  await cx6Db(`insert into public.business_members (owner_id, member_id, role, active) values ('${ownerId}', '${RAVI}', 'manager', true) on conflict (owner_id, member_id) do update set role = 'manager', active = true`);
+  try {
+    return await fn();
+  } finally {
+    if (previous[0]) {
+      await cx6Db(`update public.business_members set role = '${previous[0].role}', active = ${previous[0].active} where owner_id = '${ownerId}' and member_id = '${RAVI}'`);
+    } else {
+      await cx6Db(`delete from public.business_members where owner_id = '${ownerId}' and member_id = '${RAVI}'`);
+    }
+  }
+}
+// "Owner inputs": with the switches ON there is no typed text input for hours, times or dates.
+async function cx6NoTypedScheduleInputs(pg) {
+  const count = await pg.getByRole('textbox', { name: /24-hour|YYYY-MM-DD|^(Opens|Closes|From|Until|Date)$/ }).locator('visible=true').count();
+  if (count) throw new Error(`${count} typed text input(s) for hours/dates are still visible`);
 }
 if (BOOKING_SCHEDULE_UX) {
   await step('cx6-book-calendar-and-slots', async () => {
@@ -3958,12 +3989,14 @@ if (BOOKING_SCHEDULE_UX) {
     await page.getByRole('button', { name: /^Date, / }).first().waitFor();
     await cx6Calendar(/^Date, /, 'cx6-book-calendar');
     await cx6Slots('cx6-book-slots');
+    await cx6Prices(page, /^(To pay now|Total): ₹/, 'cx6-book-prices');
   });
   await step('cx6-package-booking-schedule', async () => {
     await go(`/book/${DEMO_IDS.fixedService}?packageId=${DEMO_IDS.fixedPackage}`);
     await page.getByRole('button', { name: /^Date, / }).first().waitFor();
     await cx6Calendar(/^Date, /, 'cx6-package-calendar');
     await cx6Slots('cx6-package-slots');
+    await cx6Prices(page, /^(To pay now|Total): ₹/, 'cx6-package-prices');
   });
   await step('cx6-recurring-new-plan', async () => {
     await go(`/recurring/new/${DEMO_IDS.timeService}?archetype=time_based`);
@@ -3972,7 +4005,7 @@ if (BOOKING_SCHEDULE_UX) {
     await cx6Slots('cx6-recurring-visit-time');
     const customChip = page.getByText('Choose dates', { exact: true });
     if (!await customChip.count()) {
-      CX6_RESULTS.push('recurring-custom-dates: SKIPPED (the seeded Demo Home Tutor category does not allow the custom-dates frequency)');
+      console.log('  CX6 recurring-custom-dates: not applicable (the seeded Demo Home Tutor category does not allow the custom-dates frequency)');
       return;
     }
     await customChip.first().click();
@@ -4023,12 +4056,31 @@ if (BOOKING_SCHEDULE_UX) {
     await cx6Calendar(/^Needed-by date, /, 'cx6-rfq-needed-by');
     await page.getByTestId('rfq-needed-by-summary').first().waitFor();
   });
-  await cx6Soft('request-new-date', async () => {
-    const cats = await asPro(`/rest/v1/provider_services?select=category_id&provider_id=eq.${RAVI}&active=eq.true&limit=1`, null, 'GET');
-    await go(`/request/new?categoryId=${cats[0].category_id}&name=${encodeURIComponent('AC Repair')}`);
-    const field = page.getByRole('button', { name: /, Pick a date$/ }).first();
-    await field.waitFor({ timeout: 8000 });
-    await cx6Calendar(/, Pick a date$/, 'cx6-request-new-date');
+  await step('cx6-request-new-date', async () => {
+    const cats = await asPro(`/rest/v1/categories?select=id,name&archetype=eq.proposal&active=eq.true&limit=1`, null, 'GET');
+    if (!cats[0]) throw new Error('no active proposal-archetype category is visible');
+    await go(`/request/new?categoryId=${cats[0].id}&name=${encodeURIComponent(cats[0].name)}`);
+    const field = /^(Event date|Deliver by), /;
+    await page.getByRole('button', { name: field }).locator('visible=true').first().waitFor({ timeout: 15000 });
+    await cx6Calendar(field, 'cx6-request-new-date');
+    await auditSchedule(page);
+    await snap('cx6-request-new-date-picked-393');
+  });
+  await step('cx6-sports-checkout-prices', async () => {
+    const id = sportsScenarioBookingId;
+    const [before] = await cx6Db(`select status, payment_mode, customer_fee_paise, total_paise, pay_by, hold_expires_at from public.sports_bookings where id = '${id}'`);
+    if (!before) throw new Error('sports scenario booking row not found');
+    try {
+      await cx6Db(`update public.sports_bookings set status = 'awaiting_payment', payment_mode = 'online', customer_fee_paise = 2900, total_paise = price_paise + 2900, pay_by = now() + interval '1 hour', hold_expires_at = now() + interval '1 hour' where id = '${id}'`);
+      await go(`/sports-checkout/${id}`);
+      await cx6Prices(page, /^Total: ₹/, 'cx6-sports-checkout-prices');
+      await cx6At320(async () => {
+        await snap('cx6-sports-checkout-prices-320');
+      });
+    } finally {
+      const nullable = (v) => (v == null ? 'null' : `'${v}'`);
+      await cx6Db(`update public.sports_bookings set status = '${before.status}', payment_mode = '${before.payment_mode}', customer_fee_paise = ${before.customer_fee_paise}, total_paise = ${before.total_paise ?? 'null'}, pay_by = ${nullable(before.pay_by)}, hold_expires_at = ${nullable(before.hold_expires_at)} where id = '${id}'`);
+    }
   });
   await go('/account');
 }
@@ -4065,76 +4117,6 @@ await step('provider-booking-fb4', async () => {
   await go(`/booking/${seeded('fb', 4)}`);
   await page.getByText(/^QS-[0-9A-F]{8} · /).first().waitFor();
 });
-if (BOOKING_SCHEDULE_UX) {
-  await cx6Soft('provider-recurring-reschedule', async () => {
-    await go(`/recurring/provider/${DEMO_IDS.recurringPlan}`);
-    const reschedule = page.getByText(/^Request reschedule$|^Reschedule$/).first();
-    await reschedule.waitFor({ timeout: 8000 });
-    await reschedule.click();
-    await page.getByRole('button', { name: /^New date/ }).first().waitFor({ timeout: 8000 });
-    await cx6Calendar(/^New date/, 'cx6-recurring-reschedule');
-  });
-  await cx6Soft('proposal-compose-deliver-by', async () => {
-    const requests = await asPro('/rest/v1/rpc/list_open_service_requests', {}, 'POST').catch(() => []);
-    const requestId = Array.isArray(requests) ? requests[0]?.id : undefined;
-    if (!requestId) throw new Error('no open service request is visible to the demo provider');
-    await go(`/proposal/compose/${requestId}`);
-    await page.getByRole('button', { name: /^I will deliver by, / }).first().waitFor({ timeout: 8000 });
-    await cx6Calendar(/^I will deliver by, /, 'cx6-proposal-deliver-by');
-  });
-  await cx6Soft('quote-price-breakdown', async () => {
-    await go(`/quote/${INSPECT_QUOTE_BOOKING_ID}?changeOrder=0`);
-    await page.getByText(/Price|Total/).first().waitFor({ timeout: 8000 });
-    await auditSchedule(page);
-    await snap('cx6-quote-price-breakdown-393');
-    await cx6At320(async () => {
-      await auditSchedule(page);
-      await snap('cx6-quote-price-breakdown-320');
-    });
-  });
-  await cx6Soft('venue-owner-hours-price-block', async () => {
-    if (process.env.DEMO_PROJECT !== '1' || process.env.PROJECT_REF !== 'local' || process.env.SUPABASE_MGMT_URL !== 'http://127.0.0.1:54399') {
-      throw new Error('owner reassignment is restricted to the disposable local E2E backend');
-    }
-    const token = process.env.SUPABASE_ACCESS_TOKEN;
-    if (!token) throw new Error('local Management API token is missing');
-    const query = async (sql) => {
-      const response = await fetch('http://127.0.0.1:54399/v1/projects/local/database/query', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'quickserve-oorva-private-e2e' },
-        body: JSON.stringify({ query: sql }),
-      });
-      const text = await response.text();
-      if (!response.ok) throw new Error(`local query failed (${response.status}): ${text.slice(0, 300)}`);
-      return text.trim() ? JSON.parse(text) : [];
-    };
-    const original = await query(`select owner_id from public.sports_venues where id = '${DEMO_IDS.sportsVenue}'`);
-    if (!original[0]) throw new Error('demo sports venue not found');
-    try {
-      await query(`update public.sports_venues set owner_id = '${RAVI}' where id = '${DEMO_IDS.sportsVenue}'`);
-      await go('/sports/manage');
-      const opens = page.getByRole('button', { name: /^Opens, / }).first();
-      await opens.waitFor({ timeout: 10000 });
-      await openField(page, /^Opens, /);
-      await assertTimeSheetOpen(page);
-      await auditSchedule(page);
-      await snap('cx6-venue-owner-hours-timefield-393');
-      await closeSheet(page);
-      await auditSchedule(page);
-      await snap('cx6-venue-owner-hours-393');
-      await cx6At320(async () => {
-        await auditSchedule(page);
-        await snap('cx6-venue-owner-hours-320');
-      });
-      const block = page.getByRole('button', { name: /^Date, / }).last();
-      await block.scrollIntoViewIfNeeded();
-      await cx6Calendar(/^Date, /, 'cx6-venue-owner-block-date');
-    } finally {
-      await query(`update public.sports_venues set owner_id = '${original[0].owner_id}' where id = '${DEMO_IDS.sportsVenue}'`);
-    }
-  });
-  console.log(`CX6 summary: ${JSON.stringify(CX6_RESULTS)}`);
-}
 let demoQuoteProviderReady = false;
 const inspectQuotePath = `/quote/${INSPECT_QUOTE_BOOKING_ID}?changeOrder=0`;
 const demoQuoteContext = await browser.newContext({
@@ -4190,7 +4172,98 @@ await optional('quote-editor-scrolled', async () => {
   await demoQuotePage.waitForTimeout(400);
   await snap('quote-editor-scrolled', demoQuotePage);
 });
-if (demoQuoteProviderReady) await demoQuotePage.emulateMedia({ colorScheme: 'dark' });
+if (BOOKING_SCHEDULE_UX) {
+  const ravi = demoQuotePage;
+  const requireRavi = () => {
+    if (!demoQuoteProviderReady) throw new Error('CX6 provider steps need the seeded Ravi login');
+  };
+  await step('cx6-quote-price-breakdown', async () => {
+    requireRavi();
+    await goOn(ravi, inspectQuotePath);
+    await ravi.getByText(/^(Send to customer|Send quote( · .+)?)$/).first().waitFor();
+    await cx6Prices(ravi, /^(Labour|Add-ons only|Quote total|Add-on total|To pay now|Total): ₹/, 'cx6-quote-price-breakdown');
+    await ravi.getByText(/^(Send quote|Send add-ons|Send change order)( · ₹.+)?$/).first().waitFor();
+    await auditSchedule(ravi);
+    await cx6At320(async () => {
+      await auditSchedule(ravi);
+      await snap('cx6-quote-price-breakdown-320', ravi);
+    }, ravi);
+  });
+  await step('cx6-provider-recurring-reschedule', async () => {
+    requireRavi();
+    await cx6AsManagerOf(seededDemoId('provider:demo-home-tutor'), async () => {
+      await goOn(ravi, `/recurring/provider/${DEMO_IDS.recurringPlan}`);
+      const reschedule = ravi.getByText('Request reschedule', { exact: true }).locator('visible=true').first();
+      await reschedule.waitFor({ timeout: 20000 });
+      await reschedule.click();
+      const field = /^New date/;
+      await ravi.getByRole('button', { name: field }).locator('visible=true').first().waitFor({ timeout: 10000 });
+      await cx6Calendar(field, 'cx6-recurring-reschedule', { pg: ravi });
+      await cx6Slots('cx6-recurring-reschedule-time', { pg: ravi });
+    });
+  });
+  await step('cx6-proposal-compose-deliver-by', async () => {
+    requireRavi();
+    const providerId = seededDemoId('provider:candid-photographer');
+    const requestId = seededDemoId('request:candid-photographer');
+    const [flag] = await cx6Db(`select enabled from public.feature_flags where key = 'creator_delivery_deadline'`);
+    if (!flag) throw new Error('creator_delivery_deadline switch is missing');
+    await cx6Db(`update public.feature_flags set enabled = true, updated_at = now() where key = 'creator_delivery_deadline'`);
+    try {
+      await cx6AsManagerOf(providerId, async () => {
+        await goOn(ravi, `/proposal/compose/${requestId}`);
+        const field = /^I will deliver by, /;
+        await ravi.getByRole('button', { name: field }).locator('visible=true').first().waitFor({ timeout: 20000 });
+        await cx6Calendar(field, 'cx6-proposal-deliver-by', { pg: ravi });
+        await auditSchedule(ravi);
+        await snap('cx6-proposal-deliver-by-picked-393', ravi);
+      });
+    } finally {
+      await cx6Db(`update public.feature_flags set enabled = ${flag.enabled}, updated_at = now() where key = 'creator_delivery_deadline'`);
+    }
+  });
+  await step('cx6-venue-owner-hours-price-block', async () => {
+    requireRavi();
+    const [original] = await cx6Db(`select owner_id from public.sports_venues where id = '${DEMO_IDS.sportsVenue}'`);
+    if (!original) throw new Error('demo sports venue not found');
+    try {
+      await cx6Db(`update public.sports_venues set owner_id = '${RAVI}' where id = '${DEMO_IDS.sportsVenue}'`);
+      await goOn(ravi, '/sports/manage');
+      const edit = ravi.getByRole('button', { name: /^Edit .+ resource .+, \d+ minute slot$/ }).locator('visible=true').first();
+      await edit.waitFor({ timeout: 20000 });
+      await edit.click();
+      const closed = ravi.getByText('Closed — tap to set hours', { exact: true }).locator('visible=true').first();
+      if (await closed.count()) await closed.click();
+      const opens = ravi.getByRole('button', { name: /^Opens, / }).locator('visible=true').first();
+      await opens.scrollIntoViewIfNeeded();
+      await opens.waitFor({ timeout: 10000 });
+      await cx6NoTypedScheduleInputs(ravi);
+      await openField(ravi, /^Opens, /);
+      await assertTimeSheetOpen(ravi);
+      await auditSchedule(ravi);
+      await snap('cx6-venue-owner-hours-timefield-393', ravi);
+      await closeSheet(ravi);
+      await auditSchedule(ravi);
+      await snap('cx6-venue-owner-hours-393', ravi);
+      await cx6At320(async () => {
+        await auditSchedule(ravi);
+        await snap('cx6-venue-owner-hours-320', ravi);
+      }, ravi);
+      const priceFrom = ravi.getByRole('button', { name: /^From, / }).locator('visible=true').first();
+      await priceFrom.scrollIntoViewIfNeeded();
+      await openField(ravi, /^From, /);
+      await assertTimeSheetOpen(ravi);
+      await snap('cx6-venue-owner-price-timefield-393', ravi);
+      await closeSheet(ravi);
+      const blockDate = ravi.getByRole('button', { name: /^Date, / }).locator('visible=true').last();
+      await blockDate.scrollIntoViewIfNeeded();
+      await cx6Calendar(/^Date, /, 'cx6-venue-owner-block-date', { pg: ravi });
+      await cx6NoTypedScheduleInputs(ravi);
+    } finally {
+      await cx6Db(`update public.sports_venues set owner_id = '${original.owner_id}' where id = '${DEMO_IDS.sportsVenue}'`);
+    }
+  });
+}if (demoQuoteProviderReady) await demoQuotePage.emulateMedia({ colorScheme: 'dark' });
 await step('dark-quote-editor-seed-all-services', async () => {
   if (!demoQuoteProviderReady) {
     skipStep('dark-quote-editor-seed-all-services', 'Seeded AC Repair quote-provider login did not complete.');
