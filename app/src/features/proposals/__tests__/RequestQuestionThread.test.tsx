@@ -1,6 +1,10 @@
 import React from 'react';
 import { sendRequestMessageWithResult } from '../../../lib/supabaseApi';
 
+jest.mock('../../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: () => ({ displayName: 'Oorva', tagline: null, source: 'bundled' }),
+}));
+
 const mockApi = {
   getServiceRequest: jest.fn(),
   listProviderServiceRequests: jest.fn(),

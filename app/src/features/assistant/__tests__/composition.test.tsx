@@ -534,7 +534,7 @@ describe('O36C assistant conversation and history composition', () => {
         label: 'external brand OFF',
         flags: { ai_assistant: false, oorva_brand: true, oorva_external_brand: false },
         title: 'Oorva AI',
-        emptyTitle: 'QuickServe AI is not available',
+        emptyTitle: 'Oorva AI is not available',
         emptyMessage: 'You can still find a pro and book from the service list.',
       },
       {
@@ -548,14 +548,14 @@ describe('O36C assistant conversation and history composition', () => {
         label: 'external flag missing',
         flags: { ai_assistant: false, oorva_brand: true },
         title: 'Oorva AI',
-        emptyTitle: 'QuickServe AI is not available',
+        emptyTitle: 'Oorva AI is not available',
         emptyMessage: 'You can still find a pro and book from the service list.',
       },
       {
         label: 'external flag malformed',
         flags: { ai_assistant: false, oorva_brand: true, oorva_external_brand: 'true' },
         title: 'Oorva AI',
-        emptyTitle: 'QuickServe AI is not available',
+        emptyTitle: 'Oorva AI is not available',
         emptyMessage: 'You can still find a pro and book from the service list.',
       },
     ];

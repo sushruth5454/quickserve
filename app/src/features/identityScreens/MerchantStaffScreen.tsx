@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Card, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useAuth } from '../../lib/auth';
 import {
@@ -34,6 +35,7 @@ interface StaffReadState {
 function useMerchantStaffController() {
   const toast = useToast();
   const confirm = useConfirmOrReject();
+  const brandName = useBrandIdentity('account').displayName;
   const { userId, loading: authLoading } = useAuth();
   const flags = useAppFeatureFlags();
   const enabled = flags.isOn('merchant_staff');
@@ -115,7 +117,7 @@ function useMerchantStaffController() {
     try {
       const confirmed = await confirm({
         title: 'Remove business access?',
-        message: `Remove ${member.full_name || 'QuickServe user'} (${member.member_id}) from all businesses owned by ${userId}?`,
+        message: `Remove ${member.full_name || `${brandName} user`} (${member.member_id}) from all businesses owned by ${userId}?`,
         confirmLabel: 'Remove access',
         cancelLabel: 'Keep access',
         destructive: true,
@@ -135,6 +137,7 @@ function useMerchantStaffController() {
     actionError,
     add,
     authLoading,
+    brandName,
     busy,
     businessStaffUx,
     canManage,
@@ -182,7 +185,7 @@ export default function MerchantStaffScreen() {
   }
 
   return (
-    <Screen header={<Header title={title} subtitle="Manage access for existing QuickServe users" onBack={() => router.back()} />} gap={t.spacing.md}>
+    <Screen header={<Header title={title} subtitle={`Manage access for existing ${state.brandName} users`} onBack={() => router.back()} />} gap={t.spacing.md}>
       {state.actionError ? <InlineAlert message={state.actionError} /> : null}
       <Text variant="footnote" color="muted">
         Membership is owner-wide: each member’s access covers all businesses owned by the business owner, not one shop or venue.
@@ -205,13 +208,13 @@ export default function MerchantStaffScreen() {
             <Card gap={t.spacing.md}>
               <Text variant="title3">Add an existing user</Text>
               <Text variant="footnote" color="muted">
-                Enter their QuickServe user ID. This does not send an email, text, or invitation link.
+                Enter their {state.brandName} user ID. This does not send an email, text, or invitation link.
               </Text>
               <Text variant="caption" color="muted">
                 After access is added, staff can open the Business work screen at /merchant-work.
               </Text>
               <Input
-                label="QuickServe user ID"
+                label={`${state.brandName} user ID`}
                 value={state.memberId}
                 onChangeText={state.setMemberId}
                 autoCapitalize="none"
@@ -227,7 +230,7 @@ export default function MerchantStaffScreen() {
           {state.members.length ? state.members.map((member) => (
             <Card key={member.member_id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
               <View style={{ flex: 1 }}>
-                <Text variant="calloutStrong">{member.full_name || 'QuickServe user'}</Text>
+                <Text variant="calloutStrong">{member.full_name || `${state.brandName} user`}</Text>
                 <Text variant="caption" color="muted">{member.role} · {member.active ? 'Active' : 'Inactive'} · {member.member_id}</Text>
                 <Text variant="caption" color="muted">Rights: {getMemberRoleRights(member.role)}</Text>
               </View>

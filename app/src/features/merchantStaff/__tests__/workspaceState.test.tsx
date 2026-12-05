@@ -1,6 +1,10 @@
 import React from 'react';
 import type { BusinessMembership } from '../api';
 
+jest.mock('../../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: () => ({ displayName: mockFlags.oorva_brand ? 'Oorva' : 'QuickServe', tagline: null, source: 'legacy' }),
+}));
+
 const mockRouter = { back: jest.fn(), push: jest.fn() };
 const mockAuth = { userId: 'owner-1', loading: false };
 const mockFlags: Record<string, boolean> = {

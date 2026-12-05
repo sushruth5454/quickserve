@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { Pressable, Share, View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Section, Skeleton, Text, TextArea, useConfirm, useToast } from '../../components/ui';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
@@ -185,6 +186,7 @@ function useProviderBusinessToolsController() {
 
 export default function ProviderBusinessToolsScreen() {
   const t = useTheme();
+  const brandName = useBrandIdentity('account').displayName;
   const state = useProviderBusinessToolsController();
   const amountPaise = rupeesToPaise(Number(state.amount));
   const feePaise = Math.round(amountPaise * 0.03);
@@ -224,7 +226,7 @@ export default function ProviderBusinessToolsScreen() {
         <View style={{ gap: 4 }}>
           <Text variant="title3">Create a protected booking</Text>
           <Text variant="footnote" color="muted">
-            Share the bearer link yourself. QuickServe never asks for or displays the client's phone number here.
+            Share the bearer link yourself. {brandName} never asks for or displays the client's phone number here.
           </Text>
         </View>
 
@@ -300,7 +302,7 @@ export default function ProviderBusinessToolsScreen() {
         {amountPaise > 0 ? (
           <View style={{ gap: 6 }}>
             <PriceRow label="Client pays for the job" amount={amountPaise} />
-            <PriceRow label="3% QuickServe tools fee" amount={feePaise} />
+            <PriceRow label={`3% ${brandName} tools fee`} amount={feePaise} />
             <PriceRow label="Total" amount={amountPaise + feePaise} strong />
           </View>
         ) : null}
@@ -347,7 +349,7 @@ export default function ProviderBusinessToolsScreen() {
               />
             ) : null}
             {state.invites.value.length === 0 ? (
-              <EmptyState icon="link-outline" title="No client invites yet" message="Create an invite when an existing client wants to pay safely in QuickServe." compact />
+              <EmptyState icon="link-outline" title="No client invites yet" message={`Create an invite when an existing client wants to pay safely in ${brandName}.`} compact />
             ) : (
               <Card padding={0} gap={0}>
                 {state.invites.value.map((invite) => (

@@ -13,6 +13,7 @@ import { asapStart, dayLabel, firstAvailableDay, nextDays, relativeTimeLabel, wi
 import { onboardingApi, type ProviderSchedule } from '../../../lib/onboarding';
 import { asapAvailable, windowFits } from '../../../lib/onboarding/availability';
 import { useTheme } from '../../../theme';
+import { useBrandIdentity } from '../../../branding/useBrandIdentity';
 import { useAppFeatureFlags } from '../../../lib/featureFlags';
 import { createFixedPackageBooking, createPackPayment, createTimeBooking, getCataloguePackage, getSessionPackFee, listCataloguePackages, type CataloguePackage } from '../../catalogue/api';
 import { isServiceBookingEnabled, type BookPrefill, type ServiceBookingEntry } from '../../../lib/assistant/prefill';
@@ -60,6 +61,7 @@ export function PackageBookingScreen({
   const providerServiceId = entry.params.providerServiceId!;
   const t = useTheme();
   const flags = useAppFeatureFlags();
+  const brandName = useBrandIdentity('ai').displayName;
   const toast = useToast();
   const pay = usePayment();
   const { location } = useSelectedLocation();
@@ -390,7 +392,7 @@ export function PackageBookingScreen({
 
       {familyEnabled ? (
         <>
-          {prefill.fromAssistant && prefill.description ? <InlineAlert tone="info" title="From QuickServe AI" message={prefill.description} /> : null}
+          {prefill.fromAssistant && prefill.description ? <InlineAlert tone="info" title={`From ${brandName} AI`} message={prefill.description} /> : null}
           {archetype === 'time_based' ? (
             <View style={{ gap: t.spacing.sm }}>
               <Text variant="title3">Booking type</Text>

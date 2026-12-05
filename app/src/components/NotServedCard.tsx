@@ -4,12 +4,14 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { joinCityWaitlist, listLiveCities, onCityWaitlist, type LiveCity } from '../lib/api';
 import { useSelectedLocation } from '../lib/locationContext';
+import { useBrandIdentity } from '../branding/useBrandIdentity';
 import { useTheme } from '../theme';
 import { Button, Card, Chip, Text } from './ui';
 
 /** Shown on home when no live provider serves the selected location: change area, jump to a live city, or join the waitlist. */
 export function NotServedCard() {
   const t = useTheme();
+  const brandName = useBrandIdentity('home').displayName;
   const { location, setLocation } = useSelectedLocation();
   const place = location.area && location.area !== location.city ? `${location.area}, ${location.city}` : location.city;
   const [cities, setCities] = useState<LiveCity[]>([]);
@@ -46,7 +48,7 @@ export function NotServedCard() {
   };
 
   return (
-    <Card variant="outlined" accessibilityLabel={`QuickServe is not available in ${place} yet`}>
+    <Card variant="outlined" accessibilityLabel={`${brandName} is not available in ${place} yet`}>
       <View style={{ alignItems: 'center', gap: t.spacing.sm, paddingVertical: t.spacing.sm }}>
         <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: t.colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="map-outline" size={26} color={t.colors.primaryText} />
@@ -55,7 +57,7 @@ export function NotServedCard() {
           Not in {location.city} yet
         </Text>
         <Text variant="footnote" color="textSecondary" style={{ textAlign: 'center' }}>
-          No verified pros serve {place} right now. Pick another area, or tell us you want QuickServe here and we will
+          No verified pros serve {place} right now. Pick another area, or tell us you want {brandName} here and we will
           notify you when it launches.
         </Text>
       </View>

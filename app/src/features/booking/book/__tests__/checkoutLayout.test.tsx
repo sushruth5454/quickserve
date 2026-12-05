@@ -1,5 +1,9 @@
 import React from 'react';
 
+jest.mock('../../../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: () => ({ displayName: mockFlags.oorva_brand ? 'Oorva' : 'QuickServe', tagline: null, source: 'legacy' }),
+}));
+
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 const mockFlags = { oorva_brand: true, oorva_booking_ux: true, booking_steps: true };
 const mockSetPriceAttempt = jest.fn();

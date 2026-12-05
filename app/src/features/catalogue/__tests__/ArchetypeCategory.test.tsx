@@ -47,6 +47,9 @@ jest.mock('react', () => {
 jest.mock('react-native', () => ({ View: 'View' }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('../../../components/market/ListingCard', () => ({ ListingCard: 'ListingCard' }));
+jest.mock('../../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: () => ({ displayName: 'Oorva', tagline: null, source: 'bundled' }),
+}));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   default: { View: 'AnimatedView' },

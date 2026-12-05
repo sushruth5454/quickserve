@@ -3,6 +3,10 @@ import type { Category, ProviderSearchResult, SearchFilters } from '../../../lib
 import type { TopRatedProvider } from '../../../lib/apiTypes';
 import type { CataloguePackage } from '../api';
 
+jest.mock('../../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: () => ({ displayName: 'Oorva', tagline: null, source: 'bundled' }),
+}));
+
 const mockRuntime = {
   hookIndex: 0,
   states: [] as unknown[],

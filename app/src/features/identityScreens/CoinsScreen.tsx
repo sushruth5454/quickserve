@@ -129,6 +129,7 @@ export default function CoinsScreen() {
   const t = useTheme();
   const flags = useAppFeatureFlags();
   useBrandIdentity('receiptChrome');
+  const brandName = useBrandIdentity('account').displayName;
   const compositionEnabled = flags.isOn('oorva_brand') && flags.isOn('oorva_account_ux');
   const { wallet, notice, load, dismissConversionNotice } = useCoinsController();
   const hasWallet = wallet.balance !== null && wallet.history !== null && wallet.config !== null;
@@ -139,7 +140,7 @@ export default function CoinsScreen() {
       ? 'Earning is paused. '
       : 'Earning availability is unavailable. ';
   const redemptionDescription = config.coins_redemption_enabled === true
-    ? `Use up to ${(config.redeem_cap_bp / 100).toLocaleString('en-IN')}% of a service value, capped by QuickServe revenue.`
+    ? `Use up to ${(config.redeem_cap_bp / 100).toLocaleString('en-IN')}% of a service value, capped by ${brandName} revenue.`
     : config.coins_redemption_enabled === false
       ? 'Redemption is paused.'
       : 'Redemption availability is unavailable.';
