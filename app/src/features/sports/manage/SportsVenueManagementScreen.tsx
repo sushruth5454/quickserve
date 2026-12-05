@@ -66,7 +66,7 @@ export default function SportsVenueManagementScreen() {
               ) : selectedIsOwner && state.selectedId ? (
                 renderOwnerManagementSections(
                   renderVenueSwitcher(state, t.spacing),
-                  renderVenueBookingLists(getVenueBookingSections(venueBookings, new Date()), t.spacing.sm),
+                  renderVenueBookingLists(getVenueBookingSections(venueBookings, new Date()), t.spacing.sm, venueOpsUxEnabled),
                   <>
                     {renderVenueDetails(state, actions, t.spacing)}
                     {renderResourceEditor(state, actions, t.spacing)}

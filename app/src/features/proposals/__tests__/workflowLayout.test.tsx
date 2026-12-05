@@ -42,7 +42,7 @@ jest.mock('../../serviceLifecycle/useFocusedServiceRefresh', () => ({
 jest.mock('../../../components/market/QuoteCompareTable', () => ({ QuoteCompareTable: 'QuoteCompareTable' }));
 jest.mock('../../merchantStaff/api', () => ({ getServiceBookingUiState: jest.fn() }));
 
-import { getProposalLayoutOrder } from '../../serviceScreens/ProposalDetailScreen';
+import { getProposalLayoutOrder, getProposalFooterPlan } from '../../serviceScreens/ProposalDetailScreen';
 import { getRequestDetailLayoutOrder, requestBriefPresentation } from '../../serviceScreens/RequestDetailScreen';
 import { composeFieldErrors, composeRequestAnswers } from '../../serviceScreens/ProposalComposeDetailScreen';
 import { proposalDeliveryReadOnlyContext } from '../../serviceScreens/ProposalDeliveryDetailScreen';
@@ -59,6 +59,15 @@ describe('canonical service workflow layout', () => {
       'state', 'money', 'revisions', 'work', 'milestones', 'deliverables',
     ]);
     expect(getRequestDetailLayoutOrder(parentOff)).not.toContain('brief');
+  });
+
+  it('proposalFooterPlan', () => {
+    const sent = { status: 'sent', canAccept: true, canSendNew: true };
+    expect(getProposalFooterPlan(false, sent)).toBe('accept');
+    expect(getProposalFooterPlan(true, sent)).toBe('accept');
+    expect(getProposalFooterPlan(true, { status: 'declined', canSendNew: true })).toBe('send-new');
+    expect(getProposalFooterPlan(false, { status: 'declined', canSendNew: true })).toBe('none');
+    expect(getProposalFooterPlan(true, null)).toBe('none');
   });
 
   it('proposalTermsOrder', () => {

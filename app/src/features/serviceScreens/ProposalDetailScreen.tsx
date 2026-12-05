@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useCallback, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Button, Card, ErrorState, Header, InlineAlert, Screen, Section, Skeleton, Text } from '../../components/ui';
+import { Button, Card, ErrorState, FooterActions, Header, InlineAlert, Screen, Section, Skeleton, Text } from '../../components/ui';
 import * as api from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatINR } from '../../lib/money';
@@ -27,6 +27,17 @@ export function getProposalLayoutOrder(layoutEnabled: boolean): ProposalLayoutSe
   return layoutEnabled
     ? ['state', 'scope', 'revisions', 'work', 'deliverables', 'milestones', 'money']
     : ['state', 'money', 'revisions', 'work', 'milestones', 'deliverables'];
+}
+
+export type ProposalFooterPlan = 'accept' | 'send-new' | 'none';
+
+export function getProposalFooterPlan(
+  layoutEnabled: boolean,
+  state: { status?: string; canAccept?: boolean; canSendNew?: boolean } | null,
+): ProposalFooterPlan {
+  if (!state) return 'none';
+  if (state.status === 'sent' && state.canAccept) return 'accept';
+  return layoutEnabled && state.canSendNew ? 'send-new' : 'none';
 }
 
 function useWorkflowLayoutEnabled(): boolean {
@@ -158,6 +169,9 @@ export default function ProposalDetailScreen() {
   const revisionsTerm = deliverables.find((item) => item.type === 'revisions');
   const visibleDeliverables = deliverables.filter((item) => item.type !== 'revisions');
   const currentBookingId = viewState?.current_booking_id;
+  const footerPlan = getProposalFooterPlan(workflowLayoutEnabled, proposal && viewState
+    ? { status: proposal.status, canAccept: viewState.can_accept, canSendNew: viewState.can_send_new }
+    : null);
   const layoutSections: Record<ProposalLayoutSection, ReactNode> | null = proposal && viewState ? {
     state: (
       <>
@@ -266,16 +280,32 @@ export default function ProposalDetailScreen() {
   return (
     <Screen
       header={<Header title={providerView ? 'Your proposal' : 'Proposal'} subtitle={status?.label ?? proposal?.providers?.profiles?.full_name ?? undefined} />}
-      footer={proposal?.status === 'sent' && viewState?.can_accept
-        ? <Button
-            title={feePreview ? `Accept & reserve · Total today ${formatINR(feePreview.total_today)}` : 'Accept & reserve'}
-            fullWidth
-            size="lg"
-            loading={busy}
-            disabled={!feePreview}
-            onPress={() => void accept()}
-          />
-        : undefined}
+      footer={footerPlan === 'accept'
+        ? (workflowLayoutEnabled
+          ? <FooterActions
+              primary={{
+                title: feePreview ? `Accept & reserve · Total today ${formatINR(feePreview.total_today)}` : 'Accept & reserve',
+                onPress: () => void accept(),
+                loading: busy,
+                disabled: !feePreview,
+              }}
+            />
+          : <Button
+              title={feePreview ? `Accept & reserve · Total today ${formatINR(feePreview.total_today)}` : 'Accept & reserve'}
+              fullWidth
+              size="lg"
+              loading={busy}
+              disabled={!feePreview}
+              onPress={() => void accept()}
+            />)
+        : footerPlan === 'send-new' && proposal
+          ? <FooterActions
+              primary={{
+                title: 'Send a new proposal',
+                onPress: () => router.push({ pathname: '/proposal/compose/[requestId]', params: { requestId: proposal.request_id } }),
+              }}
+            />
+          : undefined}
     >
       {!proposal || !viewState ? (
         error ? <ErrorState message={error} onRetry={() => void refresh()} /> : <Skeleton height={260} />
@@ -287,7 +317,7 @@ export default function ProposalDetailScreen() {
               ))
             : null}
           {viewState.can_withdraw ? <Button title="Withdraw proposal" variant="destructiveGhost" loading={busy} onPress={() => void withdraw()} /> : null}
-          {viewState.can_send_new ? (
+          {viewState.can_send_new && footerPlan !== 'send-new' ? (
             <Button title="Send a new proposal" onPress={() => router.push({ pathname: '/proposal/compose/[requestId]', params: { requestId: proposal.request_id } })} />
           ) : null}
           {viewState.can_message ? (

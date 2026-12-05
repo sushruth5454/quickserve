@@ -5,6 +5,7 @@ import { Button, EmptyState, InlineAlert, Text } from '../../../components/ui';
 import { SportsBookingCard } from '../SportsBookingCard';
 import type { SportsVenueBookingSections } from '../model';
 import type { SportsBookingRow } from './types';
+import { getVenueActionSummary } from './bookingSummary';
 
 export function renderAssignedBookings(venueName: string, venueBookings: SportsBookingRow[], gap: number) {
   return (
@@ -51,9 +52,13 @@ export function renderExistingBookings(bookings: SportsBookingRow[], error: stri
 export function renderVenueBookingLists(
   bookings: SportsVenueBookingSections<SportsBookingRow>,
   gap: number,
+  showActionSummary = false,
 ) {
   return (
     <View style={{ gap }}>
+      {showActionSummary ? (
+        <Text variant="calloutStrong">{getVenueActionSummary(bookings)}</Text>
+      ) : null}
       <Text variant="title3">Booking requests</Text>
       {bookings.requests.length === 0 ? (
         <EmptyState icon="mail-outline" title="No pending requests" message="New customer requests will appear here." compact />
