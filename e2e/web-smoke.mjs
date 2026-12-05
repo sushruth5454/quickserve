@@ -672,8 +672,14 @@ await step('login', async () => {
   await sendOtpFromUi(page, PHONE, 'existing customer');
 });
 await optional('ux-otp-paste', async () => {
-  await page.getByLabel('6-digit verification code').waitFor({ state: 'visible' });
+  const code = page.getByLabel('6-digit verification code');
+  await code.waitFor({ state: 'visible' });
+  // A partial formatted paste is normalised to digits and, being incomplete, never submits the code.
+  await code.fill('12 34');
+  const pasted = await code.inputValue();
   await snap('ux-otp-paste');
+  await code.fill('');
+  if (pasted !== '1234') throw new Error(`OTP paste was not normalised to digits: ${JSON.stringify(pasted)}`);
 });
 await step('verify', async () => {
   await page.getByLabel('6-digit verification code').fill(OTP);
@@ -4563,6 +4569,56 @@ for (const [name, path] of UX_CAPTURE_ROUTES) {
   });
 }
 const uxViewport = page.viewportSize();
+// Soft checks: a miss is recorded in report.json softFailures (visible in the run summary) without failing the run.
+const uxSoft = async (name, fn) => {
+  try {
+    await fn();
+  } catch (e) {
+    softFailures.push(`ux:${name}: ${String(e?.message ?? e).split('\n')[0]}`);
+  }
+};
+// review_replies is ON only for the Pass B captures on the disposable local stack; Pass A and hosted runs keep it OFF.
+const setLocalReviewReplies = async (enabled) => {
+  const response = await fetch('http://127.0.0.1:54399/v1/projects/local/database/query', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}`,
+      'Content-Type': 'application/json',
+      'User-Agent': 'quickserve-oorva-private-e2e',
+    },
+    body: JSON.stringify({ query: `update public.feature_flags set enabled = ${enabled ? 'true' : 'false'}, updated_at = now() where key = 'review_replies'` }),
+  });
+  if (!response.ok) throw new Error(`review_replies toggle failed (${response.status})`);
+};
+const reviewRepliesToggled = PRIVATE_LOCAL_E2E && OORVA_BRAND_ON && !!process.env.SUPABASE_ACCESS_TOKEN;
+if (reviewRepliesToggled) await uxSoft('review-replies-on', () => setLocalReviewReplies(true));
+await uxSoft('provider-reviews', async () => {
+  await go('/provider-reviews');
+  await page.getByText('Reviews', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
+  await snap('ux-provider-reviews');
+});
+if (OORVA_BRAND_ON) {
+  await uxSoft('brand-text-scan', async () => {
+    const leaks = [];
+    for (const path of ['/', '/dashboard', '/provider-reviews', '/sports', '/merchant-work']) {
+      await go(path);
+      const match = (await page.locator('body').innerText()).match(/.{0,30}QuickServe.{0,30}/s);
+      if (match) leaks.push(`${path}: ${match[0].replace(/\s+/g, ' ')}`);
+    }
+    if (leaks.length) throw new Error(`visible "QuickServe" text with oorva_brand ON: ${leaks.join(' | ')}`);
+  });
+}
+await uxSoft('dark-home', async () => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  try {
+    await go('/');
+    await snap('ux-dark-home');
+    await go('/provider-reviews');
+    await snap('ux-dark-provider-reviews');
+  } finally {
+    await page.emulateMedia({ colorScheme: 'light' });
+  }
+});
 if (uxViewport) {
   try {
     await page.setViewportSize({ width: 320, height: 844 });
@@ -4574,6 +4630,18 @@ if (uxViewport) {
       await go('/merchant-work');
       await snap('ux-320-merchant-workspace');
     });
+    await optional('ux-320-provider-reviews', async () => {
+      await go('/provider-reviews');
+      await snap('ux-320-provider-reviews');
+    });
+    await optional('ux-320-dashboard', async () => {
+      await go('/dashboard');
+      await snap('ux-320-dashboard');
+    });
+    await optional('ux-320-sports', async () => {
+      await go('/sports');
+      await snap('ux-320-sports');
+    });
     await page.setViewportSize(uxViewport);
     await optional('ux-200-text-merchant-workspace', async () => {
       await go('/merchant-work');
@@ -4581,10 +4649,20 @@ if (uxViewport) {
       await snap('ux-200-text-merchant-workspace');
       await page.evaluate(() => { document.documentElement.style.zoom = ''; });
     });
+    for (const [name, path] of [['home', '/'], ['provider-reviews', '/provider-reviews'], ['dashboard', '/dashboard']]) {
+      await optional(`ux-200-text-${name}`, async () => {
+        await go(path);
+        await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
+        await snap(`ux-200-text-${name}`);
+        await page.evaluate(() => { document.documentElement.style.zoom = ''; });
+      });
+    }
   } finally {
     await page.setViewportSize(uxViewport);
   }
 }
+
+if (reviewRepliesToggled) await uxSoft('review-replies-off', () => setLocalReviewReplies(false));
 
 await browser.close();
 
