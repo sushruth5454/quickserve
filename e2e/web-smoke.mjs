@@ -4229,6 +4229,9 @@ if (BOOKING_SCHEDULE_UX) {
     try {
       await cx6Db(`update public.sports_venues set owner_id = '${RAVI}' where id = '${DEMO_IDS.sportsVenue}'`);
       await goOn(ravi, '/sports/manage');
+      await ravi.waitForTimeout(3000);
+      console.log('  venue-owner screen: ' + (await ravi.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900));
+      await snap('cx6-venue-owner-manage-393', ravi);
       const edit = ravi.getByRole('button', { name: /^Edit .+ resource .+, \d+ minute slot$/ }).locator('visible=true').first();
       await edit.waitFor({ timeout: 20000 });
       await edit.click();

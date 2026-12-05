@@ -95,8 +95,10 @@ export async function auditSchedule(page, { chips = false } = {}) {
       for (const el of chipEls) {
         for (const leaf of el.querySelectorAll('*')) {
           if (leaf.children.length !== 0 || !(leaf.textContent ?? '').trim() || !visible(leaf)) continue;
-          const lineHeight = parseFloat(getComputedStyle(leaf).lineHeight) || parseFloat(getComputedStyle(leaf).fontSize) * 1.3;
-          if (leaf.getBoundingClientRect().height > lineHeight * 1.5) problems.push(`chip text wraps onto two lines: ${JSON.stringify(leaf.textContent)}`);
+          const range = document.createRange();
+          range.selectNodeContents(leaf);
+          const lineTops = new Set([...range.getClientRects()].map((r) => Math.round(r.top / 4)));
+          if (lineTops.size > 1) problems.push(`chip text wraps onto two lines: ${JSON.stringify(leaf.textContent)}`);
         }
       }
     }
