@@ -29,7 +29,7 @@
   "oorva_admin_money_ux": false,
   "oorva_admin_ops_ux": false,
   "oorva_ai_ux": false,
-  "oorva_auth_ux": false,
+  "oorva_auth_ux": true,
   "oorva_booking_ux": false,
   "oorva_brand": false,
   "oorva_business_staff_ux": false,
