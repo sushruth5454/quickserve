@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, Header, InlineAlert, OTPInput, Screen, Text, useToast } from '../../components/ui';
@@ -8,6 +8,7 @@ import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { getMyProfile, getMyProvider, isDemoMode, sendOtp, verifyOtp } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { authErrorMessage, formatOtpCountdown } from '../../lib/authErrors';
+import { goBackOr } from '../../lib/backNavigation';
 import { haptics } from '../../lib/haptics';
 import { formatPhone } from '../../lib/phone';
 import { hasCompletedOnboarding, isSafeAuthReturnTo, resolveAuthDestination, returningUserRole } from '../../lib/returningUser';
@@ -186,7 +187,7 @@ export default function AuthVerifyScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Edit phone number"
-            onPress={() => router.back()}
+            onPress={() => goBackOr(router, '/login' as Href)}
             hitSlop={12}
             style={{ minHeight: 44, justifyContent: 'center' }}
           >

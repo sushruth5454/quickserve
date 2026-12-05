@@ -1,10 +1,11 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { Badge, Card, EmptyState, Header, ListItem, Screen, Skeleton, Text } from '../../components/ui';
 import { getDashboard, type AdminDashboard } from '../../lib/adminApi';
 import { isAdminRulesEditorEnabled } from '../../lib/adminFeaturePresentation';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { dismissToOr } from '../../lib/backNavigation';
 import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
 import { BrandLogo } from '../../branding/BrandLogo';
@@ -20,7 +21,7 @@ export default function AdminIndexScreen() {
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { data, error, load } = useAdminIndexController();
   const operationsFirst = features.isOn('oorva_admin_ops_ux');
-  const backToProfile = () => router.dismissTo(returnTo === 'pro-account' ? '/pro-account' : '/account');
+  const backToProfile = () => dismissToOr(router, (returnTo === 'pro-account' ? '/pro-account' : '/account') as Href);
 
   return (
     <Screen

@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useMemo, type ComponentProps } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, Text as RNText, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAppFeatureFlags } from '../lib/featureFlags';
 import { useTheme } from '../theme';
 import type { BrandContext } from '../branding/identity';
 import { tabBarHeight } from './ui';
@@ -33,14 +34,44 @@ export function useUnreadCountBadgeStyle() {
   );
 }
 
+/**
+ * Oorva tab label: one line, text scale capped at 1.2 and the size shrunk to the slot width (floor 7) so labels such as
+ * "Bookings" are never cut to "Booki" at large text or narrow widths. Assumes up to five tabs.
+ */
+export function tabLabelFontSize(slotWidth: number, label: string) {
+  const fit = slotWidth / (Math.max(label.length, 1) * 0.62 * TAB_LABEL_MAX_SCALE);
+  return Math.max(7, Math.min(11, fit));
+}
+
+const TAB_LABEL_MAX_SCALE = 1.2;
+
+function OorvaTabLabel({ children, color }: { children: string; color: string }) {
+  const t = useTheme();
+  const { width } = useWindowDimensions();
+  const size = tabLabelFontSize(width / 5 - 4, children);
+  return (
+    <RNText
+      numberOfLines={1}
+      maxFontSizeMultiplier={TAB_LABEL_MAX_SCALE}
+      style={{ color, fontFamily: t.fontFamily.medium, fontSize: size, lineHeight: Math.ceil(size * 1.2) }}
+    >
+      {children}
+    </RNText>
+  );
+}
+
+const oorvaTabLabel = ({ children, color }: { children: string; color: string }) => <OorvaTabLabel color={color}>{children}</OorvaTabLabel>;
+
 export function useTabScreenOptions(context: BrandContext = 'home'): TabOptions {
   const t = useTheme();
+  const brandOn = useAppFeatureFlags().isOn('oorva_brand');
   const insets = useSafeAreaInsets();
   const height = tabBarHeight(insets);
   const identityOptions = useNavigationIdentityOptions(context);
   return useMemo<TabOptions>(
     () => ({
       ...identityOptions,
+      ...(brandOn ? { tabBarLabel: oorvaTabLabel } : null),
       tabBarActiveTintColor: t.colors.primaryText,
       tabBarInactiveTintColor: t.colors.muted,
       tabBarLabelStyle: { fontFamily: t.fontFamily.medium, fontSize: 11, lineHeight: 13 },
@@ -55,7 +86,7 @@ export function useTabScreenOptions(context: BrandContext = 'home'): TabOptions 
       sceneStyle: { backgroundColor: t.colors.bg },
       animation: 'fade',
     }),
-    [t, height, insets.bottom, identityOptions],
+    [t, height, insets.bottom, identityOptions, brandOn],
   );
 }
 

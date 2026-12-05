@@ -8,6 +8,7 @@ import { useSelectedLocation } from '../../lib/locationContext';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { formatINR } from '../../lib/money';
 import { supabase } from '../../lib/supabase';
+import { goBackOr } from '../../lib/backNavigation';
 import { useTheme } from '../../theme';
 import { titleFromSlug } from '../sports/activityPresentation';
 import { useSportsReadRefresh } from '../sports/useSportsReadRefresh';
@@ -44,7 +45,7 @@ export default function SportsDetailScreen() {
   const { activity, name, enabled, familyUxEnabled, radiusKm, setRadiusKm, location, venues, error, refresh } = useSportsDetailController();
   const t = useTheme();
   return (
-    <Screen header={<Header title={name || (activity ? titleFromSlug(activity) : 'Sports venues')} subtitle={`Near ${location.area}, ${location.city}`} onBack={() => router.back()} />}>
+    <Screen header={<Header title={name || (activity ? titleFromSlug(activity) : 'Sports venues')} subtitle={`Near ${location.area}, ${location.city}`} onBack={() => goBackOr(router, '/sports' as Href)} />}>
       {!enabled ? (
         <InlineAlert message="Sports & venues are turned off right now." />
       ) : (

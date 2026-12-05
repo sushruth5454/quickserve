@@ -4032,6 +4032,34 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
   }, o25MemberPage);
   await o25MemberContext.close();
 }
+// The later UX capture pages run as a customer/admin, where /dashboard redirects to home; capture the real provider
+// dashboard here with the seeded provider session instead.
+const providerDashboardTexts = /New requests|Active jobs|Waiting for requests|You're offline|You're marked/;
+const captureProviderDashboard = async (name, apply, restore) => {
+  if (!demoQuoteProviderReady) throw new Error('seeded provider session is not available');
+  await goOn(demoQuotePage, '/dashboard');
+  if (new URL(demoQuotePage.url()).pathname !== '/dashboard') {
+    throw new Error(`expected /dashboard, got ${new URL(demoQuotePage.url()).pathname}`);
+  }
+  await demoQuotePage.getByText(providerDashboardTexts).first().waitFor();
+  await apply();
+  try {
+    await snap(name, demoQuotePage);
+  } finally {
+    await restore();
+  }
+};
+const demoQuoteViewport = demoQuotePage.viewportSize();
+await optional('ux-320-dashboard', () => captureProviderDashboard(
+  'ux-320-dashboard',
+  () => demoQuotePage.setViewportSize({ width: 320, height: 844 }),
+  () => demoQuotePage.setViewportSize(demoQuoteViewport),
+));
+await optional('ux-200-text-dashboard', () => captureProviderDashboard(
+  'ux-200-text-dashboard',
+  () => demoQuotePage.evaluate(() => { document.documentElement.style.zoom = '2'; }),
+  () => demoQuotePage.evaluate(() => { document.documentElement.style.zoom = ''; }),
+));
 await demoQuoteContext.close();
 await step('job-history', async () => {
   await go('/jobs');
@@ -4634,10 +4662,6 @@ if (uxViewport) {
       await go('/provider-reviews');
       await snap('ux-320-provider-reviews');
     });
-    await optional('ux-320-dashboard', async () => {
-      await go('/dashboard');
-      await snap('ux-320-dashboard');
-    });
     await optional('ux-320-sports', async () => {
       await go('/sports');
       await snap('ux-320-sports');
@@ -4649,7 +4673,7 @@ if (uxViewport) {
       await snap('ux-200-text-merchant-workspace');
       await page.evaluate(() => { document.documentElement.style.zoom = ''; });
     });
-    for (const [name, path] of [['home', '/'], ['provider-reviews', '/provider-reviews'], ['dashboard', '/dashboard']]) {
+    for (const [name, path] of [['home', '/'], ['provider-reviews', '/provider-reviews']]) {
       await optional(`ux-200-text-${name}`, async () => {
         await go(path);
         await page.evaluate(() => { document.documentElement.style.zoom = '2'; });

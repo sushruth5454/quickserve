@@ -287,17 +287,19 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
             onPress={() => router.push('/location')}
             style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, minHeight: 48, opacity: pressed ? 0.7 : 1 })}
           >
-            <View
-              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name={location.source === 'gps' ? 'navigate' : 'location'} size={20} color={t.colors.primaryText} />
-            </View>
+            {oorvaHomeUx && windowWidth < 280 ? null : (
+              <View
+                style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Ionicons name={location.source === 'gps' ? 'navigate' : 'location'} size={20} color={t.colors.primaryText} />
+              </View>
+            )}
             <View style={{ flex: 1 }}>
-              <Text variant="caption" color="muted" numberOfLines={1}>
+              <Text variant="caption" color="muted" numberOfLines={oorvaHomeUx ? 2 : 1}>
                 {location.label ?? (location.source === 'gps' ? 'Current location' : 'Service location')}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Text variant="calloutStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+                <Text variant="calloutStrong" numberOfLines={oorvaHomeUx ? 2 : 1} style={{ flexShrink: 1 }}>
                   {location.area}
                   {location.city && location.city !== location.area ? `, ${location.city}` : ''}
                 </Text>
