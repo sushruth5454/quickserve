@@ -86,8 +86,8 @@ jest.doMock('../../../../components/ui', () => {
       title || message ? ReactModule.createElement('div', { role: 'alert' }, title, message) : null,
     PriceBreakdown: ({ lines, total }: { lines: { label: string; amount: number }[]; total?: { label: string; amount: number } }) =>
       ReactModule.createElement('div', null,
-        ...lines.map((line) => ReactModule.createElement('div', { key: line.label }, ${line.label}: )),
-        total ? ReactModule.createElement('div', null, ${total.label}: ) : null),
+        ...lines.map((line) => ReactModule.createElement('div', { key: line.label }, `${line.label}: ${line.amount}`)),
+        total ? ReactModule.createElement('div', null, `${total.label}: ${total.amount}`) : null),
     PriceRow: ({ label, amount }: { label: string; amount: number }) =>
       ReactModule.createElement('div', null, `${label}: ${amount}`),
     Screen: ({ children, header, footer }: {
