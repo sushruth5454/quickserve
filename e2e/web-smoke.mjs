@@ -205,6 +205,11 @@ async function assertBrandAppearance(screen, target = page) {
     return;
   }
 
+  if (screen === 'home' && (await publicAppFeatures()).oorva_home_ux) {
+    if (count) throw new Error('home mounted the Oorva logo while oorva_home_ux is ON (UX-CUST-001 removes it)');
+    return;
+  }
+
   await logo.waitFor({ state: 'visible' });
   const image = await logo.evaluate((element) => {
     const imageElement = element.tagName.toLowerCase() === 'img' ? element : element.querySelector('img');
@@ -1614,7 +1619,7 @@ await optional('book-screen-scrolled', () => snapScrolled('book-screen-scrolled'
 let assistantDraftReady = false;
 await step('assistant-open-from-home', async () => {
   await go('/');
-  await page.getByLabel('Ask QuickServe AI').first().click();
+  await page.getByLabel(/^Ask (Oorva|QuickServe) AI$/).first().click();
   await page.waitForURL(/\/assistant$/);
   await visible(ASSISTANT_NAME);
   await page.getByLabel(`Message ${ASSISTANT_NAME}`).first().waitFor();

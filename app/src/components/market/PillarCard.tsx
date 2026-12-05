@@ -8,7 +8,7 @@ import type { IconName } from '../ui/Button';
 import { pillarAccent, pillarCardLayout, type Pillar } from './pillars';
 import type { CardPresentation } from './listingModel';
 
-const PILLAR_ICONS: Record<Pillar, IconName> = {
+export const PILLAR_ICONS: Record<Pillar, IconName> = {
   home: 'construct-outline',
   shops: 'storefront-outline',
   sports: 'football-outline',

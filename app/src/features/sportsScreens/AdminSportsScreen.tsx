@@ -4,6 +4,7 @@ import { Switch, View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { supabase } from '../../lib/supabase';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useTheme } from '../../theme';
 import {
   getVenueReviewPresentation,
@@ -162,6 +163,7 @@ export function useAdminSportsController() {
 
 export default function AdminSportsScreen() {
   const t = useTheme();
+  const homeIdentity = useBrandIdentity('home');
   const {
     enabled,
     adminOpsUxEnabled,
@@ -235,7 +237,7 @@ export default function AdminSportsScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.sm }}>
                 <View style={{ flex: 1, gap: 3 }}>
                   <Text variant="bodyStrong">{venue.name}</Text>
-                  <Text variant="footnote" color="muted">{venue.area}, {venue.city} · Owner: {venue.owner_name || 'QuickServe user'}</Text>
+                  <Text variant="footnote" color="muted">{venue.area}, {venue.city} · Owner: {venue.owner_name || `${homeIdentity.displayName} user`}</Text>
                 </View>
                 <Text variant="captionStrong" color={venue.status === 'verified' ? 'successText' : 'muted'}>{review.statusLabel}</Text>
               </View>

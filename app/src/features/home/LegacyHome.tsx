@@ -41,6 +41,7 @@ export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
   const t = useTheme();
   const translate = useT();
   const homeIdentity = useBrandIdentity('home');
+  const oorvaHomeUx = flags.isOn('oorva_brand') && flags.isOn('oorva_home_ux');
   const aiEnabled = aiAssistantEnabled && flags.isOn('ai_assistant');
   const unread = useUnread();
   const bellCount = unread.total('customer') + unread.notifications;
@@ -200,7 +201,7 @@ export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
             badge={bellCount}
           />
         </View>
-        {homeIdentity.source !== 'legacy' ? <OorvaHomeBrandLogo dark={t.dark} /> : null}
+        {!oorvaHomeUx && homeIdentity.source !== 'legacy' ? <OorvaHomeBrandLogo dark={t.dark} /> : null}
 
         {needsLocationPrompt(location) ? (
           <InlineAlert
@@ -300,8 +301,8 @@ export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
                   compact
                   icon="search"
                   title="No matching service"
-                  message={aiEnabled ? `We don't have "${query}" yet. Try another word, or describe the problem to QuickServe AI.` : `We don't have "${query}" yet. Try another word.`}
-                  actionLabel={aiEnabled ? 'Ask QuickServe AI' : undefined}
+                  message={aiEnabled ? `We don't have "${query}" yet. Try another word, or describe the problem to ${homeIdentity.displayName} AI.` : `We don't have "${query}" yet. Try another word.`}
+                  actionLabel={aiEnabled ? `Ask ${homeIdentity.displayName} AI` : undefined}
                   onAction={aiEnabled ? () => router.push({ pathname: '/assistant', params: { q: query.trim() } }) : undefined}
                 />
               ) : (
@@ -371,7 +372,7 @@ export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
         <View style={gutter}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Ask QuickServe AI"
+            accessibilityLabel={`Ask ${homeIdentity.displayName} AI`}
             accessibilityHint="Describe the problem by text or voice and get a pre-filled booking"
             onPress={() => router.push('/assistant')}
             style={({ pressed }) => [
@@ -393,7 +394,7 @@ export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text variant="calloutStrong" color="primaryText">
-                Ask QuickServe AI
+                Ask {homeIdentity.displayName} AI
               </Text>
               <Text variant="footnote" color="textSecondary" numberOfLines={2}>
                 {translate('ai.cardSubtitle')}

@@ -35,6 +35,9 @@ jest.mock('../../../../lib/featureFlags', () => ({ useAppFeatureFlags: jest.fn()
 jest.mock('../../../../lib/auth', () => ({ useAuth: jest.fn() }));
 jest.mock('../../../../lib/locationContext', () => ({ useSelectedLocation: jest.fn() }));
 jest.mock('../../../../lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
+jest.mock('../../../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: () => ({ displayName: 'QuickServe', tagline: null, source: 'legacy' }),
+}));
 var mockSportsReadLoad: ((guard: { isCurrent: () => boolean }) => Promise<void>) | undefined;
 jest.mock('../../useSportsReadRefresh', () => ({
   useSportsReadRefresh: (load: (guard: { isCurrent: () => boolean }) => Promise<void>) => {

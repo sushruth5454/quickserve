@@ -3,7 +3,7 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { ListingCard } from '../../components/market/ListingCard';
-import { Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text } from '../../components/ui';
+import { Card, CategoryTile, Chip, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text, TileGrid } from '../../components/ui';
 import {
   getSportsHomePresentation,
   listMyBusinessSportsVenues,
@@ -69,8 +69,10 @@ function useSportsIndexController() {
     }
 
     const shouldLoadBusinessVenues = shouldLoadSportsBusinessVenues(userId, sportsEnabled);
-    setBusinessVenues([]);
-    setBusinessVenuesLoaded(false);
+    if (!shouldLoadBusinessVenues) {
+      setBusinessVenues([]);
+      setBusinessVenuesLoaded(false);
+    }
     const [activityResult, businessResult] = await Promise.allSettled([
       supabase.rpc('list_sports_activities'),
       shouldLoadBusinessVenues ? listMyBusinessSportsVenues() : Promise.resolve([]),
@@ -112,7 +114,6 @@ function useSportsIndexController() {
 
 export default function SportsIndexScreen() {
   const t = useTheme();
-  const { width, fontScale } = useWindowDimensions();
   const state = useSportsIndexController();
   const presentation = getSportsHomePresentation({
     userId: state.userId,
@@ -129,32 +130,50 @@ export default function SportsIndexScreen() {
     businessVenuesLoaded: state.businessVenuesLoaded,
     businessVenues: state.businessVenues,
   });
-  const activityColumns = presentation.composition === 'family'
-    ? getSportsActivityGridColumns(width, fontScale)
-    : 2;
 
   return (
     <Screen header={<Header title="Sports & venues" subtitle="Find a court and request a slot" />}>
       <View testID={`sports-home-${presentation.composition}`} style={{ gap: t.spacing.sm }}>
-        {presentation.showHistoryNavigation ? (
-          <ListingCard
-            variant="venue"
-            title="My sports requests"
-            subtitle="View your sports bookings and requests"
-            presentation={presentation.composition === 'family' ? 'oorva' : 'legacy'}
-            onPress={() => router.push('/sports/bookings' as Href)}
-          />
-        ) : null}
-        {presentation.businessActions.map((action) => (
-          <ListingCard
-            key={action.kind}
-            variant="venue"
-            title={action.title}
-            subtitle={action.subtitle}
-            presentation={presentation.composition === 'family' ? 'oorva' : 'legacy'}
-            onPress={() => router.push(action.href as Href)}
-          />
-        ))}
+        {presentation.composition === 'family' ? (
+          <View testID="sports-action-chips" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
+            {presentation.showHistoryNavigation ? (
+              <Chip
+                label="My bookings"
+                icon="calendar-outline"
+                check={false}
+                onPress={() => router.push('/sports/bookings' as Href)}
+              />
+            ) : null}
+            <Chip
+              label="List a venue"
+              icon="business-outline"
+              check={false}
+              onPress={() => router.push('/sports/manage' as Href)}
+            />
+          </View>
+        ) : (
+          <>
+            {presentation.showHistoryNavigation ? (
+              <ListingCard
+                variant="venue"
+                title="My sports requests"
+                subtitle="View your sports bookings and requests"
+                presentation="legacy"
+                onPress={() => router.push('/sports/bookings' as Href)}
+              />
+            ) : null}
+            {presentation.businessActions.map((action) => (
+              <ListingCard
+                key={action.kind}
+                variant="venue"
+                title={action.title}
+                subtitle={action.subtitle}
+                presentation="legacy"
+                onPress={() => router.push(action.href as Href)}
+              />
+            ))}
+          </>
+        )}
         {state.businessError ? <InlineAlert message={state.businessError} /> : null}
         {!presentation.showDiscovery ? (
           <InlineAlert message="Sports & venues are turned off right now." />
@@ -166,38 +185,56 @@ export default function SportsIndexScreen() {
           <EmptyState icon="football-outline" title="No activities available" message="Please check again later." />
         ) : (
           <>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: t.spacing.sm }}>
-              {state.activities?.map((activity) => (
-                <Card
-                  key={activity.id}
-                  variant="outlined"
-                  style={{
-                    width: activityColumns === 1 ? '100%' : '48%',
-                    minHeight: 132,
-                    justifyContent: 'center',
-                  }}
-                  onPress={() => router.push({
-                    pathname: '/sports/[activity]',
-                    params: { activity: activity.slug, name: activity.name },
-                  } as Href)}
-                  accessibilityLabel={`${activity.name} sports venues`}
-                >
-                  <View style={{ alignItems: 'flex-start', gap: t.spacing.md }}>
-                    <View style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: t.radii.pill,
-                      alignItems: 'center',
+            {presentation.composition === 'family' ? (
+              <TileGrid
+                items={state.activities ?? []}
+                keyExtractor={(activity) => activity.id}
+                renderItem={(activity) => (
+                  <CategoryTile
+                    title={activity.name}
+                    accessibilityLabel={`${activity.name} sports venues`}
+                    fallback={<Ionicons name={activity.icon as never} size={t.iconSize.lg} color={t.colors.catSports} />}
+                    onPress={() => router.push({
+                      pathname: '/sports/[activity]',
+                      params: { activity: activity.slug, name: activity.name },
+                    } as Href)}
+                  />
+                )}
+              />
+            ) : (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: t.spacing.sm }}>
+                {state.activities?.map((activity) => (
+                  <Card
+                    key={activity.id}
+                    variant="outlined"
+                    style={{
+                      width: '48%',
+                      minHeight: 132,
                       justifyContent: 'center',
-                      backgroundColor: t.colors.catSportsSoft,
-                    }}>
-                      <Ionicons name={activity.icon as never} size={t.iconSize.lg} color={t.colors.catSports} />
+                    }}
+                    onPress={() => router.push({
+                      pathname: '/sports/[activity]',
+                      params: { activity: activity.slug, name: activity.name },
+                    } as Href)}
+                    accessibilityLabel={`${activity.name} sports venues`}
+                  >
+                    <View style={{ alignItems: 'flex-start', gap: t.spacing.md }}>
+                      <View style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: t.radii.pill,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: t.colors.catSportsSoft,
+                      }}>
+                        <Ionicons name={activity.icon as never} size={t.iconSize.lg} color={t.colors.catSports} />
+                      </View>
+                      <Text variant="calloutStrong">{activity.name}</Text>
                     </View>
-                    <Text variant="calloutStrong">{activity.name}</Text>
-                  </View>
-                </Card>
-              ))}
-            </View>
+                  </Card>
+                ))}
+              </View>
+            )}
             <Text variant="caption" color="muted" style={{ textAlign: 'center' }}>
               {getSportsHomePaymentNotice(state.onlinePaymentsEnabled)}
             </Text>

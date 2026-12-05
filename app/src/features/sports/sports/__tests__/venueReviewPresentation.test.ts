@@ -78,6 +78,9 @@ jest.doMock('../../../../lib/featureFlags', () => ({
   }),
 }));
 jest.doMock('../../../../lib/supabase', () => ({ supabase: { rpc: mockRpc } }));
+jest.doMock('../../../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: () => ({ displayName: 'QuickServe', tagline: null, source: 'legacy' }),
+}));
 jest.doMock('../../../../theme', () => ({
   useTheme: () => ({ radii: { lg: 12 }, spacing: { sm: 8, md: 16 } }),
 }));

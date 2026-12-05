@@ -93,6 +93,7 @@ jest.mock('../../../components/status', () => ({
 jest.mock('../../../components/StatusTimeline', () => ({ ProgressBar: 'ProgressBar' }));
 jest.mock('../../../components/ui', () => ({
   Card: 'Card',
+  CategoryTile: 'CategoryTile',
   EmptyState: 'EmptyState',
   ErrorState: 'ErrorState',
   IconButton: 'IconButton',
@@ -101,6 +102,7 @@ jest.mock('../../../components/ui', () => ({
   Section: 'Section',
   Skeleton: 'Skeleton',
   Text: 'Text',
+  TileGrid: 'TileGrid',
 }));
 jest.mock('../../../i18n', () => ({ useT: () => (key: string) => key }));
 jest.mock('../../../lib/api', () => ({
@@ -284,7 +286,8 @@ describe('HomeV2 freshness', () => {
     const activeIndex = nodes.findIndex((element) =>
       element.type === 'Card' && String(element.props.accessibilityLabel).startsWith('Active booking'));
     const searchIndex = nodes.findIndex((element) => element.type === 'SearchField');
-    const familyIndex = nodes.findIndex((element) => element.type === 'PillarCard');
+    const familyIndex = nodes.findIndex((element) =>
+      element.type === 'TileGrid' && element.props.testID === 'home-pillar-grid');
     const popularIndex = nodes.findIndex((element) => element.type === 'ChipRow');
     const ratedIndex = nodes.findIndex((element) =>
       element.type === 'Section' && element.props.title === 'Top rated in City A');
@@ -312,7 +315,7 @@ describe('HomeV2 freshness', () => {
     const nodes = allElements(tree);
     const searchIndices = nodes.flatMap((element, index) => element.type === 'SearchField' ? [index] : []);
     const aiIndices = nodes.flatMap((element, index) =>
-      element.type === 'Pressable' && element.props.accessibilityLabel === 'Ask QuickServe AI' ? [index] : []);
+      element.type === 'Pressable' && element.props.accessibilityLabel === 'Ask Oorva AI' ? [index] : []);
 
     expect(searchIndices).toHaveLength(1);
     expect(aiIndices).toHaveLength(1);
@@ -324,13 +327,24 @@ describe('HomeV2 freshness', () => {
 
     const aiOffTree = renderHome({ ...flags, ai_assistant: false });
     expect(allElements(aiOffTree).filter((element) =>
-      element.type === 'Pressable' && element.props.accessibilityLabel === 'Ask QuickServe AI')).toHaveLength(0);
+      element.type === 'Pressable' && element.props.accessibilityLabel === 'Ask Oorva AI')).toHaveLength(0);
     expect(elements(aiOffTree, 'SearchField')).toHaveLength(1);
 
     mockRuntime.pillars = [];
     const familyOffTree = renderHome(flags);
     expect(allElements(familyOffTree).filter((element) =>
-      element.type === 'Pressable' && element.props.accessibilityLabel === 'Ask QuickServe AI')).toHaveLength(0);
+      element.type === 'Pressable' && element.props.accessibilityLabel === 'Ask Oorva AI')).toHaveLength(0);
+  });
+
+  it('MK-HOME-logo hides the home BrandLogo under oorva_home_ux and keeps it otherwise', async () => {
+    mockRuntime.identitySource = 'bundled';
+    const isLogo = (element: React.ReactElement<Record<string, unknown>>) =>
+      typeof element.type === 'function' && element.type.name === 'OorvaHomeBrandLogo';
+    const uxOnNodes = allElements(renderHome({ oorva_brand: true, oorva_home_ux: true, unified_search: true }));
+    expect(uxOnNodes.filter(isLogo)).toHaveLength(0);
+
+    const uxOffNodes = allElements(renderHome({ oorva_brand: true, oorva_home_ux: false, unified_search: true }));
+    expect(uxOffNodes.filter(isLogo)).toHaveLength(1);
   });
 
   it('MK-HOME-leaf-parent-off does not select Oorva composition without the brand parent', async () => {
