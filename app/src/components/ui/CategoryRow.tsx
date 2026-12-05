@@ -23,13 +23,12 @@ export interface CategoryRowProps {
   /** Public photo URL. Omit to always show the icon. */
   imageUri?: string | null;
   /** Use `calloutStrong` for the name; set it on every row of a list so they stay consistent. */
-  compactName?: boolean;
   onPress: () => void;
   testID?: string;
 }
 
 /** One service or category row: 56x56 photo-or-icon thumbnail, one-line name, caption, chevron. */
-export function CategoryRow({ name, caption, icon, imageUri, compactName, onPress, testID }: CategoryRowProps) {
+export function CategoryRow({ name, caption, icon, imageUri, onPress, testID }: CategoryRowProps) {
   const t = useTheme();
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const showImage = !!imageUri && failedUri !== imageUri;
@@ -70,7 +69,7 @@ export function CategoryRow({ name, caption, icon, imageUri, compactName, onPres
         {showImage ? <RowImage uri={imageUri!} onError={() => setFailedUri(imageUri!)} /> : <MaterialCommunityIcons name={visual.icon} size={28} color={visual.tint} />}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant={compactName ? 'calloutStrong' : 'bodyStrong'} numberOfLines={1} ellipsizeMode="tail">
+        <Text variant="bodyStrong" numberOfLines={2} ellipsizeMode="tail" android_hyphenationFrequency="none">
           {name}
         </Text>
         <Text variant="footnote" color="muted" numberOfLines={1}>

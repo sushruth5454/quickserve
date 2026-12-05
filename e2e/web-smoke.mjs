@@ -1146,7 +1146,7 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
     }
     const token = process.env.SUPABASE_ACCESS_TOKEN;
     if (!token) throw new Error('Local Management API token is missing for the IMG category display check');
-    const flagKeys = ['oorva_brand', 'oorva_home_ux', 'oorva_catalogue_ux', 'oorva_creators_ux', 'oorva_sports_ux', 'category_images'];
+    const flagKeys = ['creators_landing', 'oorva_brand', 'oorva_home_ux', 'oorva_catalogue_ux', 'oorva_creators_ux', 'oorva_sports_ux', 'category_images'];
     const privateQuery = async (query) => {
       const response = await fetch('http://127.0.0.1:54399/v1/projects/local/database/query', {
         method: 'POST',
@@ -1204,7 +1204,7 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
           width: Math.round(rect.width),
           height: Math.round(rect.height),
           nameHeight: nameRect ? Math.round(nameRect.height) : null,
-          truncated: nameNode ? nameNode.scrollWidth > nameNode.clientWidth + 1 : null,
+          truncated: nameNode ? nameNode.scrollWidth > nameNode.clientWidth + 1 || nameNode.scrollHeight > nameNode.clientHeight + 1 : null,
           hasImage: !!row.querySelector('img'),
           thumbWidth: thumb ? Math.round(thumb.width) : null,
         };
@@ -1215,18 +1215,20 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
       const lefts = new Set(rows.map((row) => row.left));
       const widths = new Set(rows.map((row) => row.width));
       const heights = new Set(rows.map((row) => row.height));
-      const wrapped = rows.filter((row) => row.nameHeight != null && row.nameHeight > 26);
       if (lefts.size !== 1 || widths.size !== 1) throw new Error(`${label}@${width}: rows are not a single column: ${JSON.stringify([...lefts])} ${JSON.stringify([...widths])}`);
-      if (heights.size !== 1) throw new Error(`${label}@${width}: row heights differ: ${JSON.stringify([...heights])}`);
-      if (wrapped.length) throw new Error(`${label}@${width}: names wrapped: ${JSON.stringify(wrapped)}`);
       const truncated = rows.filter((row) => row.truncated).map((row) => row.name);
-      console.log(`IMG ${label}@${width}: ${rows.length} rows, height ${[...heights][0]}, with photo ${rows.filter((row) => row.hasImage).length}, truncated ${JSON.stringify(truncated)}`);
-    };
-
-    const originalFlags = await readFlags();
+      if (truncated.length) throw new Error(`${label}@${width}: names cut off: ${JSON.stringify(truncated)}`);
+      const wrapped = rows.filter((row) => row.nameHeight != null && row.nameHeight > 30).map((row) => row.name);
+      const tooTall = rows.filter((row) => row.nameHeight != null && row.nameHeight > 54).map((row) => row.name);
+      if (tooTall.length) throw new Error(`${label}@${width}: names exceed 2 lines: ${JSON.stringify(tooTall)}`);
+      if (width >= 393 && wrapped.length) throw new Error(`${label}@${width}: names wrapped at 393: ${JSON.stringify(wrapped)}`);
+      if (width >= 393 && heights.size !== 1) throw new Error(`${label}@${width}: row heights differ: ${JSON.stringify([...heights])}`);
+      console.log(`IMG ${label}@${width}: ${rows.length} rows, heights ${JSON.stringify([...heights])}, with photo ${rows.filter((row) => row.hasImage).length}, two-line names ${JSON.stringify(wrapped)}`);
+    };    const originalFlags = await readFlags();
     const originalViewport = page.viewportSize();
     try {
       await applyFlags({
+        creators_landing: true,
         oorva_brand: true,
         oorva_home_ux: true,
         oorva_catalogue_ux: true,
@@ -1250,6 +1252,15 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
         checkRows(await rowReport(), width, 'home-services');
         await snap(`img-home-services-drilldown-${width}`);
         await snapScrolled(`img-home-services-drilldown-${width}-scrolled`, 900);
+
+        await applyFlags({ creators_landing: false });
+        await go('/');
+        await page.getByText('Creators & freelancers', { exact: true }).first().click();
+        await visible('Choose a service');
+        await imagesLoaded('body');
+        checkRows(await rowReport(), width, 'creators-events');
+        await snap(`img-creators-events-drilldown-${width}`);
+        await applyFlags({ creators_landing: true });
 
         await go('/creators');
         await visible('How it works');

@@ -75,13 +75,12 @@ describe('CategoryRow', () => {
     expect(find(tree, 'MaterialCommunityIcons')).toHaveLength(1);
   });
 
-  it('keeps the name on one line, labels the row and uses calloutStrong only when compact', () => {
+  it('wraps the name to at most two lines at spaces and labels the row', () => {
     const tree = CategoryRow(base) as TestElement;
     const [name, caption] = find(tree, 'Text');
     expect(tree.props.accessibilityLabel).toBe('Fridge & washing machine repair, Request a quote');
-    expect(name?.props).toMatchObject({ variant: 'bodyStrong', numberOfLines: 1 });
+    expect(name?.props).toMatchObject({ variant: 'bodyStrong', numberOfLines: 2, android_hyphenationFrequency: 'none' });
     expect(caption?.props).toMatchObject({ variant: 'footnote', color: 'muted', numberOfLines: 1 });
-    expect(find(CategoryRow({ ...base, compactName: true }), 'Text')[0]?.props.variant).toBe('calloutStrong');
     expect(tree.props.style({ pressed: false })).toEqual([expect.objectContaining({ minHeight: 72 }), false]);
   });
 });
