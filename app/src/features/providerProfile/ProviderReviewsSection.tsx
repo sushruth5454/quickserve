@@ -51,7 +51,7 @@ export function ProviderReviewsSection({
               <Text variant="display" tabular>
                 {rating.toFixed(1)}
               </Text>
-              <RatingStars value={rating} size={14} count={provider.rating_count} />
+              <RatingStars value={rating} size={16} count={provider.rating_count} />
               <Text variant="caption" color="muted">
                 {provider.rating_count} ratings
               </Text>
@@ -121,7 +121,7 @@ export function ProviderReviewsSection({
                         {new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </Text>
                     </View>
-                    <RatingStars value={r.rating} size={13} />
+                    <RatingStars value={r.rating} size={14} />
                   </View>
                   {r.comment ? (
                     <Text variant="callout" color="textSecondary">

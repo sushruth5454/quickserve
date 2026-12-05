@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { View } from 'react-native';
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { kindLabel, QuoteView } from '../../components/QuoteView';
@@ -30,6 +29,7 @@ import { buildFixedAddonPayload, canManageServiceQuotes, getQuoteEditorMode, has
 import { useAuth } from '../../lib/auth';
 import { isDemoMode } from '../../lib/config';
 import { haptics } from '../../lib/haptics';
+import { pickImages } from '../../lib/media';
 import { formatINR, rupeesToPaise, type LineKind } from '../../lib/money';
 import type { Booking, Quote, QuoteItemDraft, RateCardItem } from '../../lib/types';
 import { bookingRef } from '../../lib/schedule';
@@ -325,12 +325,13 @@ export default function QuoteDetailScreen() {
   }
 
   const attachBill = async (key: string) => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
-    const asset = res.canceled ? null : res.assets[0];
+    const res = await pickImages({ source: 'library' });
+    if ('error' in res) return toast({ message: res.error, tone: 'error' });
+    const asset = 'assets' in res ? res.assets[0] : null;
     if (!asset) return;
     setUploadingFor(key);
     try {
-      const path = await uploadJobPhoto(asset.uri, asset.mimeType ?? 'image/jpeg');
+      const path = await uploadJobPhoto(asset.uri, asset.mimeType);
       update(key, { billPath: path, billUri: asset.uri });
     } catch (e) {
       toast({ message: (e as Error).message, tone: 'error' });

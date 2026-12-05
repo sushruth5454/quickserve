@@ -130,6 +130,18 @@ jest.mock('expo-image-picker', () => ({
   launchCameraAsync: jest.fn(async () => ({ canceled: false, assets: [{ base64: 'cGhvdG8=', uri: 'photo://new', mimeType: 'image/jpeg' }] })),
   launchImageLibraryAsync: jest.fn(async () => ({ canceled: false, assets: [{ base64: 'cGhvdG8=', uri: 'photo://new', mimeType: 'image/jpeg' }] })),
   requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true })),
+}));
+jest.mock('expo-image-manipulator', () => ({
+  ImageManipulator: {
+    manipulate: () => ({
+      resize: jest.fn(),
+      renderAsync: async () => ({
+        saveAsync: async () => ({ uri: 'photo://new', width: 800, height: 600, base64: 'cGhvdG8=' }),
+      }),
+    }),
+  },
+  SaveFormat: { JPEG: 'jpeg' },
 }));
 jest.mock('expo-router', () => ({
   router: mockRouter,
@@ -310,7 +322,7 @@ function runEffects() {
 }
 
 async function settlePromises() {
-  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  for (let i = 0; i < 30; i += 1) await Promise.resolve();
 }
 
 function deferred<T>() {
