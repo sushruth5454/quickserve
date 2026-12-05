@@ -71,7 +71,7 @@ export function ChipGrid({ columns, children }: { columns: number; children: Rea
         <View key={r} style={{ flexDirection: 'row', gap: t.spacing.sm }}>
           {row}
           {Array.from({ length: columns - row.length }, (_, i) => (
-            <View key={`pad-${i}`} style={{ flex: 1 }} />
+            <View key={`pad-${i}`} style={{ flex: 1, minWidth: 0, paddingHorizontal: t.spacing.xs, borderWidth: 1, borderColor: 'transparent' }} />
           ))}
         </View>
       ))}

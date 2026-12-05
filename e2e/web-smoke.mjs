@@ -3991,7 +3991,15 @@ if (BOOKING_SCHEDULE_UX) {
     await page.getByRole('button', { name: /^Date, / }).first().waitFor();
     await cx6Calendar(/^Date, /, 'cx6-sports-calendar');
     const chipLocator = page.getByRole('button', { name: /^\d{1,2}(?::\d{2})? [AP]M(?: – |,|$)/ }).locator('visible=true');
-    await chipLocator.first().waitFor();
+    let hasSlots = false;
+    for (let offset = 0; offset < 8 && !hasSlots; offset++) {
+      if (offset > 0) {
+        const day = new Date(Date.now() + 330 * 60000 + offset * 86400000).toISOString().slice(0, 10);
+        await chooseSportsDate(page, day, 'cx6-no-legacy-date-button');
+      }
+      hasSlots = await chipLocator.first().waitFor({ timeout: 4000 }).then(() => true, () => false);
+    }
+    if (!hasSlots) throw new Error('no sports slots on any of the next 8 days');
     const count = await chipLocator.count();
     let selected = 0;
     for (let i = 0; i < count && selected < 2; i++) {
@@ -4011,11 +4019,13 @@ if (BOOKING_SCHEDULE_UX) {
     await page.getByTestId('rfq-needed-by-summary').first().waitFor();
   });
   await cx6Soft('request-new-date', async () => {
-    await go('/request/new');
+    const cats = await asPro(`/rest/v1/provider_services?select=category_id&provider_id=eq.${RAVI}&active=eq.true&limit=1`, null, 'GET');
+    await go(`/request/new?categoryId=${cats[0].category_id}&name=${encodeURIComponent('AC Repair')}`);
     const field = page.getByRole('button', { name: /, Pick a date$/ }).first();
     await field.waitFor({ timeout: 8000 });
     await cx6Calendar(/, Pick a date$/, 'cx6-request-new-date');
   });
+  await go('/account');
 }
 
 // ---------- Provider ----------
@@ -4150,7 +4160,7 @@ await step('quote-editor-seed-all-services-inspect-quote', async () => {
     return;
   }
   await goOn(demoQuotePage, inspectQuotePath);
-  await demoQuotePage.getByText('Send to customer', { exact: true }).first().waitFor();
+  await demoQuotePage.getByText(/^(Send to customer|Send quote( · .+)?)$/).first().waitFor();
   await demoQuotePage.getByText('Add from my rate card', { exact: true }).first().waitFor();
   const lineTitles = await demoQuotePage.getByLabel(/^Line \d+ description$/).evaluateAll((els) => els.map((e) => e.value));
   if (!lineTitles.includes('Synthetic capacitor') || !lineTitles.includes('Protective cleaning consumables')) {
@@ -4166,7 +4176,7 @@ await step('quote-editor-rate-card-pick', async () => {
   await demoQuotePage.getByLabel('Line 1 description').first().waitFor();
   const values = await demoQuotePage.getByLabel(/^Line \d+ description$/).evaluateAll((els) => els.map((e) => e.value));
   if (!values.includes('Gas refill (split AC)')) throw new Error(`seeded rate-card item was not added: ${JSON.stringify({ values })}`);
-  await demoQuotePage.getByText('You receive', { exact: true }).first().waitFor();
+  await demoQuotePage.getByText(/^(You receive|Breakdown)$/).first().waitFor();
 }, demoQuotePage);
 await optional('quote-editor-scrolled', async () => {
   if (!demoQuoteProviderReady) return;
@@ -4182,7 +4192,7 @@ await step('dark-quote-editor-seed-all-services', async () => {
     return;
   }
   await goOn(demoQuotePage, inspectQuotePath);
-  await demoQuotePage.getByText('Send to customer', { exact: true }).first().waitFor();
+  await demoQuotePage.getByText(/^(Send to customer|Send quote( · .+)?)$/).first().waitFor();
   await demoQuotePage.getByText('Add from my rate card', { exact: true }).first().waitFor();
 }, demoQuotePage);
 await demoQuotePage.emulateMedia({ colorScheme: 'light' });

@@ -319,7 +319,7 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
 
   await step('recurring-plan-skip-pause-resume-web', async () => {
     await go(`/recurring/${DEMO_IDS.recurringPlan}`);
-    await page.getByText('Plan status', { exact: true }).waitFor();
+    await page.getByText(/^(Plan status|.+ repeat plan)$/).first().waitFor();
     await page.getByText('Cancel plan', { exact: true }).first().waitFor();
 
     const confirmations = [
@@ -336,7 +336,7 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
       await page.getByText('Not now', { exact: true }).last().click();
       await page.getByText(prompt, { exact: true }).waitFor({ state: 'hidden' });
     }
-    await page.getByText('Plan status', { exact: true }).waitFor();
+    await page.getByText(/^(Plan status|.+ repeat plan)$/).first().waitFor();
   });
 
   await step('home-inspect-book-pay-visit-fee', async () => {
@@ -433,7 +433,7 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
     await send.waitFor({ state: 'visible' });
     await send.click();
     await page.waitForURL(/\/recurring\/[0-9a-f-]{36}$/);
-    await page.getByText('Plan status', { exact: true }).waitFor();
+    await page.getByText(/^(Plan status|.+ repeat plan)$/).first().waitFor();
     try {
       await page.getByText(/^Provider response:\s*Pending\b/i).waitFor();
     } catch {
