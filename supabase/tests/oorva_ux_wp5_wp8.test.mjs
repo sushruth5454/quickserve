@@ -20,6 +20,10 @@ async function createReview(seed, customer, provider) {
     insert into public.providers (id, city, kyc_status, admin_review_status, submitted_at, is_online, paused, suspended)
     values ($1::uuid, $2::text, 'verified', 'approved', now(), true, false, false)
   `, [provider, `UX City ${seed}`]);
+  await db.query(`
+    insert into public.category_cities (category_id, city, live, launched_at)
+    values ($1::uuid, $2::text, true, now())
+  `, [category, `UX City ${seed}`]);
   const service = (await one(`
     insert into public.provider_services (provider_id, category_id, visit_fee, labour_rate, active)
     values ($1::uuid, $2::uuid, 19900, 0, true) returning id
