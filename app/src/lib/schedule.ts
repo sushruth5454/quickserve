@@ -66,6 +66,26 @@ export function addDays(d: Date, n: number): Date {
   return new Date(d.getTime() + n * DAY_MS);
 }
 
+export const RFQ_NEEDED_BY_MAX_DAYS = 90;
+export const PROPOSAL_DELIVER_BY_MAX_DAYS_AFTER_EVENT = 365;
+
+/** India date key `days` after `now`'s India date. */
+export function istDaysFrom(now: Date, days: number): string {
+  return toDateKey(addDays(dateKeyToDate(istDateKey(now)), days));
+}
+
+export function rfqNeededByBounds(now: Date): { minDate: string; maxDate: string } {
+  return { minDate: istDaysFrom(now, 0), maxDate: istDaysFrom(now, RFQ_NEEDED_BY_MAX_DAYS) };
+}
+
+/** Tomorrow (India) through 365 days after the event; no max when the event date is unknown. */
+export function proposalDeliverByBounds(eventStart: string | null | undefined, now: Date): { minDate: string; maxDate?: string } {
+  const minDate = istDaysFrom(now, 1);
+  if (!eventStart) return { minDate };
+  const maxDate = istDateKey(addDays(new Date(eventStart), PROPOSAL_DELIVER_BY_MAX_DAYS_AFTER_EVENT));
+  return { minDate, maxDate };
+}
+
 export function nextDays(now: Date, count = 7): DayOption[] {
   const base = startOfDay(now);
   return Array.from({ length: count }, (_, i) => {

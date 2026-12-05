@@ -12,10 +12,12 @@ import {
   Card,
   Divider,
   ErrorState,
+  FooterActions,
   Header,
   IconButton,
   InlineAlert,
   Input,
+  PriceBreakdown,
   PriceRow,
   Screen,
   SegmentedControl,
@@ -25,6 +27,7 @@ import {
   TextArea,
   useToast,
 } from '../../components/ui';
+import { quoteBreakdownLines } from './quoteBreakdown';
 import { getBooking, getQuotes, listMyServices, sendQuote, uploadJobPhoto } from '../../lib/api';
 import { buildFixedAddonPayload, canManageServiceQuotes, getQuoteEditorMode, hasPendingFixedAddonQuote, sendFixedAddons } from '../../lib/fixedBooking';
 import { useAuth } from '../../lib/auth';
@@ -103,10 +106,21 @@ function useWorkflowLayoutEnabled(): boolean {
   }
 }
 
+function useBreakdownUxEnabled(): boolean {
+  try {
+    const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
+    const flags = useAppFeatureFlags();
+    return flags.isOn('oorva_brand') && flags.isOn('oorva_booking_ux');
+  } catch {
+    return false;
+  }
+}
+
 export default function QuoteDetailScreen() {
   const t = useTheme();
   const toast = useToast();
   const workflowLayoutEnabled = useWorkflowLayoutEnabled();
+  const breakdownUx = useBreakdownUxEnabled();
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const { userId } = useAuth();
   const [booking, setBooking] = useState<Booking | null>(null);
@@ -344,6 +358,18 @@ export default function QuoteDetailScreen() {
       header={<Header title={title} subtitle={`${booking.categories?.name ?? 'Job'} · ${bookingRef(booking.id)}`} />}
       footer={
         workflowLayoutEnabled ? (
+          breakdownUx ? (
+            <FooterActions
+              primary={{
+                title: readyQuoteAmount > 0
+                  ? `${quoteMode === 'fixed_addons' ? 'Send add-ons' : isChangeOrder ? 'Send change order' : 'Send quote'} · ${formatINR(readyQuoteAmount)}`
+                  : quoteMode === 'fixed_addons' ? 'Send add-ons' : isChangeOrder ? 'Send change order' : 'Send quote',
+                onPress: () => void submit(),
+                loading: submitting,
+                disabled: submitting,
+              }}
+            />
+          ) : (
           <Button
             title={readyQuoteAmount > 0
               ? `${quoteMode === 'fixed_addons' ? 'Send add-ons' : isChangeOrder ? 'Send change order' : 'Send quote'} · ${formatINR(readyQuoteAmount)}`
@@ -354,6 +380,7 @@ export default function QuoteDetailScreen() {
             loading={submitting}
             disabled={submitting}
           />
+          )
         ) : (
           <View style={{ gap: t.spacing.md }}>
             <View style={{ gap: 4 }}>
@@ -625,23 +652,44 @@ export default function QuoteDetailScreen() {
         <Text variant="title3" style={{ marginBottom: 2 }}>
           Breakdown
         </Text>
-        {quoteMode === 'fixed_addons' ? (
-          workflowLayoutEnabled ? (
+        {breakdownUx ? (
+          quoteMode === 'fixed_addons' && workflowLayoutEnabled ? (
             <Text variant="footnote" color="muted">The add-on amount is shown on the send action.</Text>
-          ) : <PriceRow label="Add-ons only" amount={addonTotal} hint="The approved package remains unchanged" />
+          ) : (
+            <PriceBreakdown
+              lines={quoteBreakdownLines({
+                quoteMode,
+                workflowLayoutEnabled,
+                addonTotal,
+                subtotals: displaySubtotals,
+                hasTravel: !!booking.travel_requests,
+              })}
+              total={!workflowLayoutEnabled
+                ? { label: quoteMode === 'fixed_addons' ? 'Add-on total' : 'Quote total', amount: quoteMode === 'fixed_addons' ? addonTotal : displaySubtotals.total }
+                : undefined}
+            />
+          )
         ) : (
           <>
-            <PriceRow label="Labour" amount={displaySubtotals.labour} />
-            {displaySubtotals.parts > 0 ? <PriceRow label="Parts" amount={displaySubtotals.parts} hint="No commission" /> : null}
-            {displaySubtotals.other > 0 ? <PriceRow label="Other, including travel" amount={displaySubtotals.other} hint={booking.travel_requests ? 'Travel is included' : 'No commission · passed through at cost'} /> : null}
+            {quoteMode === 'fixed_addons' ? (
+              workflowLayoutEnabled ? (
+                <Text variant="footnote" color="muted">The add-on amount is shown on the send action.</Text>
+              ) : <PriceRow label="Add-ons only" amount={addonTotal} hint="The approved package remains unchanged" />
+            ) : (
+              <>
+                <PriceRow label="Labour" amount={displaySubtotals.labour} />
+                {displaySubtotals.parts > 0 ? <PriceRow label="Parts" amount={displaySubtotals.parts} hint="No commission" /> : null}
+                {displaySubtotals.other > 0 ? <PriceRow label="Other, including travel" amount={displaySubtotals.other} hint={booking.travel_requests ? 'Travel is included' : 'No commission · passed through at cost'} /> : null}
+              </>
+            )}
+            {!workflowLayoutEnabled ? (
+              <>
+                <Divider style={{ marginVertical: 2 }} />
+                <PriceRow label={quoteMode === 'fixed_addons' ? 'Add-on total' : 'Quote total'} amount={quoteMode === 'fixed_addons' ? addonTotal : displaySubtotals.total} />
+              </>
+            ) : null}
           </>
         )}
-        {!workflowLayoutEnabled ? (
-          <>
-            <Divider style={{ marginVertical: 2 }} />
-            <PriceRow label={quoteMode === 'fixed_addons' ? 'Add-on total' : 'Quote total'} amount={quoteMode === 'fixed_addons' ? addonTotal : displaySubtotals.total} />
-          </>
-        ) : null}
         <Text variant="footnote" color="muted">
           {workflowLayoutEnabled
             ? 'Commission, GST, and provider payout are calculated by the server and shown on the booking.'

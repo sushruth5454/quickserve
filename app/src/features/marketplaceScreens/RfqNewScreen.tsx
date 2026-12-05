@@ -8,6 +8,8 @@ import { cleanSpecs } from '../shops/specs';
 import { createRfq, type NewRfqItem, type RfqUnit } from '../rfq/api';
 import * as RfqComponents from '../rfq/components';
 import { useSelectedLocation } from '../../lib/locationContext';
+import { istDaysFrom, rfqNeededByBounds } from '../../lib/schedule';
+import { DateField, ScheduleSummary } from '../../components/schedule';
 import { useTheme } from '../../theme';
 
 const RfqCompositionSection = RfqComponents.RfqCompositionSection
@@ -36,6 +38,11 @@ function defaultNeededBy(days = 7) {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/** India date key `days` after today (the server compares needed-by against India's current date). */
+function istDaysFromToday(days: number) {
+  return istDaysFrom(new Date(), days);
 }
 
 export default function RfqNewScreen() {
@@ -213,18 +220,36 @@ export default function RfqNewScreen() {
         <Button title="Add item" variant="outline" disabled={items.length >= 20} onPress={() => setItems((current) => [...current, newItem()])} />
       </RfqCompositionSection>
       <RfqCompositionSection enabled={composition} title="Timing and fulfilment">
-        <View style={{ gap: t.spacing.xs }}>
-          <Text variant="subheadStrong">Needed by</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xs }}>
-            <Chip label="In 3 days" selected={neededBy === defaultNeededBy(3)} onPress={() => setNeededBy(defaultNeededBy(3))} />
-            <Chip label="In 1 week" selected={neededBy === defaultNeededBy(7)} onPress={() => setNeededBy(defaultNeededBy(7))} />
-            <Chip label="In 2 weeks" selected={neededBy === defaultNeededBy(14)} onPress={() => setNeededBy(defaultNeededBy(14))} />
-            <Chip label="In 1 month" selected={neededBy === defaultNeededBy(30)} onPress={() => setNeededBy(defaultNeededBy(30))} />
+        {composition ? (
+          <View style={{ gap: t.spacing.xs }}>
+            <Text variant="subheadStrong">Needed by</Text>
+            <DateField
+              label="Needed-by date"
+              placeholder="Select a date"
+              value={neededBy ? [neededBy] : []}
+              onChange={(value) => setNeededBy(value[0] ?? '')}
+              {...rfqNeededByBounds(new Date())}
+            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xs }}>
+              <Chip label="In 3 days" selected={neededBy === istDaysFromToday(3)} onPress={() => setNeededBy(istDaysFromToday(3))} />
+              <Chip label="In 2 weeks" selected={neededBy === istDaysFromToday(14)} onPress={() => setNeededBy(istDaysFromToday(14))} />
+            </View>
+            {neededBy ? <ScheduleSummary schedule={{ kind: 'date', date: neededBy }} variant="footnote" testID="rfq-needed-by-summary" /> : null}
           </View>
-          <Text variant="caption" color="muted">
-            Needed by {new Date(`${neededBy}T00:00:00`).toLocaleDateString()}
-          </Text>
-        </View>
+        ) : (
+          <View style={{ gap: t.spacing.xs }}>
+            <Text variant="subheadStrong">Needed by</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xs }}>
+              <Chip label="In 3 days" selected={neededBy === defaultNeededBy(3)} onPress={() => setNeededBy(defaultNeededBy(3))} />
+              <Chip label="In 1 week" selected={neededBy === defaultNeededBy(7)} onPress={() => setNeededBy(defaultNeededBy(7))} />
+              <Chip label="In 2 weeks" selected={neededBy === defaultNeededBy(14)} onPress={() => setNeededBy(defaultNeededBy(14))} />
+              <Chip label="In 1 month" selected={neededBy === defaultNeededBy(30)} onPress={() => setNeededBy(defaultNeededBy(30))} />
+            </View>
+            <Text variant="caption" color="muted">
+              Needed by {new Date(`${neededBy}T00:00:00`).toLocaleDateString()}
+            </Text>
+          </View>
+        )}
         <View style={{ gap: t.spacing.xs }}>
           <Text variant="subheadStrong">Delivery</Text>
           <View style={{ flexDirection: 'row', gap: t.spacing.xs }}>

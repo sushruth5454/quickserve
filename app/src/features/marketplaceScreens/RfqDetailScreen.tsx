@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, Platform, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { Badge, Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { sortByPrice } from '../../components/market/compareModel';
 import { cancelRfq, compareRfqQuotes, getRfq, selectSupplierQuote, type Rfq, type RfqQuoteComparison } from '../rfq/api';
@@ -253,22 +253,14 @@ export default function RfqDetailScreen() {
   };
 
   const confirmCancel = async () => {
-    if (Platform.OS === 'web') {
-      const accepted = await confirm({
-        title: 'Cancel request',
-        message: 'This closes your request. Outstanding quotes will not be selected. No payment will be taken.',
-        confirmLabel: 'Cancel request',
-        cancelLabel: 'Keep request',
-        destructive: true,
-      });
-      if (accepted) await cancelRequest();
-      return;
-    }
-
-    Alert.alert('Cancel request', 'This closes your request. Outstanding quotes will not be selected. No payment will be taken.', [
-      { text: 'Keep request', style: 'cancel' },
-      { text: 'Cancel request', style: 'destructive', onPress: () => void cancelRequest() },
-    ]);
+    const accepted = await confirm({
+      destructive: true,
+      title: 'Cancel request?',
+      message: 'This closes your request. Outstanding quotes will not be selected. No payment will be taken.',
+      confirmLabel: 'Cancel request',
+      cancelLabel: 'Keep request',
+    });
+    if (accepted) await cancelRequest();
   };
 
   return (
