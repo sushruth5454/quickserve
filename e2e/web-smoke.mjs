@@ -666,6 +666,10 @@ await step('login', async () => {
   }
   await sendOtpFromUi(page, PHONE, 'existing customer');
 });
+await optional('ux-otp-paste', async () => {
+  await page.getByLabel('6-digit verification code').waitFor({ state: 'visible' });
+  await snap('ux-otp-paste');
+});
 await step('verify', async () => {
   await page.getByLabel('6-digit verification code').fill(OTP);
   await page.waitForURL((u) => new URL(u).pathname === '/dashboard');
@@ -4539,6 +4543,43 @@ await step('admin-feature-registry', async () => {
     throw new Error(`admin UI did not send and apply the dynamic registry key: ${JSON.stringify(result)}`);
   }
 });
+
+const UX_CAPTURE_ROUTES = [
+  ['ux-merchant-workspace', '/merchant-work'],
+  ['ux-venue-manage', '/sports/manage'],
+  ['ux-creator-delivery', '/proposal-delivery/00000000-0000-4000-8000-000000000000'],
+  ['ux-provider-dashboard-reviews', '/dashboard'],
+  ['ux-sports-return', '/sports'],
+];
+for (const [name, path] of UX_CAPTURE_ROUTES) {
+  await optional(name, async () => {
+    await go(path);
+    await snap(name);
+  });
+}
+const uxViewport = page.viewportSize();
+if (uxViewport) {
+  try {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await optional('ux-320-home', async () => {
+      await go('/');
+      await snap('ux-320-home');
+    });
+    await optional('ux-320-merchant-workspace', async () => {
+      await go('/merchant-work');
+      await snap('ux-320-merchant-workspace');
+    });
+    await page.setViewportSize(uxViewport);
+    await optional('ux-200-text-merchant-workspace', async () => {
+      await go('/merchant-work');
+      await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
+      await snap('ux-200-text-merchant-workspace');
+      await page.evaluate(() => { document.documentElement.style.zoom = ''; });
+    });
+  } finally {
+    await page.setViewportSize(uxViewport);
+  }
+}
 
 await browser.close();
 
