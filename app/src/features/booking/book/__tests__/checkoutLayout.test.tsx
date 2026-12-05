@@ -71,9 +71,23 @@ jest.doMock('../../../../components/ui', () => {
     ErrorState: ({ message, onRetry }: { message?: string; onRetry?: () => void }) =>
       ReactModule.createElement('section', null, message,
         onRetry ? ReactModule.createElement('button', { type: 'button', 'aria-label': 'Retry price', onClick: onRetry }, 'Retry') : null),
+    FooterActions: ({ primary, notice }: {
+      primary: { title: string; onPress: () => void; disabled?: boolean; accessibilityLabel?: string };
+      notice?: React.ReactNode;
+    }) => ReactModule.createElement('div', { 'data-testid': 'footer-actions' }, notice,
+      ReactModule.createElement('button', {
+        type: 'button',
+        'aria-label': primary.accessibilityLabel ?? primary.title,
+        disabled: !!primary.disabled,
+        onClick: primary.onPress,
+      }, primary.title)),
     Header: ({ title }: { title: string }) => ReactModule.createElement('header', null, title),
     InlineAlert: ({ title, message }: { title?: string; message?: string | null }) =>
       title || message ? ReactModule.createElement('div', { role: 'alert' }, title, message) : null,
+    PriceBreakdown: ({ lines, total }: { lines: { label: string; amount: number }[]; total?: { label: string; amount: number } }) =>
+      ReactModule.createElement('div', null,
+        ...lines.map((line) => ReactModule.createElement('div', { key: line.label }, `${line.label}: ${line.amount}`)),
+        total ? ReactModule.createElement('div', null, `${total.label}: ${total.amount}`) : null),
     PriceRow: ({ label, amount }: { label: string; amount: number }) =>
       ReactModule.createElement('div', null, `${label}: ${amount}`),
     Screen: ({ children, header, footer }: {
@@ -307,7 +321,10 @@ describe('S36 booking checkout layout', () => {
 
     expect(container.textContent).toContain('Flat 12, Lake Road');
     expect(container.textContent).toContain('Leaking kitchen tap');
-    expect(container.textContent).toContain('To pay now: ₹500');
+    expect(container.textContent).toContain('To pay now: 500');
+    expect(container.textContent).toContain('Visit / inspection fee: 500');
+    expect(container.textContent).toContain('Platform fee: 75');
+    expect(container.textContent).toContain('Minimum total including platform fee: 575');
     const resumedPayButton = [...container.querySelectorAll('button')].find((button) => button.getAttribute('aria-label')?.includes('book'));
     expect(resumedPayButton?.disabled).toBe(false);
   });
@@ -324,6 +341,6 @@ describe('S36 booking checkout layout', () => {
     expect(container.textContent).not.toContain('Step 1');
     expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('3');
     expect(container.textContent).toContain('Schedule');
-    expect(container.textContent).toContain('To pay now: ₹500');
+    expect(container.textContent).toContain('To pay now: 500');
   });
 });

@@ -2,14 +2,15 @@ import * as WebBrowser from 'expo-web-browser';
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Button, Card, ErrorState, Header, IconButton, InlineAlert, Input, PriceRow, Screen, Skeleton, Text, useToast } from '../../../components/ui';
+import { AsapOption, DateField, ScheduleSummary, SlotPicker, type ScheduleSummaryProps } from '../../../components/schedule';
+import { Button, Card, ErrorState, Header, FooterActions, IconButton, InlineAlert, Input, PriceBreakdown, PriceRow, Screen, Skeleton, Text, useToast } from '../../../components/ui';
 import { PriceFooter } from '../../../components/market/PriceFooter';
 import { useSelectedLocation } from '../../../lib/locationContext';
 import { friendlyDbError } from '../../../lib/onboarding/supabaseOnboarding';
 import { formatINR, packageCheckoutTotal } from '../../../lib/money';
 import { usePayment } from '../../../lib/payments';
 import { supabase } from '../../../lib/supabase';
-import { asapStart, dayLabel, firstAvailableDay, nextDays, relativeTimeLabel, windowAvailable, windowLabel, windowStart, WINDOW_START_HOURS } from '../../../lib/schedule';
+import { asapStart, dayLabel, firstAvailableDay, formatWindow, istDateKey, nextDays, relativeTimeLabel, windowAvailable, windowLabel, windowStart, WINDOW_HOURS, WINDOW_START_HOURS } from '../../../lib/schedule';
 import { onboardingApi, type ProviderSchedule } from '../../../lib/onboarding';
 import { asapAvailable, windowFits } from '../../../lib/onboarding/availability';
 import { useTheme } from '../../../theme';
@@ -19,6 +20,7 @@ import { createFixedPackageBooking, createPackPayment, createTimeBooking, getCat
 import { isServiceBookingEnabled, type BookPrefill, type ServiceBookingEntry } from '../../../lib/assistant/prefill';
 import { SchemaForm } from '../../catalogue/SchemaForm';
 import { validateValues } from '../../catalogue/schema';
+import { dayIndexForKey, enabledDayKeys, scheduleUxEnabled, totalLabel, windowSlotItems } from '../scheduleUx';
 import { PackageCard } from './PackageCard';
 import { canPayInstantly, canProceedAfterSlotPrefill, canPurchaseSessionPack, fixedBookingDuration, getTimeBookingModes, initialPackageAsap, packageDuration, packageRepeatPlanRoute, packageTotal, timeBookingQuantity } from './packageModel';
 
@@ -242,6 +244,12 @@ export function PackageBookingScreen({
     : packageDuration(item.package, 1);
   const asapOk = archetype === 'fixed' && flags.isOn('fixed_asap') && item.providerOnline && !item.providerPaused && asapAvailable(sched, new Date());
   const useAsap = asap && asapOk;
+  const scheduleUx = scheduleUxEnabled(flags);
+  const slotAvailableFor = (date: Date, candidate: number) => archetype !== 'fixed' || (
+    windowAvailable(date, candidate, new Date()) &&
+    windowFits(sched, windowStart(date, candidate), totalMinutes)
+  );
+  const shownDays = days.slice(0, 7);
   const start = useAsap ? asapStart(new Date()) : hour === null ? null : windowStart(day.date, hour);
   const end = start ? new Date(start.getTime() + totalMinutes * 60_000) : null;
   const scheduledSlotValid = archetype !== 'fixed' || (
@@ -272,6 +280,24 @@ export function PackageBookingScreen({
         : !start || start <= new Date()
           ? 'Choose a future time'
           : null;
+
+  const dueLabel = totalLabel(dueNow);
+  const priceLines = archetype === 'fixed'
+    ? [
+        { label: 'Package', amount: total },
+        { label: 'Platform fee', amount: platformFee, hint: 'Charged once' },
+      ]
+    : [
+        { label: pack ? 'Session pack' : 'Session service', amount: total },
+        { label: pack ? 'Pack fee' : 'Platform fee', amount: platformFee, hint: pack ? undefined : 'Charged once' },
+      ];
+  let scheduleSummary: ScheduleSummaryProps['schedule'] | null = null;
+  if (useAsap) scheduleSummary = { kind: 'asap' };
+  else if (start && hour !== null) {
+    scheduleSummary = archetype === 'fixed' && end
+      ? { kind: 'slot', start, end }
+      : { kind: 'window', date: istDateKey(day.date), startHour: hour, endHour: hour + WINDOW_HOURS };
+  }
 
   const book = async () => {
     const addressId = location.addressId;
@@ -348,7 +374,19 @@ export function PackageBookingScreen({
     <Screen
       header={<Header title={archetype === 'fixed' ? 'Book package' : pack ? 'Buy a session pack' : 'Book a session'} right={<IconButton icon="location-outline" onPress={() => router.push('/location')} accessibilityLabel="Change service address" />} />}
       footer={
-        familyEnabled && archetype === 'fixed' ? (
+        familyEnabled && scheduleUx ? (
+          <FooterActions
+            primary={{
+              title: archetype === 'fixed' ? 'Pay & book' : `Pay ${formatINR(dueNow, { alwaysShowPaise: true })}`,
+              onPress: () => void book(),
+              loading: busy,
+              disabled: !!blocker,
+              rightIcon: 'lock-closed',
+              accessibilityLabel: archetype === 'fixed' ? 'Pay & book' : `Pay ${formatINR(dueNow, { alwaysShowPaise: true })}`,
+            }}
+            notice={blocker ? <Text variant="caption" color="warningText">{blocker}</Text> : undefined}
+          />
+        ) : familyEnabled && archetype === 'fixed' ? (
           <PriceFooter
             caption="To pay now"
             amountLabel={formatINR(dueNow, { alwaysShowPaise: true })}
@@ -445,10 +483,28 @@ export function PackageBookingScreen({
           {!bookingUxEnabled && archetype === 'fixed' ? (
             <Card gap={t.spacing.sm}>
               <Text variant="subheadStrong">Payment summary</Text>
+              {scheduleUx ? (
+                <>
+                  <PriceBreakdown lines={priceLines} total={{ label: dueLabel, amount: dueNow }} />
+                  <Text variant="footnote" color="textSecondary">Quantity: {effectiveQuantity} {item.package.unit}</Text>
+                </>
+              ) : (
+                <>
+              {scheduleUx ? (
+                <>
+                  <PriceBreakdown lines={priceLines} total={{ label: dueLabel, amount: dueNow }} />
+                  <Text variant="footnote" color="textSecondary">Quantity: {effectiveQuantity} {item.package.unit}</Text>
+                </>
+              ) : (
+                <>
               <PriceRow label="Package" amount={total} />
               <Text variant="footnote" color="textSecondary">Quantity: {effectiveQuantity} {item.package.unit}</Text>
               <PriceRow label="Platform fee" amount={platformFee} hint="Charged once" />
               <PriceRow label="Total" amount={dueNow} emphasis="total" />
+                </>
+              )}
+                </>
+              )}
               <Text variant="footnote" color="textSecondary">
                 Time: {start && end ? formatFixedInterval(start, end) : 'Choose a day and time'}
               </Text>
@@ -458,8 +514,76 @@ export function PackageBookingScreen({
             </Card>
           ) : null}
 
+          {scheduleUx && archetype === 'time_based' ? (
+            <Card gap={t.spacing.sm}>
+              <Text variant="subheadStrong">Price details</Text>
+              <PriceBreakdown lines={priceLines} total={{ label: dueLabel, amount: dueNow }} />
+            </Card>
+          ) : null}
+
           <View style={{ gap: t.spacing.md }}>
             <Text variant="title3">When</Text>
+            {scheduleUx ? (
+              <>
+                {archetype === 'fixed' && flags.isOn('fixed_asap') ? (
+                  <AsapOption
+                    selected={useAsap}
+                    disabled={!asapOk}
+                    disabledReason="Not available right now"
+                    subtitle="within ~1 hour"
+                    onPress={() => {
+                      if (!asapOk) return;
+                      setError(null);
+                      setAsap(true);
+                      setSlotReselected(true);
+                    }}
+                  />
+                ) : null}
+                <DateField
+                  mode="single"
+                  value={[day.key]}
+                  minDate={shownDays[0]?.key}
+                  maxDate={shownDays[shownDays.length - 1]?.key}
+                  isDateEnabled={(key) => {
+                    const match = shownDays.find((x) => x.key === key);
+                    return !!match && WINDOW_START_HOURS.some((candidate) => slotAvailableFor(match.date, candidate));
+                  }}
+                  onChange={(keys) => {
+                    const index = dayIndexForKey(shownDays, keys[0]);
+                    if (index < 0) return;
+                    setError(null);
+                    setDayIndex(index);
+                    setHour(null);
+                    setAsap(false);
+                    setSlotReselected(true);
+                  }}
+                />
+                <SlotPicker
+                  slots={windowSlotItems(day.date, (h) => slotAvailableFor(day.date, h), formatWindow)}
+                  selection="single"
+                  value={!useAsap && hour !== null ? [String(hour)] : []}
+                  onChange={(keys) => {
+                    if (!keys.length) return;
+                    setError(null);
+                    setHour(Number(keys[0]));
+                    setAsap(false);
+                    setSlotReselected(true);
+                  }}
+                />
+                {useAsap ? (
+                  <Text variant="footnote" color="textSecondary">
+                    {item.providerName ?? 'Your pro'} arrives around {start ? relativeTimeLabel(start, new Date()) : 'soon'}. If they can't take it, you're refunded automatically.
+                  </Text>
+                ) : null}
+                {scheduleSummary ? <ScheduleSummary schedule={scheduleSummary} /> : null}
+                {pack ? (
+                  <Text variant="footnote" color="muted">This is the first session; later sessions can be scheduled in Bookings.</Text>
+                ) : !scheduleSummary ? (
+                  <Text variant="footnote" color="muted">Choose a day and available time to continue.</Text>
+                ) : null}
+              </>
+            ) : (
+              <>
             {archetype === 'fixed' && flags.isOn('fixed_asap') ? (
               <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
                 <Choice
@@ -543,7 +667,8 @@ export function PackageBookingScreen({
                     : `Selected: ${dayLabel(start)} · ${useAsap ? relativeTimeLabel(start, new Date()) : windowLabel(hour!)}`
                   : 'Choose a day and available time to continue.'}
             </Text>
-          </View>
+              </>
+            )}          </View>
 
           {archetype === 'fixed' ? (
             <Card gap={t.spacing.sm}>

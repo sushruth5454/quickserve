@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Divider, InlineAlert, PriceRow, Text } from '../../../components/ui';
+import { Button, Card, Divider, InlineAlert, PriceBreakdown, PriceRow, Text } from '../../../components/ui';
 import { addressIcon } from '../../../components/AddressEditor';
 import { useBrandIdentity } from '../../../branding/useBrandIdentity';
 import { formatINR } from '../../../lib/money';
+import { scheduleUxEnabled, totalLabel } from '../scheduleUx';
 import type { BookingPricePreview } from './model';
 import type { BookScreenController } from './useBookScreenController';
 import { Block } from './BookControls';
@@ -23,6 +24,7 @@ export function BookAddressPriceSections({
   const { t, location, hasAddress, setEditorOpen, service } = controller;
   const bookingUxEnabled = controller.featureFlags.isOn('oorva_booking_ux');
   const identity = useBrandIdentity('paymentOverlay');
+  const scheduleUx = scheduleUxEnabled(controller.featureFlags);
   return (
     <>
       <Block title="Address">
@@ -67,6 +69,17 @@ export function BookAddressPriceSections({
 
       <Block title="Price details">
         <Card gap={t.spacing.md}>
+          {scheduleUx ? (
+            <PriceBreakdown
+              lines={[
+                { label: 'Visit / inspection fee', amount: pricePreview.visit_fee, hint: 'Adjusted in your final bill' },
+                { label: 'Platform fee', amount: pricePreview.platform_fee, hint: 'Added to the final bill — not charged now', emphasis: 'muted' },
+                { label: 'Minimum total including platform fee', amount: pricePreview.total, hint: "The provider's approved quote determines the final service amount" },
+              ]}
+              total={{ label: totalLabel(pricePreview.pay_now), amount: pricePreview.pay_now }}
+            />
+          ) : (
+            <>
           <PriceRow label="Visit / inspection fee" amount={pricePreview.visit_fee} hint="Adjusted in your final bill" />
           <PriceRow
             label="Platform fee"
@@ -81,6 +94,8 @@ export function BookAddressPriceSections({
           />
           <Divider />
           <PriceRow label="To pay now" amount={pricePreview.pay_now} emphasis="total" />
+            </>
+          )}
           {range ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
               <Ionicons name="analytics-outline" size={16} color={t.colors.muted} />

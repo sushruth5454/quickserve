@@ -1,11 +1,13 @@
 import { Pressable, ScrollView, View } from 'react-native';
 import { InlineAlert, Text } from '../../../components/ui';
 import { formatINR } from '../../../lib/money';
-import { dayLabel, WINDOW_START_HOURS, windowLabel } from '../../../lib/schedule';
+import { AsapOption, DateField, ScheduleSummary, SlotPicker } from '../../../components/schedule';
+import { dayLabel, formatWindow, istDateKey, WINDOW_HOURS, WINDOW_START_HOURS, windowLabel } from '../../../lib/schedule';
+import { scheduleUxEnabled, windowSlotItems } from '../scheduleUx';
 import type { BookScreenController } from './useBookScreenController';
 import { Block, ModeCard } from './BookControls';
 
-export function BookScheduleSection({ controller, firstName }: { controller: BookScreenController; firstName: string }) {
+function LegacyBookScheduleSection({ controller, firstName }: { controller: BookScreenController; firstName: string }) {
   const {
     t, travel, travelPending, travelApproved, mode, asapOk, setMode, days, dayOk,
     dayIndex, setDayIndex, day, slotOk, hour, setHour,
@@ -114,6 +116,81 @@ export function BookScheduleSection({ controller, firstName }: { controller: Boo
           ) : null}
         </View>
       ) : null}
+    </Block>
+  );
+}
+
+function TravelAlert({ controller }: { controller: BookScreenController }) {
+  const { travel, travelPending, travelApproved } = controller;
+  if (!travel?.needs_approval) return null;
+  return (
+    <InlineAlert
+      tone={travelPending ? 'info' : travelApproved ? 'success' : 'warning'}
+      title={`${Number(travel.distance_km ?? 0).toFixed(1)} km away`}
+      message={
+        travelPending
+          ? `Request sent with a ${formatINR(travel.quoted_fee)} travel fee. Approval is valid until ${new Date(travel.expires_at ?? '').toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}.`
+          : travelApproved
+            ? `Travel approved. The ${formatINR(travel.quoted_fee)} fee will appear on your first quote.`
+            : `This pro travels here by approval. The ${formatINR(travel.quoted_fee)} fee is added to the first quote.`
+      }
+    />
+  );
+}
+
+function SchedulePickers({ controller }: { controller: BookScreenController }) {
+  const { t, mode, asapOk, setMode, days, dayOk, dayIndex, setDayIndex, day, slotOk, hour, setHour } = controller;
+  const slots = windowSlotItems(day.date, (h) => slotOk(day.date, h), formatWindow);
+  return (
+    <View style={{ gap: t.spacing.md }}>
+      <AsapOption
+        selected={mode === 'asap'}
+        disabled={!asapOk}
+        disabledReason="Not available right now"
+        subtitle="~15 min to accept"
+        onPress={() => setMode('asap')}
+      />
+      <DateField
+        mode="single"
+        value={[day.key]}
+        minDate={days[0]?.key}
+        maxDate={days[days.length - 1]?.key}
+        isDateEnabled={(key) => {
+          const d = days.find((x) => x.key === key);
+          return d ? dayOk(d.date) : false;
+        }}
+        onChange={(keys) => {
+          const i = days.findIndex((x) => x.key === keys[0]);
+          if (i < 0) return;
+          setMode('schedule');
+          setDayIndex(i);
+        }}
+      />
+      <SlotPicker
+        slots={slots}
+        selection="single"
+        value={mode === 'schedule' && hour != null ? [String(hour)] : []}
+        onChange={(keys) => {
+          if (!keys.length) return;
+          setMode('schedule');
+          setHour(Number(keys[0]));
+        }}
+      />
+      {mode === 'asap' ? (
+        <ScheduleSummary schedule={{ kind: 'asap' }} />
+      ) : hour != null ? (
+        <ScheduleSummary schedule={{ kind: 'window', date: istDateKey(day.date), startHour: hour, endHour: hour + WINDOW_HOURS }} />
+      ) : null}
+    </View>
+  );
+}
+
+export function BookScheduleSection({ controller, firstName }: { controller: BookScreenController; firstName: string }) {
+  if (!scheduleUxEnabled(controller.featureFlags)) return <LegacyBookScheduleSection controller={controller} firstName={firstName} />;
+  return (
+    <Block title="When">
+      <TravelAlert controller={controller} />
+      <SchedulePickers controller={controller} />
     </Block>
   );
 }

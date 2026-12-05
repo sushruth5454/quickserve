@@ -143,3 +143,24 @@ All new UI is behind the switches in the header. Every WP: own worktree `Q:\repo
 
 - Proposal deliver-by date: apply §2.1 after doc-18 branches merge (see §1).
 - Native date-picker parity (iOS/Android haptics, accessibility rotor) is **UNVERIFIED-NATIVE** until device checks.
+
+## 6. Schedule components (CX1, as implemented)
+
+Import from `app/src/components/schedule` (own `index.ts`; not re-exported from `components/ui`). Pure helpers live in `app/src/lib/schedule.ts`. All date keys are IST `YYYY-MM-DD`; `DateInput` = `Date | string` (ISO or date key).
+
+| Component | Props |
+|---|---|
+| `CalendarSheet` | `visible`, `onClose`, `mode?: 'single'｜'multiple'｜'range'` (default `single`), `value: string[]`, `onChange(string[])`, `minDate?`, `maxDate?`, `isDateEnabled?(dateKey)`, `maxSelections?`, `title?`, `now?` |
+| `DateField` | CalendarSheet props minus `visible`/`onClose`, plus `label?` (default "Date"), `placeholder?`, `error?`, `disabled?`, `testID?` |
+| `SlotPicker` | `slots: SlotItem[]`, `selection: 'single'｜'contiguous'`, `value: string[]`, `onChange(string[])`, `maxContiguous?`, `emptyText?`, `onNextAvailable?`, `nextAvailableLabel?`, `onReject?('unavailable'｜'gap'｜'max')`, `testID?` |
+| `AsapOption` | `selected`, `onPress`, `disabled?`, `disabledReason?`, `subtitle?`, `testID?` (title "As soon as possible") |
+| `TimeField` | `value` ('HH:MM' 24 h, shown 12 h), `onChange`, `label?`, `min?`, `max?`, `step?` (default 30), `placeholder?`, `error?`, `disabled?`, `testID?` |
+| `TimeListSheet` | `visible`, `onClose`, `value`, `onChange`, `min?`, `max?`, `step?`, `title?` (picking a time closes the sheet) |
+| `ScheduleSummary` | `schedule: ScheduleInput`, `variant?: 'callout'｜'footnote'`, `testID?` |
+
+- `value` is always `string[]` of date keys, including in `single` mode. `range` is `[start]` while the end is open and `[start, end]` once picked; Done turns `[start]` into `[start, start]`. `onChange` fires on every tap; Done only closes.
+- `SlotItem` = `{ key, start, end?, label?, priceLabel?, state: 'available'｜'unavailable'｜'full' }`. Slots group by IST start hour (Morning < 12, Afternoon < 17, Evening). Contiguous mode: tap beside the run to extend, tap an end to shrink, tap inside to restart, anything else is rejected as `gap` (`max` when `maxContiguous` is reached); `onReject` lets the screen explain.
+- `ScheduleInput` kinds: `{kind:'asap'}`, `{kind:'date', date}`, `{kind:'window', date, startHour, endHour}`, `{kind:'slot', start, end?}`, `{kind:'recurring', weekdays (0 = Sunday), from?}`. `formatSchedule()` gives "As soon as possible", "Wed, 10 Dec · 10 AM – 12 PM", "Wed, 10 Dec · 6:00 PM – 8:00 PM", "Every Mon & Thu · from 15 Dec".
+- `lib/schedule.ts` additions: `buildMonthGrid`, `dateKeyToDate`, `addMonths`, `formatMonthTitle`, `quickDateChips`, `dayPart`, `formatWindow`, `formatSlotTime`, `formatTimeOfDay`, `parseTimeOfDay`, `formatSchedule`. Weekday names come from the calendar (10 Dec 2026 is a Thursday; the "Wed" above is only an example).
+- Documented minima (not theme tokens): calendar cell 44, field row 56, ASAP card 64, today ring 2. Slot chips use `minTouch`.
+- Layout: slot chips are 3 columns, 2 below 360 px or at font scale ≥ 1.3. Disabled days and slots are muted and not pressable.

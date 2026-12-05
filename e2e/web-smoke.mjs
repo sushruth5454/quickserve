@@ -19,6 +19,21 @@ const CITY = (process.env.EXPO_PUBLIC_DEMO_CITY ?? '').trim() || 'Vijayawada';
 const TOP_RATED_HOME_TITLE = E2E_FLAGS_ON ? `Top rated in ${CITY}` : 'Top rated near you';
 const TOP_RATED_DETAIL_TITLE = `Top rated in ${CITY}`;
 const TOP_RATED_RANKING_SUMMARY = /^\d+ verified pros? \u00b7 ranked by average rating, then review count$/;
+// oorva_booking_ux is not pinned by the local flag scripts, so Pass B forces it on for the booking steps.
+const BOOKING_SCHEDULE_UX = OORVA_BRAND_ON && E2E_FLAGS_ON;
+const SCHEDULE_SLOT_CHIP = /^\d{1,2}(?::\d{2})? [AP]M – \d{1,2}(?::\d{2})? [AP]M$/;
+const SCHEDULE_SUMMARY_LINE = /^[A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} · \d/;
+async function forceBookingUxFlag() {
+  await page.route('**/rest/v1/rpc/get_app_features', async (route) => {
+    const upstream = await route.fetch();
+    const body = await upstream.json();
+    await route.fulfill({
+      status: upstream.status(),
+      contentType: 'application/json',
+      body: JSON.stringify({ ...body, oorva_booking_ux: true }),
+    });
+  });
+}
 const PRIVATE_LOCAL_E2E = process.env.PROJECT_REF === 'local'
   && process.env.SUPABASE_MGMT_URL === 'http://127.0.0.1:54399';
 const PHONE = process.env.E2E_CUSTOMER_PHONE ?? '9999999999';
@@ -1608,12 +1623,21 @@ await step('book-screen', async () => {
     'GET',
   );
   if (!raviServices[0]) throw new Error(`no active service for Ravi: ${JSON.stringify({ raviServices })}`);
+  if (BOOKING_SCHEDULE_UX) await forceBookingUxFlag();
   await go(`/book/${raviServices[0].id}`);
   await page.getByText(/& book$/).first().waitFor();
   await visible('Price details');
 });
 await step('book-screen-ready', async () => {
   await page.getByLabel('Describe the problem').first().fill('Split AC not cooling, only the fan runs');
+  if (BOOKING_SCHEDULE_UX) {
+    await page.getByLabel(/^Date, /).first().click();
+    await page.getByRole('button', { name: 'Tomorrow', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Done', exact: true }).first().click();
+    await page.getByRole('button', { name: '10 AM – 12 PM', exact: true }).first().click();
+    await page.getByText(/^[A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} · 10 AM – 12 PM$/).first().waitFor();
+    return;
+  }
   await page.getByText('Schedule', { exact: true }).first().click();
   await page.getByLabel(/^Tomorrow, /).first().click();
   await page.getByText('10 am–12 pm', { exact: true }).first().click();
@@ -1729,6 +1753,27 @@ await step('assistant-review-prefills-book', async () => {
   const requestedSlotParts = /^(\d{4}-\d{2}-\d{2})@(8|10|12|14|16|18)$/.exec(requestedSlot);
   if (!requestedSlotParts) throw new Error(`assistant did not prefill a scheduled time window: ${JSON.stringify({ requestedSlot, url: page.url() })}`);
   const requestedDay = dayLabelFromDateKey(requestedSlotParts[1]);
+  if (BOOKING_SCHEDULE_UX) {
+    const summaryLines = (await page.locator('body').innerText())
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => SCHEDULE_SUMMARY_LINE.test(line));
+    if (summaryLines.length === 1 && summaryLines[0].startsWith(`${requestedDay} · `)) return;
+    if (summaryLines.length) {
+      throw new Error(`Book screen selected a different slot instead of preserving or safely clearing the assistant slot: ${JSON.stringify({ requestedSlot, summaryLines })}`);
+    }
+    await page.getByText('Pick a time slot to continue', { exact: true }).first().waitFor({ state: 'visible' });
+    const option = page.getByRole('button', { name: SCHEDULE_SLOT_CHIP }).first();
+    if (!(await option.count()) || !(await option.isEnabled())) {
+      throw new Error(`stale assistant slot fallback did not offer a selectable time: ${JSON.stringify({ requestedSlot })}`);
+    }
+    await option.click();
+    await page.getByText(SCHEDULE_SUMMARY_LINE).first().waitFor({ state: 'visible' });
+    if (await page.getByText('Pick a time slot to continue', { exact: true }).first().isVisible().catch(() => false)) {
+      throw new Error('valid time selection left the booking blocked');
+    }
+    return;
+  }
   const requestedWindow = QUOTE_WINDOW_LABELS.get(Number(requestedSlotParts[2]));
   if (!requestedWindow) throw new Error(`assistant prefilled an unsupported time window: ${JSON.stringify({ requestedSlot })}`);
   const bodyAfterAvailability = await page.locator('body').innerText();
@@ -1786,6 +1831,7 @@ await step('assistant-review-prefills-book', async () => {
   }
 });
 await step('bookings-active', async () => {
+  if (BOOKING_SCHEDULE_UX) await page.unroute('**/rest/v1/rpc/get_app_features');
   await go('/bookings');
   await visible('My activity');
   const response = appFeatureResponses.at(-1);
