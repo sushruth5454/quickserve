@@ -76,9 +76,15 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('../../../components/market/BookingStepLayout', () => ({ BookingStepLayout: 'BookingStepLayout' }));
 jest.mock('../../../components/market/PriceFooter', () => ({ PriceFooter: 'PriceFooter' }));
+jest.mock('../../../components/schedule', () => ({
+  DateField: 'DateField',
+  ScheduleSummary: 'ScheduleSummary',
+  SlotPicker: 'SlotPicker',
+}));
 jest.mock('../../../components/ui', () => ({
   Button: 'Button',
   Card: 'Card',
+  Chip: 'Chip',
   ErrorState: 'ErrorState',
   Header: 'Header',
   InlineAlert: 'InlineAlert',
