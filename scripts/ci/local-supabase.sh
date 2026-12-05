@@ -161,6 +161,21 @@ demo_seed supabase/seed-sangareddy.sql
 echo "== hosted demo admin settings"
 psql_db -f supabase/seed-e2e-settings.sql
 
+echo "== category images (backfill after seeds, upload to local Storage)"
+# Seeds can add categories after migration 0156 ran; re-apply its idempotent image_path backfill, then upload the files.
+sed -n '/^update public\./,/image_path is null;$/p' supabase/migrations/0156_wp8_category_image_wiring.sql | psql_db
+while IFS= read -r -d '' file; do
+  rel="${file#supabase/category-images/}"
+  case "$rel" in
+    *.webp) type="image/webp" ;;
+    *.jpg|*.jpeg) type="image/jpeg" ;;
+    *) continue ;;
+  esac
+  curl -fsS -X POST "$API_URL/storage/v1/object/category-images/$rel" \
+    -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "apikey: $SERVICE_ROLE_KEY" \
+    -H "x-upsert: true" -H "Content-Type: $type" --data-binary "@$file" > /dev/null
+done < <(find supabase/category-images -type f -print0 | sort -z)
+
 echo "== local Supabase ready at $API_URL"
 
 echo '== runtime settings'

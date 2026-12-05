@@ -1135,7 +1135,150 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
     }
   });
 }
-await optional('home-top-rated', async () => {
+if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
+  await step('IMG-category-display-format', async () => {
+    if (
+      process.env.DEMO_PROJECT !== '1'
+      || process.env.PROJECT_REF !== 'local'
+      || process.env.SUPABASE_MGMT_URL !== 'http://127.0.0.1:54399'
+    ) {
+      throw new Error('IMG category display check is restricted to the disposable local E2E backend');
+    }
+    const token = process.env.SUPABASE_ACCESS_TOKEN;
+    if (!token) throw new Error('Local Management API token is missing for the IMG category display check');
+    const flagKeys = ['oorva_brand', 'oorva_home_ux', 'oorva_catalogue_ux', 'oorva_creators_ux', 'oorva_sports_ux', 'category_images'];
+    const privateQuery = async (query) => {
+      const response = await fetch('http://127.0.0.1:54399/v1/projects/local/database/query', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          'User-Agent': 'quickserve-oorva-private-e2e',
+        },
+        body: JSON.stringify({ query }),
+      });
+      const responseText = await response.text();
+      if (!response.ok) throw new Error(`Local database query failed (${response.status}): ${responseText.slice(0, 500)}`);
+      return responseText.trim() ? JSON.parse(responseText) : [];
+    };
+    const readFlags = async () => {
+      const rows = await privateQuery(
+        `select key, enabled from public.feature_flags where key in (${flagKeys.map((key) => `'${key}'`).join(', ')})`,
+      );
+      return Object.fromEntries(rows.map((row) => [row.key, row.enabled]));
+    };
+    const applyFlags = async (values) => {
+      const payload = JSON.stringify(values);
+      await privateQuery(
+        'update public.feature_flags f set enabled = v.value::boolean, updated_at = now() '
+        + `from json_each_text($flags$${payload}$flags$::json) v where f.key = v.key`,
+      );
+      const actual = await readFlags();
+      const bad = Object.entries(values).filter(([key, value]) => actual[key] !== value);
+      if (bad.length) throw new Error(`IMG flag readback mismatch: ${JSON.stringify({ bad, actual })}`);
+    };
+    const imagesLoaded = async (selector) => {
+      await page.waitForFunction((css) => {
+        const images = [...document.querySelectorAll(`${css} img`)];
+        return images.length > 0 && images.every((image) => image.complete);
+      }, selector, { timeout: 15000 }).catch(() => undefined);
+      return page.evaluate((css) => {
+        const images = [...document.querySelectorAll(`${css} img`)];
+        return { total: images.length, loaded: images.filter((image) => image.complete && image.naturalWidth > 0).length };
+      }, selector);
+    };
+    const rowReport = () => page.evaluate(() => {
+      const rows = [...document.querySelectorAll('[role="button"][aria-label]')]
+        .filter((element) => /, (Request a quote|View packages|Book a session|Compare quotes)$/.test(element.getAttribute('aria-label') ?? ''));
+      return rows.map((row) => {
+        const label = row.getAttribute('aria-label') ?? '';
+        const name = label.replace(/, [^,]+$/, '');
+        const rect = row.getBoundingClientRect();
+        const leaves = [...row.querySelectorAll('div, span')].filter((node) => node.children.length === 0 && node.textContent === name);
+        const nameNode = leaves[0];
+        const nameRect = nameNode?.getBoundingClientRect();
+        const thumb = row.querySelector('img, svg')?.getBoundingClientRect();
+        return {
+          name,
+          left: Math.round(rect.left),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          nameHeight: nameRect ? Math.round(nameRect.height) : null,
+          truncated: nameNode ? nameNode.scrollWidth > nameNode.clientWidth + 1 : null,
+          hasImage: !!row.querySelector('img'),
+          thumbWidth: thumb ? Math.round(thumb.width) : null,
+        };
+      });
+    });
+    const checkRows = (rows, width, label) => {
+      if (rows.length < 3) throw new Error(`${label}@${width}: expected service rows, got ${rows.length}`);
+      const lefts = new Set(rows.map((row) => row.left));
+      const widths = new Set(rows.map((row) => row.width));
+      const heights = new Set(rows.map((row) => row.height));
+      const wrapped = rows.filter((row) => row.nameHeight != null && row.nameHeight > 26);
+      if (lefts.size !== 1 || widths.size !== 1) throw new Error(`${label}@${width}: rows are not a single column: ${JSON.stringify([...lefts])} ${JSON.stringify([...widths])}`);
+      if (heights.size !== 1) throw new Error(`${label}@${width}: row heights differ: ${JSON.stringify([...heights])}`);
+      if (wrapped.length) throw new Error(`${label}@${width}: names wrapped: ${JSON.stringify(wrapped)}`);
+      const truncated = rows.filter((row) => row.truncated).map((row) => row.name);
+      console.log(`IMG ${label}@${width}: ${rows.length} rows, height ${[...heights][0]}, with photo ${rows.filter((row) => row.hasImage).length}, truncated ${JSON.stringify(truncated)}`);
+    };
+
+    const originalFlags = await readFlags();
+    const originalViewport = page.viewportSize();
+    try {
+      await applyFlags({
+        oorva_brand: true,
+        oorva_home_ux: true,
+        oorva_catalogue_ux: true,
+        oorva_creators_ux: true,
+        oorva_sports_ux: true,
+        category_images: true,
+      });
+      for (const width of [393, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+
+        await go('/');
+        await page.getByTestId('home-pillar-grid').waitFor({ state: 'visible' });
+        const pillars = await imagesLoaded('[data-testid="home-pillar-grid"]');
+        if (pillars.loaded < 4) throw new Error(`pillars@${width}: expected 4 photos, got ${JSON.stringify(pillars)}`);
+        await snap(`img-home-pillars-${width}`);
+
+        await page.getByText('Home services', { exact: true }).first().click();
+        await visible('Choose a service');
+        await visible('AC Repair');
+        await imagesLoaded('body');
+        checkRows(await rowReport(), width, 'home-services');
+        await snap(`img-home-services-drilldown-${width}`);
+        await snapScrolled(`img-home-services-drilldown-${width}-scrolled`, 900);
+
+        await go('/creators');
+        await visible('How it works');
+        await imagesLoaded('body');
+        checkRows(await rowReport(), width, 'creators');
+        await snap(`img-creators-${width}`);
+
+        await go('/sports');
+        await page.getByText('Badminton', { exact: true }).first().waitFor({ state: 'visible' });
+        const sports = await imagesLoaded('body');
+        if (sports.loaded < 4) throw new Error(`sports@${width}: expected activity photos, got ${JSON.stringify(sports)}`);
+        await snap(`img-sports-grid-${width}`);
+      }
+
+      await applyFlags({ category_images: false });
+      await page.setViewportSize({ width: 393, height: 844 });
+      await go('/');
+      await page.getByText('Home services', { exact: true }).first().click();
+      await visible('Choose a service');
+      const fallback = await rowReport();
+      if (fallback.some((row) => row.hasImage)) throw new Error('category_images OFF still rendered photos');
+      checkRows(fallback, 393, 'home-services-icons');
+      await snap('img-home-services-icon-fallback-393');
+    } finally {
+      await page.setViewportSize(originalViewport ?? { width: 393, height: 844 });
+      await applyFlags(originalFlags);
+    }
+  });
+}\nawait optional('home-top-rated', async () => {
   await go('/');
   await page.getByText(TOP_RATED_HOME_TITLE, { exact: true }).first().scrollIntoViewIfNeeded();
   await page.mouse.move(195, 420);

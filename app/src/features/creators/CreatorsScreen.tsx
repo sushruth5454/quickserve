@@ -2,9 +2,11 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { CategoryIcon, iconForCategory } from '../../components/CategoryIcon';
-import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text } from '../../components/ui';
+import { Button, Card, CategoryRow, CategoryRowGroup, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text } from '../../components/ui';
 import { getCatalogue } from '../catalogue/api';
 import type { Catalogue } from '../catalogue/model';
+import { categoryActionCaption } from '../../lib/categoryCaption';
+import { categoryImageUrl } from '../../lib/categoryImage';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useSelectedLocation } from '../../lib/locationContext';
 import { useT } from '../../i18n';
@@ -19,6 +21,8 @@ export function CreatorsScreen() {
   const flags = useAppFeatureFlags();
   const enabled = flags.isOn('creators_landing');
   const creatorCompositionEnabled = flags.isOn('oorva_creators_ux');
+  const rowLayout = flags.isOn('oorva_brand') && creatorCompositionEnabled;
+  const photos = rowLayout && flags.isOn('category_images');
   const { location } = useSelectedLocation();
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -68,6 +72,33 @@ export function CreatorsScreen() {
                   secondaryLabel="Browse services"
                   onSecondary={() => router.push('/')}
                 />
+              ) : rowLayout ? (
+                <>
+                  <CategoryRowGroup>
+                    {categories.map((category) => (
+                      <CategoryRow
+                        key={category.id}
+                        name={category.name}
+                        caption={categoryActionCaption(category)}
+                        icon={iconForCategory(category)}
+                        imageUri={photos ? categoryImageUrl(category.image_path) : null}
+                        onPress={() => router.push({ pathname: '/category/[slug]', params: { slug: category.slug, name: category.name } })}
+                      />
+                    ))}
+                  </CategoryRowGroup>
+                  {categories.filter((category) => category.archetype === 'proposal').map((category) => (
+                    <Button
+                      key={category.id}
+                      title={`Start a brief for ${category.name}`}
+                      variant="outline"
+                      onPress={() => router.push({
+                        pathname: '/request/new',
+                        params: { categoryId: category.id, name: category.name },
+                      })}
+                      fullWidth
+                    />
+                  ))}
+                </>
               ) : categories.map((category) => (
                 <View key={category.id} style={{ gap: theme.spacing.md }}>
                   <Card

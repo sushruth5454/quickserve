@@ -54,6 +54,8 @@ export interface Category {
   slug: string;
   name: string;
   icon: string;
+  /** Path inside the public `category-images` bucket; render only through `categoryImageUrl`. */
+  image_path?: string | null;
   pricing_mode: 'quote' | 'fixed';
   sort_order: number;
   active?: boolean;

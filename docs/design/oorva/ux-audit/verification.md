@@ -25,7 +25,6 @@ Screenshot names refer to the `e2e-local-screenshots` artifact of run `475140457
 
 - Me-tab Reviews row (UX-PRO-007): `app/src/components/ProviderMeSections.tsx` is not wired to `/provider-reviews`; its "Reviews received" group still renders inline.
 - `ProposalComposeDetailScreen` and `ProposalDeliveryDetailScreen` are deferred pending the unmerged doc-18 batches.
-- Category photos are not sourced: `0155` only adds the nullable `categories.image_path`, the bucket and policies; no rows are seeded.
-- The category RPCs do not return `image_path`, so `CategoryTile` `imageUri` is not fed from the database yet.
+- Category photos: wired by `0156` (image_path on categories, sports_activities, product_categories, backfill, RPCs, Storage upload in deploy-backend) behind `category_images`. UX-CUST-010/011 are fixed by the shared `CategoryRow` (catalogue, search, Creators) behind `oorva_brand` plus the area switch; E2E step `IMG-category-display-format` captures 393/320 px in Pass B. See `category-display-format.md`.
 - Brand leaks: fixed in WP6d; a new Pass B brand scan is still needed to confirm at runtime.
 - E2E has no seeded multi-service provider, Back-navigation URL assertions or delete-confirm flow; coverage is unit-level.

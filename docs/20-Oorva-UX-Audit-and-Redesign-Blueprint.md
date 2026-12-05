@@ -156,6 +156,8 @@ Type: UI · NAV · STATE · DATA · API · PERF.
 | UX-SYS-006 | P2 | UI | Badges | Status badge styles differ per feature | Per-feature badges |
 | UX-CUST-008 | P2 | UI | Home | Pillar card copy truncated ("quotes from nearby …") | Fixed card size |
 | UX-CUST-009 | P2 | UI | Category lists | Creator list uses tall single-row cards with an icon only | `35-home-family-drilldown…` |
+| UX-CUST-010 | P1 | UI | Home services family list | Two-column 47% tiles split long service names | `CatalogueSections.tsx` |
+| UX-CUST-011 | P1 | UI | Category display across areas | Pillars, family list, search, Creators and sports each use a different category format | `docs/design/oorva/ux-audit/category-display-format.md` |
 | UX-PRO-008 | P2 | UI | Dashboard | Payout status as loose text | lines 103-110 |
 | UX-PRO-009 | P2 | UI | Dashboard | "Manage business staff" placement | lines 85-88 |
 | UX-PRO-010 | P2 | UI | Me | Very large "Me" title under the "Oorva" header | RC1 + `largeTitle` |

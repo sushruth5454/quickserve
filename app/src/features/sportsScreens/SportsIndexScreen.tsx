@@ -12,6 +12,7 @@ import {
 } from '../sports/api';
 import { getSportsHomePaymentNotice } from '../sports/model';
 import { useAuth } from '../../lib/auth';
+import { categoryImageUrl } from '../../lib/categoryImage';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { supabase } from '../../lib/supabase';
 import { useBrandIdentity } from '../../branding/useBrandIdentity';
@@ -24,6 +25,7 @@ interface Activity {
   slug: string;
   name: string;
   icon: string;
+  image_path?: string | null;
   sort_order: number;
 }
 
@@ -51,6 +53,7 @@ function useSportsIndexController() {
     flags.isOn('oorva_brand'),
   );
   const brandEnabled = flags.isOn('oorva_brand');
+  const photosEnabled = familyUxEnabled && flags.isOn('category_images');
   const merchantStaffEnabled = flags.isOn('merchant_staff');
   const onlinePaymentsEnabled = flags.isOn('sports_online_payments');
   const { userId } = useAuth();
@@ -108,6 +111,7 @@ function useSportsIndexController() {
     load,
     merchantStaffEnabled,
     onlinePaymentsEnabled,
+    photosEnabled,
     sportsEnabled,
     userId,
   };
@@ -195,6 +199,7 @@ export default function SportsIndexScreen() {
                   <CategoryTile
                     title={activity.name}
                     accessibilityLabel={`${activity.name} sports venues`}
+                    imageUri={state.photosEnabled ? categoryImageUrl(activity.image_path) : null}
                     fallback={<Ionicons name={activity.icon as never} size={t.iconSize.lg} color={t.colors.catSports} />}
                     onPress={() => router.push({
                       pathname: '/sports/[activity]',

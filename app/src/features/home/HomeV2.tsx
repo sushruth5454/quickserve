@@ -7,6 +7,7 @@ import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { CategoryIcon, iconForCategory } from '../../components/CategoryIcon';
 import { ChipRow } from '../../components/market/ChipRow';
 import { PILLAR_ICONS, PillarCard } from '../../components/market/PillarCard';
+import { PILLAR_IMAGES } from '../../components/market/pillarImages';
 import { SearchField } from '../../components/market/SearchField';
 import { TrustStrip } from '../../components/market/TrustStrip';
 import { visiblePillars, type Pillar } from '../../components/market/pillars';
@@ -53,6 +54,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
   const translate = useT();
   const { unifiedSearch } = homeFeatureState(flags);
   const oorvaHomeUx = flags.isOn('oorva_brand') && flags.isOn('oorva_home_ux');
+  const pillarPhotos = oorvaHomeUx && flags.isOn('category_images');
   const homeIdentity = useBrandIdentity('home');
   const aiEnabled = aiAssistantEnabled && flags.isOn('ai_assistant');
   const unread = useUnread();
@@ -434,6 +436,8 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
                 <CategoryTile
                   title={translate(PILLAR_COPY[pillar].title)}
                   subtitle={translate(PILLAR_COPY[pillar].subtitle)}
+                  variant={pillarPhotos ? 'overlay' : 'stacked'}
+                  imageSource={pillarPhotos ? PILLAR_IMAGES[pillar] : null}
                   fallback={<Ionicons name={PILLAR_ICONS[pillar]} size={t.iconSize.lg} color={t.colors.primaryText} />}
                   onPress={() => onPillarPress(pillar)}
                 />

@@ -4,6 +4,7 @@ export { BottomSheet } from './BottomSheet';
 export { Button, type ButtonProps, type ButtonVariant, type IconName } from './Button';
 export { Card } from './Card';
 export { CountBadge } from './CountBadge';
+export { CATEGORY_ROW_INSET, CategoryRow, CategoryRowGroup, type CategoryRowProps } from './CategoryRow';
 export { CategoryTile, categoryTileTitleHeight, type CategoryTileProps } from './CategoryTile';
 export { Divider } from './Divider';
 export { EmptyState, ErrorState, InlineAlert } from './EmptyState';
