@@ -105,7 +105,7 @@ const clamp = (v: unknown, max: number): string => {
  * deterministically repairs the customer's report from the conversation when it is missing, a confirmation, or not
  * grounded in what the customer wrote.
  */
-export function buildJobBrief(args: Record<string, unknown>, c: BriefContext): { brief: JobBrief } | { error: string } {
+export function buildJobBrief(args: Record<string, unknown>, c: BriefContext, outboundBrand = false): { brief: JobBrief } | { error: string } {
   const issue = redactBrief(clamp(args.issue_summary ?? args.description_en, 140));
   if (weakSummary(issue, c.lastUserText)) {
     return {
@@ -129,7 +129,8 @@ export function buildJobBrief(args: Record<string, unknown>, c: BriefContext): {
     .filter((d) => d.length > 2 && !isConfirmationOrTime(d) && !/\[(address|pin|number|email|upi)\]/.test(d))
     .filter((d, i, a) => a.findIndex((x) => x.toLowerCase() === d.toLowerCase()) === i)
     .slice(0, 5);
-  if (c.hasPhoto && !details.some((d) => /photo/i.test(d))) details.push("Customer shared a photo in the QuickServe chat");
+  const addPhoto = c.hasPhoto && !details.some((d) => /photo/i.test(d));
+  if (addPhoto) details.push("Customer shared a photo in the QuickServe chat");
 
   const cause = redactBrief(clamp(args.likely_cause, 140)) || null;
   const conf = (CONFIDENCE_LEVELS as readonly string[]).includes(args.likely_cause_confidence as string)
@@ -137,16 +138,20 @@ export function buildJobBrief(args: Record<string, unknown>, c: BriefContext): {
     : cause
       ? "low"
       : null;
-  return {
-    brief: {
+  const brief: JobBrief = {
       issue_summary: issue,
       customer_reported: reported,
       customer_reported_en: reportedEn,
       details,
       likely_cause: cause,
       likely_cause_confidence: cause ? conf : null,
-    },
   };
+  if (addPhoto && outboundBrand) {
+    const branded = { ...brief, details: [...details.slice(0, -1), "Customer shared a photo in the Oorva chat — Your world, closer."] };
+    const expected = renderBrief(brief).replace("Customer shared a photo in the QuickServe chat", "Customer shared a photo in the Oorva chat — Your world, closer.");
+    if (renderBrief(branded) === expected) return { brief: branded };
+  }
+  return { brief };
 }
 
 /** Deterministic description text for the pro (≤ BRIEF_MAX). Optional parts are dropped first when space is short. */

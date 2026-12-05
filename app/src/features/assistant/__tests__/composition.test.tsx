@@ -355,6 +355,37 @@ function textContents(tree: unknown): string[] {
   return elements(tree, 'Text').flatMap((element) => content(element.props.children));
 }
 
+function siblingAfterAssistantText(
+  node: unknown,
+  targetText: string,
+): React.ReactElement<Record<string, any>> | null {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = siblingAfterAssistantText(child, targetText);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (!ReactRuntime.isValidElement(node)) return null;
+  const element = node as React.ReactElement<Record<string, any>>;
+  const children = Array.isArray(element.props.children) ? element.props.children : [element.props.children];
+  const index = children.findIndex(
+    (child) =>
+      ReactRuntime.isValidElement(child) &&
+      child.type === 'AssistantBubble' &&
+      (child as React.ReactElement<Record<string, any>>).props.text === targetText,
+  );
+  if (index >= 0) {
+    const next = children[index + 1];
+    return ReactRuntime.isValidElement(next) ? (next as React.ReactElement<Record<string, any>>) : null;
+  }
+  for (const child of children) {
+    const found = siblingAfterAssistantText(child, targetText);
+    if (found) return found;
+  }
+  return null;
+}
+
 function cappedAssistantReply() {
   const note = 'Estimate note '.repeat(30);
   const reason = 'Provider reason '.repeat(12);
@@ -419,6 +450,10 @@ function parsedEstimateCard(categoryName: string, note: string) {
   }).cards.find((card) => card.type === 'estimate');
   if (!estimate || estimate.type !== 'estimate') throw new Error('Expected estimate card');
   return estimate;
+}
+
+function assistantReplyWithText(replyText: string) {
+  return parseAssistantReply({ reply_text: replyText, cards: [] });
 }
 
 describe('O36C assistant conversation and history composition', () => {
@@ -718,6 +753,133 @@ describe('O36C assistant conversation and history composition', () => {
     expect(elements(history, 'ProvidersCardView')[0]?.props.outboundBrandCopy).toBeNull();
     expect(elements(history, 'DraftCardView')[0]?.props.outboundBrandCopy).toBeNull();
     expect(elements(history, 'DraftCardView')[0]?.props.showPhotoTagline).toBe(false);
+  });
+
+  it('adds the tagline as a sibling after fresh assistant text only when both brand flags are effective', async () => {
+    const replyText = 'You quoted “Oorva”; I will preserve it verbatim.';
+    const userText = 'Please echo “Oorva” exactly.';
+    const cases: Array<{ label: string; flags: Record<string, unknown>; expectedSuffixes: number }> = [
+      {
+        label: 'parent and external ON',
+        flags: { ai_assistant: true, oorva_brand: true, oorva_external_brand: true },
+        expectedSuffixes: 1,
+      },
+      {
+        label: 'external OFF',
+        flags: { ai_assistant: true, oorva_brand: true, oorva_external_brand: false },
+        expectedSuffixes: 0,
+      },
+      {
+        label: 'parent OFF',
+        flags: { ai_assistant: true, oorva_brand: false, oorva_external_brand: true },
+        expectedSuffixes: 0,
+      },
+      {
+        label: 'external flag missing',
+        flags: { ai_assistant: true, oorva_brand: true },
+        expectedSuffixes: 0,
+      },
+      {
+        label: 'external flag malformed',
+        flags: { ai_assistant: true, oorva_brand: true, oorva_external_brand: 'true' },
+        expectedSuffixes: 0,
+      },
+    ];
+
+    for (const testCase of cases) {
+      resetRuntime();
+      mockRuntime.flags = testCase.flags;
+      mockSendToAssistant.mockResolvedValue(assistantReplyWithText(replyText));
+      const initial = render(() => AssistantScreen());
+      const onSend = elements(initial, 'Composer')[0]?.props.onSend as ((text: string) => void) | undefined;
+      onSend?.(userText);
+      await settlePromises();
+
+      const live = render(() => AssistantScreen());
+      const assistantBubble = elements(live, 'AssistantBubble').find((bubble) => bubble.props.text === replyText);
+      expect(assistantBubble?.props.text).toBe(replyText);
+      expect(elements(live, 'UserBubble').some((bubble) => bubble.props.text === userText)).toBe(true);
+      expect(elements(live, 'Text').filter((element) => element.props.children === OORVA_ASSISTANT_BRAND.tagline)).toHaveLength(
+        testCase.expectedSuffixes,
+      );
+      if (testCase.expectedSuffixes) {
+        const next = siblingAfterAssistantText(live, replyText);
+        expect(next?.type).toBe('Text');
+        expect(next?.props.children).toBe(OORVA_ASSISTANT_BRAND.tagline);
+      }
+    }
+  });
+
+  it('does not append a suffix for partial brand tokens or when the tagline is already in assistant text', async () => {
+    const tagline = OORVA_ASSISTANT_BRAND.tagline;
+    const replies = [
+      'The identifiers OorvaAI and MyOorva are not whole brand tokens.',
+      `The product is Oorva. ${tagline}`,
+    ];
+
+    for (const replyText of replies) {
+      resetRuntime();
+      mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_external_brand: true };
+      mockSendToAssistant.mockResolvedValue(assistantReplyWithText(replyText));
+      const initial = render(() => AssistantScreen());
+      const onSend = elements(initial, 'Composer')[0]?.props.onSend as ((text: string) => void) | undefined;
+      onSend?.('A new question');
+      await settlePromises();
+
+      const live = render(() => AssistantScreen());
+      expect(elements(live, 'AssistantBubble').some((bubble) => bubble.props.text === replyText)).toBe(true);
+      expect(elements(live, 'Text').filter((element) => element.props.children === tagline)).toHaveLength(0);
+    }
+  });
+
+  it('hides the live reply suffix when either effective brand flag turns off after creation', async () => {
+    for (const flag of ['oorva_brand', 'oorva_external_brand'] as const) {
+      resetRuntime();
+      mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_external_brand: true };
+      const replyText = 'The assistant references Oorva.';
+      mockSendToAssistant.mockResolvedValue(assistantReplyWithText(replyText));
+      const initial = render(() => AssistantScreen());
+      const onSend = elements(initial, 'Composer')[0]?.props.onSend as ((text: string) => void) | undefined;
+      onSend?.('A new question');
+      await settlePromises();
+
+      const branded = render(() => AssistantScreen());
+      expect(elements(branded, 'Text').filter((element) => element.props.children === OORVA_ASSISTANT_BRAND.tagline)).toHaveLength(1);
+
+      mockRuntime.flags[flag] = false;
+      const unbranded = render(() => AssistantScreen());
+      expect(elements(unbranded, 'AssistantBubble').some((bubble) => bubble.props.text === replyText)).toBe(true);
+      expect(elements(unbranded, 'Text').filter((element) => element.props.children === OORVA_ASSISTANT_BRAND.tagline)).toHaveLength(0);
+    }
+  });
+
+  it('does not suffix historical assistant text or user messages containing the brand token', async () => {
+    const userText = 'Stored customer text mentions Oorva.';
+    const replyText = 'Stored assistant text quotes “Oorva”.';
+    mockRuntime.flags = { ai_assistant: true, oorva_brand: true, oorva_external_brand: true };
+    mockRuntime.params = { conversation: 'stored-brand-conversation' };
+    mockLoadConversation.mockResolvedValue([
+      { id: 31, role: 'user', text: userText },
+      {
+        id: 32,
+        role: 'assistant',
+        text: replyText,
+        cards: [],
+        quickReplies: [],
+        language: 'en',
+        feedback: null,
+        handoff: null,
+      },
+    ]);
+    mockRuntime.collectEffects = true;
+    render(() => AssistantScreen());
+    runEffects();
+    await settlePromises();
+
+    const history = render(() => AssistantScreen());
+    expect(elements(history, 'UserBubble').some((bubble) => bubble.props.text === userText)).toBe(true);
+    expect(elements(history, 'AssistantBubble').some((bubble) => bubble.props.text === replyText)).toBe(true);
+    expect(elements(history, 'Text').filter((element) => element.props.children === OORVA_ASSISTANT_BRAND.tagline)).toHaveLength(0);
   });
 
   it('preserves server-provided error wording, classification, and request id when outbound branding is on', async () => {

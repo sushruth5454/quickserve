@@ -19,6 +19,17 @@ Deno.test("checkout description uses the Nearo booking reference and purpose lab
   assertEquals(checkoutDescription(ref, checkoutPurposeLabel("visit_fee")), "Nearo · QS-FC000006 · Visit fee");
   assertEquals(checkoutDescription("QS-1042", checkoutPurposeLabel("addon")), "Nearo · QS-1042 · Approved add-on");
   assertEquals(checkoutPurposeLabel("advance"), "Job payment");
+  for (const purpose of ["visit_fee", "addon", "advance", "fixed", "balance"]) {
+    const description = checkoutDescription(ref, checkoutPurposeLabel(purpose));
+    const params = new URL(buildCheckoutUrl("https://checkout.example/checkout", {
+      o: "order_1", k: "rzp_test_example", a: "12345", d: description,
+      v: "https://example.supabase.co/functions/v1/verify-payment",
+    })).searchParams;
+    assertEquals(params.get("d"), description);
+    assertEquals(params.get("a"), "12345");
+    assertEquals(params.get("o"), "order_1");
+    assertEquals(params.get("v"), "https://example.supabase.co/functions/v1/verify-payment");
+  }
 });
 
 Deno.test("checkout URL builder requires a valid HTTPS URL and preserves query parameters", async () => {
