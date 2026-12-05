@@ -27,7 +27,7 @@ import {
 import { EditorPanel } from './services/EditorPanel';
 import { ServiceCard } from './services/ServiceCard';
 
-export function ServicesSection({ data, reload, header, mode, onDone, onBack }: SectionProps) {
+export function ServicesSection({ data, reload, header, mode, oorvaComposition = false, onDone, onBack }: SectionProps) {
   const t = useTheme();
   const toast = useToast();
   const confirm = useConfirm();
@@ -169,12 +169,13 @@ export function ServicesSection({ data, reload, header, mode, onDone, onBack }: 
       header={header}
       gap={t.spacing.xl}
       scrollRef={scrollRef}
-      footer={(
+      footer={oorvaComposition && mode !== 'wizard' ? undefined : (
         <SectionFooter
-          primary={mode === 'wizard' ? 'Continue' : 'Done'}
+          primary={oorvaComposition || mode !== 'wizard' ? 'Done' : 'Continue'}
           onPrimary={() => void continueNext()}
           disabled={active.length === 0 || editorOpen}
           onBack={onBack}
+          compact={oorvaComposition}
         />
       )}
     >
@@ -221,6 +222,7 @@ export function ServicesSection({ data, reload, header, mode, onDone, onBack }: 
           skillLabels={serviceExpertiseLabels(service, data.skills, schemaFor(service.category_id))}
           expertiseAvailable={expertiseGroups(data.skills, service.category_id, schemaFor(service.category_id)).length > 0}
           rateSuggestions={data.skills.filter((skill) => skill.category_id === service.category_id && skill.kind === 'rate_item').map((skill) => skill.label)}
+          oorvaComposition={oorvaComposition}
           showLinks={mode !== 'wizard' && data.categories.find((item) => item.id === service.category_id)?.archetype === 'proposal'}
           onEdit={() => open(service)}
           onRemove={async () => {

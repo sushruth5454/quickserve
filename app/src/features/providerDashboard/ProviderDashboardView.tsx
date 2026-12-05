@@ -19,7 +19,8 @@ import type { DocumentType, GoLive } from '../../lib/onboarding';
 import { TravelRequestInbox } from '../travel/TravelRequestInbox';
 import { ProviderProposalInbox } from '../proposals/ProviderProposalInbox';
 import { ProviderRecurringOverview } from '../recurring/ProviderRecurringOverview';
-import { firstName, getPayoutSetupLabel, shouldShowStaffManagementShortcut } from './model';
+import { firstName, getPayoutChip, getPayoutSetupLabel, shouldShowStaffManagementShortcut } from './model';
+import { AvailabilityCard } from './AvailabilityCard';
 import { openBooking } from './navigation';
 import { DeclineSheet, NextJobCard, RequestCard } from './JobCards';
 import { getNextStep, OnlineCard, StatsStrip } from './DashboardWidgets';
@@ -77,6 +78,7 @@ export function ProviderDashboardView(props: ProviderDashboardViewProps) {
   const merchantStaffEnabled = useFeature('merchant_staff');
   const branded = useFeature('oorva_brand');
   const providerUxEnabled = useFeature('oorva_provider_ux');
+  const reviewRepliesEnabled = useFeature('review_replies');
   const compositionEnabled = branded && providerUxEnabled;
   const identity = useBrandIdentity('providerShare');
   const readinessReadFailed = goLiveReadFailed || !!error;
@@ -114,6 +116,41 @@ export function ProviderDashboardView(props: ProviderDashboardViewProps) {
       {error ? <InlineAlert message={error} /> : null}
     </View>
   );
+  const availabilitySection = (
+    <View style={{ gap: t.spacing.lg }}>
+      <AvailabilityCard
+        online={online}
+        radiusKm={provider?.service_radius_km ?? null}
+        onChange={(v) => void toggleOnline(v)}
+        disabled={!provider}
+        goLive={goLive}
+        readinessUnknown={readinessReadFailed}
+        onFix={(s) => router.push({ pathname: '/provider-profile/[section]', params: { section: s, returnTo: 'hub' } })}
+        onContinue={() => router.push('/onboarding')}
+      />
+      {provider?.suspended ? <InlineAlert title="Account suspended" message="Contact support to restore access." /> : null}
+      {error ? <InlineAlert message={error} /> : null}
+    </View>
+  );
+  const payoutChip = getPayoutChip(goLive?.status ?? null, readinessReadFailed);
+  const payoutSection = provider ? (
+    <View style={{ gap: t.spacing.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
+        <Text variant="caption" color="muted">Payout setup</Text>
+        <Badge label={payoutChip.label} tone={payoutChip.tone} dot />
+      </View>
+      {payoutReadFailed || !!error ? (
+        <InlineAlert title="Payout activity unknown" message="Today's payout total is unavailable. Refresh to check again." />
+      ) : null}
+    </View>
+  ) : null;
+  const showStaffShortcut = shouldShowStaffManagementShortcut(provider?.business_role ?? null, merchantStaffEnabled);
+  const toolsSection = provider && (showStaffShortcut || reviewRepliesEnabled) ? (
+    <View style={[gutter, { gap: t.spacing.sm }]}>
+      {reviewRepliesEnabled ? <Button title="Reviews" variant="outline" leftIcon="star-outline" onPress={() => router.push('/provider-reviews')} /> : null}
+      {showStaffShortcut ? <Button title="Manage business staff" variant="outline" onPress={() => router.push('/merchant-staff')} /> : null}
+    </View>
+  ) : null;
   const requestsSection = (
     <View style={gutter}>
       <Section title={compositionEnabled ? 'Priority requests' : 'New requests'}>
@@ -234,7 +271,7 @@ export function ProviderDashboardView(props: ProviderDashboardViewProps) {
   );
   const metricsSection = (
     <View style={[gutter, { gap: t.spacing.xl }]}>
-      {compositionEnabled ? readinessSection : null}
+      {compositionEnabled ? payoutSection : null}
       <StatsStrip
         items={[
           { label: 'Payouts today', value: today === null ? 'Unknown' : formatINR(today), onPress: () => router.navigate('/earnings') },
@@ -265,6 +302,7 @@ export function ProviderDashboardView(props: ProviderDashboardViewProps) {
       {recurringSecondary || proposalSecondary ? (
         <View style={gutter}>{recurringSecondary}{proposalSecondary}</View>
       ) : null}
+      {compositionEnabled ? toolsSection : null}
     </>
   );
   return (
@@ -290,7 +328,7 @@ export function ProviderDashboardView(props: ProviderDashboardViewProps) {
               {me ? `Hi ${me}` : 'Your jobs'}
             </Text>
           </View>
-          {branded ? <ProviderBrandLogo dark={t.dark} /> : null}
+          {branded && !compositionEnabled ? <ProviderBrandLogo dark={t.dark} /> : null}
           <IconButton
             icon="notifications-outline"
             accessibilityLabel={bellCount ? `Notifications, ${bellCount} unread` : 'Notifications'}
@@ -300,7 +338,7 @@ export function ProviderDashboardView(props: ProviderDashboardViewProps) {
           />
         </View>
 
-        {!compositionEnabled ? readinessSection : null}
+        {compositionEnabled ? availabilitySection : readinessSection}
       </View>
       {provider ? (
         <ProviderRecurringOverview

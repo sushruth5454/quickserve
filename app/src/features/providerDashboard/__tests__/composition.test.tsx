@@ -192,6 +192,9 @@ jest.doMock('../../recurring/providerApi', () => ({
   respondRecurringPlan: jest.fn(async () => undefined),
 }));
 jest.doMock('../../providerOnboarding/GoLiveStatusCard', () => ({ GoLiveStatusCard: () => null }));
+jest.doMock('../AvailabilityCard', () => ({
+  AvailabilityCard: () => React.createElement('div', { 'data-testid': 'availability' }, 'Availability'),
+}));
 jest.doMock('../../travel/TravelRequestInbox', () => ({
   TravelRequestInbox: () => React.createElement('div', { 'data-testid': 'travel-requests' }, 'Travel requests'),
 }));
@@ -532,5 +535,47 @@ describe('O25-ID15 provider work composition', () => {
 
     expect(mockIdentityContexts.length).toBe(5);
     expect(mockIdentityContexts.every((context) => context === 'providerShare')).toBe(true);
+  });
+
+  it('UX-PERF-001 drops the header logo and leads with one availability card only in the composition', async () => {
+    const props = ownerProps([job('new-request', 'requested', 'fixed')]);
+    const textOrder = (selector: string) => {
+      const element = container.querySelector(selector);
+      return element ? [...container.querySelectorAll('*')].indexOf(element) : -1;
+    };
+
+    mockFlags.oorva_brand = true;
+    mockFlags.oorva_provider_ux = false;
+    await mount(React.createElement(ProviderDashboardView, props));
+    expect(container.textContent).toContain('Brand logo');
+    expect(container.querySelector('[data-testid="availability"]')).toBeNull();
+
+    mockFlags.oorva_provider_ux = true;
+    await render(React.createElement(ProviderDashboardView, props));
+    expect(container.textContent).not.toContain('Brand logo');
+    expect(textOrder('[data-testid="availability"]')).toBeGreaterThan(-1);
+    expect(textOrder('[data-testid="availability"]')).toBeLessThan(textOrder('[data-testid="request-new-request"]'));
+    expect(textOrder('[data-testid="request-new-request"]')).toBeLessThan(textOrder('[data-testid="metrics"]'));
+  });
+
+  it('UX-PRO-006 shows the Reviews entry only in the composition with review_replies on', async () => {
+    const props = ownerProps([]);
+    const buttons = () => [...container.querySelectorAll('button')].map((button) => button.textContent);
+    mockFlags.oorva_brand = true;
+    mockFlags.oorva_provider_ux = true;
+    await mount(React.createElement(ProviderDashboardView, props));
+    expect(buttons()).not.toContain('Reviews');
+
+    mockFlags.review_replies = true;
+    await render(React.createElement(ProviderDashboardView, props));
+    expect(buttons()).toContain('Reviews');
+    await testAct(async () => {
+      [...container.querySelectorAll('button')].find((button) => button.textContent === 'Reviews')?.click();
+    });
+    expect(mockRouter.push).toHaveBeenCalledWith('/provider-reviews');
+
+    mockFlags.oorva_provider_ux = false;
+    await render(React.createElement(ProviderDashboardView, props));
+    expect(buttons()).not.toContain('Reviews');
   });
 });
