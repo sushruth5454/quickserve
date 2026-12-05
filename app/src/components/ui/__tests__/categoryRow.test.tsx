@@ -16,7 +16,7 @@ jest.mock('react-native-reanimated', () => ({
   FadeInDown: { delay: () => ({ duration: () => undefined }) },
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons', MaterialCommunityIcons: 'MaterialCommunityIcons' }));
-jest.mock('../../CategoryIcon', () => ({ categoryVisual: () => ({ icon: 'broom', tint: '#006D77' }) }));
+jest.mock('../../CategoryIcon', () => ({ categoryVisual: () => ({ icon: 'broom', tint: 'teal' }) }));
 jest.mock('../../../lib/haptics', () => ({ haptics: { select: jest.fn() } }));
 jest.mock('../Text', () => ({ Text: 'Text' }));
 jest.mock('../Card', () => ({ Card: 'Card' }));
@@ -24,7 +24,7 @@ jest.mock('../Divider', () => ({ Divider: 'Divider' }));
 jest.mock('../../../theme', () => ({
   useTheme: () => ({
     dark: false,
-    colors: { primarySoft: '#E6F2F3', surfaceAlt: '#F2F4F7', muted: '#667085' },
+    colors: { primarySoft: 'primarySoftColor', surfaceAlt: 'surfaceAltColor', muted: 'mutedColor' },
     radii: { md: 12, lg: 16 },
     spacing: { md: 12, lg: 16 },
   }),
