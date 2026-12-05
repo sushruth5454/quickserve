@@ -421,6 +421,21 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
         </View>
       ) : (
         <View style={[gutter, { gap: t.spacing.section }]}>
+          {oorvaHomeUx ? (
+            <TileGrid
+              testID="home-pillar-grid"
+              items={homePillars}
+              keyExtractor={(pillar) => pillar}
+              renderItem={(pillar) => (
+                <CategoryTile
+                  title={translate(PILLAR_COPY[pillar].title)}
+                  subtitle={translate(PILLAR_COPY[pillar].subtitle)}
+                  fallback={<Ionicons name={PILLAR_ICONS[pillar]} size={t.iconSize.lg} color={t.colors.primaryText} />}
+                  onPress={() => onPillarPress(pillar)}
+                />
+              )}
+            />
+          ) : (
           <View
             style={{
               flexDirection: singleColumnPillars ? 'column' : 'row',
@@ -428,21 +443,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
               gap: t.spacing.md,
             }}
           >
-            {oorvaHomeUx ? (
-              <TileGrid
-                testID="home-pillar-grid"
-                items={homePillars}
-                keyExtractor={(pillar) => pillar}
-                renderItem={(pillar) => (
-                  <CategoryTile
-                    title={translate(PILLAR_COPY[pillar].title)}
-                    subtitle={translate(PILLAR_COPY[pillar].subtitle)}
-                    fallback={<Ionicons name={PILLAR_ICONS[pillar]} size={t.iconSize.lg} color={t.colors.primaryText} />}
-                    onPress={() => onPillarPress(pillar)}
-                  />
-                )}
-              />
-            ) : !catalogue
+            {!catalogue
               ? Array.from({ length: 4 }).map((_, index) => (
                   <Card key={index} variant="outlined" style={{ width: pillarCardWidth, minHeight: 132 }}>
                     <View style={{ gap: t.spacing.sm }}>
@@ -463,6 +464,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
                   />
                 ))}
           </View>
+          )}
 
           {popular.length > 0 ? (
             <Section title={translate('home.popularIn', { city })}>

@@ -144,15 +144,12 @@ export default function SportsIndexScreen() {
                 onPress={() => router.push('/sports/bookings' as Href)}
               />
             ) : null}
-            {presentation.businessActions.map((action) => (
-              <Chip
-                key={action.kind}
-                label={action.title}
-                icon="business-outline"
-                check={false}
-                onPress={() => router.push(action.href as Href)}
-              />
-            ))}
+            <Chip
+              label="List a venue"
+              icon="business-outline"
+              check={false}
+              onPress={() => router.push('/sports/manage' as Href)}
+            />
           </View>
         ) : (
           <>
