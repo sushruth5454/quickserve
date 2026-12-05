@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useMemo, type ComponentProps } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppFeatureFlags } from '../lib/featureFlags';
 import { useTheme } from '../theme';
@@ -45,7 +45,7 @@ export function tabLabelFontSize(slotWidth: number, label: string) {
 
 const TAB_LABEL_MAX_SCALE = 1.2;
 
-function OorvaTabLabel({ children, color }: { children: string; color: string }) {
+function OorvaTabLabel({ children, color }: { children: string; color: ColorValue }) {
   const { width } = useWindowDimensions();
   const fontSize = tabLabelFontSize(width / 5 - 4, children);
   return (
@@ -55,7 +55,7 @@ function OorvaTabLabel({ children, color }: { children: string; color: string })
   );
 }
 
-const oorvaTabLabel = ({ children, color }: { children: string; color: string }) => <OorvaTabLabel color={color}>{children}</OorvaTabLabel>;
+const oorvaTabLabel = ({ children, color }: { children: string; color: ColorValue }) => <OorvaTabLabel color={color}>{children}</OorvaTabLabel>;
 
 export function useTabScreenOptions(context: BrandContext = 'home'): TabOptions {
   const t = useTheme();
