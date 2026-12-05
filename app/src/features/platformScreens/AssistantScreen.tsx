@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -21,6 +20,7 @@ import { VoicePreview } from '../../components/assistant/VoicePreview';
 import { Button, EmptyState, Header, IconButton, InlineAlert, Screen, Skeleton, Text, useToast } from '../../components/ui';
 import { track } from '../../lib/analytics';
 import { getMyProfile, getProviderService, listMyBookings } from '../../lib/api';
+import { pickImages } from '../../lib/media';
 import { AssistantError, sendToAssistant, transcribeVoice } from '../../lib/assistant/client';
 import {
   commitIfCurrent,
@@ -479,21 +479,21 @@ export default function AssistantScreen() {
     const key = conversationGeneration.current();
     const isCurrent = () => conversationGeneration.isCurrent(key) && aiCapabilityRef.current && canStartAiWork;
     try {
-      if (source === 'camera') {
-        const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!isCurrent()) return;
-        if (!perm.granted) {
-          setPermIssue('camera');
-          return;
-        }
-      }
       // EXIF removal is not visual redaction; the server gate remains closed until visible text is scrubbed.
-      const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, base64: true, exif: false };
-      const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+      const res = await pickImages({ source, base64: true });
       if (!isCurrent()) return;
-      const a = res.canceled ? null : res.assets[0];
+      if ('denied' in res && source === 'camera') {
+        setPermIssue('camera');
+        return;
+      }
+      if ('error' in res) {
+        toast({ message: res.error, tone: 'error' });
+        return;
+      }
+      if ('cancelled' in res) return;
+      const a = res.assets[0];
       if (!a) return;
-      const data = a.base64 ?? (a.uri.startsWith('data:') ? (a.uri.split(',')[1] ?? null) : null);
+      const data = a.base64 ?? null;
       if (!data) {
         toast({ message: 'Could not read that photo. Please try another.', tone: 'error' });
         return;
@@ -502,9 +502,7 @@ export default function AssistantScreen() {
         toast({ message: 'That photo is too large (max 3 MB). Please choose a smaller one.', tone: 'error' });
         return;
       }
-      commitIfCurrent(conversationGeneration, key, () =>
-        setPhoto({ data, mimeType: a.mimeType === 'image/png' ? 'image/png' : 'image/jpeg', uri: a.uri }),
-      );
+      commitIfCurrent(conversationGeneration, key, () => setPhoto({ data, mimeType: a.mimeType, uri: a.uri }));
       track('photo_attached', { source });
     } catch (e) {
       if (isCurrent()) toast({ message: (e as Error).message || 'Could not open photos.', tone: 'error' });

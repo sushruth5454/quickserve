@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useToast } from '../../../components/ui';
 import { createBooking, createTravelRequest, getProviderService, inspectTravelRequest, listMyAddresses, uploadJobPhoto, type ProviderServiceWithProvider } from '../../../lib/api';
 import { track } from '../../../lib/analytics';
 import { isServiceBookingEnabled, readBookPrefill, resolveServiceBookingEntry, selectedChips, toggleChip } from '../../../lib/assistant/prefill';
+import { pickImages } from '../../../lib/media';
 import { useSelectedLocation } from '../../../lib/locationContext';
 import { fromSavedAddress } from '../../../lib/locationModel';
 import { usePayment } from '../../../lib/payments';
@@ -156,9 +156,10 @@ export function useBookScreenController() {
   }, [sched, service]);
 
   const pickPhoto = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
-    const asset = res.canceled ? null : res.assets[0];
-    if (asset) setPhotos((p) => [...p, { uri: asset.uri, mimeType: asset.mimeType ?? 'image/jpeg' }].slice(0, 4));
+    const res = await pickImages({ source: 'library' });
+    if ('error' in res) return toast({ message: res.error, tone: 'error' });
+    const asset = 'assets' in res ? res.assets[0] : null;
+    if (asset) setPhotos((p) => [...p, { uri: asset.uri, mimeType: asset.mimeType }].slice(0, 4));
   };
 
   // Chips live on the first line, so an AI job brief below it is never rewritten (src/lib/assistant/prefill.ts).
