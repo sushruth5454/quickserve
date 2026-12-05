@@ -205,6 +205,11 @@ async function assertBrandAppearance(screen, target = page) {
     return;
   }
 
+  if (screen === 'home' && (await publicAppFeatures()).oorva_home_ux) {
+    if (count) throw new Error('home mounted the Oorva logo while oorva_home_ux is ON (UX-CUST-001 removes it)');
+    return;
+  }
+
   await logo.waitFor({ state: 'visible' });
   const image = await logo.evaluate((element) => {
     const imageElement = element.tagName.toLowerCase() === 'img' ? element : element.querySelector('img');
