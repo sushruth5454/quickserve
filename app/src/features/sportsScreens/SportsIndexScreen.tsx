@@ -69,10 +69,8 @@ function useSportsIndexController() {
     }
 
     const shouldLoadBusinessVenues = shouldLoadSportsBusinessVenues(userId, sportsEnabled);
-    if (!shouldLoadBusinessVenues) {
-      setBusinessVenues([]);
-      setBusinessVenuesLoaded(false);
-    }
+    setBusinessVenues([]);
+    setBusinessVenuesLoaded(false);
     const [activityResult, businessResult] = await Promise.allSettled([
       supabase.rpc('list_sports_activities'),
       shouldLoadBusinessVenues ? listMyBusinessSportsVenues() : Promise.resolve([]),
