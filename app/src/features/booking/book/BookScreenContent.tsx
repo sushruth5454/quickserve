@@ -6,11 +6,12 @@ import { useBrandIdentity } from '../../../branding/useBrandIdentity';
 import { AddressEditorSheet } from '../../../components/AddressEditor';
 import { PriceFooter } from '../../../components/market/PriceFooter';
 import { skillLabel } from '../../../components/ProviderCard';
-import { Avatar, ErrorState, Header, InlineAlert, Screen, SegmentedControl, Skeleton, Text } from '../../../components/ui';
+import { Avatar, ErrorState, FooterActions, Header, InlineAlert, Screen, SegmentedControl, Skeleton, Text } from '../../../components/ui';
 import { fromSavedAddress } from '../../../lib/locationModel';
 import { formatINR } from '../../../lib/money';
 import { typicalRange } from '../../../lib/pricing';
 import { isServiceBookingEnabled } from '../../../lib/assistant/prefill';
+import { scheduleUxEnabled } from '../scheduleUx';
 import { getBookingModeOptions } from '../../recurring/customerPresentation';
 import { PackageBookingScreen } from '../packages/PackageBookingScreen';
 import { hasSupportedRecurringFrequency } from '../packages/packageModel';
@@ -122,7 +123,23 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
     : `Pay ${formatINR(pricePreview.pay_now)} & book`;
 
   const title = `Book ${service.categories?.name ?? 'service'}`;
-  const footer = !familyEnabled ? null : (
+  const footer = !familyEnabled ? null : scheduleUxEnabled(featureFlags) ? (
+    <FooterActions
+      primary={{
+        title: travelChecking ? 'Checking travel…' : travelAction,
+        onPress: () => void submit(),
+        loading: busy || travelChecking,
+        disabled: !!blocker || controller.travelPending,
+        rightIcon: 'lock-closed',
+        accessibilityLabel: travelChecking ? 'Checking travel' : travelAction,
+      }}
+      notice={
+        <Text variant="caption" color={blocker ? 'warningText' : 'muted'}>
+          {blocker ?? `Free cancellation until ${firstName} accepts · full refund if no one does`}
+        </Text>
+      }
+    />
+  ) : (
     <PriceFooter
       caption="To pay now"
       amountLabel={formatINR(pricePreview.pay_now)}
