@@ -97,8 +97,10 @@ export async function auditSchedule(page, { chips = false } = {}) {
           if (leaf.children.length !== 0 || !(leaf.textContent ?? '').trim() || !visible(leaf)) continue;
           const range = document.createRange();
           range.selectNodeContents(leaf);
-          const lineTops = new Set([...range.getClientRects()].map((r) => Math.round(r.top / 4)));
-          if (lineTops.size > 1) problems.push(`chip text wraps onto two lines: ${JSON.stringify(leaf.textContent)}`);
+          const rects = [...range.getClientRects()];
+          const tallest = Math.max(...rects.map((r) => r.height), 1);
+          const span = Math.max(...rects.map((r) => r.bottom)) - Math.min(...rects.map((r) => r.top));
+          if (span > tallest * 1.5) problems.push(`chip text wraps onto two lines: ${JSON.stringify(leaf.textContent)}`);
         }
       }
     }

@@ -4232,8 +4232,9 @@ if (BOOKING_SCHEDULE_UX) {
       await ravi.waitForTimeout(3000);
       console.log('  venue-owner screen: ' + (await ravi.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900));
       await snap('cx6-venue-owner-manage-393', ravi);
+      await ravi.getByRole('button', { name: /^Select venue / }).locator('visible=true').first().click();
       const edit = ravi.getByRole('button', { name: /^Edit .+ resource .+, \d+ minute slot$/ }).locator('visible=true').first();
-      await edit.waitFor({ timeout: 20000 });
+      await edit.scrollIntoViewIfNeeded({ timeout: 20000 });
       await edit.click();
       const closed = ravi.getByText('Closed — tap to set hours', { exact: true }).locator('visible=true').first();
       if (await closed.count()) await closed.click();
