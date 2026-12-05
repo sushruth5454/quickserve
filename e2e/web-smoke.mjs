@@ -3584,7 +3584,7 @@ await step('booking-fc3-cancel-copy', async () => {
   await go(`/booking/${seeded('fc', 3)}`);
   await page.getByText(/^QS-[0-9A-F]{8} · /).first().waitFor();
   await page.getByRole('button', { name: 'Cancel booking', exact: true }).first().click();
-  await visible('Cancel booking?');
+  await visible('Cancel this booking?');
   const previewCopy = page.getByText(/(?:You'll be refunded|will be charged)/).last();
   await previewCopy.waitFor({ state: 'visible' });
   const actual = (await previewCopy.innerText()).trim();
@@ -3997,7 +3997,7 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
         && new URL(response.url()).pathname.endsWith('/rest/v1/rpc/cancel_booking'),
       );
       await page.getByRole('button', { name: 'Cancel booking', exact: true }).first().click();
-      await visible('Cancel booking?');
+      await visible('Cancel this booking?');
       await page.getByRole('button', { name: 'Cancel booking', exact: true }).last().click();
       const cancelResponse = await cancelResponsePromise;
       if (!cancelResponse.ok()) {
