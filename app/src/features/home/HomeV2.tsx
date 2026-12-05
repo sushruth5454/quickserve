@@ -59,6 +59,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
   const bellCount = unread.total('customer') + unread.notifications;
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
+  const [locationRowWidth, setLocationRowWidth] = useState<number | null>(null);
   const { location } = useSelectedLocation();
   const cityScope = JSON.stringify([location.city]);
   const [catalogueResult, setCatalogueResult] = useState<{ scope: string; value: Catalogue } | null>(null);
@@ -285,9 +286,10 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
             accessibilityRole="button"
             accessibilityLabel={`Service location: ${[location.label, location.area, location.city].filter(Boolean).join(', ')}. Tap to change.`}
             onPress={() => router.push('/location')}
+            onLayout={(event) => setLocationRowWidth(event.nativeEvent.layout.width)}
             style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, minHeight: 48, opacity: pressed ? 0.7 : 1 })}
           >
-            {oorvaHomeUx && windowWidth < 280 ? null : (
+            {oorvaHomeUx && locationRowWidth !== null && locationRowWidth < 200 ? null : (
               <View
                 style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}
               >

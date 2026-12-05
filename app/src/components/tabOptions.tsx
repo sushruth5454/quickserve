@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { useMemo, type ComponentProps } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppFeatureFlags } from '../lib/featureFlags';
@@ -47,11 +47,19 @@ const TAB_LABEL_MAX_SCALE = 1.2;
 
 function OorvaTabLabel({ children, color }: { children: string; color: ColorValue }) {
   const { width } = useWindowDimensions();
-  const fontSize = tabLabelFontSize(width / 5 - 4, children);
+  const [slot, setSlot] = useState<number | null>(null);
+  const fontSize = tabLabelFontSize(slot ?? width / 5 - 4, children);
   return (
-    <Text variant="caption" numberOfLines={1} maxFontSizeMultiplier={TAB_LABEL_MAX_SCALE} style={{ color, fontSize, lineHeight: Math.ceil(fontSize * 1.2) }}>
-      {children}
-    </Text>
+    <View style={{ alignSelf: 'stretch', alignItems: 'center' }} onLayout={(event) => setSlot(event.nativeEvent.layout.width - 4)}>
+      <Text
+        variant="caption"
+        numberOfLines={1}
+        maxFontSizeMultiplier={TAB_LABEL_MAX_SCALE}
+        style={{ color, fontSize, lineHeight: Math.ceil(fontSize * 1.4), overflow: 'visible' }}
+      >
+        {children}
+      </Text>
+    </View>
   );
 }
 
