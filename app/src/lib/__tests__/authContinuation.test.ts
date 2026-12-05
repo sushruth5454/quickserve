@@ -26,6 +26,14 @@ jest.mock('react-native', () => {
   };
 });
 
+jest.mock('expo-linear-gradient', () => {
+  const ReactModule = require('react') as typeof React;
+  return {
+    LinearGradient: ({ children }: { children?: React.ReactNode }) =>
+      ReactModule.createElement('div', null, children),
+  };
+});
+
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => null,
 }));
