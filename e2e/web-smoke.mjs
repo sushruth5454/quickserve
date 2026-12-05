@@ -3970,7 +3970,12 @@ if (BOOKING_SCHEDULE_UX) {
     await page.getByRole('button', { name: /^Start date, / }).first().waitFor();
     await cx6Calendar(/^Start date, /, 'cx6-recurring-start-date');
     await cx6Slots('cx6-recurring-visit-time');
-    await page.getByText('Choose dates', { exact: true }).first().click();
+    const customChip = page.getByText('Choose dates', { exact: true });
+    if (!await customChip.count()) {
+      CX6_RESULTS.push('recurring-custom-dates: SKIPPED (the seeded Demo Home Tutor category does not allow the custom-dates frequency)');
+      return;
+    }
+    await customChip.first().click();
     await page.getByRole('button', { name: /^Choose visit dates, / }).first().waitFor();
     await openField(page, /^Choose visit dates, /);
     await assertCalendarOpen(page);

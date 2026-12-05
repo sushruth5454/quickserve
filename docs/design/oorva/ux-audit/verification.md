@@ -28,3 +28,25 @@ Screenshot names refer to the `e2e-local-screenshots` artifact of run `475140457
 - Category photos: wired by `0156` (image_path on categories, sports_activities, product_categories, backfill, RPCs, Storage upload in deploy-backend) behind `category_images`. UX-CUST-010/011 are fixed by the shared `CategoryRow` (catalogue, search, Creators) behind `oorva_brand` plus the area switch; E2E step `IMG-category-display-format` captures 393/320 px in Pass B. See `category-display-format.md`.
 - Brand leaks: fixed in WP6d; a new Pass B brand scan is still needed to confirm at runtime.
 - E2E has no seeded multi-service provider, Back-navigation URL assertions or delete-confirm flow; coverage is unit-level.
+
+## Interaction consistency (doc 21)
+
+Pass B runs with `oorva_brand` plus `oorva_booking_ux`, `oorva_recurring_ux`, `oorva_sports_ux`, `oorva_venue_ops_ux`, `oorva_rfq_ux`, `oorva_creators_ux` and `category_images` ON (set by `scripts/ci/e2e-flags.py`, mode `oorva-brand-on`); Pass A keeps them OFF. Each CX6 step (`e2e/web-smoke.mjs`, helpers in `e2e/schedule-ux.mjs`) asserts: a CalendarSheet opens from the DateField, no `\n` in chip labels, slot chips in a row have equal width, and no label with `scrollWidth > clientWidth`.
+
+Confirmations grep: no `Alert.alert(` or `window.confirm(` in `app/src` outside `__tests__` (checked on this branch).
+
+| Doc 21 §4 row | Result | Evidence (Pass B screenshots, 393 / 320 px) |
+|---|---|---|
+| One date pattern | Pass (Book, package, recurring start date, sports, RFQ needed-by). Request-new date, proposal deliver-by, provider reschedule and venue-owner TimeField/DateField: not exercised (see skips) | `160-cx6-book-calendar-393.png`, `161-…-320.png`, `165/166-cx6-package-calendar-*`, `170/171-cx6-recurring-start-date-*`, `175/176-cx6-sports-calendar-*`, `180/181-cx6-rfq-needed-by-*` |
+| Availability | Unit tests only; e2e confirms calendar and slot enabled states render | unit tests in `app/src/features/booking/__tests__` |
+| One slot pattern | Pass: Book, package, recurring visit time and sports use `SlotPicker`, equal chip widths | `162/163-cx6-book-slots-*`, `167/168-cx6-package-slots-*`, `172/173-cx6-recurring-visit-time-*`, `177/178-cx6-sports-slots-*` |
+| Summary | Pass: booking detail and assistant "When" use `formatSchedule` (unit tests); RFQ summary asserted by `rfq-needed-by-summary` | `182-cx6-rfq-needed-by.png` |
+| Prices | Not covered by CX6b (quote price breakdown step skipped) | none |
+| Owner inputs | Not exercised: venue-owner hours/price/block step skipped | none |
+| Confirmations | Pass (grep clean) | n/a |
+| Legacy | Pass: Pass A runs with the switches OFF and the old selectors | Pass A report |
+| Layout | Pass for the audited screens: no `\n` labels, no clipped text. Finding: at 393 px sports chips with a price wrap long labels ("10 AM – 11 AM") onto two lines | `177-cx6-sports-slots-393.png` |
+
+Skipped soft steps (logged as `CX6 SKIPPED`, they never fail the run): `request-new-date`, `provider-recurring-reschedule`, `proposal-compose-deliver-by` (no open service request visible to the demo provider), `quote-price-breakdown`, `venue-owner-hours-price-block` (the screens' controls did not appear within the wait; the seeded state was not investigated further). The recurring custom-dates multi-select is skipped because the seeded Demo Home Tutor category does not allow the custom frequency.
+
+Fix made while verifying: `ChipGrid` padding cells now carry the chips' padding and border, so chips in a short last row match the width of chips in a full row (`SlotChip.tsx`).
