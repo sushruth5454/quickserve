@@ -22,8 +22,11 @@
   "idT19": "see final-implementation.json idT19ClaimTokens",
   "stageCoverage": "see final-implementation.json stageCoverage",
   "ciEvidence": {
-    "laneCiAllTrue": "PENDING - filled after exact-head run",
-    "e2eLocal": "PENDING"
+    "registrationChangeHead": "18062a5b",
+    "laneCiAllTrueOnRegistrationHead": { "run": 47572843055, "result": "success", "jobs": "changes, sql, deno, tooling, private-postgres, app all success" },
+    "laneCiPushOnIntegrateCheck": { "run": 47572842128, "result": "success" },
+    "e2eLocalOnIntegrateCheck": { "run": 47572842140, "result": "success" },
+    "note": "this evidence file was added in a later docs-only commit; its own exact-head Lane CI run id is reported by the delegate"
   },
   "codespace": "unavailable (HTTP 402 quota); GitHub Actions fallback",
   "verdict": "NOT RELEASE READY",
