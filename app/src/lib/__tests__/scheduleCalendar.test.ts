@@ -14,7 +14,9 @@ import {
   istDateKey,
   parseDateKey,
   parseTimeOfDay,
+  proposalDeliverByBounds,
   quickDateChips,
+  rfqNeededByBounds,
   toDateKey,
   type MonthCell,
 } from '../schedule';
@@ -234,5 +236,19 @@ describe('formatSchedule', () => {
   it('is empty for an unreadable date', () => {
     expect(formatSchedule({ kind: 'window', date: 'nope', startHour: 10, endHour: 12 })).toBe('');
     expect(formatSchedule({ kind: 'slot', start: 'nope' })).toBe('');
+  });
+
+  it('bounds the RFQ needed-by field from today to 90 days ahead (India date)', () => {
+    const now = ist(2026, 3, 10, 23, 30);
+    expect(rfqNeededByBounds(now)).toEqual({ minDate: '2026-03-10', maxDate: '2026-06-08' });
+  });
+
+  it('bounds the Proposal deliver-by field from tomorrow to 365 days after the event', () => {
+    const now = ist(2026, 3, 10, 9);
+    expect(proposalDeliverByBounds('2026-04-01T00:00:00.000Z', now)).toEqual({
+      minDate: '2026-03-11',
+      maxDate: '2027-04-01',
+    });
+    expect(proposalDeliverByBounds(null, now)).toEqual({ minDate: '2026-03-11' });
   });
 });

@@ -1494,7 +1494,25 @@ await step('proposal-flow-customer-sends-brief', async () => {
   await page.getByLabel('What do you need?').first().fill(`${QA_MARKER} 30-second launch reel for my cafe, vertical, 2 revisions`);
   await page.getByLabel('Number of deliverables').first().fill('2');
   await page.getByText('9:16', { exact: true }).first().click();
-  await page.getByLabel('Deliver by', { exact: true }).first().fill(iso(proposalDay).slice(0, 10));
+  const deliverByKey = iso(proposalDay).slice(0, 10);
+  const deliverByRow = page.getByRole('button', { name: /^Deliver by,/ }).first();
+  if (await deliverByRow.count()) {
+    await deliverByRow.click();
+    const [y, m, d] = deliverByKey.split('-').map(Number);
+    const deliverByDate = new Date(Date.UTC(y, m - 1, d, 12));
+    const spokenDay = `${deliverByDate.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })} ${d} ${deliverByDate.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })}`;
+    for (let hops = 0; hops < 4; hops += 1) {
+      const dayCell = page.getByRole('button', { name: spokenDay, exact: true });
+      if (await dayCell.count()) {
+        await dayCell.first().click();
+        break;
+      }
+      await page.getByRole('button', { name: 'Next month', exact: true }).first().click();
+    }
+    await page.getByRole('button', { name: 'Done', exact: true }).first().click();
+  } else {
+    await page.getByLabel('Deliver by', { exact: true }).first().fill(deliverByKey);
+  }
   await page.getByLabel('Venue / area').first().fill('Benz Circle cafe');
   await page.getByLabel('Maximum budget only (₹)').first().fill('15000');
   await page.getByText(/^Send to /).first().click();

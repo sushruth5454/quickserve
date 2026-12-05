@@ -4,6 +4,8 @@ import { Button, Card, Header, InlineAlert, Input, Screen, Section, Skeleton, Te
 import * as api from '../../lib/api';
 import { formatINR, rupeesToPaise } from '../../lib/money';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { DateField } from '../../components/schedule';
+import { proposalDeliverByBounds } from '../../lib/schedule';
 import { useFeatureControlHydrationReady, useFeatureControlState, type FeatureControlFreshness } from '../../branding/FeatureFlagsProvider';
 import { getCatalogueCategoryById, getCataloguePackage, type CataloguePackage } from '../catalogue/api';
 import { getCreatorProposalConfig, sendProposalWithDeadline, type CreatorProposalConfig } from '../proposals/api';
@@ -120,6 +122,7 @@ export default function ProposalComposeDetailScreen() {
   const proposalControlsReady = controlsHydrated && (featureState.freshness === 'cache' || featureState.freshness === 'live');
   const proposalParentReady = proposalControlsReady && flags.archetypes?.proposal === true;
   const workflowLayoutEnabled = flags.isOn('oorva_creators_ux');
+  const composeDateUx = workflowLayoutEnabled && flags.isOn('oorva_brand');
   const deadlineEnabled = proposalParentReady && flags.isOn('creator_delivery_deadline');
   const canSend = isProposalComposeReady({
     controlsHydrated,
@@ -353,16 +356,30 @@ export default function ProposalComposeDetailScreen() {
             ) : null}
             <TextArea label="Terms" value={note} onChangeText={setNote} />
             {deadlineEnabled ? (
-              <Input
-                label="I will deliver by"
-                placeholder="YYYY-MM-DD"
-                value={deliveryDate}
-                onChangeText={(value) => {
-                  setDeliveryDate(value);
-                  setFieldErrors((current) => ({ ...current, deliveryDate: undefined }));
-                }}
-                error={fieldErrors.deliveryDate}
-              />
+              composeDateUx ? (
+                <DateField
+                  label="I will deliver by"
+                  placeholder="Pick a date"
+                  value={deliveryDate ? [deliveryDate] : []}
+                  onChange={(keys) => {
+                    setDeliveryDate(keys[0] ?? '');
+                    setFieldErrors((current) => ({ ...current, deliveryDate: undefined }));
+                  }}
+                  {...proposalDeliverByBounds(request?.event_start, new Date())}
+                  error={fieldErrors.deliveryDate}
+                />
+              ) : (
+                <Input
+                  label="I will deliver by"
+                  placeholder="YYYY-MM-DD"
+                  value={deliveryDate}
+                  onChangeText={(value) => {
+                    setDeliveryDate(value);
+                    setFieldErrors((current) => ({ ...current, deliveryDate: undefined }));
+                  }}
+                  error={fieldErrors.deliveryDate}
+                />
+              )
             ) : null}
             <Input
               label="Revisions included"

@@ -6,7 +6,8 @@ import { useFeatureControlHydrationReady, useFeatureControlState, type FeatureCo
 import * as api from '../../lib/api';
 import { useSelectedLocation } from '../../lib/locationContext';
 import { formatINR, rupeesToPaise } from '../../lib/money';
-import { relativeTimeLabel, URGENT_MIN_HOURS, urgentStartOptions } from '../../lib/schedule';
+import { istDateKey, relativeTimeLabel, URGENT_MIN_HOURS, urgentStartOptions } from '../../lib/schedule';
+import { DateField } from '../../components/schedule';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { getCatalogueCategoryById, getCataloguePackage, type CataloguePackage } from '../catalogue/api';
 import { SchemaForm } from '../catalogue/SchemaForm';
@@ -324,6 +325,15 @@ export function RequestNewView({ controller }: { controller: ReturnType<typeof u
                         </View>
                       )}
                     </View>
+                  ) : flags.isOn('oorva_brand') && flags.isOn('oorva_booking_ux') ? (
+                    <DateField
+                      label={requestDateLabel(remoteOnly)}
+                      title={requestDateLabel(remoteOnly)}
+                      placeholder="Pick a date"
+                      value={eventDate ? [eventDate] : []}
+                      onChange={(value) => setEventDate(value[0] ?? '')}
+                      minDate={istDateKey(new Date())}
+                    />
                   ) : (
                     <Input label={requestDateLabel(remoteOnly)} placeholder="YYYY-MM-DD" value={eventDate} onChangeText={setEventDate} />
                   )}

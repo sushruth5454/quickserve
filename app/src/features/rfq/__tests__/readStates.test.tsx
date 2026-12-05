@@ -22,6 +22,10 @@ jest.doMock('expo-router', () => {
   };
 });
 jest.doMock('react-native', () => ({ View: 'div' }));
+jest.doMock('../../../components/schedule', () => ({
+  DateField: () => null,
+  ScheduleSummary: () => null,
+}));
 jest.doMock('../../../components/ui', () => {
   const ReactModule = require('react') as typeof React;
   return {

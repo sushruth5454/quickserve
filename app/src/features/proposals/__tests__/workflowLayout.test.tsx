@@ -15,6 +15,7 @@ jest.mock('../../../lib/featureFlags', () => ({
   useAppFeatureFlags: () => ({ isOn: () => true, archetypes: { proposal: true } }),
 }));
 jest.mock('../../../lib/locationContext', () => ({ useSelectedLocation: () => ({ location: {} }) }));
+jest.mock('../../../components/schedule', () => ({ DateField: () => null, ScheduleSummary: () => null }));
 jest.mock('../../../lib/money', () => ({ formatINR: (value: number) => `₹${value}`, rupeesToPaise: jest.fn() }));
 jest.mock('../../../lib/payments', () => ({ usePayment: () => jest.fn() }));
 jest.mock('../../../lib/proposalStatus', () => ({
