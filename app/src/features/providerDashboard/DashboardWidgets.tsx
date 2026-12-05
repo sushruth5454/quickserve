@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Switch, View, Pressable } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Card, Text } from '../../components/ui';
+import { useFeature } from '../../lib/featureFlags';
 import { useTheme } from '../../theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
@@ -11,6 +12,7 @@ export const RESPONSE_WINDOW_MS = 15 * 60 * 1000;
 
 export function OnlineCard({ online, radiusKm, onChange, disabled }: { online: boolean | null; radiusKm: number | null; onChange: (v: boolean) => void; disabled: boolean }) {
   const t = useTheme();
+  const flexible = useFeature('oorva_brand');
   const isOnline = online === true;
   const isKnown = online !== null;
   /** react-native-web paints the ON thumb teal unless activeThumbColor is set (not in the RN types). */
@@ -21,6 +23,7 @@ export function OnlineCard({ online, radiusKm, onChange, disabled }: { online: b
         flexDirection: 'row',
         alignItems: 'center',
         gap: t.spacing.md,
+        ...(flexible ? { flexWrap: 'wrap' as const } : null),
         padding: t.spacing.lg,
         borderRadius: t.radii.lg,
         borderWidth: StyleSheet.hairlineWidth,
@@ -30,6 +33,7 @@ export function OnlineCard({ online, radiusKm, onChange, disabled }: { online: b
     >
       <View
         style={{
+          flexShrink: 0,
           width: 40,
           height: 40,
           borderRadius: 20,
@@ -40,7 +44,7 @@ export function OnlineCard({ online, radiusKm, onChange, disabled }: { online: b
       >
         <Ionicons name={isOnline ? 'radio' : 'moon-outline'} size={20} color={isOnline ? t.colors.onPrimary : t.colors.textSecondary} />
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={flexible ? { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0, gap: 2 } : { flex: 1, gap: 2 }}>
         <Text variant="calloutStrong" color={isOnline ? 'successText' : 'text'}>
           {!isKnown ? 'Availability preference unknown' : isOnline ? "You're marked online" : "You're marked offline"}
         </Text>
