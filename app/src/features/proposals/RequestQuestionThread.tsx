@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Card, InlineAlert, Text, TextArea, useToast } from '../../components/ui';
 import * as api from '../../lib/api';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useAuth } from '../../lib/auth';
 import type { RequestMessage, ServiceRequestStatus } from '../../lib/types';
 import type { SendRequestMessageResult } from '../../lib/supabaseApi';
@@ -83,6 +84,7 @@ export function RequestQuestionThread({
 }) {
   const { userId } = useAuth();
   const toast = useToast();
+  const brandName = useBrandIdentity('account').displayName;
   const threadKey = JSON.stringify([userId, requestId, providerId]);
   const currentThreadKey = useRef(threadKey);
   currentThreadKey.current = threadKey;
@@ -209,7 +211,7 @@ export function RequestQuestionThread({
         <InlineAlert
           tone="warning"
           title="Keep this conversation protected"
-          message="We noticed contact or payment details. Keep conversations and payments on QuickServe."
+          message={`We noticed contact or payment details. Keep conversations and payments on ${brandName}.`}
         />
       ) : null}
       {messages.length === 0 ? <Text variant="footnote" color="muted">No questions yet.</Text> : messages.map((message) => (

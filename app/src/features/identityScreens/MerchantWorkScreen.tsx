@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text } from '../../components/ui';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { listMyBusinessMemberships, type BusinessMembership } from '../merchantStaff/api';
 import { useTheme } from '../../theme';
@@ -76,6 +77,7 @@ function errorMessage(error: unknown): string {
 
 function useMerchantWorkController() {
   const flags = useAppFeatureFlags();
+  const brandName = useBrandIdentity('account').displayName;
   const businessStaffUxEnabled = flags.isOn('oorva_brand') && flags.isOn('oorva_business_staff_ux');
   const features: BusinessWorkFeatures = {
     merchantStaff: flags.isOn('merchant_staff'),
@@ -117,7 +119,7 @@ function useMerchantWorkController() {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  return { businessStaffUxEnabled, features, load, read };
+  return { brandName, businessStaffUxEnabled, features, load, read };
 }
 
 export default function MerchantWorkScreen() {
@@ -153,7 +155,7 @@ export default function MerchantWorkScreen() {
             />
           ) : null}
           {state.read.value.length === 0 && !state.read.error ? (
-            <EmptyState title="No active business access" message="Ask a business owner to add your existing QuickServe user ID." />
+            <EmptyState title="No active business access" message={`Ask a business owner to add your existing ${state.brandName} user ID.`} />
           ) : state.read.value.map((membership) => {
             const presentation = getBusinessWorkPresentation(membership, state.features);
             return (

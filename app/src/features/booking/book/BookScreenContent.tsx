@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { useBrandIdentity } from '../../../branding/useBrandIdentity';
 import { AddressEditorSheet } from '../../../components/AddressEditor';
 import { PriceFooter } from '../../../components/market/PriceFooter';
 import { skillLabel } from '../../../components/ProviderCard';
@@ -20,6 +21,7 @@ import { getBookingStepKeys } from './model';
 import type { BookScreenController } from './useBookScreenController';
 
 export function BookScreenContent({ controller }: { controller: BookScreenController }) {
+  const brandName = useBrandIdentity('ai').displayName;
   const {
     t, toast, location, setLocation, service, loadError, load, pricePreview, priceError,
     setPriceAttempt, packageId, recurringEnabled, featureFlags, description,
@@ -170,7 +172,7 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
         >
           <Ionicons name="sparkles" size={16} color={t.colors.primaryText} />
           <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
-            Pre-filled by QuickServe AI. Check the details, then pay the visit fee to send the request.
+            Pre-filled by {brandName} AI. Check the details, then pay the visit fee to send the request.
           </Text>
         </View>
       ) : null}

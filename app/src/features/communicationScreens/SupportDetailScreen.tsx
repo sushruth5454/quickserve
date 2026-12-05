@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import {
   loadSupportConversation,
   markSupportRead,
@@ -173,6 +174,7 @@ function useSupportDetailController(threadId: string) {
 }
 
 export default function SupportDetailScreen() {
+  const brandName = useBrandIdentity('support').displayName;
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const threadId = typeof params.id === 'string' ? params.id : '';
   const { userId, authLoading, state, load, body, setBody, busy, actionError, send, changeStatus } =
@@ -187,7 +189,7 @@ export default function SupportDetailScreen() {
         header={
           <Header
             title={readyThread?.subject ?? 'Support'}
-            subtitle="QuickServe support"
+            subtitle={`${brandName} support`}
             right={readyThread ? (
               <Button
                 title={readyThread.status === 'open' ? 'Close' : 'Reopen'}
@@ -233,7 +235,7 @@ export default function SupportDetailScreen() {
           <EmptyState icon="chatbubbles-outline" title="Conversation not found" message="This conversation is unavailable in your personal support inbox." />
         ) : current.messages.map((message) => {
           const mine = !message.from_admin && message.sender_id === userId;
-          const label = message.from_admin ? 'QuickServe support' : mine ? 'You' : 'Support';
+          const label = message.from_admin ? `${brandName} support` : mine ? 'You' : 'Support';
           return (
             <Card
               key={message.id}

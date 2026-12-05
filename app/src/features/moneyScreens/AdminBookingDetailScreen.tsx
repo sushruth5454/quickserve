@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { Button, Card, EmptyState, ErrorState, Header, Input, PriceRow, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { getBooking, resolveDispute, type AdminBookingDetail } from '../../lib/adminApi';
 import { useAuth } from '../../lib/auth';
@@ -39,6 +40,7 @@ function paymentFundingLabel(payment: AdminBookingDetail['payments'][number]) {
 }
 
 export default function AdminBookingDetailScreen() {
+  const brandName = useBrandIdentity('account').displayName;
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId, activeRole } = useAuth();
   const t = useTheme();
@@ -99,7 +101,7 @@ export default function AdminBookingDetailScreen() {
     try {
       const ok = await confirm({
         title: outcome === 'full_refund' ? 'Refund the customer in full?' : 'Close the dispute without a refund?',
-        message: outcome === 'full_refund' ? 'QuickServe will refund all eligible payments and close the dispute.' : 'The provider payout will continue.',
+        message: outcome === 'full_refund' ? `${brandName} will refund all eligible payments and close the dispute.` : 'The provider payout will continue.',
         confirmLabel: outcome === 'full_refund' ? 'Refund & close' : 'Close dispute',
         destructive: outcome === 'full_refund',
       });

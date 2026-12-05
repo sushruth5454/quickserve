@@ -647,7 +647,7 @@ export default function AssistantScreen() {
       >
         <EmptyState
           icon="sparkles-outline"
-          title={outboundBrandCopy ? `${assistantName} is not available right now.` : 'QuickServe AI is not available'}
+          title={outboundBrandCopy ? `${assistantName} is not available right now.` : `${identity.displayName} AI is not available`}
           message={outboundBrandCopy ? `You can still book from the service list. ${outboundBrandCopy.tagline}` : 'You can still find a pro and book from the service list.'}
           actionLabel="Browse services"
           onAction={() => router.replace('/')}
@@ -701,7 +701,7 @@ export default function AssistantScreen() {
               message={
                 outboundBrandCopy
                   ? `${assistantName} is switched off right now. You can still book from the service list. ${outboundBrandCopy.tagline}`
-                  : 'QuickServe AI is unavailable. You can review this conversation, but new AI requests are disabled.'
+                  : `${identity.displayName} AI is unavailable. You can review this conversation, but new AI requests are disabled.`
               }
               tone="warning"
             />

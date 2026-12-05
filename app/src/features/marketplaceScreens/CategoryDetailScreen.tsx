@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { ProviderCard, skillLabel } from '../../components/ProviderCard';
@@ -85,6 +86,7 @@ function useCategoryDetailController() {
 
 function InspectQuoteCategory() {
   const t = useTheme();
+  const brandName = useBrandIdentity('ai').displayName;
   const translate = useT();
   const flags = useAppFeatureFlags();
   const catalogueUx = flags.isOn('oorva_catalogue_ux');
@@ -189,7 +191,7 @@ function InspectQuoteCategory() {
                 variant="tonal"
                 color="primaryText"
                 size={20}
-                accessibilityLabel="Ask QuickServe AI"
+                accessibilityLabel={`Ask ${brandName} AI`}
                 accessibilityHint="Describe your problem and get a recommended pro and a pre-filled booking"
                 onPress={() => router.push({ pathname: '/assistant', params: { category: slug, name: name ?? '' } })}
               />
