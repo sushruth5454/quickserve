@@ -22,7 +22,7 @@ set search_path = public
 as $$
 declare
   v_uid uuid := public._require_uid();
-  v_reply text := btrim(coalesce(p_reply, ''));
+  v_reply text := regexp_replace(coalesce(p_reply, ''), '^[[:space:]]+|[[:space:]]+$', '', 'g');
   v_review public.reviews%rowtype;
   v_first_at timestamptz;
 begin
