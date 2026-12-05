@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Ionicons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { haptics } from '../../lib/haptics';
 import { useTheme } from '../../theme';
@@ -10,9 +10,21 @@ import { Card } from './Card';
 import { Divider } from './Divider';
 import { Text } from './Text';
 
-/** Left inset of the divider: 16 padding + 56 thumbnail + 16 gap, so it starts under the text. */
+/** Below this window width the row uses the compact geometry so long names still fit in two lines. */
+const COMPACT_BELOW = 360;
+
+/** Left inset of the divider (16 padding + 56 thumbnail + 16 gap) so it starts under the text; 68 when compact. */
 export const CATEGORY_ROW_INSET = 88;
-const THUMB = 56;
+export const CATEGORY_ROW_INSET_COMPACT = 68;
+
+function useRowGeometry() {
+  const t = useTheme();
+  const { width } = useWindowDimensions();
+  const compact = width < COMPACT_BELOW;
+  return compact
+    ? { compact, thumb: 48, gap: t.spacing.sm, padding: t.spacing.md, inset: CATEGORY_ROW_INSET_COMPACT }
+    : { compact, thumb: 56, gap: t.spacing.lg, padding: t.spacing.lg, inset: CATEGORY_ROW_INSET };
+}
 
 export interface CategoryRowProps {
   name: string;
@@ -22,7 +34,6 @@ export interface CategoryRowProps {
   icon: string | null | undefined;
   /** Public photo URL. Omit to always show the icon. */
   imageUri?: string | null;
-  /** Use `calloutStrong` for the name; set it on every row of a list so they stay consistent. */
   onPress: () => void;
   testID?: string;
 }
@@ -30,6 +41,7 @@ export interface CategoryRowProps {
 /** One service or category row: 56x56 photo-or-icon thumbnail, one-line name, caption, chevron. */
 export function CategoryRow({ name, caption, icon, imageUri, onPress, testID }: CategoryRowProps) {
   const t = useTheme();
+  const geo = useRowGeometry();
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const showImage = !!imageUri && failedUri !== imageUri;
   const visual = categoryVisual(icon, t.dark);
@@ -46,18 +58,18 @@ export function CategoryRow({ name, caption, icon, imageUri, onPress, testID }: 
         {
           flexDirection: 'row',
           alignItems: 'center',
-          gap: t.spacing.lg,
+          gap: geo.gap,
           minHeight: 72,
           paddingVertical: t.spacing.md,
-          paddingHorizontal: t.spacing.lg,
+          paddingHorizontal: geo.padding,
         },
         pressed && { backgroundColor: t.colors.surfaceAlt },
       ]}
     >
       <View
         style={{
-          width: THUMB,
-          height: THUMB,
+          width: geo.thumb,
+          height: geo.thumb,
           flexShrink: 0,
           borderRadius: t.radii.md,
           backgroundColor: t.colors.primarySoft,
@@ -66,7 +78,7 @@ export function CategoryRow({ name, caption, icon, imageUri, onPress, testID }: 
           overflow: 'hidden',
         }}
       >
-        {showImage ? <RowImage uri={imageUri!} onError={() => setFailedUri(imageUri!)} /> : <MaterialCommunityIcons name={visual.icon} size={28} color={visual.tint} />}
+        {showImage ? <RowImage uri={imageUri!} onError={() => setFailedUri(imageUri!)} /> : <MaterialCommunityIcons name={visual.icon} size={geo.compact ? 24 : 28} color={visual.tint} />}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="bodyStrong" numberOfLines={2} ellipsizeMode="tail" android_hyphenationFrequency="none">
@@ -84,13 +96,14 @@ export function CategoryRow({ name, caption, icon, imageUri, onPress, testID }: 
 /** One card holding the rows of a section, with a hairline divider inset to the text start. */
 export function CategoryRowGroup({ children, delay = 0 }: { children: ReactNode[]; delay?: number }) {
   const t = useTheme();
+  const geo = useRowGeometry();
   const rows = children.filter(Boolean);
   return (
     <Animated.View entering={FadeInDown.delay(Math.min(delay, 10) * 20).duration(220)}>
       <Card padding={0} gap={0} style={{ overflow: 'hidden', borderRadius: t.radii.lg }}>
         {rows.map((row, index) => (
           <View key={index}>
-            {index > 0 ? <Divider inset={CATEGORY_ROW_INSET} /> : null}
+            {index > 0 ? <Divider inset={geo.inset} /> : null}
             {row}
           </View>
         ))}

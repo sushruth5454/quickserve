@@ -77,7 +77,7 @@ All sizes use doc 20 §4.1 tokens. Measurements are for 393 px wide; rules hold 
 | Layout | One column. Rows inside **one** `Card` per section; hairline `Divider` inset to the text start (16 + 56 + 16 = 88) |
 | Row | Min height 72; padding `spacing.md` vertical, `spacing.lg` horizontal; whole row pressable; pressed state `surfaceAlt` |
 | Thumbnail | 56×56, radius `radii.md`, 1:1 photo or icon fallback (icon 28 on `primarySoft`) |
-| Name | `bodyStrong`, max 2 lines; wraps only at spaces; never mid-word, never ellipsised within 2 lines. At 393 px all seeded names fit on one line except "Maternity & Newborn Photography" (measured in e2e), which wraps at a space to 2 lines. Row min height 72 and grows for 2-line names; thumbnail and chevron stay vertically centred |
+| Name | `bodyStrong`, max 2 lines; wraps only at spaces; never mid-word, never cut off. Most names fit on one line at 393 px. Below 360 px the row uses the compact geometry (48 thumbnail, 8 gap, 12 padding; divider inset 68). Row min height 72 and grows for 2-line names; thumbnail and chevron stay vertically centred |
 | Caption | `footnote` muted, 1 line: the booking action derived from the archetype — inspect/quote → "Request a quote", fixed → "View packages", time-based → "Book a session", proposal → "Compare quotes". For shop categories: "<n> products" when known, else "Browse products" |
 | Trailing | `chevron-forward`, `iconSize.md`, `muted` |
 | Accessibility | Label "<name>, <caption>", role button |
@@ -101,7 +101,7 @@ All sizes use doc 20 §4.1 tokens. Measurements are for 393 px wide; rules hold 
 | Check | Pass condition |
 |---|---|
 | Consistency | Home services, Creators & events, search results and the Creators screen render identical rows (same height, thumbnail, type, caption rule) |
-| Names | At 393 px no name wraps; at 320 px names may wrap to 2 lines at spaces but are never cut off or split mid-word; longest seeded names checked: "Fridge & washing machine repair", "Maternity & Newborn Photography" |
+| Names | No name is cut off or split mid-word at 393 px or 320 px; names use at most 2 lines at spaces, and most fit on one line at 393 px; longest seeded names checked: "Fridge & washing machine repair", "Maternity & Newborn Photography" |
 | Images | Every seeded category, sports activity, product category and pillar shows its photo with `category_images` ON |
 | Fallback | Switch OFF or a missing file shows the icon in the same box; no layout shift |
 | Legacy | With `oorva_brand` OFF, Pass A screenshots unchanged |

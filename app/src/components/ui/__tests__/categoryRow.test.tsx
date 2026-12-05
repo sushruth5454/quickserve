@@ -9,7 +9,8 @@ jest.mock('react', () => ({
   ...jest.requireActual('react'),
   useState: (initial: unknown) => [mockStateOverrides.length ? mockStateOverrides.shift() : initial, jest.fn()],
 }));
-jest.mock('react-native', () => ({ Pressable: 'Pressable', View: 'View' }));
+const mockWindow = { width: 393 };
+jest.mock('react-native', () => ({ Pressable: 'Pressable', View: 'View', useWindowDimensions: () => mockWindow }));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   default: { View: 'AnimatedView' },
@@ -51,6 +52,7 @@ const base = { name: 'Fridge & washing machine repair', caption: 'Request a quot
 
 beforeEach(() => {
   mockStateOverrides.length = 0;
+  mockWindow.width = 393;
 });
 
 describe('CategoryRow', () => {
@@ -66,6 +68,16 @@ describe('CategoryRow', () => {
     const box = (tree: TestElement) => find(tree, 'View')[0]!.props.style;
     expect(box(withPhoto)).toMatchObject({ width: 56, height: 56 });
     expect(box(withoutPhoto)).toMatchObject({ width: 56, height: 56 });
+  });
+
+  it('uses the compact geometry below 360 px and keeps the name at two lines', () => {
+    mockWindow.width = 320;
+    const tree = CategoryRow({ ...base, imageUri: 'https://x.test/a.webp' }) as TestElement;
+    expect(find(tree, 'View')[0]!.props.style).toMatchObject({ width: 48, height: 48 });
+    expect(tree.props.style({ pressed: false })[0]).toMatchObject({ gap: 8, paddingHorizontal: 12, minHeight: 72 });
+    expect(find(tree, 'Text')[0]?.props.numberOfLines).toBe(2);
+    const group = CategoryRowGroup({ children: [<View key="a" />, <View key="b" />] }) as TestElement;
+    expect(find(group, 'Divider')[0]?.props.inset).toBe(68);
   });
 
   it('falls back to the icon after a load error', () => {
