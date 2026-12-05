@@ -94,6 +94,10 @@ jest.mock('../../branding/useBrandIdentity', () => ({
   useBrandIdentity: () => ({ displayName: 'QuickServe', tagline: '', source: 'legacy' }),
 }));
 
+jest.mock('../../branding/BrandLogo', () => ({
+  BrandLogo: () => null,
+}));
+
 jest.mock('../haptics', () => ({
   haptics: { error: jest.fn(), select: jest.fn(), success: jest.fn() },
 }));
