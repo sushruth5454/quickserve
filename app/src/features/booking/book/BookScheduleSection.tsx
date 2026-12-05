@@ -153,8 +153,8 @@ function SchedulePickers({ controller }: { controller: BookScreenController }) {
       <DateField
         mode="single"
         value={[day.key]}
-        minDate={days[0].key}
-        maxDate={days[days.length - 1].key}
+        minDate={days[0]?.key}
+        maxDate={days[days.length - 1]?.key}
         isDateEnabled={(key) => {
           const d = days.find((x) => x.key === key);
           return d ? dayOk(d.date) : false;
