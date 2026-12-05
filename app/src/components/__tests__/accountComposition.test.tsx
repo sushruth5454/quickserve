@@ -468,7 +468,7 @@ describe('O23-ID14 rewards and help composition', () => {
     expect(texts).toContain('Booking reward');
     expect(texts).toContain('Refund adjustment');
     expect(texts.some((value) => value.includes('₹-20'))).toBe(true);
-    expect(texts[texts.length - 1]).toContain('only be used inside QuickServe');
+    expect(texts[texts.length - 1]).toContain('only be used inside Oorva');
     expect(mockRuntime.brandContexts).toContain('receiptChrome');
   });
 
