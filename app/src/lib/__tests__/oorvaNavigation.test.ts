@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { resolveBrandIdentity, type BrandIdentityState } from '../../branding/identity';
 import { safeReturnTo } from '../authGate';
 import { badgeLabel, notificationRoute, toUnreadMap, totalUnread } from '../unread';
-import { NATIVE_HEADER_OPTIONS, useNavigationIdentityOptions } from '../../components/tabOptions';
+import { NATIVE_HEADER_OPTIONS, tabLabelFontSize, useNavigationIdentityOptions } from '../../components/tabOptions';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
@@ -11,6 +11,7 @@ jest.mock('../../theme', () => ({ useTheme: jest.fn() }));
 jest.mock('../../components/ui', () => ({ tabBarHeight: () => 56 }));
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() }, Tabs: 'Tabs' }));
 jest.mock('../api', () => ({ getSession: jest.fn() }));
+jest.mock('../featureFlags', () => ({ useAppFeatureFlags: () => ({ isOn: () => false }) }));
 
 const publishedIdentity: NonNullable<BrandIdentityState['published']> = {
   schemaVersion: 1,
@@ -115,5 +116,14 @@ describe('O11 navigation matrix', () => {
     expect(notificationRoute({ url: '/provider/dashboard' })).toBe('/dashboard');
     expect(notificationRoute({ url: 'https://example.test/booking/booking-1' })).toBeNull();
     expect(safeReturnTo(notificationRoute({ url: '/chat/booking-1' }))).toBe(true);
+  });
+});
+
+describe('Oorva tab label sizing', () => {
+  it('keeps the normal size when the slot is wide and shrinks to a floor when narrow', () => {
+    expect(tabLabelFontSize(80, 'Bookings')).toBe(11);
+    expect(tabLabelFontSize(35, 'Bookings')).toBeLessThan(11);
+    expect(tabLabelFontSize(35, 'Bookings')).toBeGreaterThanOrEqual(7);
+    expect(tabLabelFontSize(1, 'Bookings')).toBe(7);
   });
 });

@@ -24,7 +24,7 @@ const mockRuntime = {
 };
 const mockUseFocusEffect = jest.fn();
 const mockGetDashboard = jest.fn();
-const mockRouter = { dismissTo: jest.fn(), push: jest.fn() };
+const mockRouter = { canGoBack: jest.fn(() => true), dismissTo: jest.fn(), push: jest.fn(), replace: jest.fn() };
 
 jest.mock('react', () => {
   const actual = jest.requireActual<typeof import('react')>('react');

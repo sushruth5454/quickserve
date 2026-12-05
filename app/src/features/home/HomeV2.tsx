@@ -59,6 +59,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
   const bellCount = unread.total('customer') + unread.notifications;
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
+  const [locationRowWidth, setLocationRowWidth] = useState<number | null>(null);
   const { location } = useSelectedLocation();
   const cityScope = JSON.stringify([location.city]);
   const [catalogueResult, setCatalogueResult] = useState<{ scope: string; value: Catalogue } | null>(null);
@@ -285,19 +286,22 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
             accessibilityRole="button"
             accessibilityLabel={`Service location: ${[location.label, location.area, location.city].filter(Boolean).join(', ')}. Tap to change.`}
             onPress={() => router.push('/location')}
+            onLayout={(event) => setLocationRowWidth(event.nativeEvent.layout.width)}
             style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, minHeight: 48, opacity: pressed ? 0.7 : 1 })}
           >
-            <View
-              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name={location.source === 'gps' ? 'navigate' : 'location'} size={20} color={t.colors.primaryText} />
-            </View>
+            {oorvaHomeUx && locationRowWidth !== null && locationRowWidth < 200 ? null : (
+              <View
+                style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Ionicons name={location.source === 'gps' ? 'navigate' : 'location'} size={20} color={t.colors.primaryText} />
+              </View>
+            )}
             <View style={{ flex: 1 }}>
-              <Text variant="caption" color="muted" numberOfLines={1}>
+              <Text variant="caption" color="muted" numberOfLines={oorvaHomeUx ? 2 : 1}>
                 {location.label ?? (location.source === 'gps' ? 'Current location' : 'Service location')}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Text variant="calloutStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+                <Text variant="calloutStrong" numberOfLines={oorvaHomeUx ? 2 : 1} style={{ flexShrink: 1 }}>
                   {location.area}
                   {location.city && location.city !== location.area ? `, ${location.city}` : ''}
                 </Text>

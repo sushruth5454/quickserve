@@ -50,6 +50,7 @@ function useSportsIndexController() {
     flags.isOn('oorva_sports_ux'),
     flags.isOn('oorva_brand'),
   );
+  const brandEnabled = flags.isOn('oorva_brand');
   const merchantStaffEnabled = flags.isOn('merchant_staff');
   const onlinePaymentsEnabled = flags.isOn('sports_online_payments');
   const { userId } = useAuth();
@@ -100,6 +101,7 @@ function useSportsIndexController() {
     activities,
     businessError,
     businessVenues,
+    brandEnabled,
     businessVenuesLoaded,
     error,
     familyUxEnabled,
@@ -158,7 +160,7 @@ export default function SportsIndexScreen() {
                 variant="venue"
                 title="My sports requests"
                 subtitle="View your sports bookings and requests"
-                presentation="legacy"
+                presentation={state.brandEnabled ? 'oorva' : 'legacy'}
                 onPress={() => router.push('/sports/bookings' as Href)}
               />
             ) : null}
@@ -168,7 +170,7 @@ export default function SportsIndexScreen() {
                 variant="venue"
                 title={action.title}
                 subtitle={action.subtitle}
-                presentation="legacy"
+                presentation={state.brandEnabled ? 'oorva' : 'legacy'}
                 onPress={() => router.push(action.href as Href)}
               />
             ))}
