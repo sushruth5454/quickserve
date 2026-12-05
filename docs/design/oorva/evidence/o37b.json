@@ -1,0 +1,36 @@
+{
+  "stage": "O37B",
+  "scope": "non-native steps 1-5, 8-10; native/device evidence recorded NOT VERIFIED",
+  "branch": "lane/oorva-o37b",
+  "base": "64a32012f8ff6c3ca6369256f9f72ab4773e28ca",
+  "ownedFilesChanged": [
+    "supabase/tests/package.json",
+    "docs/design/oorva/evidence/final-implementation.json",
+    "docs/design/oorva/evidence/o37b.json",
+    "docs/design/oorva/evidence/release-disposition.md"
+  ],
+  "deployBackendYml": "unchanged: every migration 0018-0156 is already in order (0018/0019 dedicated steps, 0020+ ordered list); 0001-0017 are baseline",
+  "registrationFindings": {
+    "migrationsMissingFromDeploy": [],
+    "migrationNumberGaps": "0101 and 0107-0126 have no files (released UNASSIGNED claims)",
+    "parseChainMissingBefore": ["0002", "0003", "0004", "0005", "0006", "0066", "0077", "0078"],
+    "parseChainFixed": true,
+    "unselectedTestBefore": ["oorva_o30_id11.test.mjs"],
+    "unselectedTestFixed": true,
+    "privatePostgresTests": "only under supabase/tests-postgres, run by lane-ci private-postgres job; none in supabase/tests"
+  },
+  "idT19": "see final-implementation.json idT19ClaimTokens",
+  "stageCoverage": "see final-implementation.json stageCoverage",
+  "ciEvidence": {
+    "laneCiAllTrue": "PENDING - filled after exact-head run",
+    "e2eLocal": "PENDING"
+  },
+  "codespace": "unavailable (HTTP 402 quota); GitHub Actions fallback",
+  "verdict": "NOT RELEASE READY",
+  "notVerified": [
+    "native device/signing evidence",
+    "large-text and keyboard evidence",
+    "D02, D04, D05-policy-scope, D06, D07a, D07b, STACK-O34 approvals",
+    "O33/O34 native stages"
+  ]
+}

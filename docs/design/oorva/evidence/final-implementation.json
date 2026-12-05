@@ -1,0 +1,1790 @@
+{
+  "schema": "oorva-final-implementation/v1",
+  "originMainAtAudit": "64a32012f8ff6c3ca6369256f9f72ab4773e28ca",
+  "generatedFrom": "read-only ledger snapshot (oorva_stages) + git on origin/main; no ledger writes",
+  "ledgerCounts": {
+    "rows": 142,
+    "DONE": 137,
+    "SUPERSEDED": 1,
+    "RUNNING": 1,
+    "BLOCKED": 1,
+    "PENDING": 2
+  },
+  "coordinatorReportedFacts": {
+    "stagesDone": "139 of 141",
+    "O32-MN12": "promoted in main 4d7d3bb6 (ledger snapshot still shows RUNNING)",
+    "O35D_O35SQL": "main 4d7d3bb6; migration 0153 applied on hosted",
+    "HOSTED-OTP-RESTORE": "fixed on main 8039afde; hosted run 47068088629 green (ledger snapshot still PENDING)",
+    "note": "coordinator text said 4d7d3bb7; the verified CI head is 4d7d3bb6 (ancestor of origin/main)"
+  },
+  "stageCoverage": {
+    "doneStagesWithMainShaNotAncestor": [],
+    "doneStagesWithoutLedgerMainSha": [
+      "O16-MN06",
+      "O18-MK11",
+      "O19-MK06",
+      "O19-MK17",
+      "O20-SP14",
+      "O28-MK07",
+      "O35D",
+      "O35SQL"
+    ],
+    "notDone": [
+      {
+        "id": "O03-ASSET-REG",
+        "state": "SUPERSEDED"
+      },
+      {
+        "id": "O32-MN12",
+        "state": "RUNNING"
+      },
+      {
+        "id": "O33",
+        "state": "BLOCKED"
+      },
+      {
+        "id": "O34",
+        "state": "PENDING"
+      },
+      {
+        "id": "O37B",
+        "state": "PENDING"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "id": "O00",
+      "ledgerState": "DONE",
+      "mainSha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O01F",
+      "ledgerState": "DONE",
+      "mainSha": "e8ee45152f790240a54126e67f1d83eabb9416f3",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O01L",
+      "ledgerState": "DONE",
+      "mainSha": "de989f95e5d57f78540417587023318afef123c6",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O01X",
+      "ledgerState": "DONE",
+      "mainSha": "26e22f03f60c424f8d1d8bcbfb501366d63a5392",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O02",
+      "ledgerState": "DONE",
+      "mainSha": "de989f95e5d57f78540417587023318afef123c6",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O03",
+      "ledgerState": "DONE",
+      "mainSha": "886be92b1fccf0de3e71b7e21caa7884c6676e0f",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O03-ASSET-REG",
+      "ledgerState": "SUPERSEDED",
+      "mainSha": null
+    },
+    {
+      "id": "O04",
+      "ledgerState": "DONE",
+      "mainSha": "4846fb136ac242cc3d00369fc0b2dce1fb15f5ba",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O05A",
+      "ledgerState": "DONE",
+      "mainSha": "19970058253143a5f82f68b2c97b725ed8b1529d",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O05B",
+      "ledgerState": "DONE",
+      "mainSha": "de989f95e5d57f78540417587023318afef123c6",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O05F",
+      "ledgerState": "DONE",
+      "mainSha": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O05I",
+      "ledgerState": "DONE",
+      "mainSha": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O06A",
+      "ledgerState": "DONE",
+      "mainSha": "de989f95e5d57f78540417587023318afef123c6",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O06B",
+      "ledgerState": "DONE",
+      "mainSha": "de989f95e5d57f78540417587023318afef123c6",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O07A",
+      "ledgerState": "DONE",
+      "mainSha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O08",
+      "ledgerState": "DONE",
+      "mainSha": "7479864f743024b8e80ac26fea071a8962ed6265",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O08-MK20",
+      "ledgerState": "DONE",
+      "mainSha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O09-SP01",
+      "ledgerState": "DONE",
+      "mainSha": "e8ee45152f790240a54126e67f1d83eabb9416f3",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O09-SP02",
+      "ledgerState": "DONE",
+      "mainSha": "822e7ba0f43fa3b15a122eff69e389a91926001e",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O09-SP09",
+      "ledgerState": "DONE",
+      "mainSha": "502baebd91c0a39918dfba1bb393fe2e3859830a",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O10",
+      "ledgerState": "DONE",
+      "mainSha": "502baebd91c0a39918dfba1bb393fe2e3859830a",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O11",
+      "ledgerState": "DONE",
+      "mainSha": "7479864f743024b8e80ac26fea071a8962ed6265",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O11-ACCESS",
+      "ledgerState": "DONE",
+      "mainSha": "e8ee45152f790240a54126e67f1d83eabb9416f3",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O12-MK08",
+      "ledgerState": "DONE",
+      "mainSha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O12-MK09",
+      "ledgerState": "DONE",
+      "mainSha": "e8ee45152f790240a54126e67f1d83eabb9416f3",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O12-MK10",
+      "ledgerState": "DONE",
+      "mainSha": "e8ee45152f790240a54126e67f1d83eabb9416f3",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O12-MK16",
+      "ledgerState": "DONE",
+      "mainSha": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O12-MK19",
+      "ledgerState": "DONE",
+      "mainSha": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O13-AUTH",
+      "ledgerState": "DONE",
+      "mainSha": "00a234e529f2edeaca62aabd44cc41d5127635d7",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O13-BYO",
+      "ledgerState": "DONE",
+      "mainSha": "00a234e529f2edeaca62aabd44cc41d5127635d7",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O13-LOCATION",
+      "ledgerState": "DONE",
+      "mainSha": "e8ee45152f790240a54126e67f1d83eabb9416f3",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O13C",
+      "ledgerState": "DONE",
+      "mainSha": "4846fb136ac242cc3d00369fc0b2dce1fb15f5ba",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O14-ID20",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O14-MK12",
+      "ledgerState": "DONE",
+      "mainSha": "e8ee45152f790240a54126e67f1d83eabb9416f3",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O14-MK13",
+      "ledgerState": "DONE",
+      "mainSha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O14-MK14",
+      "ledgerState": "DONE",
+      "mainSha": "8f7956aef0b2f3d02f68d1d213c1e3c90a55fb54",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O14-MK21",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O14C",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O15-SV10",
+      "ledgerState": "DONE",
+      "mainSha": "19970058253143a5f82f68b2c97b725ed8b1529d",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O15-SV15",
+      "ledgerState": "DONE",
+      "mainSha": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O16-CAP",
+      "ledgerState": "DONE",
+      "mainSha": "cac89269cfe82b64766bafdbd5350bf32f667190",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O16-MN06",
+      "ledgerState": "DONE",
+      "mainSha": null,
+      "mainShaAncestorOfOriginMain": null,
+      "ledgerMainShaMissing": true,
+      "integrationShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O16-MN14",
+      "ledgerState": "DONE",
+      "mainSha": "b147916222a704cfeb1372ce05616d50d3a1d5de",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O16-SV03",
+      "ledgerState": "DONE",
+      "mainSha": "0521d9934d8dfbe68e58fa6c019f76bd6eabb218",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O16-SV13",
+      "ledgerState": "DONE",
+      "mainSha": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O16-SV21",
+      "ledgerState": "DONE",
+      "mainSha": "33104682a5041d8fe28ae6b128ff5214d0a62382",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O16C",
+      "ledgerState": "DONE",
+      "mainSha": "81408c93767ef11269a4004a437124837e865ba2",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O17-PLAN",
+      "ledgerState": "DONE",
+      "mainSha": "0521d9934d8dfbe68e58fa6c019f76bd6eabb218",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O17-SV07",
+      "ledgerState": "DONE",
+      "mainSha": "763eebefebbaf81a666c4b4a6fe90128947a8de7",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O17-SV18",
+      "ledgerState": "DONE",
+      "mainSha": "57e0c1b911db0c98eb1ba636faeb2d07398ffddd",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O17-SV23",
+      "ledgerState": "DONE",
+      "mainSha": "4e01bb16a13344a9ab98f69140f107891a513611",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O18-MK04",
+      "ledgerState": "DONE",
+      "mainSha": "0521d9934d8dfbe68e58fa6c019f76bd6eabb218",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O18-MK11",
+      "ledgerState": "DONE",
+      "mainSha": null,
+      "mainShaAncestorOfOriginMain": null,
+      "ledgerMainShaMissing": true,
+      "integrationShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O18-MK15",
+      "ledgerState": "DONE",
+      "mainSha": "8f09d0b7f74bed7b59d1bdbd9fcf68731035b441",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O18-MK23",
+      "ledgerState": "DONE",
+      "mainSha": "af798f3a70b0cda2a25c1f572cf8bc23c0150413",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O19-MK05",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O19-MK06",
+      "ledgerState": "DONE",
+      "mainSha": null,
+      "mainShaAncestorOfOriginMain": null,
+      "ledgerMainShaMissing": true,
+      "integrationShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O19-MK17",
+      "ledgerState": "DONE",
+      "mainSha": null,
+      "mainShaAncestorOfOriginMain": null,
+      "ledgerMainShaMissing": true,
+      "integrationShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O19-MK25",
+      "ledgerState": "DONE",
+      "mainSha": "8f09d0b7f74bed7b59d1bdbd9fcf68731035b441",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O19-MK26",
+      "ledgerState": "DONE",
+      "mainSha": "502baebd91c0a39918dfba1bb393fe2e3859830a",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O19C",
+      "ledgerState": "DONE",
+      "mainSha": "61f95c5998d5d704904f460af2b320fcecdd6cd3",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O20-SLOTS",
+      "ledgerState": "DONE",
+      "mainSha": "f6b356e458c26fe6fcc322fd1879a18c9d210c6b",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O20-SP05",
+      "ledgerState": "DONE",
+      "mainSha": "d5edeb387107157a95214c97b8c5bf6c845ac119",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O20-SP06",
+      "ledgerState": "DONE",
+      "mainSha": "d05ee6f4a2996dd3c2f51610676862c4eb9c7eb8",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O20-SP07",
+      "ledgerState": "DONE",
+      "mainSha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O20-SP08",
+      "ledgerState": "DONE",
+      "mainSha": "f6b356e458c26fe6fcc322fd1879a18c9d210c6b",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O20-SP11",
+      "ledgerState": "DONE",
+      "mainSha": "763eebefebbaf81a666c4b4a6fe90128947a8de7",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O20-SP13",
+      "ledgerState": "DONE",
+      "mainSha": "7479864f743024b8e80ac26fea071a8962ed6265",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O20-SP14",
+      "ledgerState": "DONE",
+      "mainSha": null,
+      "mainShaAncestorOfOriginMain": null,
+      "ledgerMainShaMissing": true,
+      "integrationShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O21-MK24",
+      "ledgerState": "DONE",
+      "mainSha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O21-READ",
+      "ledgerState": "DONE",
+      "mainSha": "508dbdadb799b8ae4c1677dcd2c1cfac659b3bda",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O21-SV04",
+      "ledgerState": "DONE",
+      "mainSha": "0400eff8a8a97dfafdb7a51a279b92c17b5305a1",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O21-SV06",
+      "ledgerState": "DONE",
+      "mainSha": "80d0c286f60ecacf3ef49eb719d25d337fd8d03b",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O21-SV16",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O21-SV19",
+      "ledgerState": "DONE",
+      "mainSha": "aafebf72e39e3189533b46b0eefdb61ddef4c814",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O21-SV20",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O21-SV22",
+      "ledgerState": "DONE",
+      "mainSha": "90d315351beb45cace7458372d4bbb068f1d86ea",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O21C",
+      "ledgerState": "DONE",
+      "mainSha": "d5edeb387107157a95214c97b8c5bf6c845ac119",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O22-DELIVERY",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O22-SV02",
+      "ledgerState": "DONE",
+      "mainSha": "aafebf72e39e3189533b46b0eefdb61ddef4c814",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O22-SV17",
+      "ledgerState": "DONE",
+      "mainSha": "5f4c6bb35063e08e7cea48e0ac92c9b3fdb383a3",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O23-ID07",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O23-ID12",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O23-ID13",
+      "ledgerState": "DONE",
+      "mainSha": "bb25f20d300d70285024a15c4cb551519f3a04f9",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O23-ID14",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O24-CM03",
+      "ledgerState": "DONE",
+      "mainSha": "19970058253143a5f82f68b2c97b725ed8b1529d",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O24-CM04",
+      "ledgerState": "DONE",
+      "mainSha": "5c37fc2691adf5cedaf5826131caff234711af95",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O24-CM05",
+      "ledgerState": "DONE",
+      "mainSha": "00a234e529f2edeaca62aabd44cc41d5127635d7",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O24-CM12",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O24-CM15",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O24-NOTIFICATIONS",
+      "ledgerState": "DONE",
+      "mainSha": "40bb365e5c0fb423553466d380783606af8ca04d",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O25-ID08",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O25-ID09",
+      "ledgerState": "DONE",
+      "mainSha": "bf6096c4e093f58db432c336b3bd129c8ff2497a",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O25-ID15",
+      "ledgerState": "DONE",
+      "mainSha": "33104682a5041d8fe28ae6b128ff5214d0a62382",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O25-SV12",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O26-ID05",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O26-ID06",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O26-ID17",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O27-MK02",
+      "ledgerState": "DONE",
+      "mainSha": "d05ee6f4a2996dd3c2f51610676862c4eb9c7eb8",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O27-MK03",
+      "ledgerState": "DONE",
+      "mainSha": "8f09d0b7f74bed7b59d1bdbd9fcf68731035b441",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O27-MK22",
+      "ledgerState": "DONE",
+      "mainSha": "bad24764cc52e262e0a5814ee4c4977c27124a17",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O28-ID03",
+      "ledgerState": "DONE",
+      "mainSha": "ae899a02a1cf0200bcdad336777d9655f6b18807",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O28-ID10",
+      "ledgerState": "DONE",
+      "mainSha": "ae899a02a1cf0200bcdad336777d9655f6b18807",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O28-ID16",
+      "ledgerState": "DONE",
+      "mainSha": "1a174b70a9ce1be10ff1cb6124659079ed72618b",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O28-MK07",
+      "ledgerState": "DONE",
+      "mainSha": null,
+      "mainShaAncestorOfOriginMain": null,
+      "ledgerMainShaMissing": true,
+      "integrationShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O28-MK18",
+      "ledgerState": "DONE",
+      "mainSha": "ae899a02a1cf0200bcdad336777d9655f6b18807",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O29-SP15",
+      "ledgerState": "DONE",
+      "mainSha": "8f09d0b7f74bed7b59d1bdbd9fcf68731035b441",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O29-STATE",
+      "ledgerState": "DONE",
+      "mainSha": "5c37fc2691adf5cedaf5826131caff234711af95",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O30-CM07",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O30-CM13",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O30-ID11",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O30-ID18",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O31-CM08",
+      "ledgerState": "DONE",
+      "mainSha": "dd969a4061b8bbf115356c63e645365358eade37",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O31-CM09",
+      "ledgerState": "DONE",
+      "mainSha": "e8ee45152f790240a54126e67f1d83eabb9416f3",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O31-CM10",
+      "ledgerState": "DONE",
+      "mainSha": "dd969a4061b8bbf115356c63e645365358eade37",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O31-CM11",
+      "ledgerState": "DONE",
+      "mainSha": "00a234e529f2edeaca62aabd44cc41d5127635d7",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O31-CM14",
+      "ledgerState": "DONE",
+      "mainSha": "dd969a4061b8bbf115356c63e645365358eade37",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O31-MK01",
+      "ledgerState": "DONE",
+      "mainSha": "8f09d0b7f74bed7b59d1bdbd9fcf68731035b441",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O31-SP16",
+      "ledgerState": "DONE",
+      "mainSha": "f6b356e458c26fe6fcc322fd1879a18c9d210c6b",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O32-MN01",
+      "ledgerState": "DONE",
+      "mainSha": "33104682a5041d8fe28ae6b128ff5214d0a62382",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O32-MN02",
+      "ledgerState": "DONE",
+      "mainSha": "d05ee6f4a2996dd3c2f51610676862c4eb9c7eb8",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O32-MN04",
+      "ledgerState": "DONE",
+      "mainSha": "aafebf72e39e3189533b46b0eefdb61ddef4c814",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O32-MN07",
+      "ledgerState": "DONE",
+      "mainSha": "aafebf72e39e3189533b46b0eefdb61ddef4c814",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O32-MN08",
+      "ledgerState": "DONE",
+      "mainSha": "794c078af5efa8cc087f1ccc51193042fca034c9",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O32-MN09",
+      "ledgerState": "DONE",
+      "mainSha": "af798f3a70b0cda2a25c1f572cf8bc23c0150413",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O32-MN12",
+      "ledgerState": "RUNNING",
+      "mainSha": null
+    },
+    {
+      "id": "O32-MN13",
+      "ledgerState": "DONE",
+      "mainSha": "4c2395309c676a390f41e43662aeb42da59b4971",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O32-MN16",
+      "ledgerState": "DONE",
+      "mainSha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O32-PAYOUT",
+      "ledgerState": "DONE",
+      "mainSha": "7526759d04180e9cccf5318be0ee4074cb3d7d1a",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O32-SV11",
+      "ledgerState": "DONE",
+      "mainSha": "cac89269cfe82b64766bafdbd5350bf32f667190",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O33",
+      "ledgerState": "BLOCKED",
+      "mainSha": null
+    },
+    {
+      "id": "O34",
+      "ledgerState": "PENDING",
+      "mainSha": null
+    },
+    {
+      "id": "O35-MN05",
+      "ledgerState": "DONE",
+      "mainSha": "ce1fe9ba4d923e491f724c20cd988299294f2682",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O35D",
+      "ledgerState": "DONE",
+      "mainSha": null,
+      "mainShaAncestorOfOriginMain": null,
+      "ledgerMainShaMissing": true,
+      "integrationShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O35SQL",
+      "ledgerState": "DONE",
+      "mainSha": null,
+      "mainShaAncestorOfOriginMain": null,
+      "ledgerMainShaMissing": true,
+      "integrationShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O36-SAFETY",
+      "ledgerState": "DONE",
+      "mainSha": "914274914f6c7e1ab59d1e5e38088184166bef1d",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O36C",
+      "ledgerState": "DONE",
+      "mainSha": "33104682a5041d8fe28ae6b128ff5214d0a62382",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O37A",
+      "ledgerState": "DONE",
+      "mainSha": "886be92b1fccf0de3e71b7e21caa7884c6676e0f",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O37B",
+      "ledgerState": "PENDING",
+      "mainSha": null
+    },
+    {
+      "id": "O38-ID01",
+      "ledgerState": "DONE",
+      "mainSha": "2bab583d898bce4ab0fb1c4f4e39df3475647cce",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "O38R",
+      "ledgerState": "DONE",
+      "mainSha": "f28ac679c0f252a14f34cb25afe30ebf5deaaf1c",
+      "mainShaAncestorOfOriginMain": true
+    },
+    {
+      "id": "OORVA-BRAND-LOGO",
+      "ledgerState": "DONE",
+      "mainSha": "cac89269cfe82b64766bafdbd5350bf32f667190",
+      "mainShaAncestorOfOriginMain": true
+    }
+  ],
+  "migrations": {
+    "count": 137,
+    "numberGaps": "0101 and 0107-0126 are intentionally unused: released UNASSIGNED claims (oorva_migration_reallocations), never files",
+    "files": [
+      {
+        "file": "0001_init.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0002_qa_fixes.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0003_payout_transfer_payment_cascade.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0004_ai_assistant.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0005_ai_price_lookback.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0006_ai_assistant_v2.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0007_chat_unread_notifications.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0008_provider_kyc_status_values.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0009_provider_onboarding.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0010_notification_freshness.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0011_payout_rails.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0012_matching_foundations.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0013_review_matching.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0014_travel_requests.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0015_seva_coins.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0016_leakage_programme.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0017_creator_config.sql",
+        "deployRegistration": "baseline (0001-0017, applied before the Management-API deploy steps; not in deploy-backend.yml)",
+        "parseRegistered": true
+      },
+      {
+        "file": "0018_archetype_core.sql",
+        "deployRegistration": "deploy step 'Apply migration 0018'",
+        "parseRegistered": true
+      },
+      {
+        "file": "0019_fixed_package_booking.sql",
+        "deployRegistration": "deploy step 'Apply migration 0019'",
+        "parseRegistered": true
+      },
+      {
+        "file": "0020_proposal_enum_values.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0021_cancellation_availability_payouts.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0022_time_based_booking.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0023_proposal_milestone_booking.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0024_activate_creator_event_categories.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0025_targeted_proposal_requests.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0026_fix_proposal_prepare_payment.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0027_restore_fixed_prepare_payment.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0028_auto_approve_provider_links.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0029_single_due_payment.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0030_review_fixes.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0031_holiday_mode_enforcement.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0032_notification_centre.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0033_city_waitlist.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0034_targeted_request_radius.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0035_request_coordinates.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0036_provider_service_city.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0037_proposal_validity_cap.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0038_proposal_lead_time.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0039_proposal_start_code.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0040_urgent_proposals.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0041_admin_support.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0042_feature_registry.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0043_commission_config.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0044_creator_revisions.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0045_preferred_language.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0046_managed_geography.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0047_coins_config.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0048_sports.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0049_shops_catalogue.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0050_rfq.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0051_ai_usage_v3.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0052_merchant_staff.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0053_activity_contracts.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0054_addendum_foundations.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0055_addendum_foundation_hardening.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0056_home_services_catalogue.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0057_recurring_plans_v2.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0058_sports_payments.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0059_admin_identity_hardening.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0060a_demo_payout_status.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0060b_demo_payout_isolation.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0061_h1_provider_cancellation_and_recurring_privacy.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0062_coins_hardening.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0063_o1_notifications.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0064_o2_provider_verification.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0065_h2a_recurring_correctness.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0066_h2b_recurring_ux.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0067_u3_account_deletion.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0068_u2_booking_cancellation_preview.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0069_ws3_shop_product_remediation.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0070_nearo_r1.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0071_f1_payment_recorder_safety.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0072_s1_sports_money_hardening.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0073_b1_server_pricing.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0074_p1b_rfq.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0075_f2_commission_correctness.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0076_f4_refund_dispute_engine.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0077_f5_webhook_log_financial_journal.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0078_f6_reconciliation_chargebacks.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0079_f7_platform_fees_and_identity.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0080_s2_sports_ops_ux.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0081_c2_creator_delivery.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0082_c1_creator_delivery_safety.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0083_h3_home_booking_safety.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0084_b2_receipts.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0085_b4_provider_statement.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0086_o3_admin_money_visibility.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0087_ui_redesign_flags_guest_read.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0088a_b6_notification_kinds.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0088b_b6_money_notifications.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0089_r1_provider_request_view_projection.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0090_o09_sp01_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0091_o14_mk12_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0092_o16_mn06_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0093_o16_sv03_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0094_o17_sv07_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0095_o17_plan_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0096_o18_mk04_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0097_o03_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0098_o20_sp06_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0099_o27_mk02_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0100_o32_mn02_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0102_o20_sp11_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0103_o03_asset_registration.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0104_o19_mk05_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0105_o03_asset_status_read.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0106_o19_mk26_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0127_o18_mk11_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0128_o28_mk07_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0129_o19_mk17_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0130_o19_mk06_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0131_o28_id03_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0132_o28_mk18_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0133_o21_read_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0134_o24_notifications_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0135_o32_mn04_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0136_o32_mn07_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0137_o21_sv19_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0138_o22_sv02_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0139_o32_mn08_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0140_o38_id01_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0141_o21_sv20_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0142_o30_cm07_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0143_o25_sv12_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0144_o22_delivery_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0145_o22_sv17_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0146_o16_cap_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0147_o16_cap_prepare_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0148_o32_sv11_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0149_o32_mn01_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0150_o32_payout_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0151_o32_mn08_recovery_context.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0152_o32_mn08_recovery_id_text.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0153_o35sql_oorva.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0154_wp5_review_replies.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0155_wp8_category_images.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      },
+      {
+        "file": "0156_wp8_category_image_wiring.sql",
+        "deployRegistration": "deploy list 0020+",
+        "parseRegistered": true
+      }
+    ]
+  },
+  "idT19ClaimTokens": {
+    "ID-READINESS": "0140_o38_id01_oorva.sql (test id_readiness.test.mjs)",
+    "ID-STAFF-GATE": "no separate file; delegated merchant_staff guard shipped via 0133_o21_read_oorva.sql (evidence o21-read.json sourceTaskIds ID-T02); no id_staff_gate test file exists - covered by oorva_o21_read.test.mjs",
+    "ID-BUSINESS-CONTEXT": "0131_o28_id03_oorva.sql (test id_business_context.test.mjs)",
+    "ID-HOME-ACTION-READ": "no separate file; capability read shipped via 0146_o16_cap_oorva.sql (evidence o16-cap.json ID-T04); no id_home_actions test file exists - covered by oorva_o16_cap.test.mjs and tests-postgres/o16_cap.pg.test.mjs",
+    "ledgerClaims": "all 43 oorva_claims rows have an acknowledged numeric filename; every UNASSIGNED__ template resolves to a file in supabase/migrations"
+  },
+  "testRegistrations": {
+    "pgliteSqlTests": {
+      "account_deletion.test.mjs": true,
+      "activity_contracts.test.mjs": true,
+      "addendum_foundations.test.mjs": true,
+      "admin_identity.test.mjs": true,
+      "ai_usage.test.mjs": true,
+      "all_services_seed.test.mjs": true,
+      "b1_booking_price_preview.test.mjs": true,
+      "b2_customer_receipts.test.mjs": true,
+      "b4_provider_statement.test.mjs": true,
+      "booking_core.test.mjs": true,
+      "booking_idempotency.test.mjs": true,
+      "c2_creator_delivery.test.mjs": true,
+      "cancellation_payouts.test.mjs": true,
+      "coins_config.test.mjs": true,
+      "coins_hardening.test.mjs": true,
+      "creator_config.test.mjs": true,
+      "creator_revisions.test.mjs": true,
+      "demo_payouts.test.mjs": true,
+      "f2_commission_correctness.test.mjs": true,
+      "f4_refund_dispute.test.mjs": true,
+      "f7_platform_fees.test.mjs": true,
+      "fixed_booking.test.mjs": true,
+      "fixture_helpers.test.mjs": true,
+      "function_privileges.test.mjs": true,
+      "guest_read_access.test.mjs": true,
+      "h2a.test.mjs": true,
+      "h2b_recurring_ux.test.mjs": true,
+      "home_services_catalogue.test.mjs": true,
+      "id_business_context.test.mjs": true,
+      "id_readiness.test.mjs": true,
+      "leakage_programme.test.mjs": true,
+      "managed_geography.test.mjs": true,
+      "merchant_staff.test.mjs": true,
+      "migration.test.mjs": true,
+      "o2_admin_status.test.mjs": true,
+      "o3_admin_money.test.mjs": true,
+      "oorva_branding.test.mjs": true,
+      "oorva_o14_mk12.test.mjs": true,
+      "oorva_o16_cap.test.mjs": true,
+      "oorva_o16_mn06.test.mjs": true,
+      "oorva_o16_sv03.test.mjs": true,
+      "oorva_o16_sv13.test.mjs": true,
+      "oorva_o17_plan.test.mjs": true,
+      "oorva_o17_sv07.test.mjs": true,
+      "oorva_o17_sv18.test.mjs": true,
+      "oorva_o18_mk04.test.mjs": true,
+      "oorva_o18_mk11.test.mjs": true,
+      "oorva_o19_mk05.test.mjs": true,
+      "oorva_o19_mk06.test.mjs": true,
+      "oorva_o19_mk17.test.mjs": true,
+      "oorva_o19_mk26.test.mjs": true,
+      "oorva_o20_sp06.test.mjs": true,
+      "oorva_o20_sp07.test.mjs": true,
+      "oorva_o20_sp11.test.mjs": true,
+      "oorva_o21_read.test.mjs": true,
+      "oorva_o21_sv06.test.mjs": true,
+      "oorva_o21_sv19.test.mjs": true,
+      "oorva_o21_sv20.test.mjs": true,
+      "oorva_o22_delivery.test.mjs": true,
+      "oorva_o22_sv02.test.mjs": true,
+      "oorva_o22_sv17.test.mjs": true,
+      "oorva_o24_cm03.test.mjs": true,
+      "oorva_o24_cm04.test.mjs": true,
+      "oorva_o24_notifications.test.mjs": true,
+      "oorva_o25_sv12.test.mjs": true,
+      "oorva_o27_mk02.test.mjs": true,
+      "oorva_o28_mk07.test.mjs": true,
+      "oorva_o28_mk18.test.mjs": true,
+      "oorva_o30_cm07.test.mjs": true,
+      "oorva_o30_id11.test.mjs": true,
+      "oorva_o32_mn01.test.mjs": true,
+      "oorva_o32_mn02.test.mjs": true,
+      "oorva_o32_mn04.test.mjs": true,
+      "oorva_o32_mn07.test.mjs": true,
+      "oorva_o32_mn08.test.mjs": true,
+      "oorva_o32_mn08_recovery_context.test.mjs": true,
+      "oorva_o32_mn13.test.mjs": true,
+      "oorva_o32_payout.test.mjs": true,
+      "oorva_o32_sv11.test.mjs": true,
+      "oorva_outbound_sql.test.mjs": true,
+      "oorva_ux_wp5_wp8.test.mjs": true,
+      "oorva_venue_review.test.mjs": true,
+      "p1b.test.mjs": true,
+      "payment_integrity.test.mjs": true,
+      "prd_v2.test.mjs": true,
+      "preferred_language.test.mjs": true,
+      "proposal_booking.test.mjs": true,
+      "proposal_lifecycle.test.mjs": true,
+      "provider_onboarding.test.mjs": true,
+      "r1_view_projection.test.mjs": true,
+      "recurring_plans.test.mjs": true,
+      "review_fixes.test.mjs": true,
+      "review_matching.test.mjs": true,
+      "rfq.test.mjs": true,
+      "seva_coins.test.mjs": true,
+      "shops_catalogue.test.mjs": true,
+      "sports.test.mjs": true,
+      "sports_hardening.test.mjs": true,
+      "sports_payments.test.mjs": true,
+      "storage_limits.test.mjs": true,
+      "time_based_booking.test.mjs": true,
+      "travel_requests.test.mjs": true,
+      "u2_booking_cancellation_preview.test.mjs": true,
+      "ws2_booking_safety.test.mjs": true,
+      "ws2_lifecycle_latest.test.mjs": true,
+      "ws3_delete_product.test.mjs": true,
+      "ws3_product_search.test.mjs": true,
+      "ws3_shop_edit.test.mjs": true
+    },
+    "privatePostgresTests": [
+      "branding_asset_registration.pg.test.mjs",
+      "branding_asset_status_read.pg.test.mjs",
+      "branding_assets.http.test.mjs",
+      "branding_publish.pg.test.mjs",
+      "o16_cap.pg.test.mjs",
+      "o17_sv07.pg.test.mjs",
+      "o19_mk05.pg.test.mjs",
+      "o19_mk26.pg.test.mjs",
+      "o20_sp11.pg.test.mjs",
+      "o21_sv20.pg.test.mjs",
+      "o24_notifications.pg.test.mjs",
+      "o25_sv12.pg.test.mjs",
+      "o32_mn04.pg.test.mjs",
+      "wp5_review_replies.pg.test.mjs"
+    ],
+    "fixApplied": "added parse checks for 0002-0006, 0066, 0077, 0078 and registered oorva_o30_id11.test.mjs (previously unselected) in supabase/tests/package.json"
+  },
+  "ciRuns": {
+    "batch154": {
+      "lane": 47552705058,
+      "e2eLocal": 47552640570,
+      "branch": "integrate/db-batch-154",
+      "head": "7349c28f",
+      "result": "success"
+    },
+    "batch155": {
+      "lane": 47552898730,
+      "e2eLocal": 47552888769,
+      "branch": "integrate/db-batch-155",
+      "head": "4d7d3bb6",
+      "result": "success"
+    },
+    "hostedE2eAfterBatch155": {
+      "run": 47556249935,
+      "headOnMain": "4d7d3bb6",
+      "result": "success"
+    },
+    "deployBackend": {
+      "run": 47566967491,
+      "headOnMain": "bc8c45d9",
+      "result": "success",
+      "note": "'Apply database migrations (SUPABASE_DB_PASSWORD)' step skipped; Management-API migration steps ran. No backend-path diff between bc8c45d9 and 64a32012."
+    },
+    "hostedE2eAtMain": {
+      "run": 47570376778,
+      "headOnMain": "64a32012",
+      "result": "success"
+    },
+    "hostedOtpRestoreFix": {
+      "run": 47068088629,
+      "headOnMain": "8039afde",
+      "result": "success"
+    }
+  },
+  "notVerified": [
+    "native device/signing evidence",
+    "large-text/keyboard evidence on devices",
+    "public/legal/gateway approvals",
+    "live demo flag values (seeded OFF; current values not read)"
+  ]
+}
