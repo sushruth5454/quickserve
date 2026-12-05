@@ -83,7 +83,6 @@ const { createRoot } = require('react-dom/client') as { createRoot: (container: 
 const testAct = require('react').act as (callback: () => void | Promise<void>) => Promise<void>;
 
 type TestRoot = { render: (element: React.ReactElement) => void; unmount: () => void };
-const mockDom = new (require('jsdom').JSDOM)('<!doctype html><html><body></body></html>');
 
 let root: TestRoot | undefined;
 let container: HTMLDivElement;
