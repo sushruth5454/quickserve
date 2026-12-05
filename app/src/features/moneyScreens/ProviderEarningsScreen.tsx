@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { Fragment, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Fragment, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HeroAmount } from '../../components/Money';
 import {
@@ -23,7 +23,6 @@ import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { haptics } from '../../lib/haptics';
 import { formatINR } from '../../lib/money';
 import {
-  payoutStatusCopy,
   payoutTransferTimestampLabel,
   payoutVerificationCopy,
   tierProgress,
@@ -34,10 +33,14 @@ import { bookingRef } from '../../lib/schedule';
 import { useTheme } from '../../theme';
 import { formatMoneyReadAt } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
+import { TransactionCard } from '../../components/money/TransactionCard';
+import { payoutAttentionScrollTarget, presentMoneyTransaction } from '../money/transactionPresentation';
 
 const DAY = 24 * 60 * 60 * 1000;
 const fmtDay = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-const fmtWhen = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const fmtWhen = (iso: string) => new Date(iso).toLocaleString('en-IN', {
+  day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+});
 
 function startOfDay(d: Date) {
   const x = new Date(d);
@@ -53,6 +56,18 @@ function dayLabel(d: Date) {
   return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+function presentProviderPayout(p: Payout) {
+  const parent = p.sports_booking_id
+    ? { kind: 'sports' as const, id: p.sports_booking_id }
+    : p.booking_id ? { kind: 'service' as const, id: p.booking_id } : null;
+  return presentMoneyTransaction({
+    kind: 'payout', actor: 'provider_owner', parent, id: p.id, amount: p.amount,
+    status: p.status, gross: p.gross, commission: p.commission, gst: p.gst_on_commission,
+    reversal: p.reversed_amount, createdAt: p.created_at, releaseAfter: p.release_after,
+    transferredAt: p.transferred_at, transferRef: p.razorpay_transfer_id, utr: p.utr,
+  });
+}
+
 type Period = 'week' | 'month';
 
 export default function Earnings() {
@@ -60,8 +75,15 @@ export default function Earnings() {
   const flags = useAppFeatureFlags();
   const { userId, activeRole } = useAuth();
   const statementEnabled = flags.isOn('provider_earnings_statement');
+  const moneyLayoutEnabled = flags.isOn('oorva_provider_ux');
   const [period, setPeriod] = useState<Period>('week');
   const [picked, setPicked] = useState<number | null>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const attentionLayout = useRef<{
+    historyY: number | null;
+    groups: Record<string, number>;
+    rows: Record<string, { group: string; y: number }>;
+  }>({ historyY: null, groups: {}, rows: {} });
 
   const readback = useMoneyReadback({
     key: `provider-earnings:${userId ?? 'signed-out'}:${activeRole}:${period}`,
@@ -99,8 +121,10 @@ export default function Earnings() {
     const between = (from: Date, to: Date) => sum(earned.filter((p) => new Date(p.created_at) >= from && new Date(p.created_at) < to));
 
     const week = Array.from({ length: 7 }).map((_, i) => {
-      const from = new Date(startOfWeek.getTime() + i * DAY);
-      const to = new Date(from.getTime() + DAY);
+      const from = new Date(startOfWeek);
+      from.setDate(from.getDate() + i);
+      const to = new Date(from);
+      to.setDate(to.getDate() + 1);
       return {
         short: from.toLocaleDateString('en-IN', { weekday: 'narrow' }),
         long: from.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }),
@@ -109,8 +133,10 @@ export default function Earnings() {
       };
     });
     const month = Array.from({ length: 4 }).map((_, i) => {
-      const from = new Date(startOfWeek.getTime() - (3 - i) * 7 * DAY);
-      const to = new Date(from.getTime() + 7 * DAY);
+      const from = new Date(startOfWeek);
+      from.setDate(from.getDate() - (3 - i) * 7);
+      const to = new Date(from);
+      to.setDate(to.getDate() + 7);
       return { short: fmtDay(from), long: `Week of ${fmtDay(from)}`, value: between(from, to), future: false };
     });
     const todayIndex = (sod.getDay() + 6) % 7;
@@ -118,7 +144,7 @@ export default function Earnings() {
       week,
       month,
       todayIndex,
-      weekTotal: sum(earned.filter((p) => new Date(p.created_at) >= startOfWeek)),
+      weekTotal: week.reduce((total, day) => total + day.value, 0),
       monthTotal: month.reduce((a, b) => a + b.value, 0),
       pending: sum(financial.filter((p) => p.status === 'pending')),
       frozen: sum(financial.filter((p) => p.status === 'frozen')),
@@ -149,6 +175,10 @@ export default function Earnings() {
     }
     return out;
   }, [payouts]);
+  const scrollToAttention = (status: 'frozen' | 'failed') => {
+    const target = payoutAttentionScrollTarget(payouts ?? [], status, attentionLayout.current, t.spacing.md);
+    if (target) scrollRef.current?.scrollTo({ y: target.y, animated: true });
+  };
 
   return (
     <Screen
@@ -156,6 +186,7 @@ export default function Earnings() {
       header={<Header title="Earnings" large back={false} />}
       refreshing={refreshing}
       onRefresh={load}
+      scrollRef={scrollRef}
     >
       {error && !readback.hasData ? <ErrorState message={error} onRetry={() => void load()} /> : null}
       {readback.hasData && readback.lastSuccessfulAt != null ? (
@@ -166,7 +197,7 @@ export default function Earnings() {
         </View>
       ) : null}
 
-      <Card variant="elevated" gap={t.spacing.lg}>
+      <Card variant={moneyLayoutEnabled ? 'outlined' : 'elevated'} gap={moneyLayoutEnabled ? t.spacing.md : t.spacing.lg}>
         <SegmentedControl<Period>
           options={[
             { value: 'week', label: 'This week' },
@@ -181,7 +212,9 @@ export default function Earnings() {
         />
         <View style={{ gap: 2 }}>
           <Text variant="footnote" color="muted">
-            {period === 'week' ? 'Earned this week' : 'Earned in the last 4 weeks'}
+            {moneyLayoutEnabled
+              ? period === 'week' ? 'Recorded earnings this week' : 'Recorded earnings in the last 4 weeks'
+              : period === 'week' ? 'Earned this week' : 'Earned in the last 4 weeks'}
           </Text>
           {!payouts ? <Skeleton width={160} height={36} /> : <HeroAmount paise={period === 'week' ? summary.weekTotal : summary.monthTotal} />}
         </View>
@@ -189,9 +222,9 @@ export default function Earnings() {
           <Text variant="footnote" color="textSecondary" tabular>
             {sel ? `${sel.long} · ${formatINR(sel.value)}` : ' '}
           </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 96, gap: 6 }} accessibilityRole="adjustable" accessibilityLabel="Earnings chart">
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: moneyLayoutEnabled ? 56 : 96, gap: 6 }} accessibilityRole="adjustable" accessibilityLabel="Earnings chart">
             {bars.map((b, i) => {
-              const h = b.value > 0 ? Math.max(8, Math.round((b.value / max) * 88)) : 4;
+              const h = b.value > 0 ? Math.max(8, Math.round((b.value / max) * (moneyLayoutEnabled ? 48 : 88))) : 4;
               const isSel = i === selected;
               return (
                 <Pressable
@@ -236,16 +269,19 @@ export default function Earnings() {
         </View>
       </Card>
 
+      {moneyLayoutEnabled ? <Text variant="caption" color="muted">All-time payout summaries</Text> : null}
       <View style={{ flexDirection: 'row', gap: t.spacing.md, marginTop: -t.spacing.sm }}>
         <MiniStat label="Pending payout" value={summary.pending} loading={!payouts} />
         <MiniStat label="Transfer recorded / offset" value={summary.transferred} loading={!payouts} />
       </View>
       <View style={{ flexDirection: 'row', gap: t.spacing.md, marginTop: -t.spacing.sm }}>
-        <MiniStat label="On hold · dispute" value={summary.frozen} loading={!payouts} />
-        <MiniStat label="Payment problem" value={summary.failed} loading={!payouts} />
+        <MiniStat label="On hold · dispute" value={summary.frozen} loading={!payouts}
+          onPress={moneyLayoutEnabled && payouts?.some((p) => p.status === 'frozen') ? () => scrollToAttention('frozen') : undefined} />
+        <MiniStat label="Payment problem" value={summary.failed} loading={!payouts}
+          onPress={moneyLayoutEnabled && payouts?.some((p) => p.status === 'failed') ? () => scrollToAttention('failed') : undefined} />
       </View>
 
-      {provider ? <TierCard provider={provider} terms={commissionTerms} error={commissionError} /> : providerLoaded ? null : <SkeletonCard avatar={false} lines={2} />}
+      {!moneyLayoutEnabled ? (provider ? <TierCard provider={provider} terms={commissionTerms} error={commissionError} /> : providerLoaded ? null : <SkeletonCard avatar={false} lines={2} />) : null}
 
       <Card padding={0} gap={0}>
         {provider && verification ? (
@@ -254,8 +290,9 @@ export default function Earnings() {
               icon="business-outline"
               title="Payout verification"
               value={verification.label}
-              detail={verification.detail}
+              detail={`${verification.detail} This does not confirm eligibility for every pending transfer.`}
               tone={verification.tone}
+              actionLabel={moneyLayoutEnabled ? 'Manage payout details' : undefined}
               onPress={() => router.push('/onboarding')}
             />
             <Divider inset={t.spacing.lg + 32 + t.spacing.md} />
@@ -268,7 +305,7 @@ export default function Earnings() {
             summary.nextRelease
               ? `${formatINR(summary.nextRelease.amount)} · ${
                   new Date(summary.nextRelease.release_after).getTime() > Date.now()
-                    ? `scheduled ${fmtWhen(summary.nextRelease.release_after)}`
+                    ? `scheduled ${fmtWhen(summary.nextRelease.release_after)} · awaiting transfer`
                     : `awaiting transfer since ${fmtWhen(summary.nextRelease.release_after)}`
                 }`
               : 'Nothing pending'
@@ -291,7 +328,8 @@ export default function Earnings() {
         {' '}Statutory deductions, if any, will be shown here.
       </Text>
 
-      <View style={{ gap: t.spacing.md }}>
+      <View style={{ gap: t.spacing.md }}
+        onLayout={moneyLayoutEnabled ? (event) => { attentionLayout.current.historyY = event.nativeEvent.layout.y; } : undefined}>
         <Text variant="title3" accessibilityRole="header">
           Jobs & payouts
         </Text>
@@ -301,19 +339,38 @@ export default function Earnings() {
           <EmptyState icon="wallet-outline" title="No payouts yet" message="Complete your first job to see earnings here." />
         ) : (
           groups.map((g) => (
-            <View key={g.key} style={{ gap: t.spacing.sm }}>
+            <View key={g.key} style={{ gap: t.spacing.sm }}
+              onLayout={moneyLayoutEnabled ? (event) => { attentionLayout.current.groups[g.key] = event.nativeEvent.layout.y; } : undefined}>
               <Text variant="overline" color="muted" style={{ paddingHorizontal: t.spacing.lg }}>
                 {g.label}
               </Text>
-              <Card padding={0} gap={0} style={{ overflow: 'hidden' }}>
+              {moneyLayoutEnabled ? g.items.map((p) => {
+                const transaction = presentProviderPayout(p);
+                return transaction ? (
+                  <View key={p.id} onLayout={(event) => {
+                    attentionLayout.current.rows[p.id] = { group: g.key, y: event.nativeEvent.layout.y };
+                  }}>
+                    <TransactionCard transaction={transaction} onOpen={(target) => {
+                      if (target.kind === 'sports') router.push({ pathname: '/sports-booking/[id]', params: { id: target.id } });
+                      else if (target.kind === 'service') router.push({ pathname: '/booking/[id]', params: { id: target.id } });
+                    }} />
+                  </View>
+                ) : null;
+              }) : <Card padding={0} gap={0} style={{ overflow: 'hidden' }}>
                 {g.items.map((p, i) => {
-                  const status = payoutStatusCopy(p.status);
+                  const transaction = presentProviderPayout(p);
+                  if (!transaction) return null;
+                  const billed = transaction.breakdownRows.find((row) => row.label === 'Provider bill')?.value ?? formatINR(p.gross);
+                  const commission = transaction.breakdownRows.find((row) => row.label === 'Commission')?.value ?? formatINR(-p.commission);
+                  const gst = transaction.breakdownRows.find((row) => row.label === 'GST on commission')?.value ?? formatINR(-p.gst_on_commission);
+                  const reversal = transaction.breakdownRows.find((row) => row.label === 'Recorded transfer reversals (not deducted again)');
+                  const detail = transaction.qualifiers[0] ?? '';
                   return (
                     <Fragment key={p.id}>
                       {i > 0 ? <Divider inset={t.spacing.lg} /> : null}
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`${bookingRef(p.sports_booking_id ?? p.booking_id ?? p.id)}, ${formatINR(p.amount)}, ${status.label}, ${status.detail}`}
+                        accessibilityLabel={`${bookingRef(p.sports_booking_id ?? p.booking_id ?? p.id)}, ${transaction.amountText}, ${transaction.statusLabel}, ${detail}`}
                         onPress={() => {
                           if (p.sports_booking_id) {
                             router.push({ pathname: '/sports-booking/[id]', params: { id: p.sports_booking_id } });
@@ -330,22 +387,28 @@ export default function Earnings() {
                       >
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
                           <Text variant="bodyStrong" tabular critical style={{ flexShrink: 1 }}>
-                            {formatINR(p.amount)}
+                            {transaction.amountText}
                           </Text>
-                          <Badge label={status.label} tone={status.tone} dot />
+                          <Badge label={transaction.statusLabel} tone={transaction.tone} dot />
                         </View>
                         <Text variant="caption" color={p.status === 'failed' ? 'dangerText' : 'muted'} critical>
-                          {status.detail}
+                          {detail}
                         </Text>
                         <Text variant="footnote" color="muted" tabular critical>
-                          {`Billed ${formatINR(p.gross)} · Commission −${formatINR(p.commission)} · GST −${formatINR(p.gst_on_commission)}`}
+                          {`Billed ${billed} · Commission ${commission} · GST ${gst}`}
                         </Text>
                         <Text variant="footnote" color="muted" tabular critical>
-                          {`Net payout ${formatINR(p.amount)}`}
+                          {`Net payout ${transaction.amountText}`}
                         </Text>
+                        {reversal ? <Text variant="footnote" color="muted" tabular critical>{reversal.label}: {reversal.value}</Text> : null}
                         <Text variant="footnote" color="muted" critical>
                           {bookingRef(p.sports_booking_id ?? p.booking_id ?? p.id)}
                         </Text>
+                        <Text variant="footnote" color="muted" critical>
+                          Payout {p.id}{p.sports_booking_id ? ` · Sports booking ${p.sports_booking_id}` : p.booking_id ? ` · Booking ${p.booking_id}` : ''}
+                        </Text>
+                        {p.razorpay_transfer_id ? <Text variant="footnote" color="muted" critical>Transfer {p.razorpay_transfer_id}</Text> : null}
+                        {p.utr ? <Text variant="footnote" color="muted" critical>UTR {p.utr}</Text> : null}
                         {p.transferred_at ? (
                           <Text variant="footnote" color="muted" critical>
                             {payoutTransferTimestampLabel(p.status, p.transferred_at)} {fmtWhen(p.transferred_at)}
@@ -363,18 +426,20 @@ export default function Earnings() {
                     </Fragment>
                   );
                 })}
-              </Card>
+              </Card>}
             </View>
           ))
         )}
       </View>
+      {moneyLayoutEnabled ? (provider ? <TierCard provider={provider} terms={commissionTerms} error={commissionError} /> : providerLoaded ? null : <SkeletonCard avatar={false} lines={2} />) : null}
     </Screen>
   );
 }
 
-function MiniStat({ label, value, loading }: { label: string; value: number; loading: boolean }) {
+function MiniStat({ label, value, loading, onPress }: { label: string; value: number; loading: boolean; onPress?: () => void }) {
   return (
-    <Card style={{ flex: 1 }} gap={4}>
+    <Card style={{ flex: 1 }} gap={4} onPress={onPress}
+      accessibilityLabel={onPress ? `${label}, ${formatINR(value)}. View affected payouts` : undefined}>
       <Text variant="footnote" color="muted" critical>
         {label}
       </Text>
@@ -429,6 +494,7 @@ function TierCard({ provider, terms, error }: { provider: Provider; terms: Commi
           </Text>
         </Text>
       </View>
+      <Text variant="caption" color="muted">Standard-job terms are defaults, not a quotation for every booking.</Text>
       {!tier.freeUntil && tier.nextRateBp != null ? (
         <View
           accessible
@@ -482,6 +548,7 @@ function InfoLine(props: {
   title: string;
   value: string;
   detail?: string;
+  actionLabel?: string;
   tone?: 'success' | 'warning' | 'danger' | 'neutral';
   onPress?: () => void;
 }) {
@@ -491,7 +558,7 @@ function InfoLine(props: {
       disabled={!props.onPress}
       onPress={props.onPress}
       accessibilityRole={props.onPress ? 'button' : 'text'}
-      accessibilityLabel={`${props.title}: ${props.value}${props.detail ? `. ${props.detail}` : ''}`}
+      accessibilityLabel={`${props.title}: ${props.value}${props.detail ? `. ${props.detail}` : ''}${props.actionLabel ? `. ${props.actionLabel}` : ''}`}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'flex-start',
@@ -520,6 +587,7 @@ function InfoLine(props: {
           {props.value}
         </Text>
         {props.detail ? <Text variant="caption" color="muted" critical>{props.detail}</Text> : null}
+        {props.actionLabel ? <Text variant="captionStrong" color="primaryText" critical>{props.actionLabel}</Text> : null}
       </View>
       {props.onPress ? <Ionicons name="chevron-forward" size={16} color={t.colors.subtle} /> : null}
     </Pressable>

@@ -6,12 +6,14 @@ import { useAuth } from '../../lib/auth';
 import { useTheme } from '../../theme';
 import { formatMoneyReadAt } from '../money/moneyReadback';
 import { useMoneyReadback } from '../money/useMoneyReadback';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export default function AdminAuditScreen() {
   const t = useTheme();
   const { userId, activeRole } = useAuth();
+  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
   const { target: routeTarget } = useLocalSearchParams<{ target?: string }>();
   const [targetInput, setTargetInput] = useState(routeTarget ?? '');
   const [target, setTarget] = useState(routeTarget ?? '');
@@ -64,6 +66,7 @@ export default function AdminAuditScreen() {
           autoCorrect={false}
         />
         <Button title="Apply filter" variant="outline" onPress={applyFilter} />
+        {moneyLayoutEnabled ? <Text variant="caption" color="muted" critical>Active target: {normalized || 'All targets'}</Text> : null}
         {filterError ? <InlineAlert message={filterError} /> : null}
       </Card>
       {readback.error && !readback.hasData ? <ErrorState message={readback.error} onRetry={load} /> : !readback.hasData ? <Skeleton height={420} radius={t.radii.lg} /> : null}
@@ -75,7 +78,7 @@ export default function AdminAuditScreen() {
         </Card>
       ) : null}
       {rows?.length === 0 ? <EmptyState compact title="No audit entries" message="Try a different target ID or clear the filter." /> : null}
-      {rows?.map((row) => (
+      {rows?.map((row) => moneyLayoutEnabled ? <AuditDetail key={row.id} row={row} /> : (
         <Card key={row.id} gap={t.spacing.sm}>
           <Text variant="calloutStrong">{row.action.replaceAll('_', ' ')}</Text>
           <Text variant="footnote">By {row.admin_name} · {new Date(row.created_at).toLocaleString('en-IN')}</Text>
@@ -84,5 +87,25 @@ export default function AdminAuditScreen() {
         </Card>
       ))}
     </Screen>
+  );
+}
+
+function AuditDetail({ row }: { row: AdminAuditEntry }) {
+  const t = useTheme();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <Card gap={t.spacing.sm}>
+      <Text variant="calloutStrong" critical>{row.action.replaceAll('_', ' ')}</Text>
+      <Text variant="footnote" critical>By {row.admin_name} · {new Date(row.created_at).toLocaleString('en-IN')}</Text>
+      <Text variant="caption" color="muted" critical>Target: {row.target_id ?? '—'}</Text>
+      <Button title={expanded ? 'Hide evidence' : 'Show evidence'} variant="outline" onPress={() => setExpanded(!expanded)} />
+      {expanded ? (
+        <>
+          <Text variant="caption" critical>Action key: {row.action}</Text>
+          <Text variant="caption" critical>Actor ID: {row.admin_id}</Text>
+          <Text variant="caption" critical>{JSON.stringify(row.details)}</Text>
+        </>
+      ) : null}
+    </Card>
   );
 }

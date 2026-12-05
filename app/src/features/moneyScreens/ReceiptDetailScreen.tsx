@@ -13,13 +13,34 @@ import { useBrandIdentity } from '../../branding/useBrandIdentity';
 
 function ReceiptRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 16 }}>
-      <Text variant={strong ? 'bodyStrong' : 'callout'} color={strong ? 'text' : 'muted'} style={{ flex: 1 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16 }}>
+      <Text variant={strong ? 'bodyStrong' : 'callout'} color={strong ? 'text' : 'muted'} critical style={{ flex: 1, minWidth: 0 }}>
         {label}
       </Text>
-      <Text variant={strong ? 'bodyStrong' : 'callout'} color="text" tabular>
+      <Text variant={strong ? 'bodyStrong' : 'callout'} color="text" tabular critical>
         {value}
       </Text>
+    </View>
+  );
+}
+
+function CurrentReceiptStatus({ formatted }: { formatted: ReturnType<typeof formatReceipt> }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: t.spacing.sm }}>
+      <ReceiptRow label="Current payment status" value={formatted.currentPaymentStatus} />
+      {formatted.readAt ? <Text variant="footnote" color="muted">Current status read at {formatted.readAt}</Text> : null}
+      {formatted.isDemoPayment ? <Text variant="footnote" color="muted">Simulated demo payment</Text> : null}
+      <Text variant="bodyStrong">Current refunds</Text>
+      {formatted.currentRefunds.length === 0 ? (
+        <Text variant="footnote" color="muted">None currently recorded</Text>
+      ) : formatted.currentRefunds.map((refund) => (
+        <ReceiptRow
+          key={refund.id}
+          label={`Refund ${refund.id} · Payment ${refund.paymentId} · ${refund.status}${refund.createdAt ? ` · Created ${refund.createdAt}` : ''}${refund.processedAt ? ` · Processed ${refund.processedAt}` : ''}`}
+          value={refund.amount}
+        />
+      ))}
     </View>
   );
 }
@@ -28,7 +49,9 @@ export default function ReceiptDetailScreen() {
   const t = useTheme();
   const { paymentId } = useLocalSearchParams<{ paymentId: string }>();
   const { userId, activeRole } = useAuth();
-  const receiptsEnabled = useAppFeatureFlags().isOn('payment_receipts');
+  const flags = useAppFeatureFlags();
+  const receiptsEnabled = flags.isOn('payment_receipts');
+  const moneyLayoutEnabled = flags.isOn('oorva_booking_ux');
   const displayIdentity = useBrandIdentity('home');
   const readback = useMoneyReadback<PaymentReceipt | null>({
     key: `receipt:${userId ?? 'signed-out'}:${activeRole}:${paymentId ?? ''}`,
@@ -37,17 +60,41 @@ export default function ReceiptDetailScreen() {
   });
   const receipt = readback.data ?? null;
   const formatted = receipt ? formatReceipt(receipt, displayIdentity) : null;
+  const bookingAction = formatted?.disputeLink && receipt ? (
+    <Button title="Open booking" size="sm" variant="outline"
+      onPress={() => router.push({ pathname: '/booking/[id]', params: { id: receipt.booking_id } })} />
+  ) : null;
+  const disclosures = formatted ? (
+    <>
+      <Text variant="footnote" color="muted">
+        Release timing follows the terms stored for this booking.
+      </Text>
+      <Text variant="footnote" color="muted">This is a payment receipt, not a tax invoice.</Text>
+      {formatted.taxInvoiceUrl ? (
+        <Button
+          title={formatted.taxInvoiceLabel}
+          size="sm"
+          variant="outline"
+          onPress={() => void Linking.openURL(formatted.taxInvoiceUrl!)}
+        />
+      ) : (
+        <Text variant="footnote" color="muted">Tax invoice: {formatted.taxInvoiceLabel}</Text>
+      )}
+    </>
+  ) : null;
 
   return (
     <Screen
       header={<Header title="Payment receipt" onBack={() => router.back()} />}
       gap={t.spacing.md}
+      refreshing={readback.refreshing}
+      onRefresh={readback.reload}
     >
       {!receiptsEnabled ? (
         <EmptyState
           icon="receipt-outline"
-          title="Receipt unavailable"
-          message="This payment receipt is unavailable or receipt access is turned off."
+          title="Receipt access is off"
+          message="Payment receipt access is currently turned off."
           actionLabel="Back to booking"
           onAction={() => router.back()}
         />
@@ -67,7 +114,7 @@ export default function ReceiptDetailScreen() {
           <EmptyState
             icon="receipt-outline"
             title="Receipt unavailable"
-            message="This payment receipt is unavailable or receipt access is turned off."
+            message="This payment receipt is unavailable."
             actionLabel="Back to booking"
             onAction={() => router.back()}
           />
@@ -82,9 +129,9 @@ export default function ReceiptDetailScreen() {
           <Card variant="elevated" gap={t.spacing.md}>
             <View style={{ gap: 4 }}>
               <Text variant="title3">{formatted.displayBrandName} — Payment receipt</Text>
-              <Text variant="footnote" color="muted">Receipt no: {formatted.receiptNumber}</Text>
+              <Text variant="footnote" color="muted" critical>{moneyLayoutEnabled ? 'Original receipt' : 'Receipt no'}: {formatted.receiptNumber}</Text>
               <Text variant="footnote" color="muted">
-                {formatted.issuedAt ? `Date & time: ${formatted.issuedAt}` : 'Date & time unavailable'}
+                {formatted.issuedAt ? `${moneyLayoutEnabled ? 'Issued at' : 'Date & time'}: ${formatted.issuedAt}` : 'Date & time unavailable'}
                 {' · Status at issue: '}{formatted.statusAtIssue}
               </Text>
             </View>
@@ -148,28 +195,7 @@ export default function ReceiptDetailScreen() {
             <ReceiptRow label="Balance at issue time" value={formatted.balanceDueAtIssue} strong />
           </View>
 
-          <View style={{ gap: 2 }}>
-            <ReceiptRow label="Current payment status" value={formatted.currentPaymentStatus} />
-            {formatted.readAt ? (
-              <Text variant="footnote" color="muted">Current status read at {formatted.readAt}</Text>
-            ) : null}
-            {formatted.isDemoPayment ? (
-              <Text variant="footnote" color="muted">Simulated demo payment</Text>
-            ) : null}
-          </View>
-
-          <View style={{ gap: t.spacing.sm }}>
-            <Text variant="bodyStrong">Current refunds</Text>
-            {formatted.currentRefunds.length === 0 ? (
-              <Text variant="footnote" color="muted">None currently recorded</Text>
-            ) : formatted.currentRefunds.map((refund) => (
-              <ReceiptRow
-                key={refund.id}
-                label={`Refund · ${refund.status}${refund.createdAt ? ` · Created ${refund.createdAt}` : ''}${refund.processedAt ? ` · Processed ${refund.processedAt}` : ''}`}
-                value={refund.amount}
-              />
-            ))}
-          </View>
+          {!moneyLayoutEnabled ? <CurrentReceiptStatus formatted={formatted} /> : null}
 
           {formatted.refundsAtIssue.length > 0 ? (
             <View style={{ gap: t.spacing.sm }}>
@@ -184,30 +210,17 @@ export default function ReceiptDetailScreen() {
             </View>
           ) : null}
 
-          <Text variant="footnote" color="muted">
-            Release timing follows the terms stored for this booking.
-          </Text>
-          <Text variant="footnote" color="muted">This is a payment receipt, not a tax invoice.</Text>
-
-          {formatted.taxInvoiceUrl ? (
-            <Button
-              title={formatted.taxInvoiceLabel}
-              size="sm"
-              variant="outline"
-              onPress={() => void Linking.openURL(formatted.taxInvoiceUrl!)}
-            />
-          ) : (
-            <Text variant="footnote" color="muted">Tax invoice: {formatted.taxInvoiceLabel}</Text>
-          )}
-          {formatted.disputeLink ? (
-            <Button
-              title="Open booking"
-              size="sm"
-              variant="outline"
-              onPress={() => router.push({ pathname: '/booking/[id]', params: { id: receipt.booking_id } })}
-            />
-          ) : null}
+          {!moneyLayoutEnabled ? disclosures : null}
+          {!moneyLayoutEnabled ? bookingAction : null}
           </Card>
+          {moneyLayoutEnabled ? (
+            <Card gap={t.spacing.sm}>
+              <Text variant="title3">Current payment and refunds</Text>
+              <CurrentReceiptStatus formatted={formatted} />
+              {disclosures}
+              {bookingAction}
+            </Card>
+          ) : null}
         </>
       )}
     </Screen>
