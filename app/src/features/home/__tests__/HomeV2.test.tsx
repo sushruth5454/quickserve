@@ -93,6 +93,7 @@ jest.mock('../../../components/status', () => ({
 jest.mock('../../../components/StatusTimeline', () => ({ ProgressBar: 'ProgressBar' }));
 jest.mock('../../../components/ui', () => ({
   Card: 'Card',
+  CategoryTile: 'CategoryTile',
   EmptyState: 'EmptyState',
   ErrorState: 'ErrorState',
   IconButton: 'IconButton',
@@ -101,6 +102,7 @@ jest.mock('../../../components/ui', () => ({
   Section: 'Section',
   Skeleton: 'Skeleton',
   Text: 'Text',
+  TileGrid: 'TileGrid',
 }));
 jest.mock('../../../i18n', () => ({ useT: () => (key: string) => key }));
 jest.mock('../../../lib/api', () => ({
@@ -284,7 +286,8 @@ describe('HomeV2 freshness', () => {
     const activeIndex = nodes.findIndex((element) =>
       element.type === 'Card' && String(element.props.accessibilityLabel).startsWith('Active booking'));
     const searchIndex = nodes.findIndex((element) => element.type === 'SearchField');
-    const familyIndex = nodes.findIndex((element) => element.type === 'PillarCard');
+    const familyIndex = nodes.findIndex((element) =>
+      element.type === 'TileGrid' && element.props.testID === 'home-pillar-grid');
     const popularIndex = nodes.findIndex((element) => element.type === 'ChipRow');
     const ratedIndex = nodes.findIndex((element) =>
       element.type === 'Section' && element.props.title === 'Top rated in City A');
@@ -335,11 +338,13 @@ describe('HomeV2 freshness', () => {
 
   it('MK-HOME-logo hides the home BrandLogo under oorva_home_ux and keeps it otherwise', async () => {
     mockRuntime.identitySource = 'bundled';
+    const isLogo = (element: React.ReactElement<Record<string, unknown>>) =>
+      typeof element.type === 'function' && element.type.name === 'OorvaHomeBrandLogo';
     const uxOnNodes = allElements(renderHome({ oorva_brand: true, oorva_home_ux: true, unified_search: true }));
-    expect(uxOnNodes.filter((element) => element.type === 'BrandLogo')).toHaveLength(0);
+    expect(uxOnNodes.filter(isLogo)).toHaveLength(0);
 
     const uxOffNodes = allElements(renderHome({ oorva_brand: true, oorva_home_ux: false, unified_search: true }));
-    expect(uxOffNodes.filter((element) => element.type === 'BrandLogo').length).toBeGreaterThan(0);
+    expect(uxOffNodes.filter(isLogo)).toHaveLength(1);
   });
 
   it('MK-HOME-leaf-parent-off does not select Oorva composition without the brand parent', async () => {

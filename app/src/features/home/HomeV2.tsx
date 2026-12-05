@@ -430,6 +430,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
           >
             {oorvaHomeUx ? (
               <TileGrid
+                testID="home-pillar-grid"
                 items={homePillars}
                 keyExtractor={(pillar) => pillar}
                 renderItem={(pillar) => (
