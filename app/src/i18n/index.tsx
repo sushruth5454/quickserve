@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
+import { setRuntimeBrandName } from '../branding/runtimeBrandName';
+import { useBrandIdentity } from '../branding/useBrandIdentity';
 import { en } from './en';
 import { te } from './te';
 
@@ -99,6 +101,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, storageReady, languagePickerEnabled, hasLocalPreference, selectedLanguage]);
 
+  // `{brand}` resolves to the legacy name with oorva_brand OFF and the Oorva name when it is ON.
+  const brandName = useBrandIdentity('account')?.displayName ?? 'QuickServe';
+  setRuntimeBrandName(brandName);
   const language: Language = languagePickerEnabled ? selectedLanguage : 'en';
   const setLanguage = useCallback(
     async (next: Language) => {
@@ -118,11 +123,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     (key, vars) => {
       const template = language === 'te' ? te[key] ?? en[key] : en[key];
       return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
-        const value = vars?.[name];
+        const value = vars?.[name] ?? (name === 'brand' ? brandName : undefined);
         return value === undefined ? placeholder : String(value);
       });
     },
-    [language],
+    [language, brandName],
   );
   const value = useMemo(
     () => ({ language, languagePickerEnabled, setLanguage, t }),

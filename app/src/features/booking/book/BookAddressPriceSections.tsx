@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Button, Card, Divider, InlineAlert, PriceRow, Text } from '../../../components/ui';
 import { addressIcon } from '../../../components/AddressEditor';
+import { useBrandIdentity } from '../../../branding/useBrandIdentity';
 import { formatINR } from '../../../lib/money';
 import type { BookingPricePreview } from './model';
 import type { BookScreenController } from './useBookScreenController';
@@ -21,6 +22,7 @@ export function BookAddressPriceSections({
 }) {
   const { t, location, hasAddress, setEditorOpen, service } = controller;
   const bookingUxEnabled = controller.featureFlags.isOn('oorva_booking_ux');
+  const identity = useBrandIdentity('paymentOverlay');
   return (
     <>
       <Block title="Address">
@@ -100,7 +102,7 @@ export function BookAddressPriceSections({
           >
             <Ionicons name="shield-checkmark" size={16} color={t.colors.successText} />
             <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
-              Payment held by QuickServe until the job is done.
+              Payment held by {identity.displayName} until the job is done.
             </Text>
           </View>
         </Card>

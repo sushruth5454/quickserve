@@ -38,6 +38,7 @@ const mockSupabase = {
 mockRealtimeChannel.on.mockReturnValue(mockRealtimeChannel);
 mockRealtimeChannel.subscribe.mockReturnValue(mockRealtimeChannel);
 
+jest.mock('../../../branding/useBrandIdentity', () => ({ useBrandIdentity: () => ({ displayName: 'QuickServe', source: 'legacy' }) }));
 jest.mock('react', () => {
   const actual = jest.requireActual<typeof import('react')>('react');
   return {

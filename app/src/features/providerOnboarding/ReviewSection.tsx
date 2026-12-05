@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { Button, Card, InlineAlert, ListItem, Screen, Text, useToast } from '../../components/ui';
 import { onboardingApi } from '../../lib/onboarding';
 import { completeness, type StepKey } from '../../lib/onboarding/completeness';
-import { PROVIDER_TERMS_SUMMARY } from '../../lib/onboarding/copy';
+import { providerTermsSummary } from '../../lib/onboarding/copy';
 import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useTheme } from '../../theme';
 import { GoLiveStatusCard } from './GoLiveStatusCard';
@@ -119,7 +119,7 @@ export function ReviewSection({ data, reload, header, mode, onDone, onBack, onJu
 
       <Card gap={t.spacing.sm} variant="filled">
         <Text variant="calloutStrong">Provider agreement — key points</Text>
-        {PROVIDER_TERMS_SUMMARY.map((line) => (
+        {providerTermsSummary(identity.displayName).map((line) => (
           <View key={line} style={{ flexDirection: 'row', gap: t.spacing.sm }}>
             <Text variant="footnote" color="muted">
               •

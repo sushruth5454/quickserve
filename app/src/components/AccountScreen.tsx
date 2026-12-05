@@ -189,7 +189,7 @@ export function AccountScreen({ mode }: { mode: 'customer' | 'provider' }) {
     }, [loadAdmin, loadCoinBalance, loadCoinsConfig, loadMemberships, loadProvider, mode]),
   );
 
-  const name = profile?.full_name || tr('account.nameFallback');
+  const name = profile?.full_name || tr(identity.source === 'legacy' ? 'account.nameFallback' : 'account.nameFallback.branded');
   const currentProviderRead = providerRead.mode === mode
     ? providerRead
     : { mode, status: 'loading' as const, value: null, isLive: null, error: null };

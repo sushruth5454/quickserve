@@ -31,7 +31,7 @@ export function usePayment() {
   return useContext(PaymentContext);
 }
 
-const PURPOSE: Record<PaymentLinkResponse['purpose'], string> = {
+const purposeLabels = (brandName: string): Record<PaymentLinkResponse['purpose'], string> => ({
   visit_fee: 'Visit / inspection fee',
   balance: 'Job payment (held until completion)',
   fixed: 'Fixed-price job',
@@ -39,10 +39,10 @@ const PURPOSE: Record<PaymentLinkResponse['purpose'], string> = {
   advance: 'Booking advance',
   milestone: 'Payment milestone',
   final: 'Final payment',
-  platform_fee: 'QuickServe platform fee',
+  platform_fee: `${brandName} platform fee`,
   addon: 'Approved add-on',
   session: 'Session payment',
-};
+});
 
 const METHODS = [
   { id: 'upi', label: 'UPI', sub: 'Google Pay, PhonePe, Paytm', icon: 'qr-code-outline' as const },
@@ -128,6 +128,8 @@ function PaymentOverlayIdentityText({ kind }: { kind: PaymentKind }) {
 
 export function PaymentProvider({ children }: { children: ReactNode }) {
   const t = useTheme();
+  const { useBrandIdentity } = require('../branding/useBrandIdentity') as typeof import('../branding/useBrandIdentity');
+  const brandName = useBrandIdentity('paymentOverlay').displayName;
   const [link, setLink] = useState<PaymentLink | null>(null);
   const [visible, setVisible] = useState(false);
   const [method, setMethod] = useState('upi');
@@ -211,7 +213,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
           <View style={{ gap: t.spacing.lg }}>
             <View style={{ alignItems: 'center', gap: 4, paddingVertical: t.spacing.sm }}>
               <Text variant="footnote" color="muted" align="center">
-                {link.kind === 'sports' ? 'Sports booking' : PURPOSE[link.purpose]}
+                {link.kind === 'sports' ? 'Sports booking' : purposeLabels(brandName)[link.purpose]}
               </Text>
               <Text variant="display" tabular>
                 {formatINR(link.amount)}

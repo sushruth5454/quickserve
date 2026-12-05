@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { getRuntimeBrandName } from '../branding/runtimeBrandName';
 import type { BookingArchetype, BookingEvent, BookingStatus } from '../lib/types';
 import { useTheme } from '../theme';
 import { statusLabel, statusTone } from './status';
@@ -19,7 +20,7 @@ const VISIT_FLOW: FlowStep[] = [
   { status: 'awaiting_payment', label: 'Payment', hint: 'Pay the balance to start work' },
   { status: 'in_progress', label: 'Work in progress', hint: 'Check Payments for current payment details' },
   { status: 'completion_requested', label: 'Check the work', hint: 'Share the completion code if satisfied' },
-  { status: 'completed', label: 'Completed', hint: 'Thanks for using QuickServe' },
+  { status: 'completed', label: 'Completed', hint: 'Thanks for using {brand}' },
 ];
 
 const FLOWS: Partial<Record<BookingArchetype, FlowStep[]>> = {
@@ -29,14 +30,14 @@ const FLOWS: Partial<Record<BookingArchetype, FlowStep[]>> = {
     { status: 'en_route', label: 'On the way', hint: 'Share the start code when they arrive' },
     { status: 'in_progress', label: 'Work in progress', hint: 'Check Payments for current payment details' },
     { status: 'completion_requested', label: 'Check the work', hint: 'Share the completion code if satisfied' },
-    { status: 'completed', label: 'Completed', hint: 'Thanks for using QuickServe' },
+    { status: 'completed', label: 'Completed', hint: 'Thanks for using {brand}' },
   ],
   time_based: [
     { status: 'requested', label: 'Booked', hint: 'Paid — waiting for the provider to accept' },
     { status: 'accepted', also: ['confirmed', 'en_route'], label: 'Accepted', hint: 'Share the start code when the session begins' },
     { status: 'in_progress', label: 'Session in progress', hint: 'Check Payments for current payment details' },
     { status: 'completion_requested', label: 'Confirm the session', hint: 'Share the completion code if satisfied' },
-    { status: 'completed', label: 'Completed', hint: 'Thanks for using QuickServe' },
+    { status: 'completed', label: 'Completed', hint: 'Thanks for using {brand}' },
   ],
   proposal: [
     { status: 'pending_payment', label: 'Proposal accepted', hint: 'Pay the advance to confirm the booking' },
@@ -44,14 +45,12 @@ const FLOWS: Partial<Record<BookingArchetype, FlowStep[]>> = {
     { status: 'in_progress', also: ['en_route'], label: 'Work started', hint: 'Shoot / event in progress' },
     { status: 'delivery_pending', label: 'Delivery', hint: 'Final edits and deliverables are being prepared' },
     { status: 'completion_requested', label: 'Review delivery', hint: 'Review the delivery, pay any outstanding milestone, then accept' },
-    { status: 'completed', label: 'Completed', hint: 'Thanks for using QuickServe' },
+    { status: 'completed', label: 'Completed', hint: 'Thanks for using {brand}' },
   ],
 };
 
-const flowFor = (archetype?: BookingArchetype | null, brandName = 'QuickServe') =>
-  ((archetype ? FLOWS[archetype] : undefined) ?? VISIT_FLOW).map((step) =>
-    step.status === 'completed' ? { ...step, hint: `Thanks for using ${brandName}` } : step,
-  );
+const flowFor = (archetype?: BookingArchetype | null, brandName = getRuntimeBrandName()) =>
+  ((archetype ? FLOWS[archetype] : undefined) ?? VISIT_FLOW).map((step) => ({ ...step, hint: step.hint.replace('{brand}', brandName) }));
 const inStep = (step: FlowStep, s: BookingStatus) => step.status === s || !!step.also?.includes(s);
 
 const SIDE_ICON: Partial<Record<BookingStatus, keyof typeof Ionicons.glyphMap>> = {

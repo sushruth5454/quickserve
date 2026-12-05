@@ -1,5 +1,5 @@
 import InfoDetailScreen from '../../features/identityScreens/InfoDetailScreen';
-import { PROVIDER_TERMS_SUMMARY } from '../../lib/onboarding/copy';
+import { providerTermsSummary } from '../../lib/onboarding/copy';
 import { requestAccountDeletion } from '../../lib/api';
 import { supportContact } from '../../lib/config';
 import { useAuth } from '../../lib/auth';
@@ -120,8 +120,8 @@ describe('Info screen policy scope', () => {
   });
 
   it('qualifies the provider quote summary by workflow', () => {
-    expect(PROVIDER_TERMS_SUMMARY[0]).toContain('For jobs that require an itemized quote');
-    expect(PROVIDER_TERMS_SUMMARY[0]).toContain('Fixed-price and proposal work');
+    expect(providerTermsSummary('QuickServe')[0]).toContain('For jobs that require an itemized quote');
+    expect(providerTermsSummary('QuickServe')[0]).toContain('Fixed-price and proposal work');
   });
 
   it('labels deletion as a request and explains pending processing before confirmation', () => {

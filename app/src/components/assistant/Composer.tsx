@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { isDemoMode } from '../../lib/config';
 import { haptics } from '../../lib/haptics';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useTheme } from '../../theme';
 import { Text } from '../ui';
 import { TextComposer, type ComposerProps } from './TextComposer';
@@ -17,8 +18,10 @@ const mmss = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-function VoiceComposer({ busy, onSend, onVoice, onVoiceError, onMicDenied, onStop, attach, canSendEmpty, assistantName = 'QuickServe AI' }: ComposerProps) {
+function VoiceComposer({ busy, onSend, onVoice, onVoiceError, onMicDenied, onStop, attach, canSendEmpty, assistantName: assistantNameProp }: ComposerProps) {
   const t = useTheme();
+  const identity = useBrandIdentity('assistant');
+  const assistantName = assistantNameProp ?? ` AI`;
   // HIGH_QUALITY records AAC in an .m4a container on iOS and Android (a format Gemini accepts as audio/m4a).
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const state = useAudioRecorderState(recorder, 250);

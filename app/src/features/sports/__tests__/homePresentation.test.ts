@@ -8,6 +8,7 @@ import { getSportsVenueCardPresentation } from '../../sportsScreens/SportsDetail
 import { getSportsActivityGridColumns } from '../../sportsScreens/SportsIndexScreen';
 import { getSportsVenueGalleryPresentation } from '../SportsVenueBookingScreen';
 
+jest.mock('../../../branding/useBrandIdentity', () => ({ useBrandIdentity: () => ({ displayName: 'QuickServe', source: 'legacy' }) }));
 jest.mock('expo-router', () => ({
   router: {
     back: jest.fn(),
