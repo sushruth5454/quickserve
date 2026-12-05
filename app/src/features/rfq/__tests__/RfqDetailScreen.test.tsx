@@ -83,7 +83,7 @@ const { createRoot } = require('react-dom/client') as { createRoot: (container: 
 const testAct = require('react').act as (callback: () => void | Promise<void>) => Promise<void>;
 
 type TestRoot = { render: (element: React.ReactElement) => void; unmount: () => void };
-type AlertButton = { text: string; onPress?: () => void };
+const mockDom = new (require('jsdom').JSDOM)('<!doctype html><html><body></body></html>');
 
 let root: TestRoot | undefined;
 let container: HTMLDivElement;
@@ -202,16 +202,22 @@ describe('RFQ cancellation and read states', () => {
     assertActual('An owner must retain contextual cancellation while RFQ capabilities are off', actualBeforeConfirm, (state) =>
       state.buttonExists === true && state.buttonDisabled === false && state.requestContentBeforeCancel === true);
 
+    mockConfirm.mockResolvedValueOnce(true);
     await press('Cancel request');
-    const [, message, buttons] = mockAlert.mock.calls[0] as [string, string, AlertButton[]];
+    const options = mockConfirm.mock.calls[0]?.[0] as { message: string; title: string; destructive: boolean; cancelLabel: string; confirmLabel: string };
+    const message = options?.message ?? '';
     const actualConfirmation = {
+      title: options?.title,
+      destructive: options?.destructive,
       message,
       unsupportedNotificationPromise: /suppliers will be told|notified|push notification/i.test(message),
-      dismissLabel: buttons?.[0]?.text,
-      confirmLabel: buttons?.[1]?.text,
+      dismissLabel: options?.cancelLabel,
+      confirmLabel: options?.confirmLabel,
     };
-    assertActual('Native confirmation must describe closure and no payment without promising notification', actualConfirmation, (state) =>
-      String(state.message).includes('closes your request')
+    assertActual('Confirmation must describe closure and no payment without promising notification', actualConfirmation, (state) =>
+      state.title === 'Cancel request?'
+      && state.destructive === true
+      && String(state.message).includes('closes your request')
       && String(state.message).includes('Outstanding quotes will not be selected')
       && String(state.message).includes('No payment will be taken')
       && state.unsupportedNotificationPromise === false
@@ -219,7 +225,6 @@ describe('RFQ cancellation and read states', () => {
       && state.confirmLabel === 'Cancel request');
 
     await testAct(async () => {
-      buttons[1]?.onPress?.();
       await flush();
     });
     const actualAfterConfirm = {
@@ -243,9 +248,8 @@ describe('RFQ cancellation and read states', () => {
     mockGetRfq.mockResolvedValue(rfq('open'));
     mockCompareRfqQuotes.mockResolvedValue([quote('sent')]);
     await mount();
+    mockConfirm.mockResolvedValueOnce(false);
     await press('Cancel request');
-    const buttons = mockAlert.mock.calls[0]?.[2] as AlertButton[];
-    buttons[0]?.onPress?.();
 
     const actual = {
       cancelCalls: mockCancelRfq.mock.calls.length,

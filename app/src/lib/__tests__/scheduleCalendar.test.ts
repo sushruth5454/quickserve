@@ -240,7 +240,7 @@ describe('formatSchedule', () => {
 
   it('bounds the RFQ needed-by field from today to 90 days ahead (India date)', () => {
     const now = ist(2026, 3, 10, 23, 30);
-    expect(rfqNeededByBounds(now)).toEqual({ minDate: '2026-03-11', maxDate: '2026-06-09' });
+    expect(rfqNeededByBounds(now)).toEqual({ minDate: '2026-03-10', maxDate: '2026-06-08' });
   });
 
   it('bounds the Proposal deliver-by field from tomorrow to 365 days after the event', () => {
