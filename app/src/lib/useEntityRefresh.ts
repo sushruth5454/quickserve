@@ -12,11 +12,12 @@ type RefreshWaiter = { resolve: () => void; reject: (error: unknown) => void };
 
 /** A single load that has not settled after this long is abandoned and the loading indicators are cleared. */
 export const REFRESH_LOAD_TIMEOUT_MS = 20_000;
-export const REFRESH_TIMEOUT_MESSAGE = 'This is taking longer than expected. Pull down to try again.';
+export const REFRESH_BACKGROUND_TIMEOUT_MESSAGE = 'This is taking longer than expected.';
+export const REFRESH_TIMEOUT_MESSAGE = `${REFRESH_BACKGROUND_TIMEOUT_MESSAGE} Pull down to try again.`;
 const LOAD_TIMED_OUT: unique symbol = Symbol('LoadTimedOut');
 
 export type EntityRefreshResult = {
-  /** Starts a user-initiated reload (pull to refresh). Drives efreshing. */
+  /** Starts a user-initiated reload (pull to refresh). Drives refreshing. */
   refresh: () => Promise<void>;
   /** True only while a user-initiated reload is in flight. The only flag that may drive a RefreshControl. */
   refreshing: boolean;
@@ -183,8 +184,13 @@ export function useEntityRefresh(
                 if (mountedRef.current) {
                   setRefreshing(false);
                   setBackgroundLoading(false);
-                  setError(REFRESH_TIMEOUT_MESSAGE);
-                  toastRef.current({ message: REFRESH_TIMEOUT_MESSAGE, tone: 'error' });
+                  // Only a user pull gets a toast; polling loads fail silently so a stalled backend cannot toast every minute.
+                  if (explicit) {
+                    setError(REFRESH_TIMEOUT_MESSAGE);
+                    toastRef.current({ message: REFRESH_TIMEOUT_MESSAGE, tone: 'error' });
+                  } else {
+                    setError(REFRESH_BACKGROUND_TIMEOUT_MESSAGE);
+                  }
                 }
               }
               completeWaiters(waiters);
