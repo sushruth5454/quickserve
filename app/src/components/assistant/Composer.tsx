@@ -21,7 +21,7 @@ const mmss = (ms: number) => {
 function VoiceComposer({ busy, onSend, onVoice, onVoiceError, onMicDenied, onStop, attach, canSendEmpty, assistantName: assistantNameProp }: ComposerProps) {
   const t = useTheme();
   const identity = useBrandIdentity('assistant');
-  const assistantName = assistantNameProp ?? ` AI`;
+  const assistantName = assistantNameProp ?? (identity.source === 'legacy' ? 'QuickServe AI' : `${identity.displayName} AI`);
   // HIGH_QUALITY records AAC in an .m4a container on iOS and Android (a format Gemini accepts as audio/m4a).
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const state = useAudioRecorderState(recorder, 250);

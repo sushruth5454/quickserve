@@ -35,7 +35,7 @@ export function TextComposer({
 }: Pick<ComposerProps, 'busy' | 'onSend' | 'onStop' | 'attach' | 'canSendEmpty' | 'assistantName'> & { mic?: ReactNode }) {
   const t = useTheme();
   const identity = useBrandIdentity('assistant');
-  const assistantName = assistantNameProp ?? ` AI`;
+  const assistantName = assistantNameProp ?? (identity.source === 'legacy' ? 'QuickServe AI' : `${identity.displayName} AI`);
   const [text, setText] = useState('');
   const canSend = (!!text.trim() || !!canSendEmpty) && !busy;
   const submit = () => {

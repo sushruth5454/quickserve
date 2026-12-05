@@ -114,7 +114,7 @@ describe('Doc 20 section 4.3 back-navigation contract', () => {
     expect(login).toContain('phone: e164,');
     const verify = src('features/platformScreens/AuthVerifyScreen.tsx');
     expect(verify).toContain('accessibilityLabel="Edit phone number"');
-    expect(verify).toContain('onPress={() => router.back()}');
+    expect(verify).toContain("onPress={() => goBackOr(router, '/login' as Href)}");
   });
 
   it('Home -> Category -> Provider pushes each step and the provider screen goes back in history', () => {
