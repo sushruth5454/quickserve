@@ -1,6 +1,6 @@
 import type { ErrorBoundaryProps } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useBrandIdentity } from '../branding/useBrandIdentity';
+import { getRuntimeBrandName } from '../branding/runtimeBrandName';
 import { fallbackPalette, fallbackTypography } from '../theme/fallback';
 
 /**
@@ -8,11 +8,11 @@ import { fallbackPalette, fallbackTypography } from '../theme/fallback';
  * Uses only plain React Native views and dependency-free fallback values so provider failures cannot hide it.
  */
 export function RouteErrorBoundary({ error, retry }: ErrorBoundaryProps) {
-  const identity = useBrandIdentity('support');
+  const brandName = getRuntimeBrandName();
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, gap: 12, backgroundColor: fallbackPalette.surface }}>
       <Text accessibilityRole="header" style={{ ...fallbackTypography.title2, color: fallbackPalette.text }}>Something went wrong on this screen</Text>
-      <Text style={{ ...fallbackTypography.callout, color: fallbackPalette.textSecondary }}>Please send a screenshot of this message to the {identity.displayName} team.</Text>
+      <Text style={{ ...fallbackTypography.callout, color: fallbackPalette.textSecondary }}>Please send a screenshot of this message to the {brandName} team.</Text>
       <View style={{ padding: 12, borderRadius: 8, backgroundColor: fallbackPalette.surfaceAlt }}>
         <Text selectable style={{ ...fallbackTypography.footnote, color: fallbackPalette.dangerText }}>
           {error?.message || String(error)}
