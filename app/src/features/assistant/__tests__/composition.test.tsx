@@ -548,7 +548,7 @@ describe('O36C assistant conversation and history composition', () => {
         label: 'external flag missing',
         flags: { ai_assistant: false, oorva_brand: true },
         title: 'Oorva AI',
-        emptyTitle: 'QuickServe AI is not available',
+        emptyTitle: 'Oorva AI is not available',
         emptyMessage: 'You can still find a pro and book from the service list.',
       },
       {

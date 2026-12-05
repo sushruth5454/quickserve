@@ -128,6 +128,7 @@ function useCoinsController() {
 export default function CoinsScreen() {
   const t = useTheme();
   const flags = useAppFeatureFlags();
+  useBrandIdentity('receiptChrome');
   const brandName = useBrandIdentity('account').displayName;
   const compositionEnabled = flags.isOn('oorva_brand') && flags.isOn('oorva_account_ux');
   const { wallet, notice, load, dismissConversionNotice } = useCoinsController();
