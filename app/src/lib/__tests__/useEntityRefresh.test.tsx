@@ -50,7 +50,10 @@ jest.doMock('expo-router', () => {
   };
 });
 
-const { REFRESH_LOAD_TIMEOUT_MS, REFRESH_TIMEOUT_MESSAGE, useEntityRefresh } = require('../useEntityRefresh') as typeof import('../useEntityRefresh');
+const mockToast = jest.fn();
+jest.doMock('../../components/ui/ToastContext', () => ({ useToast: () => mockToast }));
+
+const { REFRESH_BACKGROUND_TIMEOUT_MESSAGE, REFRESH_LOAD_TIMEOUT_MS, REFRESH_TIMEOUT_MESSAGE, useEntityRefresh } = require('../useEntityRefresh') as typeof import('../useEntityRefresh');
 const { createRoot } = require('react-dom/client') as {
   createRoot: (container: Element) => TestRoot;
 };
@@ -130,6 +133,7 @@ const platformOsDescriptor = Object.getOwnPropertyDescriptor(Platform, 'OS');
 const appStateDescriptor = Object.getOwnPropertyDescriptor(AppState, 'currentState');
 
 beforeEach(() => {
+  mockToast.mockClear();
   jest.useFakeTimers();
   mockIntervals.clear();
   const scheduleInterval = globalThis.setInterval.bind(globalThis);
@@ -487,7 +491,9 @@ describe('useEntityRefresh', () => {
     });
     expect(mockResult!.backgroundLoading).toBe(false);
     expect(mockResult!.refreshing).toBe(false);
-    expect(mockResult!.error).toBe(REFRESH_TIMEOUT_MESSAGE);
+    expect(mockResult!.error).toBe(REFRESH_BACKGROUND_TIMEOUT_MESSAGE);
+    expect(mockResult!.error).not.toContain('Pull down');
+    expect(mockToast).not.toHaveBeenCalled();
     expect(guard!.isCurrent()).toBe(false);
 
     hung.reject(new Error('late failure'));
@@ -518,5 +524,31 @@ describe('useEntityRefresh', () => {
     await expect(pull).resolves.toBeUndefined();
     expect(mockResult!.refreshing).toBe(false);
     expect(mockResult!.error).toBe(REFRESH_TIMEOUT_MESSAGE);
+    expect(mockToast).toHaveBeenCalledTimes(1);
+    expect(mockToast).toHaveBeenCalledWith({ message: REFRESH_TIMEOUT_MESSAGE, tone: 'error' });
+  });
+
+  it('does not toast when a periodic load times out', async () => {
+    mockFocusManager.focused = true;
+    let calls = 0;
+    const load: HookLoad = () => {
+      calls += 1;
+      return calls === 1 ? Promise.resolve() : new Promise<void>(() => undefined);
+    };
+
+    await mount(load, { contextKey: 'project:actor:entity:scope', enabled: true, intervalMs: 60_000 });
+    await testAct(async () => {
+      jest.advanceTimersByTime(60_000);
+      await flushMicrotasks();
+    });
+    expect(mockResult!.backgroundLoading).toBe(true);
+
+    await testAct(async () => {
+      jest.advanceTimersByTime(REFRESH_LOAD_TIMEOUT_MS);
+      await flushMicrotasks();
+    });
+    expect(mockResult!.backgroundLoading).toBe(false);
+    expect(mockResult!.error).toBe(REFRESH_BACKGROUND_TIMEOUT_MESSAGE);
+    expect(mockToast).not.toHaveBeenCalled();
   });
 });

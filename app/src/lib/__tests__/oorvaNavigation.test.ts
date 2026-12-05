@@ -3,8 +3,13 @@ import { resolve } from 'node:path';
 import { resolveBrandIdentity, type BrandIdentityState } from '../../branding/identity';
 import { safeReturnTo } from '../authGate';
 import { badgeLabel, notificationRoute, toUnreadMap, totalUnread } from '../unread';
+import { NATIVE_HEADER_OPTIONS, useNavigationIdentityOptions } from '../../components/tabOptions';
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
+jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('../../theme', () => ({ useTheme: jest.fn() }));
+jest.mock('../../components/ui', () => ({ tabBarHeight: () => 56 }));
+jest.mock('expo-router', () => ({ router: { replace: jest.fn() }, Tabs: 'Tabs' }));
 jest.mock('../api', () => ({ getSession: jest.fn() }));
 
 const publishedIdentity: NonNullable<BrandIdentityState['published']> = {
@@ -18,7 +23,6 @@ const publishedIdentity: NonNullable<BrandIdentityState['published']> = {
 };
 
 const readLayout = (path: string) => readFileSync(resolve(__dirname, '../../../app', path), 'utf8');
-const navigationSource = readFileSync(resolve(__dirname, '../../components/tabOptions.tsx'), 'utf8');
 
 describe('O11 navigation matrix', () => {
   it('keeps contextual legacy identity and navigation when oorva_brand is off or assets are unavailable', () => {
@@ -43,8 +47,7 @@ describe('O11 navigation matrix', () => {
 
     expect(resolveBrandIdentity('home', disabled)).toMatchObject({ displayName: 'QuickServe', source: 'legacy' });
     expect(resolveBrandIdentity('recurring', disabled)).toMatchObject({ displayName: 'Nearo', source: 'legacy' });
-    expect(navigationSource).toContain('headerShown: false');
-    expect(navigationSource).not.toMatch(/headerShown: (visible|true)/);
+    expect(useNavigationIdentityOptions('home').headerShown).toBe(false);
     expect(resolveBrandIdentity('home', parentOffChildOn)).toMatchObject({ displayName: 'QuickServe', source: 'legacy' });
     expect(resolveBrandIdentity('home', unavailable)).toMatchObject({ displayName: 'QuickServe', source: 'legacy' });
   });
@@ -59,7 +62,11 @@ describe('O11 navigation matrix', () => {
 
     const identity = resolveBrandIdentity('home', enabled);
     expect(identity).toMatchObject({ displayName: 'Oorva', source: 'published' });
-    expect(navigationSource).not.toContain('headerTitle');
+    for (const context of ['home', 'recurring', 'auth', 'account', 'support'] as const) {
+      const options = useNavigationIdentityOptions(context);
+      expect(options.headerShown).toBe(false);
+      expect(options).toBe(NATIVE_HEADER_OPTIONS);
+    }
   });
 
   it('uses the source unread counts and semantic count labels for each actor', () => {
