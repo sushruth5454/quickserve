@@ -322,7 +322,7 @@ function runEffects() {
 }
 
 async function settlePromises() {
-  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  for (let i = 0; i < 30; i += 1) await Promise.resolve();
 }
 
 function deferred<T>() {
