@@ -26,14 +26,6 @@ jest.mock('react-native', () => {
   };
 });
 
-jest.mock('expo-linear-gradient', () => {
-  const ReactModule = require('react') as typeof React;
-  return {
-    LinearGradient: ({ children }: { children?: React.ReactNode }) =>
-      ReactModule.createElement('div', null, children),
-  };
-});
-
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => null,
 }));
@@ -92,6 +84,14 @@ jest.mock('../auth', () => ({
 jest.mock('../authErrors', () => ({
   authErrorMessage: (error: Error) => error.message,
   formatOtpCountdown: (seconds: number) => `${seconds}s`,
+}));
+
+jest.mock('../../branding/FeatureFlagsProvider', () => ({
+  useFeature: () => false,
+}));
+
+jest.mock('../../branding/useBrandIdentity', () => ({
+  useBrandIdentity: () => ({ displayName: 'QuickServe', tagline: '', source: 'legacy' }),
 }));
 
 jest.mock('../haptics', () => ({
