@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { ChipRow } from '../../../components/market/ChipRow';
 import { Button, Card, Input, Text } from '../../../components/ui';
+import { DateField, TimeField } from '../../../components/schedule';
 import { formatINR, rupeesToPaise } from '../../../lib/money';
 import { isSportsDateValid, isSportsTimeRangeValid } from '../model';
 import type { SportsVenueManagementActions } from './actions';
@@ -10,7 +11,8 @@ import type { useSportsVenueManagementState } from './useSportsVenueManagementSt
 type ManagementState = ReturnType<typeof useSportsVenueManagementState>;
 type Spacing = { sm: number; xs: number };
 
-export function renderOpeningHours(state: ManagementState, actions: SportsVenueManagementActions, spacing: Spacing) {
+/** `pickers` swaps typed HH:MM and YYYY-MM-DD inputs for TimeField/DateField. The stored values are the same. */
+export function renderOpeningHours(state: ManagementState, actions: SportsVenueManagementActions, spacing: Spacing, pickers = false) {
   return (
     <Card gap={spacing.sm}>
       <Text variant="title3">Opening hours</Text>
@@ -24,10 +26,17 @@ export function renderOpeningHours(state: ManagementState, actions: SportsVenueM
         <Button title="Closed — tap to set hours" variant="outline" onPress={() => state.setClosed(false)} />
       ) : (
         <>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Input label="Opens (24-hour time)" value={state.opens} onChangeText={state.setOpens} containerStyle={{ flex: 1 }} />
-            <Input label="Closes (24-hour time)" value={state.closes} onChangeText={state.setCloses} containerStyle={{ flex: 1 }} />
-          </View>
+          {pickers ? (
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <View style={{ flex: 1 }}><TimeField label="Opens" value={state.opens} onChange={state.setOpens} /></View>
+              <View style={{ flex: 1 }}><TimeField label="Closes" value={state.closes} onChange={state.setCloses} /></View>
+            </View>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <Input label="Opens (24-hour time)" value={state.opens} onChangeText={state.setOpens} containerStyle={{ flex: 1 }} />
+              <Input label="Closes (24-hour time)" value={state.closes} onChangeText={state.setCloses} containerStyle={{ flex: 1 }} />
+            </View>
+          )}
           <Button
             title="Set closed for this day"
             variant="ghost"
@@ -47,7 +56,7 @@ export function renderOpeningHours(state: ManagementState, actions: SportsVenueM
   );
 }
 
-export function renderPriceRules(state: ManagementState, actions: SportsVenueManagementActions, spacing: Spacing) {
+export function renderPriceRules(state: ManagementState, actions: SportsVenueManagementActions, spacing: Spacing, pickers = false) {
   return (
     <Card gap={spacing.sm}>
       <Text variant="title3">Prices (₹ per slot)</Text>
@@ -60,10 +69,17 @@ export function renderPriceRules(state: ManagementState, actions: SportsVenueMan
         onChange={state.setPriceDay}
         accessibilityLabel="Price-rule day"
       />
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <Input label="From" value={state.priceStart} onChangeText={state.setPriceStart} containerStyle={{ flex: 1 }} />
-        <Input label="Until" value={state.priceEnd} onChangeText={state.setPriceEnd} containerStyle={{ flex: 1 }} />
-      </View>
+      {pickers ? (
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}><TimeField label="From" value={state.priceStart} onChange={state.setPriceStart} /></View>
+          <View style={{ flex: 1 }}><TimeField label="Until" value={state.priceEnd} onChange={state.setPriceEnd} /></View>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Input label="From" value={state.priceStart} onChangeText={state.setPriceStart} containerStyle={{ flex: 1 }} />
+          <Input label="Until" value={state.priceEnd} onChangeText={state.setPriceEnd} containerStyle={{ flex: 1 }} />
+        </View>
+      )}
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Input label="Price" prefix="₹" value={state.priceRupees} onChangeText={state.setPriceRupees} keyboardType="decimal-pad" containerStyle={{ flex: 1 }} />
         <Input label="Label" value={state.priceLabel} onChangeText={state.setPriceLabel} containerStyle={{ flex: 1 }} />
@@ -117,15 +133,31 @@ export function renderPriceRules(state: ManagementState, actions: SportsVenueMan
   );
 }
 
-export function renderUnavailableTimes(state: ManagementState, actions: SportsVenueManagementActions, spacing: Spacing) {
+export function renderUnavailableTimes(state: ManagementState, actions: SportsVenueManagementActions, spacing: Spacing, pickers = false) {
   return (
     <Card gap={spacing.sm}>
       <Text variant="title3">Unavailable times</Text>
-      <Input label="Date (YYYY-MM-DD)" value={state.blockDate} onChangeText={state.setBlockDate} autoCapitalize="none" />
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <Input label="From" value={state.blockStart} onChangeText={state.setBlockStart} containerStyle={{ flex: 1 }} />
-        <Input label="Until" value={state.blockEnd} onChangeText={state.setBlockEnd} containerStyle={{ flex: 1 }} />
-      </View>
+      {pickers ? (
+        <DateField
+          label="Date"
+          mode="single"
+          value={state.blockDate ? [state.blockDate] : []}
+          onChange={(value) => state.setBlockDate(value[0] ?? '')}
+        />
+      ) : (
+        <Input label="Date (YYYY-MM-DD)" value={state.blockDate} onChangeText={state.setBlockDate} autoCapitalize="none" />
+      )}
+      {pickers ? (
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}><TimeField label="From" value={state.blockStart} onChange={state.setBlockStart} /></View>
+          <View style={{ flex: 1 }}><TimeField label="Until" value={state.blockEnd} onChange={state.setBlockEnd} /></View>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Input label="From" value={state.blockStart} onChangeText={state.setBlockStart} containerStyle={{ flex: 1 }} />
+          <Input label="Until" value={state.blockEnd} onChangeText={state.setBlockEnd} containerStyle={{ flex: 1 }} />
+        </View>
+      )}
       <Input label="Reason" value={state.blockReason} onChangeText={state.setBlockReason} maxLength={200} />
       <Button
         title="Block time"

@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
-import { Button, Card, ErrorState, Header, InlineAlert, Screen, Skeleton, Text } from '../../components/ui';
+import { Card, ErrorState, FooterActions, Header, InlineAlert, PriceBreakdown, Screen, Skeleton, Text } from '../../components/ui';
 import { getCustomerSportsBooking, type CustomerSportsBookingDetail } from '../sports/api';
 import { canContinueSportsCheckout, getSportsBookingActions, getSportsBookingStatusLabel } from '../sports/model';
 import { useAuth } from '../../lib/auth';
@@ -160,10 +159,28 @@ export default function SportsCheckoutDetailScreen() {
     && ['declined', 'cancelled', 'expired'].includes(booking.status);
 
   return (
-    <Screen header={<Header
-      title="Sports checkout"
-      onBack={() => router.canGoBack() ? router.back() : router.replace('/sports' as Href)}
-    />}>
+    <Screen
+      header={<Header
+        title="Sports checkout"
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/sports' as Href)}
+      />}
+      footer={booking ? (
+        <FooterActions
+          primary={actions.canPay
+            ? {
+              title: `Pay ${formatINR(booking.total_paise ?? booking.price_paise)}`,
+              onPress: () => void pay(),
+              loading,
+              rightIcon: 'lock-closed',
+            }
+            : {
+              title: actions.nextAction === 'view_request' ? 'View request' : 'View booking',
+              onPress: viewBooking,
+            }}
+          secondary={showNewSlot ? { title: 'Choose another slot', onPress: chooseAnotherSlot } : undefined}
+        />
+      ) : undefined}
+    >
       {error && !booking ? (
         <ErrorState message={error} onRetry={() => void load()} />
       ) : !booking ? (
@@ -179,22 +196,15 @@ export default function SportsCheckoutDetailScreen() {
               minute: '2-digit',
             })}</Text>
             <Text variant="footnote">Participants · {booking.participants ?? 1}</Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text variant="footnote">Price</Text>
-              <Text variant="footnoteStrong">{formatINR(booking.price_paise)}</Text>
-            </View>
-            {booking.customer_fee_paise != null ? (
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text variant="footnote">Customer fee</Text>
-                <Text variant="footnoteStrong">{formatINR(booking.customer_fee_paise)}</Text>
-              </View>
-            ) : null}
-            {booking.total_paise != null ? (
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text variant="calloutStrong">Total</Text>
-                <Text variant="calloutStrong">{formatINR(booking.total_paise)}</Text>
-              </View>
-            ) : null}
+            <PriceBreakdown
+              lines={[
+                { label: 'Price', amount: booking.price_paise },
+                ...(booking.customer_fee_paise != null
+                  ? [{ label: 'Customer fee', amount: booking.customer_fee_paise }]
+                  : []),
+              ]}
+              total={booking.total_paise != null ? { label: 'Total', amount: booking.total_paise } : undefined}
+            />
           </Card>
           <Card gap={t.spacing.sm}>
             <Text variant="footnoteStrong">{getSportsBookingStatusLabel(booking.status)}</Text>
@@ -209,31 +219,6 @@ export default function SportsCheckoutDetailScreen() {
             ) : null}
           </Card>
           <InlineAlert message={error} />
-          {actions.canPay ? (
-            <Button
-              title={`Pay ${formatINR(booking.total_paise ?? booking.price_paise)}`}
-              onPress={() => void pay()}
-              loading={loading}
-              fullWidth
-              leftIcon="lock-closed"
-            />
-          ) : (
-            <Button
-              title={actions.nextAction === 'view_request' ? 'View request' : 'View booking'}
-              onPress={viewBooking}
-              fullWidth
-              leftIcon="calendar-outline"
-            />
-          )}
-          {showNewSlot ? (
-            <Button
-              title="Choose another slot"
-              variant="outline"
-              onPress={chooseAnotherSlot}
-              fullWidth
-              leftIcon="calendar-outline"
-            />
-          ) : null}
         </>
       )}
     </Screen>
