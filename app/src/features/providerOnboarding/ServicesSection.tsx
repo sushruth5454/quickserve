@@ -188,7 +188,33 @@ export function ServicesSection({ data, reload, header, mode, onDone, onBack }: 
         <Button title="Add another service" variant="outline" leftIcon="add" onPress={() => open()} />
       ) : null}
 
-      {!editorOpen ? active.map((service) => (
+      {editorOpen ? (
+        <EditorPanel
+          stepIndex={stepIndex}
+          step={step}
+          stepCopy={stepCopy}
+          state={ed}
+          errors={errors}
+          data={data}
+          activeCategoryIds={new Set(active.map((service) => service.category_id))}
+          editingService={editingService}
+          schema={schema}
+          categoryName={category?.name ?? 'Service'}
+          radiusKm={radiusKm}
+          city={city}
+          guidance={null}
+          saving={saving}
+          onState={setEd}
+          onToggle={toggle}
+          onSelectCategory={selectCategory}
+          onCancel={close}
+          onBack={() => goToStep(stepIndex - 1)}
+          onContinue={continueStep}
+          onSave={() => void save()}
+        />
+      ) : null}
+
+      {active.map((service) => (
         <ServiceCard
           key={service.id}
           service={service}
@@ -205,7 +231,7 @@ export function ServicesSection({ data, reload, header, mode, onDone, onBack }: 
           }}
           onChanged={() => reload().then(() => undefined)}
         />
-      )) : null}
+      ))}
 
       {!editorOpen && active.some((service) => data.categories.find((item) => item.id === service.category_id)?.archetype === 'proposal') ? (
         <Card variant="tinted" gap={t.spacing.sm}>
@@ -257,31 +283,6 @@ export function ServicesSection({ data, reload, header, mode, onDone, onBack }: 
         </Card>
       ) : null}
 
-      {editorOpen ? (
-        <EditorPanel
-          stepIndex={stepIndex}
-          step={step}
-          stepCopy={stepCopy}
-          state={ed}
-          errors={errors}
-          data={data}
-          activeCategoryIds={new Set(active.map((service) => service.category_id))}
-          editingService={editingService}
-          schema={schema}
-          categoryName={category?.name ?? 'Service'}
-          radiusKm={radiusKm}
-          city={city}
-          guidance={null}
-          saving={saving}
-          onState={setEd}
-          onToggle={toggle}
-          onSelectCategory={selectCategory}
-          onCancel={close}
-          onBack={() => goToStep(stepIndex - 1)}
-          onContinue={continueStep}
-          onSave={() => void save()}
-        />
-      ) : null}
     </Screen>
   );
 }

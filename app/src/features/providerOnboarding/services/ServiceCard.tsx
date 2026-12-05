@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import { CategoryIcon, iconForSlug } from '../../../components/CategoryIcon';
 import { SkillBadge } from '../../../components/ProviderCard';
-import { Badge, Button, Card, Chip, EmptyState, InlineAlert, Input, Text } from '../../../components/ui';
+import { Badge, Button, Card, Chip, EmptyState, InlineAlert, Input, Text, useConfirm } from '../../../components/ui';
 import { addRateCardItem } from '../../../lib/api';
 import { formatINR } from '../../../lib/money';
 import { onboardingApi } from '../../../lib/onboarding';
@@ -25,6 +25,7 @@ export function ServiceCard(props: {
   onChanged: () => Promise<void>;
 }) {
   const t = useTheme();
+  const confirm = useConfirm();
   const { service: s } = props;
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
@@ -52,6 +53,22 @@ export function ServiceCard(props: {
     } finally {
       setBusy(false);
     }
+  };
+
+  const removeRateItem = async (item: { id: string; title: string }) => {
+    const ok = await confirm({ title: `Remove ${item.title}?`, message: 'This item will be removed from your rate card.', confirmLabel: 'Remove', destructive: true });
+    if (!ok) return;
+    await onboardingApi.deleteRateCardItem(item.id).then(props.onChanged).catch((e: Error) => setErr(e.message));
+  };
+
+  const removePackage = async (item: ServicePackage) => {
+    const ok = await confirm({ title: `Delete ${item.title}?`, message: 'This package will no longer be shown to customers.', confirmLabel: 'Delete', destructive: true });
+    if (!ok) return;
+    await onboardingApi
+      .deleteServicePackage(item.id)
+      .then(props.onChanged)
+      .then(() => setPackageEditing(null))
+      .catch((e: Error) => setErr(e.message));
   };
 
   return (
@@ -106,7 +123,7 @@ export function ServiceCard(props: {
             size="sm"
             variant="destructiveGhost"
             accessibilityLabel={`Remove ${r.title}`}
-            onPress={() => void onboardingApi.deleteRateCardItem(r.id).then(props.onChanged).catch((e: Error) => setErr(e.message))}
+            onPress={() => void removeRateItem(r)}
           />
         </View>
       )) : !adding ? (
@@ -142,13 +159,7 @@ export function ServiceCard(props: {
               title="Delete package"
               size="sm"
               variant="destructiveGhost"
-              onPress={() =>
-                void onboardingApi
-                  .deleteServicePackage(item.id)
-                  .then(props.onChanged)
-                  .then(() => setPackageEditing(null))
-                  .catch((e: Error) => setErr(e.message))
-              }
+              onPress={() => void removePackage(item)}
             />
           </View>
         )) : !packageEditing ? (
