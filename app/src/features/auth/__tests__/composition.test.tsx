@@ -304,6 +304,30 @@ describe('O13C flagged auth/location/protected-invite composition', () => {
 
   });
 
+  it('moves the OTP verify CTA inline (no footer) only when brand and auth flags are both on', () => {
+    const findTitle = (node: unknown, title: string): boolean => {
+      if (Array.isArray(node)) return node.some((child) => findTitle(child, title));
+      if (!ReactRuntime.isValidElement(node)) return false;
+      const element = node as React.ReactElement<Record<string, unknown>>;
+      return element.props.title === title || findTitle(element.props.children, title);
+    };
+    const verifyCta = 'Verify & continue';
+
+    resetRuntime();
+    mockFeatureFlags.oorva_brand = true;
+    mockFeatureFlags.oorva_auth_ux = true;
+    const branded = render(() => VerifyScreen()) as React.ReactElement<Record<string, unknown>>;
+    expect(branded.props.footer).toBeUndefined();
+    expect(findTitle(branded.props.children, verifyCta)).toBe(true);
+
+    resetRuntime();
+    mockFeatureFlags.oorva_brand = false;
+    mockFeatureFlags.oorva_auth_ux = true;
+    const legacy = render(() => VerifyScreen()) as React.ReactElement<Record<string, unknown>>;
+    expect(findTitle(legacy.props.footer, verifyCta)).toBe(true);
+    expect(findTitle(legacy.props.children, verifyCta)).toBe(false);
+  });
+
   it('retains phone, role-name, OTP, invite-address, location-query and address drafts across flag refreshes', () => {
     mockFeatureFlags.oorva_brand = true;
 

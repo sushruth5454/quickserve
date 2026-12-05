@@ -3,46 +3,15 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, InlineAlert, Input, Screen, Text } from '../../components/ui';
+import { BrandLogo } from '../../branding/BrandLogo';
+import { useFeature } from '../../branding/FeatureFlagsProvider';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { getCommissionTerms, getMyProfile, getMyProvider, updateMyProfile } from '../../lib/api';
 import { useAuth, type ActiveRole } from '../../lib/auth';
 import { haptics } from '../../lib/haptics';
 import { roleProfilePatch } from '../../lib/roleSelection';
 import { resolveAuthDestination } from '../../lib/returningUser';
 import { useTheme } from '../../theme';
-
-function loadAuthIdentityHook() {
-  try {
-    return (require('../../branding/useBrandIdentity') as {
-      useBrandIdentity: (context: 'auth') => {
-        displayName: string;
-        tagline: string | null;
-        source: 'legacy' | 'bundled' | 'published';
-      };
-    }).useBrandIdentity;
-  } catch {
-    return null;
-  }
-}
-
-function useAuthIdentity() {
-  const hook = loadAuthIdentityHook();
-  return hook ? hook('auth') : { displayName: 'QuickServe', tagline: null, source: 'legacy' as const };
-}
-
-function loadAuthUxHook() {
-  try {
-    return (require('../../branding/FeatureFlagsProvider') as {
-      useFeature: (key: string) => boolean;
-    }).useFeature;
-  } catch {
-    return null;
-  }
-}
-
-function useAuthUx() {
-  const hook = loadAuthUxHook();
-  return hook ? hook('oorva_auth_ux') : false;
-}
 
 const ROLES: { role: ActiveRole; title: string; subtitle: string; icon: keyof typeof Ionicons.glyphMap; bullets: string[] }[] = [
   {
@@ -140,11 +109,10 @@ function useAuthRoleController() {
 export default function AuthRoleScreen() {
   const { t, name, setName, role, setRole, commissionBullet, profileStatus, busy, error, loadProfile, proceed } =
     useAuthRoleController();
-  const identity = useAuthIdentity();
-  const authUx = useAuthUx();
-  const BrandLogo = identity.source === 'bundled'
-    ? (require('../../branding/BrandLogo') as typeof import('../../branding/BrandLogo')).BrandLogo
-    : null;
+  const identity = useBrandIdentity('auth');
+  const authUxFlag = useFeature('oorva_auth_ux');
+  const authUx = identity.source === 'bundled' && authUxFlag;
+  const showLogo = identity.source === 'bundled';
 
   return (
     <Screen
@@ -164,7 +132,7 @@ export default function AuthRoleScreen() {
       }
     >
       <View style={{ gap: t.spacing.sm, marginTop: t.spacing.lg }}>
-        {BrandLogo ? (
+        {showLogo ? (
           <BrandLogo
             context="auth"
             variant="full"
@@ -172,12 +140,14 @@ export default function AuthRoleScreen() {
             testID="oorva-brand-welcome"
           />
         ) : null}
+
         {authUx ? (
           <View testID="o13c-auth-ux" style={{ gap: t.spacing.xs }}>
             <Text variant="overline">{identity.displayName}</Text>
             {identity.tagline ? <Text variant="footnote" color="muted">{identity.tagline}</Text> : null}
           </View>
         ) : null}
+
         <Text variant="title1" accessibilityRole="header">
           Welcome to {identity.displayName}
         </Text>
