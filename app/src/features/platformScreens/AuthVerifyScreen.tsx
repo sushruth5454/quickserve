@@ -154,25 +154,25 @@ export default function AuthVerifyScreen() {
       footer={authUx ? undefined : cta}
     >
       {authUx ? (
-        <LinearGradient
-          testID="o13c-auth-ux"
-          colors={[t.colors.heroFrom, t.colors.heroTo]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            height: 120,
-            justifyContent: 'flex-end',
-            marginHorizontal: -t.spacing.xxl,
-            paddingHorizontal: t.spacing.xxl,
-            paddingBottom: t.spacing.lg,
-            gap: t.spacing.xs,
-          }}
-        >
-          <Text variant="overline" style={{ color: t.colors.onHero }}>{identity.displayName}</Text>
-          {identity.tagline ? (
-            <Text variant="footnote" style={{ color: t.colors.onHero, opacity: 0.92 }}>{identity.tagline}</Text>
-          ) : null}
-        </LinearGradient>
+        <View testID="o13c-auth-ux" style={{ marginHorizontal: -t.spacing.xxl }}>
+          <LinearGradient
+            colors={[t.colors.heroFrom, t.colors.heroTo]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              height: 120,
+              justifyContent: 'flex-end',
+              paddingHorizontal: t.spacing.xxl,
+              paddingBottom: t.spacing.lg,
+              gap: t.spacing.xs,
+            }}
+          >
+            <Text variant="overline" style={{ color: t.colors.onHero }}>{identity.displayName}</Text>
+            {identity.tagline ? (
+              <Text variant="footnote" style={{ color: t.colors.onHero, opacity: 0.92 }}>{identity.tagline}</Text>
+            ) : null}
+          </LinearGradient>
+        </View>
       ) : null}
       <View style={{ gap: t.spacing.sm }}>
         <Text variant="title1" accessibilityRole="header">
