@@ -1619,7 +1619,7 @@ await optional('book-screen-scrolled', () => snapScrolled('book-screen-scrolled'
 let assistantDraftReady = false;
 await step('assistant-open-from-home', async () => {
   await go('/');
-  await page.getByLabel('Ask QuickServe AI').first().click();
+  await page.getByLabel(/^Ask (Oorva|QuickServe) AI$/).first().click();
   await page.waitForURL(/\/assistant$/);
   await visible(ASSISTANT_NAME);
   await page.getByLabel(`Message ${ASSISTANT_NAME}`).first().waitFor();
