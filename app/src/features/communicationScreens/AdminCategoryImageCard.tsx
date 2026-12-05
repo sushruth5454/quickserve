@@ -3,7 +3,6 @@ import { View } from 'react-native';
 import { Button, Card, InlineAlert, Text } from '../../components/ui';
 import { setCategoryImage } from '../../lib/adminApi';
 import { CATEGORY_IMAGE_BUCKET, categoryImageUrl, validateCategoryImage } from '../../lib/categoryImage';
-import { supabase } from '../../lib/supabase';
 import { useTheme } from '../../theme';
 
 /** Admin preview and upload of a category photo (1:1 row crop and 4:3 tile crop). Rendered only with `category_images` on. */
@@ -38,6 +37,7 @@ export function AdminCategoryImageCard({
       const check = validateCategoryImage({ mimeType: asset.mimeType, size: body.byteLength });
       if (!check.ok) throw new Error(check.error);
       const path = `categories/${slug}.${check.ext}`;
+      const { supabase } = require('../../lib/supabase') as typeof import('../../lib/supabase');
       const { error: uploadError } = await supabase.storage
         .from(CATEGORY_IMAGE_BUCKET)
         .upload(path, body, { contentType: check.contentType, upsert: true });

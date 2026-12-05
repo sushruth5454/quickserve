@@ -41,6 +41,8 @@ jest.mock('../../../components/CategoryIcon', () => ({
 jest.mock('../../../components/ui', () => ({
   Button: 'Button',
   Card: 'Card',
+  CategoryRow: 'CategoryRow',
+  CategoryRowGroup: 'CategoryRowGroup',
   EmptyState: 'EmptyState',
   ErrorState: 'ErrorState',
   Header: 'Header',
@@ -181,7 +183,7 @@ describe('CreatorsScreen', () => {
     await loadAndSettle();
 
     const tree = renderScreen();
-    const card = findElements(tree, 'Card').find((element) => element.props.accessibilityLabel === photography.name);
+    const card = findElements(tree, 'CategoryRow').find((element) => element.props.name === photography.name);
 
     expect(card).toBeTruthy();
     (card?.props.onPress as (() => void) | undefined)?.();
