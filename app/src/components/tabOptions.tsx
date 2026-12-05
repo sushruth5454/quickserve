@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useMemo, type ComponentProps } from 'react';
-import { Platform, StyleSheet, Text as RNText, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppFeatureFlags } from '../lib/featureFlags';
 import { useTheme } from '../theme';
 import type { BrandContext } from '../branding/identity';
-import { tabBarHeight } from './ui';
+import { Text, tabBarHeight } from './ui';
 
 type TabOptions = Extract<NonNullable<ComponentProps<typeof Tabs>['screenOptions']>, object>;
 type IonName = ComponentProps<typeof Ionicons>['name'];
@@ -46,17 +46,12 @@ export function tabLabelFontSize(slotWidth: number, label: string) {
 const TAB_LABEL_MAX_SCALE = 1.2;
 
 function OorvaTabLabel({ children, color }: { children: string; color: string }) {
-  const t = useTheme();
   const { width } = useWindowDimensions();
-  const size = tabLabelFontSize(width / 5 - 4, children);
+  const fontSize = tabLabelFontSize(width / 5 - 4, children);
   return (
-    <RNText
-      numberOfLines={1}
-      maxFontSizeMultiplier={TAB_LABEL_MAX_SCALE}
-      style={{ color, fontFamily: t.fontFamily.medium, fontSize: size, lineHeight: Math.ceil(size * 1.2) }}
-    >
+    <Text variant="caption" numberOfLines={1} maxFontSizeMultiplier={TAB_LABEL_MAX_SCALE} style={{ color, fontSize, lineHeight: Math.ceil(fontSize * 1.2) }}>
       {children}
-    </RNText>
+    </Text>
   );
 }
 
