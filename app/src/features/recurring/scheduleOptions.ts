@@ -43,6 +43,12 @@ export function recurringTimeSlots(): SlotItem[] {
   }));
 }
 
+/** Customer plans carry `start_date`; provider payloads carry `starts_on`. */
+export function recurringPlanStartDate(plan: Record<string, unknown>, view: 'customer' | 'provider' = 'customer'): string | undefined {
+  const value = view === 'provider' ? plan.starts_on : plan.start_date;
+  return typeof value === 'string' && value ? value : undefined;
+}
+
 /** Plan weekdays use 1 = Monday … 7 = Sunday; the schedule formatter uses 0 = Sunday. */
 export function toScheduleWeekdays(weekdays: readonly number[]): number[] {
   return weekdays.map((day) => day % 7);

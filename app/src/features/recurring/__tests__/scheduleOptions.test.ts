@@ -1,4 +1,4 @@
-import { istDateKey, nextDays, WINDOW_START_HOURS } from '../../../lib/schedule';
+import { formatSchedule, istDateKey, nextDays, WINDOW_START_HOURS } from '../../../lib/schedule';
 import { getRecurringEndDateOptions } from '../customerPresentation';
 import { nextProviderDateKeys } from '../providerPresentation';
 import {
@@ -6,6 +6,7 @@ import {
   MAX_CUSTOM_DATES,
   providerRescheduleDateKeys,
   recurringCustomDateKeys,
+  recurringPlanStartDate,
   recurringStartDateKeys,
   recurringTimeSlots,
   toScheduleWeekdays,
@@ -51,5 +52,21 @@ describe('recurring schedule option parity with the legacy chip lists', () => {
 
   it('maps plan weekdays (7 = Sunday) to schedule weekdays (0 = Sunday)', () => {
     expect(toScheduleWeekdays([1, 4, 7])).toEqual([1, 4, 0]);
+  });
+
+  it('reads the start date from start_date (customer) or starts_on (provider)', () => {
+    const plan = { start_date: '2026-12-15', starts_on: '2026-12-20' };
+    expect(recurringPlanStartDate(plan)).toBe('2026-12-15');
+    expect(recurringPlanStartDate(plan, 'provider')).toBe('2026-12-20');
+    expect(recurringPlanStartDate({ starts_on: '2026-12-20' })).toBeUndefined();
+  });
+
+  it('renders "from <date>" for a customer plan', () => {
+    const text = formatSchedule({
+      kind: 'recurring',
+      weekdays: toScheduleWeekdays([1, 4]),
+      from: recurringPlanStartDate({ start_date: '2026-12-15' }),
+    });
+    expect(text).toBe('Every Mon & Thu · from 15 Dec');
   });
 });

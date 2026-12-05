@@ -16,7 +16,7 @@ import {
 } from '../recurring/api';
 import { getRecurringPlanActions, partitionRecurringOccurrences, resolvePendingRescheduleChanges, visitPaymentLabel } from '../recurring/customerPresentation';
 import type { ChangeKind, Frequency, PlanStatus, RecurringPlanCapabilities } from '../recurring/types';
-import { toScheduleWeekdays } from '../recurring/scheduleOptions';
+import { recurringPlanStartDate, toScheduleWeekdays } from '../recurring/scheduleOptions';
 import { useAuth } from '../../lib/auth';
 import { useTheme } from '../../theme';
 import { useFocusedServiceRefresh } from '../serviceLifecycle/useFocusedServiceRefresh';
@@ -356,7 +356,7 @@ function useRecurringDetailController() {
             schedule={{
               kind: 'recurring',
               weekdays: toScheduleWeekdays(plan.weekdays),
-              from: typeof plan.starts_on === 'string' ? plan.starts_on : undefined,
+              from: recurringPlanStartDate(plan, 'customer'),
             }}
           />
         ) : null}
