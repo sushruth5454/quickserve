@@ -4,30 +4,21 @@ import { useMemo, type ComponentProps } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { useBrandIdentity } from '../branding/useBrandIdentity';
-import type { BrandContext, ResolvedBrandIdentity } from '../branding/identity';
-import { tabBarHeight, Text } from './ui';
+import type { BrandContext } from '../branding/identity';
+import { tabBarHeight } from './ui';
 
 type TabOptions = Extract<NonNullable<ComponentProps<typeof Tabs>['screenOptions']>, object>;
 type IonName = ComponentProps<typeof Ionicons>['name'];
 
-export function useNavigationIdentityOptions(context: BrandContext) {
-  const t = useTheme();
-  const identity = useBrandIdentity(context);
-  const visible = identity.source !== 'legacy';
-  return useMemo(
-    () => ({
-      headerShown: visible,
-      headerTitle: visible
-        ? () => <Text variant="title3" color="text">{identity.displayName}</Text>
-        : undefined,
-      headerTitleAlign: 'left' as const,
-      headerStyle: { backgroundColor: t.colors.surface },
-      headerTintColor: t.colors.primaryText,
-      headerShadowVisible: false,
-    }),
-    [context, identity.displayName, t, visible],
-  );
+/**
+ * One-header rule (UX-NAV-001/003): navigators never draw a native header. Each screen renders exactly one
+ * `Header` from components/ui, so there is a single title and a single back control. The brand lives on
+ * login and role selection only; the identity name is no longer repeated in a native bar.
+ */
+export const NATIVE_HEADER_OPTIONS = { headerShown: false } as const;
+
+export function useNavigationIdentityOptions(_context: BrandContext) {
+  return NATIVE_HEADER_OPTIONS;
 }
 
 export function useUnreadCountBadgeStyle() {

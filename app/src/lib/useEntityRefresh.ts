@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { AppState, Platform } from 'react-native';
+import { useToast } from '../components/ui/ToastContext';
 import { createRequestEpoch } from './entityInvalidation';
 
 type RefreshGuard = { isCurrent: () => boolean };
@@ -9,6 +10,22 @@ type RefreshOptions = { contextKey: string; enabled: boolean; intervalMs: number
 type RefreshTrigger = 'explicit' | 'resume' | 'periodic';
 type RefreshWaiter = { resolve: () => void; reject: (error: unknown) => void };
 
+/** A single load that has not settled after this long is abandoned and the loading indicators are cleared. */
+export const REFRESH_LOAD_TIMEOUT_MS = 20_000;
+export const REFRESH_TIMEOUT_MESSAGE = 'This is taking longer than expected. Pull down to try again.';
+const LOAD_TIMED_OUT: unique symbol = Symbol('LoadTimedOut');
+
+export type EntityRefreshResult = {
+  /** Starts a user-initiated reload (pull to refresh). Drives efreshing. */
+  refresh: () => Promise<void>;
+  /** True only while a user-initiated reload is in flight. The only flag that may drive a RefreshControl. */
+  refreshing: boolean;
+  /** True while a focus, resume or timer reload is in flight. Never drive a pull spinner with it. */
+  backgroundLoading: boolean;
+  /** Set when the last load hit the 20 s timeout; cleared when a later load starts. */
+  error: string | null;
+};
+
 function isDocumentVisible(): boolean {
   return Platform.OS !== 'web' || typeof document === 'undefined' || document.visibilityState !== 'hidden';
 }
@@ -16,7 +33,7 @@ function isDocumentVisible(): boolean {
 export function useEntityRefresh(
   load: RefreshLoad,
   options: RefreshOptions,
-): { refresh: () => Promise<void>; refreshing: boolean } {
+): EntityRefreshResult {
   const epochRef = useRef<ReturnType<typeof createRequestEpoch> | null>(null);
   if (!epochRef.current) epochRef.current = createRequestEpoch();
 
@@ -34,6 +51,13 @@ export function useEntityRefresh(
   const [visible, setVisible] = useState(initiallyVisible);
   const visibleRef = useRef(initiallyVisible);
   const [refreshing, setRefreshing] = useState(false);
+  const [backgroundLoading, setBackgroundLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const pendingExplicitRef = useRef(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const mountedRef = useRef(true);
   const runningRef = useRef(false);
@@ -56,9 +80,16 @@ export function useEntityRefresh(
     [],
   );
 
+  const clearLoadTimeout = useCallback(() => {
+    if (timeoutRef.current === null) return;
+    clearTimeout(timeoutRef.current);
+    timeoutRef.current = null;
+  }, []);
+
   const cancelScheduled = useCallback(() => {
     if (!scheduledRef.current) return;
     scheduledRef.current = false;
+    pendingExplicitRef.current = false;
     scheduleGenerationRef.current += 1;
     completeWaiters(waitersRef.current.splice(0));
   }, [completeWaiters]);
@@ -67,12 +98,16 @@ export function useEntityRefresh(
     epochRef.current?.invalidate();
     runSequenceRef.current += 1;
     runningRef.current = false;
+    clearLoadTimeout();
     if (activeWaitersRef.current) {
       completeWaiters(activeWaitersRef.current);
       activeWaitersRef.current = null;
     }
-    if (clearSpinner && mountedRef.current) setRefreshing(false);
-  }, [completeWaiters]);
+    if (clearSpinner && mountedRef.current) {
+      setRefreshing(false);
+      setBackgroundLoading(false);
+    }
+  }, [clearLoadTimeout, completeWaiters]);
 
   const pause = useCallback(() => {
     invalidateCurrent(true);
@@ -86,6 +121,7 @@ export function useEntityRefresh(
 
       let promise = Promise.resolve();
       if (trigger === 'explicit') {
+        pendingExplicitRef.current = true;
         promise = new Promise<void>((resolve, reject) => {
           let settled = false;
           waitersRef.current.push({
@@ -116,6 +152,8 @@ export function useEntityRefresh(
         void Promise.resolve().then(async () => {
           if (!scheduledRef.current || scheduleGenerationRef.current !== scheduleGeneration) return;
           scheduledRef.current = false;
+          const explicit = pendingExplicitRef.current;
+          pendingExplicitRef.current = false;
           const waiters = waitersRef.current.splice(0);
           if (!mountedRef.current || !isEligible()) {
             completeWaiters(waiters);
@@ -126,27 +164,48 @@ export function useEntityRefresh(
           const runSequence = ++runSequenceRef.current;
           runningRef.current = true;
           activeWaitersRef.current = waiters.length > 0 ? waiters : null;
-          setRefreshing(true);
+          setRefreshing(explicit);
+          setBackgroundLoading(!explicit);
+          setError(null);
           const guard = { isCurrent: () => epochRef.current!.isCurrent(token) };
+          clearLoadTimeout();
+          const timedOut = new Promise<typeof LOAD_TIMED_OUT>((resolve) => {
+            timeoutRef.current = setTimeout(() => resolve(LOAD_TIMED_OUT), REFRESH_LOAD_TIMEOUT_MS);
+          });
 
           try {
-            await loadRef.current(guard);
-            if (!guard.isCurrent()) {
+            const outcome = await Promise.race([loadRef.current(guard), timedOut]);
+            if (outcome === LOAD_TIMED_OUT) {
+              if (guard.isCurrent() && runSequenceRef.current === runSequence) {
+                epochRef.current!.invalidate();
+                runningRef.current = false;
+                if (activeWaitersRef.current === waiters) activeWaitersRef.current = null;
+                if (mountedRef.current) {
+                  setRefreshing(false);
+                  setBackgroundLoading(false);
+                  setError(REFRESH_TIMEOUT_MESSAGE);
+                  toastRef.current({ message: REFRESH_TIMEOUT_MESSAGE, tone: 'error' });
+                }
+              }
               completeWaiters(waiters);
               return;
             }
             completeWaiters(waiters);
-          } catch (error) {
+          } catch (loadError) {
             if (guard.isCurrent() && runSequenceRef.current === runSequence) {
-              completeWaiters(waiters, error, true);
+              completeWaiters(waiters, loadError, true);
             } else {
               completeWaiters(waiters);
             }
           } finally {
             if (guard.isCurrent() && runSequenceRef.current === runSequence) {
               runningRef.current = false;
+              clearLoadTimeout();
               if (activeWaitersRef.current === waiters) activeWaitersRef.current = null;
-              if (mountedRef.current) setRefreshing(false);
+              if (mountedRef.current) {
+                setRefreshing(false);
+                setBackgroundLoading(false);
+              }
             }
           }
         });
@@ -154,7 +213,7 @@ export function useEntityRefresh(
 
       return promise;
     },
-    [completeWaiters, isEligible],
+    [clearLoadTimeout, completeWaiters, isEligible],
   );
 
   useFocusEffect(
@@ -186,7 +245,10 @@ export function useEntityRefresh(
     if (isEligible()) void queueRefresh('resume');
     else {
       cancelScheduled();
-      if (mountedRef.current) setRefreshing(false);
+      if (mountedRef.current) {
+        setRefreshing(false);
+        setBackgroundLoading(false);
+      }
     }
   }, [cancelScheduled, invalidateCurrent, isEligible, options.contextKey, options.enabled, pause, queueRefresh]);
 
@@ -251,5 +313,5 @@ export function useEntityRefresh(
   );
 
   const refresh = useCallback(() => queueRefresh('explicit'), [queueRefresh]);
-  return { refresh, refreshing };
+  return { refresh, refreshing, backgroundLoading, error };
 }

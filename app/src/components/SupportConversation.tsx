@@ -109,11 +109,13 @@ export function SupportConversation({ threadId, admin = false }: { threadId: str
     }
   }, [contextKey, scope, threadId, userId]);
 
-  const { refresh, refreshing } = useEntityRefresh(load, {
+  const { refresh, refreshing: pulling, backgroundLoading } = useEntityRefresh(load, {
     contextKey,
     enabled: !authLoading && !!userId && !!threadId,
     intervalMs: SUPPORT_REFRESH_INTERVAL_MS,
   });
+  // Any in-flight read, not only a user pull, blocks sending and status changes.
+  const refreshing = !!pulling || !!backgroundLoading;
 
   const send = useCallback(async () => {
     const current = state?.key === contextKey && state.phase === 'ready' ? state : null;

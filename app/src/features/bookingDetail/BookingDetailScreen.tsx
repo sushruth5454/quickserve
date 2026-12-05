@@ -361,7 +361,7 @@ export default function BookingDetailScreen() {
     }
   }, [contextKey, id, userId]);
 
-  const { refresh, refreshing } = useEntityRefresh(load, {
+  const { refresh, refreshing, backgroundLoading } = useEntityRefresh(load, {
     contextKey,
     enabled: Boolean(id && userId),
     intervalMs: null,
@@ -1199,7 +1199,7 @@ export default function BookingDetailScreen() {
       bookingId={booking.id}
       isCustomer={isCustomer && capabilities.can_pay_due}
       paymentSchedule={visibleData.paymentSchedule}
-      scheduleLoading={refreshing}
+      scheduleLoading={refreshing || !!backgroundLoading}
       scheduleError={visibleData.paymentScheduleError}
       onRetry={() => void refresh()}
       onPayDue={() => void run(async () => {

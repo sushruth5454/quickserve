@@ -24,7 +24,10 @@ interface Props {
 
 /**
  * One hidden TextInput drives N boxes: typing auto-advances, backspace goes back, and pasting or SMS autofill
- * of the full code works natively.
+ * of the full code works natively. There is deliberately no native maxLength: it would truncate a pasted
+ * 123 456 to 123 45 before the digits are extracted, so handle keeps the first length digits instead.
+ * iOS code suggestion (	extContentType=oneTimeCode) and Android SMS retrieval (utoComplete=sms-otp) are
+ * UNVERIFIED-NATIVE until checked on a device.
  */
 export function OTPInput({ length = 6, value, onChange, onComplete, error, autoFocus, accessibilityLabel, secure }: Props) {
   const t = useTheme();
@@ -110,7 +113,6 @@ export function OTPInput({ length = 6, value, onChange, onComplete, error, autoF
         keyboardType="number-pad"
         textContentType="oneTimeCode"
         autoComplete={length === 6 ? 'sms-otp' : 'off'}
-        maxLength={length}
         autoFocus={autoFocus}
         caretHidden
         accessibilityLabel={accessibilityLabel ?? `${length}-digit code`}

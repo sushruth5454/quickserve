@@ -278,10 +278,23 @@ describe('always-on primitive accessibility', () => {
     const nativeOtp = findElements(otp, 'TextInput')[0];
 
     expect(nativeOtp?.props.value).toBe('123');
-    expect(nativeOtp?.props.maxLength).toBe(6);
+    expect(nativeOtp?.props.textContentType).toBe('oneTimeCode');
+    expect(nativeOtp?.props.autoComplete).toBe('sms-otp');
+    expect(nativeOtp?.props.maxLength).toBeUndefined();
     nativeOtp?.props.onChangeText('123456');
     expect(onChange).toHaveBeenCalledWith('123456');
     expect(onComplete).toHaveBeenCalledWith('123456');
+
+    onChange.mockClear();
+    onComplete.mockClear();
+    nativeOtp?.props.onChangeText('123 456');
+    nativeOtp?.props.onChangeText('code: 123-456-789');
+    expect(onChange.mock.calls).toEqual([['123456'], ['123456']]);
+    expect(onComplete.mock.calls).toEqual([['123456'], ['123456']]);
+
+    const filled = OTPInput({ value: '123456', onChange, onComplete });
+    const digits = findElements(filled, Text).map((node) => node.props.children);
+    expect(digits).toEqual(['1', '2', '3', '4', '5', '6']);
     expect(findElements(otp, Text).some((node) => node.props.critical === true)).toBe(true);
 
     const onQuantityChange = jest.fn();

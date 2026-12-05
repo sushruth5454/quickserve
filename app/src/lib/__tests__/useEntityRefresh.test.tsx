@@ -50,7 +50,7 @@ jest.doMock('expo-router', () => {
   };
 });
 
-const { useEntityRefresh } = require('../useEntityRefresh') as typeof import('../useEntityRefresh');
+const { REFRESH_LOAD_TIMEOUT_MS, REFRESH_TIMEOUT_MESSAGE, useEntityRefresh } = require('../useEntityRefresh') as typeof import('../useEntityRefresh');
 const { createRoot } = require('react-dom/client') as {
   createRoot: (container: Element) => TestRoot;
 };
@@ -269,7 +269,8 @@ describe('useEntityRefresh', () => {
 
     await mount(load, { contextKey: 'project:actor:entity:scope', enabled: true, intervalMs: 1_000 });
     expect(calls).toBe(1);
-    expect(mockResult!.refreshing).toBe(true);
+    expect(mockResult!.refreshing).toBe(false);
+    expect(mockResult!.backgroundLoading).toBe(true);
     expect(mockIntervals.size).toBe(1);
 
     await testAct(async () => {
@@ -403,5 +404,119 @@ describe('useEntityRefresh', () => {
       await flushMicrotasks();
     });
     expect(mockResult!.refreshing).toBe(false);
+  });
+
+  it('never sets refreshing for focus, resume or timer loads, only for a user pull', async () => {
+    const reads = [deferred<void>(), deferred<void>(), deferred<void>(), deferred<void>()];
+    let calls = 0;
+    const load: HookLoad = () => reads[calls++]!.promise;
+    const seen: boolean[] = [];
+
+    await mount(load, { contextKey: 'project:actor:entity:scope', enabled: true, intervalMs: 1_000 });
+    await focus(true);
+    expect(calls).toBe(1);
+    seen.push(mockResult!.refreshing);
+    expect(mockResult!.backgroundLoading).toBe(true);
+
+    await testAct(async () => {
+      reads[0]!.resolve();
+      await flushMicrotasks();
+    });
+    expect(mockResult!.backgroundLoading).toBe(false);
+
+    await testAct(async () => {
+      jest.advanceTimersByTime(1_000);
+      await flushMicrotasks();
+    });
+    expect(calls).toBe(2);
+    seen.push(mockResult!.refreshing);
+    expect(mockResult!.backgroundLoading).toBe(true);
+    await testAct(async () => {
+      reads[1]!.resolve();
+      await flushMicrotasks();
+    });
+
+    await setAppState('background');
+    await setAppState('active');
+    expect(calls).toBe(3);
+    seen.push(mockResult!.refreshing);
+    expect(seen).toEqual([false, false, false]);
+    await testAct(async () => {
+      reads[2]!.resolve();
+      await flushMicrotasks();
+    });
+
+    let pull!: Promise<void>;
+    await testAct(async () => {
+      pull = mockResult!.refresh();
+      await flushMicrotasks();
+    });
+    expect(calls).toBe(4);
+    expect(mockResult!.refreshing).toBe(true);
+    expect(mockResult!.backgroundLoading).toBe(false);
+    await testAct(async () => {
+      reads[3]!.resolve();
+      await pull;
+      await flushMicrotasks();
+    });
+    expect(mockResult!.refreshing).toBe(false);
+  });
+
+  it('clears a hung request after 20 s, reports a timeout error and ignores its late result', async () => {
+    mockFocusManager.focused = true;
+    const hung = deferred<void>();
+    let guard: { isCurrent: () => boolean } | undefined;
+    const load: HookLoad = (g) => {
+      guard = g;
+      return hung.promise;
+    };
+
+    await mount(load, { contextKey: 'project:actor:entity:scope', enabled: true, intervalMs: null });
+    expect(mockResult!.backgroundLoading).toBe(true);
+    expect(mockResult!.error).toBeNull();
+
+    await testAct(async () => {
+      jest.advanceTimersByTime(19_999);
+      await flushMicrotasks();
+    });
+    expect(mockResult!.backgroundLoading).toBe(true);
+
+    await testAct(async () => {
+      jest.advanceTimersByTime(1);
+      await flushMicrotasks();
+    });
+    expect(mockResult!.backgroundLoading).toBe(false);
+    expect(mockResult!.refreshing).toBe(false);
+    expect(mockResult!.error).toBe(REFRESH_TIMEOUT_MESSAGE);
+    expect(guard!.isCurrent()).toBe(false);
+
+    hung.reject(new Error('late failure'));
+    await flushMicrotasks();
+  });
+
+  it('resolves a hung user pull after 20 s and clears refreshing', async () => {
+    mockFocusManager.focused = true;
+    const hung = deferred<void>();
+    let calls = 0;
+    const load: HookLoad = () => {
+      calls += 1;
+      return calls === 1 ? Promise.resolve() : hung.promise;
+    };
+
+    await mount(load, { contextKey: 'project:actor:entity:scope', enabled: true, intervalMs: null });
+    let pull!: Promise<void>;
+    await testAct(async () => {
+      pull = mockResult!.refresh();
+      await flushMicrotasks();
+    });
+    expect(mockResult!.refreshing).toBe(true);
+
+    await testAct(async () => {
+      jest.advanceTimersByTime(REFRESH_LOAD_TIMEOUT_MS);
+      await flushMicrotasks();
+    });
+    await expect(pull).resolves.toBeUndefined();
+    expect(mockResult!.refreshing).toBe(false);
+    expect(mockResult!.error).toBe(REFRESH_TIMEOUT_MESSAGE);
   });
 });

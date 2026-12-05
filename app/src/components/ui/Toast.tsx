@@ -9,29 +9,16 @@ import { haptics } from '../../lib/haptics';
 import { useTheme } from '../../theme';
 import type { IconName } from './Button';
 import { Text } from './Text';
-
-type ToastTone = 'default' | 'success' | 'error' | 'warning';
-
-interface ToastOptions {
-  message: string;
-  tone?: ToastTone;
-  icon?: IconName;
-  actionLabel?: string;
-  onAction?: () => void;
-  durationMs?: number;
-}
+import { ToastContext, useToast, type ToastOptions, type ToastTone } from './ToastContext';
 
 interface ToastItem extends ToastOptions {
   id: number;
 }
 
-const ToastContext = createContext<(o: ToastOptions | string) => void>(() => undefined);
 /** Lets the focused screen tell toasts how far above the bottom edge to sit (tab bar / sticky footer). */
 const ToastOffsetContext = createContext<(offset: number | null) => void>(() => undefined);
 
-export function useToast() {
-  return useContext(ToastContext);
-}
+export { useToast };
 
 export function useToastOffset() {
   return useContext(ToastOffsetContext);

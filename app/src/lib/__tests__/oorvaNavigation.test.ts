@@ -43,13 +43,13 @@ describe('O11 navigation matrix', () => {
 
     expect(resolveBrandIdentity('home', disabled)).toMatchObject({ displayName: 'QuickServe', source: 'legacy' });
     expect(resolveBrandIdentity('recurring', disabled)).toMatchObject({ displayName: 'Nearo', source: 'legacy' });
-    expect(navigationSource).toContain("identity.source !== 'legacy'");
-    expect(navigationSource).toContain('headerShown: visible');
+    expect(navigationSource).toContain('headerShown: false');
+    expect(navigationSource).not.toMatch(/headerShown: (visible|true)/);
     expect(resolveBrandIdentity('home', parentOffChildOn)).toMatchObject({ displayName: 'QuickServe', source: 'legacy' });
     expect(resolveBrandIdentity('home', unavailable)).toMatchObject({ displayName: 'QuickServe', source: 'legacy' });
   });
 
-  it('shows only the shared contextual identity when an approved runtime identity is available', () => {
+  it('never draws a native identity header, even when an approved runtime identity is available', () => {
     const enabled: BrandIdentityState = {
       brandOn: true,
       runtimeOn: true,
@@ -59,7 +59,7 @@ describe('O11 navigation matrix', () => {
 
     const identity = resolveBrandIdentity('home', enabled);
     expect(identity).toMatchObject({ displayName: 'Oorva', source: 'published' });
-    expect(navigationSource).toContain('identity.displayName');
+    expect(navigationSource).not.toContain('headerTitle');
   });
 
   it('uses the source unread counts and semantic count labels for each actor', () => {
