@@ -1,4 +1,5 @@
 jest.mock('expo-image', () => ({ Image: () => null }));
+jest.mock('../../../lib/haptics', () => ({ haptics: { select: jest.fn(), warning: jest.fn(), success: jest.fn(), light: jest.fn() } }));
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => false, replace: jest.fn() },
 }));
