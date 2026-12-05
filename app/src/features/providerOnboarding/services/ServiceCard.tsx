@@ -13,6 +13,7 @@ import { useTheme } from '../../../theme';
 import type { EditableService } from '../serviceEditor';
 import { packagePriceLabel } from './model';
 import { ProviderPackageEditor } from '../ProviderPackageEditor';
+import { OorvaServiceCardLayout } from './OorvaServiceCardLayout';
 
 export function ServiceCard(props: {
   service: EditableService;
@@ -20,6 +21,7 @@ export function ServiceCard(props: {
   expertiseAvailable: boolean;
   rateSuggestions: string[];
   showLinks?: boolean;
+  oorvaComposition?: boolean;
   onEdit: () => void;
   onRemove: () => void;
   onChanged: () => Promise<void>;
@@ -70,6 +72,14 @@ export function ServiceCard(props: {
       .then(() => setPackageEditing(null))
       .catch((e: Error) => setErr(e.message));
   };
+
+  if (props.oorvaComposition) {
+    return (
+      <OorvaServiceCardLayout
+        c={{ service: s, skillLabels: props.skillLabels, expertiseAvailable: props.expertiseAvailable, showLinks: props.showLinks, items, packages, unusedSuggestions, adding, setAdding, title, setTitle, price, setPrice, busy, err, add, packageEditing, setPackageEditing, removeRateItem, removePackage, onEdit: props.onEdit, onRemove: props.onRemove, onChanged: props.onChanged }}
+      />
+    );
+  }
 
   return (
     <Card gap={t.spacing.md}>

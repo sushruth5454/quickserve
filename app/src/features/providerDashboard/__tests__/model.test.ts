@@ -1,6 +1,7 @@
 import type { ProviderJob } from '../../../lib/types';
 import { getPrimaryJobAction } from '../../../lib/types';
-import { firstName, getDashboardNextStep, selectDashboardWork } from '../model';
+import type { GoLive } from '../../../lib/onboarding';
+import { firstName, getDashboardNextStep, getPayoutChip, selectDashboardWork } from '../model';
 
 describe('firstName', () => {
   it('returns the first part of a full name', () => {
@@ -95,5 +96,23 @@ describe('selectDashboardWork', () => {
     expect(getPrimaryJobAction(confirmed)).toBe('booking_detail');
     expect(getDashboardNextStep(delivery)?.label).toBe('Manage delivery');
     expect(getPrimaryJobAction(delivery)).toBe('booking_detail');
+  });
+});
+
+describe('getPayoutChip', () => {
+  const goLive = (codes: string[]) => ({
+    state: 'action_needed',
+    paused: false,
+    reasons: codes.map((code) => ({ code, severity: 'action' })),
+  }) as unknown as GoLive;
+
+  it('is neutral when readiness is unknown', () => {
+    expect(getPayoutChip(null, false)).toEqual({ label: 'Payout setup unknown', tone: 'neutral' });
+    expect(getPayoutChip(goLive([]), true).tone).toBe('neutral');
+  });
+
+  it('is success without a payout reason and warning with one', () => {
+    expect(getPayoutChip(goLive(['documents_missing']), false)).toEqual({ label: 'No payout issue reported', tone: 'success' });
+    expect(getPayoutChip(goLive(['payout_missing']), false)).toEqual({ label: 'Add your bank account', tone: 'warning' });
   });
 });

@@ -58,3 +58,13 @@ export function getPayoutSetupLabel(goLive: GoLive | null, readFailed: boolean):
   if (!reason) return 'No payout issue reported';
   return reasonCopy(reason).title;
 }
+
+export function getPayoutChip(
+  goLive: GoLive | null,
+  readFailed: boolean,
+): { label: string; tone: 'success' | 'warning' | 'neutral' } {
+  if (readFailed || !goLive) return { label: 'Payout setup unknown', tone: 'neutral' };
+  const reason = goLive.reasons.find((item) => item.code.startsWith('payout_'));
+  if (!reason) return { label: 'No payout issue reported', tone: 'success' };
+  return { label: reasonCopy(reason).title, tone: 'warning' };
+}
