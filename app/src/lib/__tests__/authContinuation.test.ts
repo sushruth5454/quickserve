@@ -22,10 +22,20 @@ jest.mock('react-native', () => {
   return {
     Pressable: ({ children, onPress }: { children: React.ReactNode; onPress?: () => void }) =>
       ReactModule.createElement('button', { type: 'button', onClick: onPress }, children),
-    Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web ?? spec.default },
     View: ({ children }: { children: React.ReactNode }) => ReactModule.createElement('div', null, children),
   };
 });
+
+jest.mock('expo-linear-gradient', () => {
+  const ReactModule = require('react') as typeof React;
+  return {
+    LinearGradient: ({ children }: { children?: React.ReactNode }) => ReactModule.createElement('div', null, children),
+  };
+});
+
+jest.mock('../../branding/BrandLogo', () => ({
+  BrandLogo: () => null,
+}));
 
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => null,
