@@ -3,7 +3,7 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { ListingCard } from '../../components/market/ListingCard';
-import { Card, CategoryTile, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text, TileGrid } from '../../components/ui';
+import { Card, CategoryTile, Chip, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text, TileGrid } from '../../components/ui';
 import {
   getSportsHomePresentation,
   listMyBusinessSportsVenues,
@@ -134,25 +134,49 @@ export default function SportsIndexScreen() {
   return (
     <Screen header={<Header title="Sports & venues" subtitle="Find a court and request a slot" />}>
       <View testID={`sports-home-${presentation.composition}`} style={{ gap: t.spacing.sm }}>
-        {presentation.showHistoryNavigation ? (
-          <ListingCard
-            variant="venue"
-            title="My sports requests"
-            subtitle="View your sports bookings and requests"
-            presentation={presentation.composition === 'family' ? 'oorva' : 'legacy'}
-            onPress={() => router.push('/sports/bookings' as Href)}
-          />
-        ) : null}
-        {presentation.businessActions.map((action) => (
-          <ListingCard
-            key={action.kind}
-            variant="venue"
-            title={action.title}
-            subtitle={action.subtitle}
-            presentation={presentation.composition === 'family' ? 'oorva' : 'legacy'}
-            onPress={() => router.push(action.href as Href)}
-          />
-        ))}
+        {presentation.composition === 'family' ? (
+          <View testID="sports-action-chips" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
+            {presentation.showHistoryNavigation ? (
+              <Chip
+                label="My bookings"
+                icon="calendar-outline"
+                check={false}
+                onPress={() => router.push('/sports/bookings' as Href)}
+              />
+            ) : null}
+            {presentation.businessActions.map((action) => (
+              <Chip
+                key={action.kind}
+                label={action.title}
+                icon="business-outline"
+                check={false}
+                onPress={() => router.push(action.href as Href)}
+              />
+            ))}
+          </View>
+        ) : (
+          <>
+            {presentation.showHistoryNavigation ? (
+              <ListingCard
+                variant="venue"
+                title="My sports requests"
+                subtitle="View your sports bookings and requests"
+                presentation="legacy"
+                onPress={() => router.push('/sports/bookings' as Href)}
+              />
+            ) : null}
+            {presentation.businessActions.map((action) => (
+              <ListingCard
+                key={action.kind}
+                variant="venue"
+                title={action.title}
+                subtitle={action.subtitle}
+                presentation="legacy"
+                onPress={() => router.push(action.href as Href)}
+              />
+            ))}
+          </>
+        )}
         {state.businessError ? <InlineAlert message={state.businessError} /> : null}
         {!presentation.showDiscovery ? (
           <InlineAlert message="Sports & venues are turned off right now." />
