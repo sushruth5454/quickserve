@@ -290,7 +290,7 @@ describe('RFQ cancellation and read states', () => {
       nativeAlertCalls: mockAlert.mock.calls.length,
     };
     assertActual('Web cancellation must use ConfirmProvider and leave the RFQ unchanged on dismissal', actualAfterDismissal, (state) =>
-      (state.confirmOptions as { title?: string; message?: string; confirmLabel?: string; cancelLabel?: string; destructive?: boolean }).title === 'Cancel request'
+      (state.confirmOptions as { title?: string; message?: string; confirmLabel?: string; cancelLabel?: string; destructive?: boolean }).title === 'Cancel request?'
       && (state.confirmOptions as { message?: string }).message?.includes('Outstanding quotes will not be selected') === true
       && (state.confirmOptions as { message?: string }).message?.includes('No payment will be taken') === true
       && (state.confirmOptions as { confirmLabel?: string }).confirmLabel === 'Cancel request'
