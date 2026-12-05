@@ -253,7 +253,7 @@ export default function CoinsScreen() {
             </Card>
           </View>
           <Text variant="caption" color="muted" align="center">
-            Seva Coins are not cash, are non-transferable, and can only be used inside QuickServe.
+            Seva Coins are not cash, are non-transferable, and can only be used inside {brandName}.
           </Text>
         </>
       ) : null}

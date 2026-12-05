@@ -8,6 +8,7 @@ const mockRuntime = {
   focusCallbacks: [] as Array<() => void | (() => void)>,
 };
 const mockStorage = { getItem: jest.fn(), setItem: jest.fn() };
+let mockBrandName = 'QuickServe';
 const mockGetMyCoinBalance = jest.fn();
 const mockListCoinHistory = jest.fn();
 const mockGetCoinsConfig = jest.fn();
@@ -82,7 +83,7 @@ jest.mock('../../theme', () => ({
   }),
 }));
 jest.mock('../../branding/useBrandIdentity', () => ({
-  useBrandIdentity: () => ({ displayName: 'QuickServe' }),
+  useBrandIdentity: () => ({ displayName: mockBrandName }),
 }));
 
 const ReactRuntime = require('react') as typeof import('react');
@@ -338,5 +339,23 @@ describe('O23-ID12 coin wallet read states', () => {
     const text = visibleText(renderCoins());
     expect(text).toContain('No coin activity yet');
     expect(text).toContain('Eligible completed bookings may earn coins.');
+  });
+
+  it('names the brand in the non-cash footer when the brand identity is Oorva', async () => {
+    mockBrandName = 'Oorva';
+    try {
+      mockGetMyCoinBalance.mockResolvedValue(600);
+      mockListCoinHistory.mockResolvedValue([]);
+
+      renderCoins();
+      latestFocusCallback()?.();
+      await settle();
+
+      const text = visibleText(renderCoins());
+      expect(text).toContain('can only be used inside Oorva.');
+      expect(text).not.toContain('QuickServe');
+    } finally {
+      mockBrandName = 'QuickServe';
+    }
   });
 });
