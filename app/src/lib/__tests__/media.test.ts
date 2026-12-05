@@ -56,7 +56,7 @@ describe('pickImages', () => {
     picker.launchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [asset(1200, 900)] } as never);
     const res = await pickImages({ source: 'library', maxEdge: 1600 });
     expect(manipulate).toHaveBeenCalledWith('file:///in.jpg');
-    const ctx = manipulate.mock.results[0].value;
+    const ctx = manipulate.mock.results[0]!.value;
     expect(ctx.resize).not.toHaveBeenCalled();
     expect(res).toEqual({
       assets: [{ uri: 'file:///out.jpg', width: 800, height: 600, mimeType: 'image/jpeg', fileSize: 1234, base64: 'AAAA' }],
@@ -66,12 +66,12 @@ describe('pickImages', () => {
   it('scales down a photo whose long edge exceeds maxEdge', async () => {
     picker.launchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [asset(4000, 3000)] } as never);
     await pickImages({ source: 'library', maxEdge: 1600 });
-    expect(manipulate.mock.results[0].value.resize).toHaveBeenCalledWith({ width: 1600 });
+    expect(manipulate.mock.results[0]!.value.resize).toHaveBeenCalledWith({ width: 1600 });
   });
 
   it('caps the height for portrait photos', async () => {
     picker.launchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [asset(3000, 4000)] } as never);
     await pickImages({ source: 'library', maxEdge: 1280 });
-    expect(manipulate.mock.results[0].value.resize).toHaveBeenCalledWith({ height: 1280 });
+    expect(manipulate.mock.results[0]!.value.resize).toHaveBeenCalledWith({ height: 1280 });
   });
 });
