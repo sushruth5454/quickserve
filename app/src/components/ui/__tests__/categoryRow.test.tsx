@@ -27,7 +27,7 @@ jest.mock('../../../theme', () => ({
     dark: false,
     colors: { primarySoft: 'primarySoftColor', surfaceAlt: 'surfaceAltColor', muted: 'mutedColor' },
     radii: { md: 12, lg: 16 },
-    spacing: { md: 12, lg: 16 },
+    spacing: { sm: 8, md: 12, lg: 16 },
   }),
 }));
 
