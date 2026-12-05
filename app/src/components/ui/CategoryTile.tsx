@@ -24,6 +24,8 @@ export interface CategoryTileProps {
   subtitle?: string;
   /** Remote photo. When absent or when loading fails, `fallback` is shown instead. */
   imageUri?: string | null;
+  /** Bundled photo (a `require` asset id); takes precedence over `imageUri`. */
+  imageSource?: number | null;
   /** Blurhash shown while the photo loads (stored with the image path). */
   blurhash?: string | null;
   /** Shown when there is no photo or it fails to load, e.g. a `CategoryIcon`. Centered in the media area. */
@@ -46,6 +48,7 @@ export function CategoryTile({
   title,
   subtitle,
   imageUri,
+  imageSource,
   blurhash,
   fallback,
   aspectRatio = 4 / 3,
@@ -58,7 +61,7 @@ export function CategoryTile({
   const t = useTheme();
   const { fontScale } = useWindowDimensions();
   const [failedUri, setFailedUri] = useState<string | null>(null);
-  const showImage = !!imageUri && failedUri !== imageUri;
+  const showImage = imageSource != null || (!!imageUri && failedUri !== imageUri);
   const titleHeight = categoryTileTitleHeight(fontScale);
   const overlay = variant === 'overlay';
 
@@ -72,7 +75,7 @@ export function CategoryTile({
         overflow: 'hidden',
       }}
     >
-      {showImage ? <TileImage uri={imageUri!} blurhash={blurhash} onError={() => setFailedUri(imageUri!)} /> : fallback}
+      {showImage ? <TileImage source={imageSource ?? { uri: imageUri! }} blurhash={blurhash} onError={() => setFailedUri(imageUri ?? null)} /> : fallback}
     </View>
   );
 
@@ -134,11 +137,11 @@ export function CategoryTile({
   );
 }
 
-function TileImage({ uri, blurhash, onError }: { uri: string; blurhash?: string | null; onError: () => void }) {
+function TileImage({ source, blurhash, onError }: { source: number | { uri: string }; blurhash?: string | null; onError: () => void }) {
   const { Image } = require('expo-image') as typeof import('expo-image');
   return (
     <Image
-      source={{ uri }}
+      source={source}
       placeholder={blurhash ? { blurhash } : undefined}
       contentFit="cover"
       cachePolicy="memory-disk"

@@ -10,6 +10,7 @@ import {
   type AdminCategoryUpsert,
 } from '../../lib/adminApi';
 import { useAuth } from '../../lib/auth';
+import { AdminCategoryImageCard } from './AdminCategoryImageCard';
 import { useFeature } from '../../lib/featureFlags';
 import { useTheme } from '../../theme';
 import {
@@ -965,6 +966,7 @@ export default function AdminCategoryEditorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const configUx = useFeature('oorva_admin_config_ux');
+  const imagesOn = useFeature('category_images');
   const {
     canEditCategories,
     rows,
@@ -1140,6 +1142,10 @@ export default function AdminCategoryEditorScreen() {
           {section === 'basics' ? basicsCard : section === 'booking-type' ? bookingTypeCard : advancedSchemaCard}
         </View>
       ))}
+
+      {imagesOn && categoryId && category ? (
+        <AdminCategoryImageCard categoryId={categoryId} slug={category.slug} imagePath={category.image_path} onSaved={() => void load()} />
+      ) : null}
 
       {draft.archetype === 'fixed' || draft.archetype === 'time_based' ? (
         <Card gap={t.spacing.md}>

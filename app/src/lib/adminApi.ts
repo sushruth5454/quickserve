@@ -72,6 +72,7 @@ export interface AdminCategory {
   name: string;
   slug: string;
   icon: string;
+  image_path?: string | null;
   parent_id: string | null;
   vertical: string;
   archetype: string | null;
@@ -93,6 +94,7 @@ export interface AdminCategory {
 interface AdminCategoryUpsertFields {
   name: string;
   icon: string;
+  image_path?: string | null;
   parent_id: string | null;
   vertical: string;
   archetype: string | null;
@@ -416,6 +418,8 @@ export const adminUpsertCategory = (category: AdminCategoryUpsert) =>
   rpc<string>('admin_upsert_category', { p: category });
 export const adminReorderCategories = (ids: string[]) =>
   rpc<unknown>('admin_reorder_categories', { p_ids: ids });
+export const setCategoryImage = (id: string, imagePath: string | null) =>
+  rpc<string | null>('admin_set_category_image', { p_category_id: id, p_image_path: imagePath });
 export const setCategoryActive = (id: string, active: boolean) =>
   rpc<void>('admin_set_category_active', { p_category_id: id, p_active: active });
 export const setCategoryCity = (id: string, city: string, live: boolean) =>

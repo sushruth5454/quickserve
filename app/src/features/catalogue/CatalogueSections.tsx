@@ -2,8 +2,10 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { CategoryIcon, iconForCategory } from '../../components/CategoryIcon';
-import { Card, EmptyState, Section, Text } from '../../components/ui';
+import { CategoryRow, CategoryRowGroup, Card, EmptyState, Section, Text } from '../../components/ui';
 import { useFeature } from '../../lib/featureFlags';
+import { categoryActionCaption } from '../../lib/categoryCaption';
+import { categoryImageUrl } from '../../lib/categoryImage';
 import type { Category } from '../../lib/types';
 import { useTheme } from '../../theme';
 import { buildCatalogueSections, type CatalogueVertical } from './model';
@@ -19,6 +21,11 @@ export function CatalogueSections({
 }) {
   const t = useTheme();
   const catalogueV2Enabled = useFeature('home_services_catalogue_v2');
+  const brandOn = useFeature('oorva_brand');
+  const catalogueUxOn = useFeature('oorva_catalogue_ux');
+  const imagesOn = useFeature('category_images');
+  const rowLayout = brandOn && catalogueUxOn;
+  const photos = rowLayout && imagesOn;
   const allowedVerticals = verticalSlugs ? new Set(verticalSlugs) : null;
   const selectedVerticals = verticals.filter((vertical) => !allowedVerticals || allowedVerticals.has(vertical.slug));
   const sections = buildCatalogueSections(selectedVerticals, catalogueV2Enabled, filter);
@@ -38,6 +45,20 @@ export function CatalogueSections({
     <View style={{ gap: t.spacing.xl }}>
       {sections.map((section, sectionIndex) => (
         <Section key={section.slug} title={section.label}>
+          {rowLayout ? (
+            <CategoryRowGroup delay={sectionIndex * 5}>
+              {section.categories.map((category) => (
+                <CategoryRow
+                  key={category.id}
+                  name={category.name}
+                  caption={categoryActionCaption(category)}
+                  icon={iconForCategory(category)}
+                  imageUri={photos ? categoryImageUrl(category.image_path) : null}
+                  onPress={() => router.push({ pathname: '/category/[slug]', params: { slug: category.slug, name: category.name } })}
+                />
+              ))}
+            </CategoryRowGroup>
+          ) : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md }}>
             {section.categories.map((category, index) => (
               <Animated.View key={category.id} entering={FadeInDown.delay(Math.min(sectionIndex * 5 + index, 10) * 20).duration(220)} style={{ width: '47%' }}>
@@ -45,6 +66,7 @@ export function CatalogueSections({
               </Animated.View>
             ))}
           </View>
+          )}
         </Section>
       ))}
     </View>
@@ -53,14 +75,7 @@ export function CatalogueSections({
 
 function CategoryTile({ category }: { category: Category }) {
   const t = useTheme();
-  const action =
-    category.archetype === 'proposal'
-      ? 'Compare quotes'
-      : category.archetype === 'time_based'
-        ? 'Book a session'
-        : category.archetype === 'fixed'
-          ? 'View packages'
-          : 'Request a quote';
+  const action = categoryActionCaption(category);
   return (
     <Card
       onPress={() => router.push({ pathname: '/category/[slug]', params: { slug: category.slug, name: category.name } })}

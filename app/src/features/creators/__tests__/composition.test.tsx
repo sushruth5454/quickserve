@@ -45,6 +45,8 @@ jest.mock('../../../components/CategoryIcon', () => ({
 jest.mock('../../../components/ui', () => ({
   Button: 'Button',
   Card: 'Card',
+  CategoryRow: 'CategoryRow',
+  CategoryRowGroup: 'CategoryRowGroup',
   EmptyState: 'EmptyState',
   ErrorState: 'ErrorState',
   Header: 'Header',
@@ -209,9 +211,7 @@ describe('creator discovery composition', () => {
     await loadAndSettle();
 
     const tree = renderScreen();
-    const categoryCard = findElements(tree, 'Card').find(
-      (element) => element.props.accessibilityLabel === photography.name,
-    );
+    const categoryCard = findElements(tree, 'CategoryRow').find((element) => element.props.name === photography.name);
     const brief = findElements(tree, 'Button').find(
       (element) => element.props.title === `Start a brief for ${photography.name}`,
     );
@@ -221,7 +221,10 @@ describe('creator discovery composition', () => {
 
     expect(header?.props.subtitle).toBe('Hyderabad');
     expect(categoryCard).toBeTruthy();
-    expect(findElements(tree, 'Card').filter((element) => element.props.accessibilityLabel)).toHaveLength(2);
+    expect(findElements(tree, 'CategoryRowGroup')).toHaveLength(1);
+    expect(findElements(tree, 'CategoryRow').map((element) => element.props.caption)).toEqual(['Compare quotes', 'Compare quotes']);
+    expect(findElements(tree, 'CategoryRow').map((element) => element.props.imageUri)).toEqual([null, null]);
+    expect(findElements(tree, 'Card')).toHaveLength(1);
     expect(findElements(tree, 'Button').map((element) => element.props.title)).toEqual([
       `Start a brief for ${photography.name}`,
       `Start a brief for ${weddingFilms.name}`,

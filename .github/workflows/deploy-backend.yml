@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['supabase/migrations/**', 'supabase/functions/**', 'supabase/tests/**', 'scripts/ci/**', '.github/workflows/deploy-backend.yml']
+    paths: ['supabase/migrations/**', 'supabase/functions/**', 'supabase/tests/**', 'supabase/category-images/**', 'scripts/ci/**', '.github/workflows/deploy-backend.yml']
 
 concurrency: deploy-backend
 
@@ -473,6 +473,7 @@ jobs:
              ("0153", "0153_o35sql_oorva.sql"),
              ("0154", "0154_wp5_review_replies.sql"),
              ("0155", "0155_wp8_category_images.sql"),
+             ("0156", "0156_wp8_category_image_wiring.sql"),
           ]:
               if applied(version):
                   print(f"{version} already applied; skipped.")
@@ -489,6 +490,45 @@ jobs:
               )
               print(f"{version} applied and migration version recorded.")
           PY
+
+      # Category and sports photos live in the public `category-images` bucket (created by migration 0155).
+      # Idempotent upsert; runs on manual dispatch or when files under supabase/category-images/ changed.
+      - name: Upload category images to Storage
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            changed=1
+            if [ -n "$BEFORE_SHA" ] && [ "${BEFORE_SHA//0/}" != "" ] && git fetch --no-tags --depth=1 origin "$BEFORE_SHA" 2>/dev/null; then
+              if git diff --quiet "$BEFORE_SHA" HEAD -- supabase/category-images; then changed=0; fi
+            fi
+            if [ "$changed" = "0" ]; then
+              echo "No category image changes; skipping upload."
+              exit 0
+            fi
+          fi
+          SERVICE_KEY="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys?reveal=true" \
+            | python3 -c 'import json,sys; print(next(k["api_key"] for k in json.load(sys.stdin) if k.get("name") == "service_role"))')"
+          echo "::add-mask::$SERVICE_KEY"
+          count=0
+          while IFS= read -r -d '' file; do
+            rel="${file#supabase/category-images/}"
+            case "$rel" in
+              *.webp) type="image/webp" ;;
+              *.jpg|*.jpeg) type="image/jpeg" ;;
+              *) echo "Skipping $rel (unsupported type)"; continue ;;
+            esac
+            curl -fsS -X POST "https://$PROJECT_REF.supabase.co/storage/v1/object/category-images/$rel" \
+              -H "Authorization: Bearer $SERVICE_KEY" \
+              -H "apikey: $SERVICE_KEY" \
+              -H "x-upsert: true" \
+              -H "Content-Type: $type" \
+              --data-binary "@$file" > /dev/null
+            count=$((count + 1))
+          done < <(find supabase/category-images -type f -print0 | sort -z)
+          echo "Uploaded $count category images."
 
       - name: Verify scheduled-job prerequisites
         if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''

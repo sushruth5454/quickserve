@@ -7,6 +7,7 @@
   "ai_quote_extract": true,
   "area_picker": true,
   "business_payout_identity": true,
+  "category_images": true,
   "book_again": true,
   "booking_steps": true,
   "branding_editor": false,
