@@ -94,17 +94,19 @@ export function SectionFooter(props: {
   disabled?: boolean;
   onBack?: () => void;
   secondary?: { title: string; onPress: () => void };
+  /** Oorva composition: md-size primary without the trailing arrow. */
+  compact?: boolean;
 }) {
   const t = useTheme();
   return (
     <View style={{ gap: t.spacing.sm }}>
       <OnboardingReadNotice />
       <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
-        {props.onBack ? <Button title="Back" variant="outline" size="lg" onPress={props.onBack} style={{ flex: 1 }} /> : null}
+        {props.onBack ? <Button title="Back" variant="outline" size={props.compact ? 'md' : 'lg'} onPress={props.onBack} style={{ flex: 1 }} /> : null}
         <Button
           title={props.primary}
-          size="lg"
-          rightIcon="arrow-forward"
+          size={props.compact ? 'md' : 'lg'}
+          rightIcon={props.compact ? undefined : 'arrow-forward'}
           onPress={props.onPrimary}
           loading={props.loading}
           disabled={props.disabled}

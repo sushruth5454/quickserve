@@ -82,7 +82,7 @@ const makeService = (id: string, name: string) =>
     service_packages: [],
   }) as unknown as EditableService;
 
-function renderSection(services: EditableService[]) {
+function renderSection(services: EditableService[], extra: Record<string, unknown> = {}) {
   const props = {
     data: { services, categories: [], skills: [], state: { provider: null } },
     reload: jest.fn(),
@@ -90,6 +90,7 @@ function renderSection(services: EditableService[]) {
     mode: 'edit',
     onDone: jest.fn(),
     onBack: jest.fn(),
+    ...extra,
   } as unknown as Parameters<typeof ServicesSection>[0];
   let tree: unknown;
   for (let pass = 0; pass < 5; pass++) {
@@ -126,5 +127,36 @@ describe('ServicesSection with the editor open (UX-PRO-001)', () => {
     const editors = findElements(tree, 'EditorPanel');
     expect(editors).toHaveLength(1);
     expect((editors[0]?.props.editingService as EditableService).id).toBe('s2');
+  });
+});
+
+describe('ServicesSection footer by composition (UX-PRO-005)', () => {
+  const services = [makeService('s1', 'Plumbing')];
+
+  beforeEach(() => {
+    mockRuntime.slots = [];
+    mockRuntime.effects = [];
+    mockRuntime.ran = new Set();
+    mockRuntime.params = {};
+  });
+
+  const footerOf = (tree: unknown) => (tree as TestElement).props.footer as TestElement | undefined;
+
+  it('keeps the large Done footer in legacy edit mode', () => {
+    const footer = footerOf(renderSection(services));
+    expect(footer?.props.primary).toBe('Done');
+    expect(footer?.props.compact).toBeFalsy();
+  });
+
+  it('has no sticky footer in composition edit mode and passes composition to cards', () => {
+    const tree = renderSection(services, { oorvaComposition: true });
+    expect(footerOf(tree)).toBeUndefined();
+    expect(findElements(tree, 'ServiceCard')[0]?.props.oorvaComposition).toBe(true);
+  });
+
+  it('uses a compact Done footer in the composition wizard', () => {
+    const footer = footerOf(renderSection(services, { oorvaComposition: true, mode: 'wizard' }));
+    expect(footer?.props.primary).toBe('Done');
+    expect(footer?.props.compact).toBe(true);
   });
 });

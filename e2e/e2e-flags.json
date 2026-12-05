@@ -59,6 +59,7 @@
   "recurring_reminders": true,
   "recurring_reschedule": true,
   "recurring_skip_pause": true,
+  "review_replies": false,
   "sports": true,
   "sports_capacity_slots": true,
   "sports_instant_booking": true,

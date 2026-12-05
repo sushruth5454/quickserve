@@ -98,3 +98,16 @@ describe('ServiceCard destructive actions', () => {
     expect(deleteMock).toHaveBeenCalledWith(id);
   });
 });
+
+describe('ServiceCard composition', () => {
+  it('hands off to the Oorva layout with the same handlers and no legacy buttons', () => {
+    const onEdit = jest.fn();
+    const card = ServiceCard({ service, skillLabels: [], expertiseAvailable: false, rateSuggestions: [], oorvaComposition: true, onEdit, onRemove: jest.fn(), onChanged: jest.fn(async () => undefined) }) as unknown as {
+      props: { c: { service: unknown; onEdit: () => void; removeRateItem: unknown; removePackage: unknown } };
+    };
+    expect(card.props.c.service).toBe(service);
+    expect(card.props.c.onEdit).toBe(onEdit);
+    expect(typeof card.props.c.removeRateItem).toBe('function');
+    expect(typeof card.props.c.removePackage).toBe('function');
+  });
+});
