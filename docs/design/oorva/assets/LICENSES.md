@@ -78,10 +78,20 @@ Rules (doc 20, section 4.4):
 | `app/assets/pillars/home.webp` | home | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 40186 | 640x640 |
 | `app/assets/pillars/shops.webp` | shops | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 52518 | 640x640 |
 | `app/assets/pillars/sports.webp` | sports | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 59796 | 640x640 |
+| `supabase/category-images/products/construction.webp` | construction | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 31252 | 512x512 |
+| `supabase/category-images/products/electrical.webp` | electrical | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 27334 | 512x512 |
+| `supabase/category-images/products/hardware.webp` | hardware | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 31642 | 512x512 |
+| `supabase/category-images/products/home-improvement.webp` | home improvement | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 30792 | 512x512 |
+| `supabase/category-images/products/lighting.webp` | lighting | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 17390 | 512x512 |
+| `supabase/category-images/products/other.webp` | other | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 34720 | 512x512 |
+| `supabase/category-images/products/paints.webp` | paints | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 27356 | 512x512 |
+| `supabase/category-images/products/plumbing.webp` | plumbing | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 21890 | 512x512 |
+| `supabase/category-images/products/sanitaryware.webp` | sanitaryware | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 20634 | 512x512 |
+| `supabase/category-images/products/tiles.webp` | tiles | AI-generated for Oorva (owner-approved option A, 5 Dec 2026) | Oorva | Owned by project; no third-party licence | 2026-12-05 | 30004 | 512x512 |
 
 ## Status
 
-All category, sports-activity and home-pillar images are committed. Category and sports files are uploaded to bucket `category-images` under `categories/` and `sports/`; pillar images ship in the app bundle. Tiles fall back to the icon when `category_images` is OFF or an image fails to load.
+All category, sports-activity and home-pillar images are committed. Category, sports and product-category files are uploaded to bucket `category-images` under `categories/`, `sports/` and `products/`; pillar images ship in the app bundle. Tiles fall back to the icon when `category_images` is OFF or an image fails to load.
 
 ## Upload checklist (per file)
 
