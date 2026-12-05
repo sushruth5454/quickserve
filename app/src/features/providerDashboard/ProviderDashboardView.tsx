@@ -318,13 +318,13 @@ export function ProviderDashboardView(props: ProviderDashboardViewProps) {
       }}
     >
       <View style={[gutter, { paddingTop: insets.top + t.spacing.md, gap: t.spacing.lg }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
-          <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, ...(branded ? { flexWrap: 'wrap' as const } : null) }}>
+          <View style={branded ? { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0, gap: 2 } : { flex: 1, gap: 2 }}>
             <Text variant="caption" color="muted">{identity.displayName}</Text>
             <Text variant="footnote" color="muted">
               {new Date(now).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
             </Text>
-            <Text variant="title1" accessibilityRole="header" numberOfLines={1}>
+            <Text variant="title1" accessibilityRole="header" numberOfLines={branded ? undefined : 1}>
               {me ? `Hi ${me}` : 'Your jobs'}
             </Text>
           </View>
