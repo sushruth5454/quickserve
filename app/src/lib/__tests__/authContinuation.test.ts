@@ -22,6 +22,7 @@ jest.mock('react-native', () => {
   return {
     Pressable: ({ children, onPress }: { children: React.ReactNode; onPress?: () => void }) =>
       ReactModule.createElement('button', { type: 'button', onClick: onPress }, children),
+    Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web ?? spec.default },
     View: ({ children }: { children: React.ReactNode }) => ReactModule.createElement('div', null, children),
   };
 });
@@ -92,10 +93,6 @@ jest.mock('../../branding/FeatureFlagsProvider', () => ({
 
 jest.mock('../../branding/useBrandIdentity', () => ({
   useBrandIdentity: () => ({ displayName: 'QuickServe', tagline: '', source: 'legacy' }),
-}));
-
-jest.mock('../../branding/BrandLogo', () => ({
-  BrandLogo: () => null,
 }));
 
 jest.mock('../haptics', () => ({
