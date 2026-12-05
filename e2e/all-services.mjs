@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { assertCalendarOpen, chooseSportsDate, closeSheet, istKey, pickDay, sportsChipRegex } from './schedule-ux.mjs';
 
 const E2E_FLAGS_ON = process.env.E2E_FLAGS === 'on';
 const sid = (key) => {
@@ -37,7 +38,7 @@ const QA_MARKER = process.env.QA_MARKER ?? `QA-E2E manual-${Date.now()}`;
  * Reuses the signed-in founder page owned by web-smoke.mjs, so no second OTP is sent for CI.
  * The fixed-service checkout is mocked; marketplace requests are tagged for exact QA-E2E cleanup.
  */
-export async function runAllServiceScenarios({ page, go, step, visible, qaMarker = QA_MARKER }) {
+export async function runAllServiceScenarios({ page, go, step, visible, qaMarker = QA_MARKER, scheduleUx = false }) {
   await step('demo-data-indicator', async () => {
     await go('/');
     await visible('DEMO DATA');
@@ -149,8 +150,12 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
     });
     const scheduleChoice = page.getByRole('button', { name: /Schedule\s+pick a time/ });
     try {
-      await scheduleChoice.waitFor({ state: 'visible' });
-      await scheduleChoice.click();
+      if (!scheduleUx) {
+        await scheduleChoice.waitFor({ state: 'visible' });
+        await scheduleChoice.click();
+      } else {
+        await page.getByRole('button', { name: /^Date, / }).locator('visible=true').first().waitFor({ state: 'visible' });
+      }
     } catch (error) {
       throw new Error(`Could not select scheduled package booking: ${JSON.stringify({
         actual: await scheduleActual(),
@@ -160,22 +165,25 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
     // Sweep later dates/windows deterministically; retry only the server's slot-conflict response.
     const days = page.locator('button >> visible=true').filter({ hasText: /(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{1,2} [A-Z][a-z]{2}$/ });
     try {
-      await days.first().waitFor({ state: 'visible' });
+      if (!scheduleUx) await days.first().waitFor({ state: 'visible' });
     } catch (error) {
       throw new Error(`Schedule date choices did not appear after selecting Schedule: ${JSON.stringify({
         actual: await scheduleActual(),
         waitError: String(error?.message ?? error),
       })}`);
     }
-    const dayCount = await days.count();
+    const dayCount = scheduleUx ? 5 : await days.count();
     const futureDays = [];
+    // Later days avoid the seeded quote window; the new UX picks them from the calendar instead of day buttons.
     for (let index = 2; index < dayCount; index++) {
-      if (await days.nth(index).isEnabled()) futureDays.push(index);
+      if (scheduleUx || await days.nth(index).isEnabled()) futureDays.push(index);
     }
     if (!futureDays.length) {
       throw new Error(`no enabled later dates available: ${JSON.stringify({ dayCount, actual: await scheduleActual() })}`);
     }
-    const slots = page.getByRole('button', { name: /^\d{1,2}( am| pm)?–\d{1,2} (am|pm)$/ });
+    const slots = scheduleUx
+      ? page.getByRole('button', { name: /^\d{1,2}(?::\d{2})? [AP]M – \d{1,2}(?::\d{2})? [AP]M$/ })
+      : page.getByRole('button', { name: /^\d{1,2}( am| pm)?–\d{1,2} (am|pm)$/ });
     const checkout = page.getByText('Secure checkout', { exact: true }).first();
     const slotConflictMessage = 'provider_unavailable: service window overlaps another booking';
     const maxAttempts = 5;
@@ -183,7 +191,16 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
     let checkoutReady = false;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const dayIndex = futureDays[attempt % futureDays.length];
-      await days.nth(dayIndex).click();
+      if (scheduleUx) {
+        await page.getByRole('button', { name: /^Date, / }).locator('visible=true').first().click();
+        await assertCalendarOpen(page);
+        let picked = false;
+        for (let offset = dayIndex; offset < dayIndex + 7 && !picked; offset++) picked = await pickDay(page, istKey(offset));
+        if (!picked) throw new Error('no enabled calendar day for the package booking');
+        await closeSheet(page);
+      } else {
+        await days.nth(dayIndex).click();
+      }
       const slotCount = await slots.count();
       const availableSlots = [];
       for (let index = 0; index < slotCount; index++) {
@@ -195,13 +212,16 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
       }
       const slotIndex = availableSlots[attempt % availableSlots.length];
       await slots.nth(slotIndex).click();
-      await page.getByText('To pay now', { exact: true }).last().waitFor({ state: 'visible' });
+      if (!scheduleUx) await page.getByText('To pay now', { exact: true }).last().waitFor({ state: 'visible' });
       const footerButton = page.getByRole('button', { name: 'Pay & book', exact: true }).last();
       await footerButton.waitFor({ state: 'visible' });
-      const footerAmountText = await page
-        .locator('text=/^₹[\\d,]+(?:\\.\\d{2})?$/ >> visible=true')
-        .last()
-        .innerText();
+      // The new footer shows no amount; the Total row of the payment summary is what the button pays.
+      const footerAmountText = scheduleUx
+        ? `₹${(await priceRowPaise('Total') / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
+        : await page
+          .locator('text=/^₹[\\d,]+(?:\\.\\d{2})?$/ >> visible=true')
+          .last()
+          .innerText();
       const packagePaise = await priceRowPaise('Package');
       const platformFeePaise = await priceRowPaise('Platform fee');
       const totalPaise = await priceRowPaise('Total');
@@ -323,14 +343,27 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
     const description = `${qaMarker} split AC is not cooling`;
     await go(`/book/${DEMO_IDS.inspectService}?description=${encodeURIComponent(description)}`);
     await page.getByLabel('Describe the problem').fill(description);
-    await page.getByRole('radio', { name: /Schedule/ }).click();
+    if (!scheduleUx) await page.getByRole('radio', { name: /Schedule/ }).click();
 
     const dayButtons = page.getByRole('button', { name: /^(Today|Tomorrow|Sun|Mon|Tue|Wed|Thu|Fri|Sat),/ });
     const dayCount = await dayButtons.count();
     const windowName = /^10 am–12 pm(?:, unavailable)?$/;
     let selectedSlot = null;
+    if (scheduleUx) {
+      // New UX: pick the day in the calendar, then the 10 AM – 12 PM chip.
+      const windowChip = page.getByRole('button', { name: /^10 AM – 12 PM$/ });
+      for (let offset = 2; offset < 9 && !selectedSlot; offset++) {
+        await page.getByRole('button', { name: /^Date, / }).locator('visible=true').first().click();
+        await assertCalendarOpen(page);
+        const picked = await pickDay(page, istKey(offset));
+        await closeSheet(page);
+        if (!picked || !await windowChip.count() || !await windowChip.first().isEnabled()) continue;
+        await windowChip.first().click();
+        selectedSlot = { day: istKey(offset), time: '10 AM – 12 PM' };
+      }
+    }
     // The demo reset seeds an active quote at now()+2h; skip today and tomorrow so this window cannot overlap it.
-    for (let index = 2; index < dayCount; index++) {
+    for (let index = 2; !scheduleUx && index < dayCount; index++) {
       const day = dayButtons.nth(index);
       if (!await day.isEnabled()) continue;
       const dayLabel = await day.getAttribute('aria-label') ?? await day.innerText();
@@ -343,7 +376,7 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
       break;
     }
     if (!selectedSlot) {
-      throw new Error(`no future 10 am–12 pm home-booking window: ${JSON.stringify({ days: await dayButtons.allTextContents(), url: page.url(), body: await page.locator('body').innerText() })}`);
+      throw new Error(`no future 10 am–12 pm home-booking window: ${JSON.stringify({ days: scheduleUx ? [] : await dayButtons.allTextContents(), url: page.url(), body: await page.locator('body').innerText() })}`);
     }
 
     const createBookingResponsePromise = page.waitForResponse(
@@ -514,7 +547,7 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
           day: 'numeric',
           month: 'short',
         }).format(new Date(`${candidateDate}T12:00:00+05:30`));
-        await page.getByRole('button', { name: dateLabel, exact: true }).click();
+        await chooseSportsDate(page, candidateDate, dateLabel);
         const response = await responsePromise;
         if (!response.ok()) {
           throw new Error(`get_sports_slots failed for ${candidateDate} (${response.status()}): ${await response.text()}`);
@@ -529,7 +562,9 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
       }, {});
       checkedDates.push({ date: candidateDate, free: freeSlots.length, states: stateCounts });
       if (freeSlots.length === 0) continue;
-      const firstFreeSlot = page.getByRole('radio').nth(1);
+      const firstFreeSlot = scheduleUx
+        ? page.getByRole('button', { name: sportsChipRegex(freeSlots[0].starts_at) }).first()
+        : page.getByRole('radio').nth(1);
       await firstFreeSlot.waitFor({ state: 'visible' }).catch(async () => {
         const radioCount = await page.getByRole('radio').count();
         throw new Error(`sports UI did not show a slot radio for ${candidateDate}; API free slots=${JSON.stringify(freeSlots)}, radios=${radioCount}`);

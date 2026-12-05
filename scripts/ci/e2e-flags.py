@@ -25,6 +25,15 @@ REDESIGN_FLAGS = (
 )
 BRAND_FLAG = "oorva_brand"
 HOME_FLAG = "oorva_home_ux"
+LOCAL_UX_FLAGS = (
+    "oorva_booking_ux",
+    "oorva_recurring_ux",
+    "oorva_sports_ux",
+    "oorva_venue_ops_ux",
+    "oorva_rfq_ux",
+    "oorva_creators_ux",
+    "category_images",
+)
 RESTORE_FLAGS = (*REDESIGN_FLAGS, BRAND_FLAG, HOME_FLAG)
 
 
@@ -97,6 +106,16 @@ def set_brand_flag(enabled):
     print(f"e2e-flags: set local Oorva brand {state}")
 
 
+def set_ux_flags(enabled):
+    expected = {key: enabled for key in LOCAL_UX_FLAGS}
+    read_flags(LOCAL_UX_FLAGS)
+    apply(expected)
+    actual = read_flags(LOCAL_UX_FLAGS)
+    if actual != expected:
+        sys.exit(f"e2e-flags: Oorva interaction switch update did not persist: {json.dumps(actual, sort_keys=True)}")
+    print(f"e2e-flags: set local Oorva interaction switches {'ON' if enabled else 'OFF'}: {', '.join(LOCAL_UX_FLAGS)}")
+
+
 def main(mode):
     if mode == "pin":
         rows = query("select coalesce(json_object_agg(key, enabled), '{}'::json) as flags from public.feature_flags")
@@ -127,6 +146,7 @@ def main(mode):
         ):
             sys.exit("e2e-flags: oorva-brand-on is restricted to the private local E2E stack")
         set_brand_flag(True)
+        set_ux_flags(True)
     elif mode == "restore":
         if not os.path.exists(STATE):
             sys.exit("e2e-flags: snapshot is missing; cannot restore owner values")

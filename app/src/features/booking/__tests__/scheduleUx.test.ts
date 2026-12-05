@@ -1,7 +1,7 @@
-import { formatSchedule, formatWindow, istDateKey, nextDays, windowAvailable, windowStart, WINDOW_START_HOURS } from '../../../lib/schedule';
+import { formatSchedule, formatWindow, scheduleLabel, istDateKey, nextDays, windowAvailable, windowStart, WINDOW_START_HOURS } from '../../../lib/schedule';
 import { windowFits } from '../../../lib/onboarding/availability';
 import type { ProviderSchedule } from '../../../lib/onboarding';
-import { dayIndexForKey, enabledDayKeys, scheduleUxEnabled, totalLabel, windowSlotItems } from '../scheduleUx';
+import { bookingWhenText, dayIndexForKey, draftWhenText, enabledDayKeys, scheduleUxEnabled, totalLabel, windowSlotItems } from '../scheduleUx';
 
 const NOWS = [
   new Date('2026-12-02T03:00:00.000Z'),
@@ -81,5 +81,29 @@ describe('price total label and gate', () => {
     expect(scheduleUxEnabled(flags(['oorva_brand', 'oorva_booking_ux']))).toBe(true);
     expect(scheduleUxEnabled(flags(['oorva_brand']))).toBe(false);
     expect(scheduleUxEnabled(flags(['oorva_booking_ux']))).toBe(false);
+  });
+});
+
+describe('summary sweep text (doc 21 section 2.4)', () => {
+  const slot = { type: 'window' as const, date: '2026-12-10', start_hour: 10, label: 'Thu 10 Dec, 10-12' };
+
+  it('keeps legacy booking text when the new UX is off', () => {
+    const iso = '2026-12-10T04:30:00.000Z';
+    expect(bookingWhenText(iso, false, 'requested today')).toBe(scheduleLabel(iso));
+    expect(bookingWhenText(null, false, 'requested today')).toBe('As soon as possible (requested today)');
+  });
+
+  it('renders the shared schedule line for booking detail when the new UX is on', () => {
+    const text = bookingWhenText('2026-12-10T04:30:00.000Z', true, 'requested today');
+    expect(text.startsWith('Thu, 10 Dec · 10')).toBe(true);
+    expect(text).not.toContain('\n');
+    expect(bookingWhenText(null, true, 'requested today')).toBe('As soon as possible (requested today)');
+  });
+
+  it('renders draft card When via formatSchedule only when on', () => {
+    expect(draftWhenText(slot, false)).toBe('Thu 10 Dec, 10-12');
+    expect(draftWhenText(slot, true)).toBe('Thu, 10 Dec · 10 AM – 12 PM');
+    expect(draftWhenText({ type: 'asap', label: 'ASAP now' }, true)).toBe('As soon as possible');
+    expect(draftWhenText({ type: 'asap', label: 'ASAP now' }, false)).toBe('ASAP now');
   });
 });

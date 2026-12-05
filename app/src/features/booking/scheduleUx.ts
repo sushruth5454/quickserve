@@ -1,5 +1,5 @@
 import type { SlotItem } from '../../components/schedule';
-import { WINDOW_HOURS, WINDOW_START_HOURS, windowStart } from '../../lib/schedule';
+import { formatSchedule, scheduleLabel, WINDOW_HOURS, WINDOW_START_HOURS, windowStart } from '../../lib/schedule';
 
 interface FlagReader {
   isOn: (key: string) => boolean;
@@ -7,6 +7,30 @@ interface FlagReader {
 
 export function scheduleUxEnabled(flags: FlagReader): boolean {
   return flags.isOn('oorva_brand') && flags.isOn('oorva_booking_ux');
+}
+
+/** Booking detail "When" text: the shared schedule line with the new UX, the legacy label otherwise. */
+export function bookingWhenText(scheduledAt: string | null | undefined, scheduleUx: boolean, asapFallback: string): string {
+  if (!scheduledAt) return scheduleUx ? `${formatSchedule({ kind: 'asap' })} (${asapFallback})` : `As soon as possible (${asapFallback})`;
+  if (!scheduleUx) return scheduleLabel(scheduledAt);
+  return formatSchedule({ kind: 'slot', start: scheduledAt }) || scheduleLabel(scheduledAt);
+}
+
+export interface DraftSlotLike {
+  type: 'asap' | 'window';
+  label: string;
+  date?: string;
+  start_hour?: number;
+}
+
+/** Assistant draft "When" value: the shared schedule line with the new UX, the server label otherwise. */
+export function draftWhenText(slot: DraftSlotLike, scheduleUx: boolean): string {
+  if (!scheduleUx) return slot.label;
+  if (slot.type === 'asap') return formatSchedule({ kind: 'asap' });
+  if (slot.date && typeof slot.start_hour === 'number') {
+    return formatSchedule({ kind: 'window', date: slot.date, startHour: slot.start_hour, endHour: slot.start_hour + WINDOW_HOURS }) || slot.label;
+  }
+  return slot.label;
 }
 
 export interface DayLike {

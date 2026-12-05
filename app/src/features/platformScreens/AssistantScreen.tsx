@@ -44,6 +44,7 @@ import { starterPrompts, type StarterPrompt } from '../../lib/assistant/suggesti
 import type { AssistantCard, AssistantLanguage, DraftCard, HandoffReason, ProviderPick, Transcription, VoiceMeta } from '../../lib/assistant/types';
 import { aiAssistantEnabled, isDemoMode } from '../../lib/config';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { scheduleUxEnabled } from '../booking/scheduleUx';
 import { useSelectedLocation } from '../../lib/locationContext';
 import { locationTitle } from '../../lib/locationModel';
 import { useT } from '../../i18n';
@@ -132,6 +133,7 @@ export default function AssistantScreen() {
   const translate = useT();
   const identity = useBrandIdentity('assistant');
   const flags = useAppFeatureFlags();
+  const scheduleUx = scheduleUxEnabled(flags);
   const outboundBrandCopy =
     flags.isOn('oorva_brand') && flags.isOn('oorva_external_brand') && identity.displayName === 'Oorva'
       ? OORVA_ASSISTANT_BRAND_COPY
@@ -929,6 +931,7 @@ export default function AssistantScreen() {
                         onReview={() => reviewDraftForScreen(c)}
                         outboundBrandCopy={m.outboundBrandCopy}
                         showPhotoTagline={m.photoBriefTagline}
+                        scheduleUx={scheduleUx}
                       />
                     );
                   default:

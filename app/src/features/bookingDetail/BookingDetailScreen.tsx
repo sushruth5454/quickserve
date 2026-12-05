@@ -44,13 +44,14 @@ import { usePayment } from '../../lib/payments';
 import { useEntityRefresh } from '../../lib/useEntityRefresh';
 import { typicalRange } from '../../lib/pricing';
 import { registerForPush } from '../../lib/push';
-import { bookingRef, dayLabel, scheduleLabel } from '../../lib/schedule';
+import { bookingRef, dayLabel } from '../../lib/schedule';
 import type { Booking, BookingAddress, BookingEvent, BookingOtps, Payment, PaymentSchedule as PaymentScheduleRow, Quote, Review, ReviewInput } from '../../lib/types';
 import { useUnread } from '../../lib/unreadContext';
 import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useTheme } from '../../theme';
 import { getMyProviderBusinessContext, getServiceBookingUiState } from '../merchantStaff/api';
 import { formatMoneyReadAt } from '../money/moneyReadback';
+import { scheduleUxEnabled, bookingWhenText } from '../booking/scheduleUx';
 import { ActionsRow, canShowProviderOtp, OtpCard, ProviderOtpCard } from './ActionsRow';
 import { CancelSection, type HelpItem } from './CancelSection';
 import {
@@ -97,16 +98,17 @@ export function bookingTermsPlacement(layoutEnabled: boolean): 'before-history' 
   return layoutEnabled ? 'before-history' : 'after-history';
 }
 
-function useBookingLayoutFlags(): { bookingLayoutEnabled: boolean; creatorLayoutEnabled: boolean } {
+function useBookingLayoutFlags(): { bookingLayoutEnabled: boolean; creatorLayoutEnabled: boolean; scheduleUx: boolean } {
   try {
     const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
     const flags = useAppFeatureFlags();
     return {
       bookingLayoutEnabled: flags.isOn('oorva_booking_ux'),
       creatorLayoutEnabled: flags.isOn('oorva_creators_ux'),
+      scheduleUx: scheduleUxEnabled(flags),
     };
   } catch {
-    return { bookingLayoutEnabled: false, creatorLayoutEnabled: false };
+    return { bookingLayoutEnabled: false, creatorLayoutEnabled: false, scheduleUx: false };
   }
 }
 
@@ -226,7 +228,7 @@ export default function BookingDetailScreen() {
   const brandIdentity = useBrandIdentity('account');
   const toast = useToast();
   const confirm = useConfirm();
-  const { bookingLayoutEnabled, creatorLayoutEnabled } = useBookingLayoutFlags();
+  const { bookingLayoutEnabled, creatorLayoutEnabled, scheduleUx } = useBookingLayoutFlags();
   const sectionOrder = bookingDetailSectionOrder(bookingLayoutEnabled, creatorLayoutEnabled);
   const startPayment = usePayment();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -1127,7 +1129,7 @@ export default function BookingDetailScreen() {
         <InfoRow
           icon="calendar-outline"
           label="When"
-          text={booking.scheduled_at ? scheduleLabel(booking.scheduled_at) : `As soon as possible (requested ${fmt(booking.created_at)})`}
+          text={bookingWhenText(booking.scheduled_at, scheduleUx, `requested ${fmt(booking.created_at)}`)}
         />
         {booking.description ? <InfoRow icon="construct-outline" label="Issue" text={booking.description} /> : null}
         {visibleData.photoUrls.length > 0 ? (

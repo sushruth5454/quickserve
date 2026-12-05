@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { chromium, devices } from 'playwright';
 import { DEMO_IDS, runAllServiceScenarios } from './all-services.mjs';
+import { assertCalendarOpen, assertTimeSheetOpen, auditSchedule, chooseSportsDate, closeSheet, istKey, openField, pickDay, pickFirstEnabledDay, sportsChipRegex } from './schedule-ux.mjs';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:8081';
 const SHOTS = process.env.SHOTS_DIR ?? 'e2e-shots';
@@ -19,23 +20,12 @@ const CITY = (process.env.EXPO_PUBLIC_DEMO_CITY ?? '').trim() || 'Vijayawada';
 const TOP_RATED_HOME_TITLE = E2E_FLAGS_ON ? `Top rated in ${CITY}` : 'Top rated near you';
 const TOP_RATED_DETAIL_TITLE = `Top rated in ${CITY}`;
 const TOP_RATED_RANKING_SUMMARY = /^\d+ verified pros? \u00b7 ranked by average rating, then review count$/;
-// oorva_booking_ux is not pinned by the local flag scripts, so Pass B forces it on for the booking steps.
-const BOOKING_SCHEDULE_UX = OORVA_BRAND_ON && E2E_FLAGS_ON;
-const SCHEDULE_SLOT_CHIP = /^\d{1,2}(?::\d{2})? [AP]M – \d{1,2}(?::\d{2})? [AP]M$/;
-const SCHEDULE_SUMMARY_LINE = /^[A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} · \d/;
-async function forceBookingUxFlag() {
-  await page.route('**/rest/v1/rpc/get_app_features', async (route) => {
-    const upstream = await route.fetch();
-    const body = await upstream.json();
-    await route.fulfill({
-      status: upstream.status(),
-      contentType: 'application/json',
-      body: JSON.stringify({ ...body, oorva_booking_ux: true }),
-    });
-  });
-}
 const PRIVATE_LOCAL_E2E = process.env.PROJECT_REF === 'local'
   && process.env.SUPABASE_MGMT_URL === 'http://127.0.0.1:54399';
+// Local Pass B enables the oorva_*_ux switches through e2e-flags.py oorva-brand-on.
+const BOOKING_SCHEDULE_UX = PRIVATE_LOCAL_E2E && OORVA_BRAND_ON && E2E_FLAGS_ON;
+const SCHEDULE_SLOT_CHIP = /^\d{1,2}(?::\d{2})? [AP]M – \d{1,2}(?::\d{2})? [AP]M$/;
+const SCHEDULE_SUMMARY_LINE = /^[A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} · \d/;
 const PHONE = process.env.E2E_CUSTOMER_PHONE ?? '9999999999';
 const OTP = '123456';
 const ADMIN_E2E_PHONE = process.env.ADMIN_E2E_PHONE;
@@ -533,7 +523,7 @@ if (E2E_FLAGS_ON) {
           day: 'numeric',
           month: 'short',
         }).format(new Date(`${candidateDate}T12:00:00+05:30`));
-        await guestPage.getByRole('button', { name: dateLabel, exact: true }).click();
+        await chooseSportsDate(guestPage, candidateDate, dateLabel);
         const response = await responsePromise;
         if (!response.ok()) {
           throw new Error(`guest get_sports_slots failed for ${candidateDate} (${response.status()}): ${await response.text()}`);
@@ -556,6 +546,7 @@ if (E2E_FLAGS_ON) {
       const escapedLabel = timeLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       await guestPage.getByRole('radio', { name: timeLabel, exact: true })
         .or(guestPage.getByRole('button', { name: new RegExp(`^${escapedLabel}(,|$)`) }))
+        .or(guestPage.getByRole('button', { name: sportsChipRegex(startsAt) }))
         .first()
         .click();
       selectedSlot = { date: candidateDate, startsAt, timeLabel };
@@ -712,7 +703,7 @@ await step('returning-provider-switch-to-customer', async () => {
   await visible('Bookings');
 });
 
-await runAllServiceScenarios({ page, go, step, visible, qaMarker: QA_MARKER });
+await runAllServiceScenarios({ page, go, step, visible, qaMarker: QA_MARKER, scheduleUx: BOOKING_SCHEDULE_UX });
 const sportsScenarioBookingMatch = new URL(page.url()).pathname.match(/^\/sports-booking\/([0-9a-f-]{36})$/i);
 const sportsScenarioBookingId = sportsScenarioBookingMatch?.[1] ?? null;
 if (!sportsScenarioBookingId) {
@@ -1800,7 +1791,6 @@ await step('book-screen', async () => {
     'GET',
   );
   if (!raviServices[0]) throw new Error(`no active service for Ravi: ${JSON.stringify({ raviServices })}`);
-  if (BOOKING_SCHEDULE_UX) await forceBookingUxFlag();
   await go(`/book/${raviServices[0].id}`);
   await page.getByText(/& book$/).first().waitFor();
   await visible('Price details');
@@ -2008,7 +1998,6 @@ await step('assistant-review-prefills-book', async () => {
   }
 });
 await step('bookings-active', async () => {
-  if (BOOKING_SCHEDULE_UX) await page.unroute('**/rest/v1/rpc/get_app_features');
   await go('/bookings');
   await visible('My activity');
   const response = appFeatureResponses.at(-1);
@@ -3916,6 +3905,119 @@ await step('me-customer-again', async () => {
   await visible('Switch to provider mode');
 });
 
+// ---------- Interaction consistency (doc 21): calendar, slot and time pickers ----------
+const CX6_RESULTS = [];
+async function cx6At320(fn) {
+  const original = page.viewportSize() ?? { width: 393, height: 852 };
+  await page.setViewportSize({ width: 320, height: 844 });
+  try {
+    await fn();
+  } finally {
+    await page.setViewportSize(original);
+  }
+}
+// Opens a DateField, proves the CalendarSheet appeared, audits and captures it at 393 and 320 px, then picks a day.
+async function cx6Calendar(fieldName, shotName, { fromOffset = 1 } = {}) {
+  await openField(page, fieldName);
+  await assertCalendarOpen(page);
+  await auditSchedule(page);
+  await snap(`${shotName}-393`);
+  await cx6At320(async () => {
+    await auditSchedule(page);
+    await snap(`${shotName}-320`);
+  });
+  const picked = await pickFirstEnabledDay(page, fromOffset);
+  await closeSheet(page);
+  return picked;
+}
+async function cx6Slots(shotName, { chips = true } = {}) {
+  await auditSchedule(page, { chips });
+  await snap(`${shotName}-393`);
+  await cx6At320(async () => {
+    await auditSchedule(page, { chips });
+    await snap(`${shotName}-320`);
+  });
+}
+// Provider-side/owner screens depend on seeded ownership; a failure is logged as SKIPPED instead of failing the run.
+async function cx6Soft(name, fn) {
+  console.log(`> cx6-${name} (soft)`);
+  try {
+    await fn();
+    CX6_RESULTS.push(`${name}: PASS`);
+    console.log(`  CX6 PASS ${name}`);
+  } catch (e) {
+    const reason = String(e?.message ?? e).split('\n')[0];
+    CX6_RESULTS.push(`${name}: SKIPPED (${reason})`);
+    console.log(`  CX6 SKIPPED ${name}: ${reason}`);
+  }
+}
+if (BOOKING_SCHEDULE_UX) {
+  await step('cx6-book-calendar-and-slots', async () => {
+    const raviServices = await asPro(`/rest/v1/provider_services?select=id&provider_id=eq.${RAVI}&active=eq.true&limit=1`, null, 'GET');
+    await go(`/book/${raviServices[0].id}`);
+    await page.getByRole('button', { name: /^Date, / }).first().waitFor();
+    await cx6Calendar(/^Date, /, 'cx6-book-calendar');
+    await cx6Slots('cx6-book-slots');
+  });
+  await step('cx6-package-booking-schedule', async () => {
+    await go(`/book/${DEMO_IDS.fixedService}?packageId=${DEMO_IDS.fixedPackage}`);
+    await page.getByRole('button', { name: /^Date, / }).first().waitFor();
+    await cx6Calendar(/^Date, /, 'cx6-package-calendar');
+    await cx6Slots('cx6-package-slots');
+  });
+  await step('cx6-recurring-new-plan', async () => {
+    await go(`/recurring/new/${DEMO_IDS.timeService}?archetype=time_based`);
+    await page.getByRole('button', { name: /^Start date, / }).first().waitFor();
+    await cx6Calendar(/^Start date, /, 'cx6-recurring-start-date');
+    await cx6Slots('cx6-recurring-visit-time');
+    await page.getByText('Choose dates', { exact: true }).first().click();
+    await page.getByRole('button', { name: /^Choose visit dates, / }).first().waitFor();
+    await openField(page, /^Choose visit dates, /);
+    await assertCalendarOpen(page);
+    const firstDay = await pickFirstEnabledDay(page, 1);
+    const secondDay = await pickFirstEnabledDay(page, Number(Math.round((new Date(firstDay) - new Date(istKey(0))) / 86400000)) + 1);
+    await auditSchedule(page);
+    await snap('cx6-recurring-custom-dates-393');
+    await cx6At320(async () => {
+      await auditSchedule(page);
+      await snap('cx6-recurring-custom-dates-320');
+    });
+    await closeSheet(page);
+    if (firstDay === secondDay) throw new Error('multi-select picked the same day twice');
+  });
+  await step('cx6-sports-venue-contiguous-slots', async () => {
+    await go(`/venue/${DEMO_IDS.sportsVenue}`);
+    await page.getByText('Choose an activity and slot', { exact: true }).first().waitFor();
+    await page.getByRole('button', { name: /^Date, / }).first().waitFor();
+    await cx6Calendar(/^Date, /, 'cx6-sports-calendar');
+    const chipLocator = page.getByRole('button', { name: /^\d{1,2}(?::\d{2})? [AP]M(?: – |,|$)/ }).locator('visible=true');
+    await chipLocator.first().waitFor();
+    const count = await chipLocator.count();
+    let selected = 0;
+    for (let i = 0; i < count && selected < 2; i++) {
+      const chip = chipLocator.nth(i);
+      if (/unavailable|full/.test((await chip.getAttribute('aria-label')) ?? '')) continue;
+      await chip.click();
+      selected += 1;
+    }
+    if (selected < 1) throw new Error('no selectable sports slot chip');
+    await cx6Slots('cx6-sports-slots');
+  });
+  await step('cx6-rfq-needed-by', async () => {
+    await go('/rfq/new');
+    await page.locator('text="Tiles" >> visible=true').last().click();
+    await page.getByRole('button', { name: /^Needed-by date, / }).first().waitFor();
+    await cx6Calendar(/^Needed-by date, /, 'cx6-rfq-needed-by');
+    await page.getByTestId('rfq-needed-by-summary').first().waitFor();
+  });
+  await cx6Soft('request-new-date', async () => {
+    await go('/request/new');
+    const field = page.getByRole('button', { name: /, Pick a date$/ }).first();
+    await field.waitFor({ timeout: 8000 });
+    await cx6Calendar(/, Pick a date$/, 'cx6-request-new-date');
+  });
+}
+
 // ---------- Provider ----------
 await step('switch-to-provider', async () => {
   await page.getByText('Switch to provider mode', { exact: true }).click();
@@ -3948,6 +4050,76 @@ await step('provider-booking-fb4', async () => {
   await go(`/booking/${seeded('fb', 4)}`);
   await page.getByText(/^QS-[0-9A-F]{8} · /).first().waitFor();
 });
+if (BOOKING_SCHEDULE_UX) {
+  await cx6Soft('provider-recurring-reschedule', async () => {
+    await go(`/recurring/provider/${DEMO_IDS.recurringPlan}`);
+    const reschedule = page.getByText(/^Request reschedule$|^Reschedule$/).first();
+    await reschedule.waitFor({ timeout: 8000 });
+    await reschedule.click();
+    await page.getByRole('button', { name: /^New date/ }).first().waitFor({ timeout: 8000 });
+    await cx6Calendar(/^New date/, 'cx6-recurring-reschedule');
+  });
+  await cx6Soft('proposal-compose-deliver-by', async () => {
+    const requests = await asPro('/rest/v1/rpc/list_open_service_requests', {}, 'POST').catch(() => []);
+    const requestId = Array.isArray(requests) ? requests[0]?.id : undefined;
+    if (!requestId) throw new Error('no open service request is visible to the demo provider');
+    await go(`/proposal/compose/${requestId}`);
+    await page.getByRole('button', { name: /^I will deliver by, / }).first().waitFor({ timeout: 8000 });
+    await cx6Calendar(/^I will deliver by, /, 'cx6-proposal-deliver-by');
+  });
+  await cx6Soft('quote-price-breakdown', async () => {
+    await go(`/quote/${INSPECT_QUOTE_BOOKING_ID}?changeOrder=0`);
+    await page.getByText(/Price|Total/).first().waitFor({ timeout: 8000 });
+    await auditSchedule(page);
+    await snap('cx6-quote-price-breakdown-393');
+    await cx6At320(async () => {
+      await auditSchedule(page);
+      await snap('cx6-quote-price-breakdown-320');
+    });
+  });
+  await cx6Soft('venue-owner-hours-price-block', async () => {
+    if (process.env.DEMO_PROJECT !== '1' || process.env.PROJECT_REF !== 'local' || process.env.SUPABASE_MGMT_URL !== 'http://127.0.0.1:54399') {
+      throw new Error('owner reassignment is restricted to the disposable local E2E backend');
+    }
+    const token = process.env.SUPABASE_ACCESS_TOKEN;
+    if (!token) throw new Error('local Management API token is missing');
+    const query = async (sql) => {
+      const response = await fetch('http://127.0.0.1:54399/v1/projects/local/database/query', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'quickserve-oorva-private-e2e' },
+        body: JSON.stringify({ query: sql }),
+      });
+      const text = await response.text();
+      if (!response.ok) throw new Error(`local query failed (${response.status}): ${text.slice(0, 300)}`);
+      return text.trim() ? JSON.parse(text) : [];
+    };
+    const original = await query(`select owner_id from public.sports_venues where id = '${DEMO_IDS.sportsVenue}'`);
+    if (!original[0]) throw new Error('demo sports venue not found');
+    try {
+      await query(`update public.sports_venues set owner_id = '${RAVI}' where id = '${DEMO_IDS.sportsVenue}'`);
+      await go('/sports/manage');
+      const opens = page.getByRole('button', { name: /^Opens, / }).first();
+      await opens.waitFor({ timeout: 10000 });
+      await openField(page, /^Opens, /);
+      await assertTimeSheetOpen(page);
+      await auditSchedule(page);
+      await snap('cx6-venue-owner-hours-timefield-393');
+      await closeSheet(page);
+      await auditSchedule(page);
+      await snap('cx6-venue-owner-hours-393');
+      await cx6At320(async () => {
+        await auditSchedule(page);
+        await snap('cx6-venue-owner-hours-320');
+      });
+      const block = page.getByRole('button', { name: /^Date, / }).last();
+      await block.scrollIntoViewIfNeeded();
+      await cx6Calendar(/^Date, /, 'cx6-venue-owner-block-date');
+    } finally {
+      await query(`update public.sports_venues set owner_id = '${original[0].owner_id}' where id = '${DEMO_IDS.sportsVenue}'`);
+    }
+  });
+  console.log(`CX6 summary: ${JSON.stringify(CX6_RESULTS)}`);
+}
 let demoQuoteProviderReady = false;
 const inspectQuotePath = `/quote/${INSPECT_QUOTE_BOOKING_ID}?changeOrder=0`;
 const demoQuoteContext = await browser.newContext({

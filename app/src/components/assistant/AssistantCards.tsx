@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Linking, Pressable, View } from 'react-native';
 import type { DiagnosisCard, DraftCard, EstimateCard, ProviderPick, ProvidersCard, SafetyCard } from '../../lib/assistant/types';
 import { formatINR } from '../../lib/money';
+import { draftWhenText } from '../../features/booking/scheduleUx';
 import { useTheme } from '../../theme';
 import { CategoryIcon, iconForSlug } from '../CategoryIcon';
 import { skillLabel } from '../ProviderCard';
@@ -325,11 +326,13 @@ export function DraftCardView({
   onReview,
   outboundBrandCopy,
   showPhotoTagline = false,
+  scheduleUx = false,
 }: {
   card: DraftCard;
   onReview: () => void;
   outboundBrandCopy?: AssistantOutboundBrandCopy | null;
   showPhotoTagline?: boolean;
+  scheduleUx?: boolean;
 }) {
   const t = useTheme();
   const where = [card.address.label, card.address.area, card.address.city].filter(Boolean).join(', ');
@@ -386,7 +389,7 @@ export function DraftCardView({
           ))}
         </View>
       ) : null}
-      <DraftRow icon={card.slot.type === 'asap' ? 'flash-outline' : 'calendar-outline'} label="When" value={card.slot.label} />
+      <DraftRow icon={card.slot.type === 'asap' ? 'flash-outline' : 'calendar-outline'} label="When" value={draftWhenText(card.slot, scheduleUx)} />
       <DraftRow
         icon="location-outline"
         label="Address"
