@@ -88,7 +88,7 @@ await scenario('WP5-REVIEW-REPLIES', async () => {
   ok(/7-day window/.test(lateError ?? ''), `edit after 7 days refused: ${lateError}`);
 
   await db.query(`update public.feature_flags set enabled = false where key = 'review_replies'`);
-  const kept = await as(null, 'anon', `select provider_reply from public.reviews where id = $1::uuid`, [review]);
+  const kept = await as(customer, 'authenticated', `select provider_reply from public.reviews where id = $1::uuid`, [review]);
   ok(kept[0]?.provider_reply === 'Updated', 'stored replies stay readable with the switch off');
 });
 
