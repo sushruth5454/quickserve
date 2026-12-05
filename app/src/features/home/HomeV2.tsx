@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { CategoryIcon, iconForCategory } from '../../components/CategoryIcon';
 import { ChipRow } from '../../components/market/ChipRow';
-import { PillarCard } from '../../components/market/PillarCard';
+import { PILLAR_ICONS, PillarCard } from '../../components/market/PillarCard';
 import { SearchField } from '../../components/market/SearchField';
 import { TrustStrip } from '../../components/market/TrustStrip';
 import { visiblePillars, type Pillar } from '../../components/market/pillars';
@@ -14,7 +14,7 @@ import { NotServedCard } from '../../components/NotServedCard';
 import { TopRatedCard } from '../../components/TopRatedCard';
 import { StatusPill, activeStatuses, nextStepCopy } from '../../components/status';
 import { ProgressBar } from '../../components/StatusTimeline';
-import { Card, EmptyState, ErrorState, IconButton, InlineAlert, Screen, Section, Skeleton, Text } from '../../components/ui';
+import { Card, CategoryTile, EmptyState, ErrorState, IconButton, InlineAlert, Screen, Section, Skeleton, Text, TileGrid } from '../../components/ui';
 import { useT } from '../../i18n';
 import { listMyBookings, listTopRated, type TopRatedProvider } from '../../lib/api';
 import { aiAssistantEnabled } from '../../lib/config';
@@ -245,7 +245,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
   const aiEntry = aiEnabled && !noServiceCategories && (!oorvaHomeUx || homePillars.length > 0) ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Ask QuickServe AI"
+      accessibilityLabel={`Ask ${homeIdentity.displayName} AI`}
       accessibilityHint="Describe the problem by text or voice and get a pre-filled booking"
       onPress={() => router.push('/assistant')}
       style={({ pressed }) => [
@@ -267,7 +267,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="calloutStrong" color="primaryText">
-          Ask QuickServe AI
+          Ask {homeIdentity.displayName} AI
         </Text>
         <Text variant="footnote" color="textSecondary" numberOfLines={2}>
           {translate('ai.cardSubtitle')}
@@ -322,7 +322,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
             onAction={() => void refresh()}
           />
         ) : null}
-        {homeIdentity.source !== 'legacy' ? <OorvaHomeBrandLogo dark={t.dark} /> : null}
+        {!oorvaHomeUx && homeIdentity.source !== 'legacy' ? <OorvaHomeBrandLogo dark={t.dark} /> : null}
 
         {needsLocationPrompt(location) ? (
           <InlineAlert
@@ -389,21 +389,29 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
           </View>
           <Section title={selectedFamily ? 'Choose a service' : 'Matching services'}>
             {!categories ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md }}>
-                {Array.from({ length: 4 }).map((_, index) => (
-                  <View key={index} style={{ width: '47%', alignItems: 'center', gap: 8 }}>
-                    <Skeleton width={64} height={64} radius={t.radii.lg} />
-                    <Skeleton width={90} height={12} />
-                  </View>
-                ))}
-              </View>
+              oorvaHomeUx ? (
+                <TileGrid
+                  items={[0, 1, 2, 3]}
+                  keyExtractor={(index) => `skeleton-${index}`}
+                  renderItem={() => <Skeleton height={120} radius={t.radii.lg} />}
+                />
+              ) : (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md }}>
+                  {Array.from({ length: 4 }).map((_, index) => (
+                    <View key={index} style={{ width: '47%', alignItems: 'center', gap: 8 }}>
+                      <Skeleton width={64} height={64} radius={t.radii.lg} />
+                      <Skeleton width={90} height={12} />
+                    </View>
+                  ))}
+                </View>
+              )
             ) : filtered.length === 0 ? (
               <EmptyState
                 compact
                 icon="search"
                 title="No matching service"
-                message={aiEnabled ? `We don't have "${query}" yet. Try another word, or describe the problem to QuickServe AI.` : `We don't have "${query}" yet. Try another word.`}
-                actionLabel={aiEnabled ? 'Ask QuickServe AI' : undefined}
+                message={aiEnabled ? `We don't have "${query}" yet. Try another word, or describe the problem to ${homeIdentity.displayName} AI.` : `We don't have "${query}" yet. Try another word.`}
+                actionLabel={aiEnabled ? `Ask ${homeIdentity.displayName} AI` : undefined}
                 onAction={aiEnabled ? () => router.push({ pathname: '/assistant', params: { q: query.trim() } }) : undefined}
               />
             ) : (
@@ -420,7 +428,20 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
               gap: t.spacing.md,
             }}
           >
-            {!catalogue
+            {oorvaHomeUx ? (
+              <TileGrid
+                items={homePillars}
+                keyExtractor={(pillar) => pillar}
+                renderItem={(pillar) => (
+                  <CategoryTile
+                    title={translate(PILLAR_COPY[pillar].title)}
+                    subtitle={translate(PILLAR_COPY[pillar].subtitle)}
+                    fallback={<Ionicons name={PILLAR_ICONS[pillar]} size={t.iconSize.lg} color={t.colors.primaryText} />}
+                    onPress={() => onPillarPress(pillar)}
+                  />
+                )}
+              />
+            ) : !catalogue
               ? Array.from({ length: 4 }).map((_, index) => (
                   <Card key={index} variant="outlined" style={{ width: pillarCardWidth, minHeight: 132 }}>
                     <View style={{ gap: t.spacing.sm }}>

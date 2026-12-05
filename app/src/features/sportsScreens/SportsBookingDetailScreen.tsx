@@ -9,6 +9,7 @@ import {
   getSportsCancellationConfirmationMessage,
   getSportsPaymentSummary,
 } from '../sports/model';
+import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useAuth } from '../../lib/auth';
 import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
@@ -159,6 +160,7 @@ function useSportsBookingDetailController() {
 
 export default function SportsBookingDetailScreen() {
   const t = useTheme();
+  const homeIdentity = useBrandIdentity('home');
   const {
     actions,
     act,
@@ -208,7 +210,7 @@ export default function SportsBookingDetailScreen() {
             ) : null}
             {booking.note ? <Text variant="footnote" color="textSecondary">Your note: {booking.note}</Text> : null}
             {booking.decision_reason ? <Text variant="footnote" color="textSecondary">Update: {booking.decision_reason}</Text> : null}
-            {isOwner ? <Text variant="footnote" color="muted">Customer: {booking.customer_name || 'QuickServe customer'}</Text> : null}
+            {isOwner ? <Text variant="footnote" color="muted">Customer: {booking.customer_name || `${homeIdentity.displayName} customer`}</Text> : null}
             {actions.applicableDeadline && (actions.deadlineKind === 'request' || !booking.paid_at) ? (
               <Text variant="caption" color="muted">
                 {actions.deadlineKind === 'request' ? 'Request expires ' : 'Payment deadline '}
