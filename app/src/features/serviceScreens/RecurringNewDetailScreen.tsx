@@ -3,7 +3,8 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { BookingStepLayout } from '../../components/market/BookingStepLayout';
 import { PriceFooter } from '../../components/market/PriceFooter';
-import { Button, Card, ErrorState, Header, InlineAlert, Screen, Skeleton, Text, TextArea, useToast } from '../../components/ui';
+import { DateField, ScheduleSummary, SlotPicker } from '../../components/schedule';
+import { Button, Card, Chip, ErrorState, Header, InlineAlert, Screen, Skeleton, Text, TextArea, useToast } from '../../components/ui';
 import { useT } from '../../i18n';
 import { getProviderService, type ProviderServiceWithProvider } from '../../lib/api';
 import { listFixedPackages } from '../../lib/fixedBooking';
@@ -24,6 +25,14 @@ import {
   recurringFourWeekEstimate,
   visibleBillingFrequencies,
 } from '../recurring/customerPresentation';
+import {
+  isRecurringEndDateEnabled,
+  MAX_CUSTOM_DATES,
+  recurringCustomDateKeys,
+  recurringStartDateKeys,
+  recurringTimeSlots,
+  toScheduleWeekdays,
+} from '../recurring/scheduleOptions';
 import type {
   BillingFrequency,
   Frequency,
@@ -155,6 +164,19 @@ function useRecurringNewDetailController() {
   const [quoteRetry, setQuoteRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const days = useMemo(() => nextDays(new Date(), 31), []);
+  const dateOptions = useMemo(() => {
+    if (!layoutEnabled) return null;
+    const now = new Date();
+    const startKeys = recurringStartDateKeys(now);
+    const customKeys = recurringCustomDateKeys(now);
+    return {
+      startKeys,
+      startSet: new Set(startKeys),
+      customKeys,
+      customSet: new Set(customKeys),
+      timeSlots: recurringTimeSlots(),
+    };
+  }, [layoutEnabled]);
 
   useEffect(() => {
     if (!providerServiceId) return;
@@ -640,7 +662,14 @@ function useRecurringNewDetailController() {
               <Button title="Weekends" size="sm" variant="secondary" onPress={() => setWeekdays([6, 7])} />
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
-              {WEEKDAYS.map(({ day, label }) => (
+              {WEEKDAYS.map(({ day, label }) => layoutEnabled ? (
+                <Chip
+                  key={day}
+                  label={label}
+                  selected={weekdays.includes(day)}
+                  onPress={() => toggleWeekday(day)}
+                />
+              ) : (
                 <Button
                   key={day}
                   title={label}
@@ -676,7 +705,21 @@ function useRecurringNewDetailController() {
             />
           </View>
         ) : null}
-        {frequency === 'custom' ? (
+        {frequency === 'custom' && layoutEnabled && dateOptions ? (
+          <DateField
+            label="Choose visit dates"
+            mode="multiple"
+            value={customDates}
+            onChange={(next) => setCustomDates([...next].sort())}
+            minDate={dateOptions.customKeys[0]}
+            maxDate={dateOptions.customKeys[dateOptions.customKeys.length - 1]}
+            isDateEnabled={(key) => dateOptions.customSet.has(key)}
+            maxSelections={MAX_CUSTOM_DATES}
+            placeholder="Select visit dates"
+            testID="recurring-custom-dates"
+          />
+        ) : null}
+        {frequency === 'custom' && !layoutEnabled ? (
           <View style={{ gap: t.spacing.sm }}>
             <Text variant="footnoteStrong">Choose visit dates</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
@@ -698,6 +741,18 @@ function useRecurringNewDetailController() {
       <View style={{ gap: t.spacing.sm }}>
         <Text variant="title3">When?</Text>
         <Text variant="footnoteStrong">Start date</Text>
+        {layoutEnabled && dateOptions ? (
+          <DateField
+            label="Start date"
+            value={startDate ? [startDate] : []}
+            onChange={(next) => { if (next[0]) setStartDate(next[0]); }}
+            minDate={dateOptions.startKeys[0]}
+            maxDate={dateOptions.startKeys[dateOptions.startKeys.length - 1]}
+            isDateEnabled={(key) => dateOptions.startSet.has(key)}
+            placeholder="Select start date"
+            testID="recurring-start-date"
+          />
+        ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
           {days.slice(1, 15).map((day) => {
             const key = istDateKey(day.date);
@@ -712,7 +767,16 @@ function useRecurringNewDetailController() {
             );
           })}
         </View>
+        )}
         <Text variant="footnoteStrong">Start time</Text>
+        {layoutEnabled && dateOptions ? (
+          <SlotPicker
+            slots={dateOptions.timeSlots}
+            selection="single"
+            value={[String(startHour)]}
+            onChange={(next) => { if (next[0]) setStartHour(Number(next[0])); }}
+          />
+        ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
           {WINDOW_START_HOURS.map((hour) => (
             <Button
@@ -724,6 +788,16 @@ function useRecurringNewDetailController() {
             />
           ))}
         </View>
+        )}
+        {layoutEnabled && dateOptions && startDate && (frequency === 'daily' || (frequency === 'weekly' && parsedInterval === 1 && weekdays.length > 0)) ? (
+          <ScheduleSummary
+            schedule={{
+              kind: 'recurring',
+              weekdays: toScheduleWeekdays(frequency === 'daily' ? [1, 2, 3, 4, 5, 6, 7] : weekdays),
+              from: startDate,
+            }}
+          />
+        ) : null}
         {archetype === 'time_based' ? (
           <View style={{ gap: t.spacing.xs }}>
             {packageId ? (
@@ -764,7 +838,18 @@ function useRecurringNewDetailController() {
           <Button key={value} title={label} size="sm" variant={endMode === value ? 'primary' : 'outline'} onPress={() => setEndMode(value)} />
         ))}
       </View>
-      {endMode === 'date' ? (
+      {endMode === 'date' && layoutEnabled ? (
+        <DateField
+          label="End date"
+          value={endDate ? [endDate] : []}
+          onChange={(next) => { if (next[0]) setEndDate(next[0]); }}
+          minDate={startDate || undefined}
+          isDateEnabled={(key) => isRecurringEndDateEnabled(startDate, key)}
+          placeholder="Select end date"
+          testID="recurring-end-date"
+        />
+      ) : null}
+      {endMode === 'date' && !layoutEnabled ? (
         <View style={{ gap: t.spacing.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
             <Button

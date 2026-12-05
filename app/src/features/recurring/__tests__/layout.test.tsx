@@ -8,6 +8,11 @@ jest.mock('react-native', () => ({
   View: 'View',
 }));
 jest.mock('../../../components/status', () => ({ StatusPill: 'StatusPill' }));
+jest.mock('../../../components/schedule', () => ({
+  DateField: 'DateField',
+  ScheduleSummary: 'ScheduleSummary',
+  SlotPicker: 'SlotPicker',
+}));
 jest.mock('../../../components/ui', () => ({
   Button: 'Button',
   Card: 'Card',

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { ScheduleSummary } from '../../components/schedule';
 import { Button, Card, Chip, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { useAppFeatureFlags, useFeature } from '../../lib/featureFlags';
 import { formatINR } from '../../lib/money';
@@ -15,6 +16,7 @@ import {
 } from '../recurring/api';
 import { getRecurringPlanActions, partitionRecurringOccurrences, resolvePendingRescheduleChanges, visitPaymentLabel } from '../recurring/customerPresentation';
 import type { ChangeKind, Frequency, PlanStatus, RecurringPlanCapabilities } from '../recurring/types';
+import { recurringPlanStartDate, toScheduleWeekdays } from '../recurring/scheduleOptions';
 import { useAuth } from '../../lib/auth';
 import { useTheme } from '../../theme';
 import { useFocusedServiceRefresh } from '../serviceLifecycle/useFocusedServiceRefresh';
@@ -349,6 +351,15 @@ function useRecurringDetailController() {
           <Chip label={statusLabel(plan.status)} selected />
         </View>
         <Text variant="body">{scheduleSummary(plan)}</Text>
+        {layoutEnabled && plan.frequency === 'weekly' && Array.isArray(plan.weekdays) && plan.weekdays.length > 0 ? (
+          <ScheduleSummary
+            schedule={{
+              kind: 'recurring',
+              weekdays: toScheduleWeekdays(plan.weekdays),
+              from: recurringPlanStartDate(plan, 'customer'),
+            }}
+          />
+        ) : null}
         <Text variant="footnote" color="textSecondary">
           Provider response: {statusLabel(plan.provider_acceptance)}
           {plan.acceptance_mode ? ` · ${plan.acceptance_mode === 'plan' ? 'Plan acceptance' : 'Visit-by-visit acceptance'}` : ''}
@@ -407,7 +418,9 @@ function useRecurringDetailController() {
               : 'The provider requested a different visit time.'}
           </Text>
           {pending.change.new_at ? (
-            <Text variant="footnote" color="textSecondary">{formatMoment(pending.change.new_at)}</Text>
+            layoutEnabled
+              ? <ScheduleSummary schedule={{ kind: 'slot', start: pending.change.new_at }} variant="footnote" />
+              : <Text variant="footnote" color="textSecondary">{formatMoment(pending.change.new_at)}</Text>
           ) : null}
           {pending.canRespond && actions?.reschedule ? (
             <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
@@ -467,7 +480,11 @@ function useRecurringDetailController() {
         <Card key={change.id} gap={t.spacing.xs}>
           <Text variant="calloutStrong">{statusLabel(change.kind)}</Text>
           {change.occurrence_date ? <Text variant="footnote" color="textSecondary">{change.occurrence_date}</Text> : null}
-          {change.new_at ? <Text variant="footnote" color="textSecondary">Proposed time: {formatMoment(change.new_at)}</Text> : null}
+          {change.new_at ? (
+            layoutEnabled
+              ? <ScheduleSummary schedule={{ kind: 'slot', start: change.new_at }} variant="footnote" />
+              : <Text variant="footnote" color="textSecondary">Proposed time: {formatMoment(change.new_at)}</Text>
+          ) : null}
           {change.reason ? <Text variant="footnote" color="textSecondary">{change.reason}</Text> : null}
           {!layoutEnabled && pendingReschedules.some((pending) => pending.change.id === change.id && pending.requester === 'customer') ? (
             <Text variant="footnote" color="muted">Waiting for the provider to respond to your request.</Text>

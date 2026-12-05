@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { DateField, SlotPicker } from '../../components/schedule';
 import { StatusPill } from '../../components/status';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, SkeletonCard, Text, TextArea } from '../../components/ui';
 import {
@@ -26,6 +27,7 @@ import {
   recurringPlanEarningsLabel,
 } from '../recurring/providerPresentation';
 import type { RecurringOccurrence, RecurringPlanPayload } from '../recurring/providerTypes';
+import { recurringTimeSlots } from '../recurring/scheduleOptions';
 import { useAuth } from '../../lib/auth';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { onboardingApi } from '../../lib/onboarding';
@@ -305,6 +307,19 @@ function useRecurringProviderDetailController() {
         {canRequestReschedule ? (
           rescheduleFor === visit.id ? (
             <>
+              {layoutEnabled ? (
+                <DateField
+                  label={`New date · ${timezone}`}
+                  value={newDate ? [newDate] : []}
+                  onChange={(next) => { if (next[0]) setNewDate(next[0]); }}
+                  minDate={rescheduleDates[0]}
+                  maxDate={rescheduleDates[rescheduleDates.length - 1]}
+                  isDateEnabled={(key) => rescheduleDates.includes(key)}
+                  placeholder="Select new date"
+                  testID="recurring-reschedule-date"
+                />
+              ) : (
+              <>
               <Text variant="footnoteStrong">New date · {timezone}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
                 {rescheduleDates.map((date) => (
@@ -318,7 +333,17 @@ function useRecurringProviderDetailController() {
                   />
                 ))}
               </View>
+              </>
+              )}
               <Text variant="footnoteStrong">New time · provider local time</Text>
+              {layoutEnabled ? (
+                <SlotPicker
+                  slots={recurringTimeSlots()}
+                  selection="single"
+                  value={newHour == null ? [] : [String(newHour)]}
+                  onChange={(next) => { if (next[0]) setNewHour(Number(next[0])); }}
+                />
+              ) : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
                 {WINDOW_START_HOURS.map((hour) => (
                   <Button
@@ -331,6 +356,7 @@ function useRecurringProviderDetailController() {
                   />
                 ))}
               </View>
+              )}
               <Text variant="caption" color="muted">
                 The server rechecks provider hours, conflicts, and the 60-minute lead.
               </Text>
