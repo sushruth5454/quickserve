@@ -94,7 +94,7 @@ await scenario('WP5-REVIEW-REPLIES', async () => {
 
 await scenario('WP8-CATEGORY-IMAGES', async () => {
   const flag = await one(`select enabled from public.feature_flags where key = 'category_images'`);
-  ok(flag && flag.enabled === false, 'category_images switch is registered default OFF');
+  ok(flag && flag.enabled === true, 'category_images switch is registered default ON by 0173');
 
   const bucket = await one(`select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'category-images'`);
   ok(bucket && bucket.public === true && Number(bucket.file_size_limit) === 204800

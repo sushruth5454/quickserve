@@ -126,10 +126,11 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
   const actualMetadata = rows.rows.map((row) => [
     row.key, row.label, row.description, row.group_name, row.sort_order,
   ]);
+  const runtimeKeys = ['branding_runtime', 'branding_editor'];
   check(
     JSON.stringify(actualMetadata) === JSON.stringify(expected)
-      && rows.rows.every((row) => row.enabled === false),
-    'all 25 Oorva registry entries match the OFF contract and exact sort order',
+      && rows.rows.every((row) => row.enabled === !runtimeKeys.includes(row.key)),
+    'all 25 Oorva registry entries are ON by default except the branding runtime/editor pair, with exact sort order',
     { actualMetadata, enabled: rows.rows.map((row) => [row.key, row.enabled]), expected },
   );
 
