@@ -9,12 +9,13 @@ Pass-c runs with every `oorva_%` switch plus `category_images` and `review_repli
 |---|---|---|---|
 | 01-notifications-guest-signed-out.png | Notifications | guest / signed out | login redirect with returnTo=/notifications |
 | 02-support-guest-signed-out.png | Support | guest / signed out | login redirect with returnTo=/support |
-| 03-search-results-guest.png | Search | guest, query "plumber" | **MISMATCH**: shows empty search prompt "Type at least 2 letters", no results |
+| 03-search-results-guest.png | Search | guest, query "plumber" typed into the input | run 47614963104 **MISMATCH** (empty search prompt, /search?q= was ignored). Re-captured in the follow-up run; status set after PNG check |
 | 04-notifications-populated.png | Notifications | customer, populated | not viewed |
 | 05-notifications-empty.png | Notifications | customer, list stubbed to [] | not viewed |
 | 06-notifications-loading-never-settles.png | Notifications | customer, request hangs | verified: skeleton loader |
-| 07-search-no-results.png | Dashboard (provider) | intended: search no-match | **MISMATCH**: provider dashboard, search state not reached |
-| 08-search-error.png | Dashboard (provider) | intended: search RPCs aborted | **MISMATCH**: provider dashboard, search state not reached |
+| 07-search-no-results.png | Search | customer, query "zzqxnothingmatches" typed | run 47614963104 **MISMATCH** (provider dashboard). Re-captured in the follow-up run; status set after PNG check |
+| 08-search-initial-suggestions.png | Search | customer, no query typed | new in the follow-up; status set after PNG check |
+| 09-search-error.png | Search | customer, query "plumber", all `/rest/v1/rpc/*` aborted | new in the follow-up; status set after PNG check |
 | 09-support-index.png | Support | customer list | not viewed |
 | 10-support-new.png | Support new thread | form | not viewed |
 | 11-chat-thread.png | Chat | booking thread | not viewed |
@@ -33,7 +34,7 @@ Pass-c runs with every `oorva_%` switch plus `category_images` and `review_repli
 | 24-admin-payouts.png | Admin payouts | | not viewed |
 | 25-admin-refunds.png | Admin refunds | | not viewed |
 | 26-admin-fees.png | Admin fees | | not viewed |
-| 27-admin-commission.png | Admin commission | **APP ERROR SCREEN** | verified: "Something went wrong" with `TypeError: Cannot read properties of null (reading 'replace')` in commission screen. Not a state capture. Product bug to triage. |
+| 27-admin-commission.png | Admin commission | **CAPTURED = app crash screen (TypeError reading replace)** | verified: "Something went wrong" with `TypeError: Cannot read properties of null (reading 'replace')`. Not a healthy state. App code not changed here; routed to CX10a. |
 | 28-admin-coins.png | Admin coins | | not viewed |
 | 29-admin-features.png | Admin features | | not viewed |
 | 30-admin-shops.png | Admin shops | | not viewed |
@@ -55,6 +56,6 @@ Pass-c runs with every `oorva_%` switch plus `category_images` and `review_repli
 
 ## Known gaps not yet fixed
 
-- Search states (03, 07, 08) are not captured as intended. The spec reached the search screen (03) but did not enter a query that triggers results, and 07/08 fell back to the provider dashboard. The manifest marks them CAPTURED, which is wrong.
-- 27-admin-commission is an app error screen (see above).
+- Run 47614963104 search states (03, 07, 08 in that run) were wrong: `/search?q=` is ignored by SearchScreen, so the query must be typed. The follow-up spec types the query and waits for the outcome text before capture. Each status below must match the PNG.
+- 27-admin-commission is CAPTURED as an app crash screen (see above).
 - Legacy hygiene names (07, 97, 125, 224, 256, 271) were not re-verified in this WP beyond the pass-c checks above.

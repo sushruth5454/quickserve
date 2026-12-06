@@ -69,6 +69,27 @@ async function go(page, path, name, { ms = 1500, note = '' } = {}) {
   });
 }
 
+// Opens the search screen, types the query into its input and waits for the expected outcome before
+// capturing. The route is /search with no query parameter because SearchScreen reads the typed value only.
+const SEARCH_EXPECT = {
+  results: (page) => page.getByText('See all', { exact: true }).first(),
+  'no-results': (page, q) => page.getByText(`No results for "${q}"`),
+  error: (page) => page.getByText('Something went wrong. Please try again.').first(),
+};
+
+async function searchFor(page, name, query, { expect }) {
+  await step(page, name, async () => {
+    await page.goto(`${BASE}/search`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    const input = page.getByPlaceholder('What are you looking for?');
+    await input.waitFor({ timeout: 20_000 });
+    await input.fill(query);
+    const outcome = SEARCH_EXPECT[expect](page, query);
+    await outcome.waitFor({ timeout: 20_000 });
+    await settle(page, 1000);
+    await shot(page, name, `query "${query}", expect ${expect}`);
+  });
+}
+
 // Each role gets its own browser context so a previous session's localStorage cannot redirect /login away.
 async function signIn(browser, role) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
@@ -111,7 +132,7 @@ try {
   const guest = await context.newPage();
   await go(guest, '/notifications', 'notifications-guest-signed-out', { note: 'signed-out notifications' });
   await go(guest, '/support', 'support-guest-signed-out', { note: 'signed-out support' });
-  await go(guest, '/search?q=plumber', 'search-results-guest', { note: 'guest search results' });
+  await searchFor(guest, 'search-results-guest', 'plumber', { expect: 'results' });
   await guest.close();
 
   // Customer: notifications states, search states, support, chat, receipts, sports, shop.
@@ -137,14 +158,18 @@ try {
     await customer.unroute('**/rest/v1/rpc/list_my_notifications*');
   });
 
-  await go(customer, '/search?q=zzqxnothingmatches', 'search-no-results', { note: 'no-match query' });
+  await searchFor(customer, 'search-no-results', 'zzqxnothingmatches', { expect: 'no-results' });
+
+  await step(customer, 'search-initial-suggestions', async () => {
+    await customer.goto(`${BASE}/search`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    await settle(customer, 1500);
+    await shot(customer, 'search-initial-suggestions', 'search screen, no query typed');
+  });
 
   await step(customer, 'search-error', async () => {
-    await customer.route('**/rest/v1/rpc/search_*', (route) => route.abort('failed'));
-    await customer.goto(`${BASE}/search?q=plumber`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
-    await settle(customer, 3000);
-    await shot(customer, 'search-error', 'search RPCs aborted');
-    await customer.unroute('**/rest/v1/rpc/search_*');
+    await customer.route('**/rest/v1/rpc/*', (route) => route.abort('failed'));
+    await searchFor(customer, 'search-error', 'plumber', { expect: 'error' });
+    await customer.unroute('**/rest/v1/rpc/*');
   });
 
   await go(customer, '/support', 'support-index', { note: 'customer support list' });
