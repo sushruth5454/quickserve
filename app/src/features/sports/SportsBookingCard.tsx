@@ -137,10 +137,16 @@ export function SportsBookingCard({
       {presentation.deadlineLabel ? (
         <Text variant="caption" color="muted">{presentation.deadlineLabel}</Text>
       ) : null}
-      {needsResponse ? (
+      {needsResponse && onAccept ? (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button title="Accept" size="sm" onPress={onAccept} style={{ flex: 1 }} />
-          <Button title="Decline" size="sm" variant="outline" onPress={onDecline ?? onPress} style={{ flex: 1 }} />
+          <Button
+            title="Decline"
+            size="sm"
+            variant="outline"
+            onPress={() => (onDecline ?? onPress)?.()}
+            style={{ flex: 1 }}
+          />
         </View>
       ) : null}
     </Card>
