@@ -140,7 +140,7 @@ jobs:
               "| Embedded source SHA | `" + process.env.GITHUB_SHA + "` |",
               "| App version / version code | " + b.appVersion + " / " + b.appBuildVersion + " |",
               "| iOS | NOT VERIFIED (no Apple developer account) |",
-              "| Owner device check | PENDING_OWNER_DEVICE_CHECK |",
+              "| Owner device check | owner-waived 2026-12-06 - NOT VERIFIED on a physical device |",
             ];
             require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");
             console.log("APK:", apk); console.log("Build page:", page);

@@ -3,7 +3,7 @@
   "title": "Isolated, compatible native identity candidate",
   "implementationBaseSha": "99d3905a",
   "codeSha": "7d1a5286890e122daa42d4231eee0836f3bbcb37",
-  "note": "codeSha is the exact commit that was tested and built on EAS. The evidence commit on top of it is docs-only.",
+  "note": "codeSha is the exact commit that was tested and built on EAS (build run 47609265314). Later commits only change docs/evidence and the wording of one run-summary line in build-oorva-candidate.yml (device check text, owner waiver); no app, config, asset or eas.json change, so the EAS build below is unchanged by them.",
   "approvals": {
     "D07a-platform": "APPROVED by owner 2026-12-06: EAS cloud, existing EXPO_TOKEN, EAS-managed Android signing, Android APK only, hosted DEMO Supabase with synthetic actors, iOS NOT VERIFIED",
     "STACK-O34": "approved by owner (O34 stacks on the green SHA)",
@@ -102,7 +102,8 @@
     },
     "history": [
       { "runId": 47606956071, "result": "failure", "cause": "expo install in CI rewrote app.json, so the production-identity test saw extra plugins. Fixed by running the jest step against the checked-out app.json." },
-      { "runId": 47607172022, "sha": "a147ec08", "result": "success", "easBuildId": "d0c24369-b56a-4410-8b42-bec415d38b55", "note": "valid build, superseded because its run summary printed undefined fields" }
+      { "runId": 47607172022, "sha": "a147ec08", "result": "success", "easBuildId": "d0c24369-b56a-4410-8b42-bec415d38b55", "note": "valid build, superseded because its run summary printed undefined fields" },
+      { "runId": 47611381638, "sha": "5cce8844", "result": "failure", "cause": "E2E web local, redesigned smoke pass: proposal-flow-customer-sends-brief waitForURL timeout. That commit differed from the passing code SHA only in docs/evidence; the same pass succeeded on 7d1a5286 (run 47609262950). Re-run via a new integrate branch; CI run ids for the final SHA are in the stage report." }
     ]
   },
   "easBuild": {
@@ -125,17 +126,17 @@
     "The scheme is oorva-candidate so the candidate cannot take over quickserve:// links. Some app code still builds quickserve:// share links, which open the production app; accepted for a candidate."
   ],
   "deviceVerification": {
-    "android": "PENDING_OWNER_DEVICE_CHECK",
-    "ios": "NOT VERIFIED",
-    "ownerChecklist": [
-      "Install the candidate APK next to the production QuickServe app; both must stay installed",
-      "Launcher name is Oorva and the icon is the teal Oorva icon",
-      "With a themed icon enabled, the monochrome icon renders",
-      "Splash shows the light variant, and the dark variant in dark mode",
-      "A push or local notification shows the Oorva small icon in the status bar",
-      "Three cold starts with no crash and no blank screen",
-      "After an unrelated publish to the apk channel, the candidate does not change and reports channel oorva-candidate and runtime oorva-candidate-1"
+    "android": "owner-waived 2026-12-06 — NOT VERIFIED on a physical device",
+    "ios": "NOT VERIFIED (no Apple developer account)",
+    "note": "No device install, launcher/icon/splash/notification check, cold-start check or update-channel check was performed. Only CI, config tests, asset hash checks and the EAS build are evidenced.",
+    "unverifiedItems": [
+      "side-by-side install with production QuickServe",
+      "launcher name Oorva and teal icon, themed monochrome icon",
+      "splash light/dark",
+      "notification small icon",
+      "three cold starts",
+      "no production-channel updates received (runtime oorva-candidate-1, channel oorva-candidate)"
     ]
   },
-  "recommendation": "Code-level gates are green on codeSha. O34 may stack on this SHA as approved. D07b stays blocked until the owner device check passes."
+  "recommendation": "Code-level gates are green on codeSha. O34 may stack on this SHA as approved. Native behaviour is NOT VERIFIED on a device (owner waived the check 2026-12-06)."
 }
