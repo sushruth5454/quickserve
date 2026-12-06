@@ -46,7 +46,10 @@ export default function AdminBookingDetailScreen() {
   const brandName = useBrandIdentity('account').displayName;
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId, activeRole } = useAuth();
-  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
+  const flags = useAppFeatureFlags();
+  const moneyLayoutEnabled = flags.isOn('oorva_admin_money_ux');
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const t = useTheme();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const toast = useToast();
@@ -87,6 +90,17 @@ export default function AdminBookingDetailScreen() {
   const b = data.booking;
   const disputed = b.status === 'disputed';
   const partialRefundLimit = partialRefundLimitPaise(data);
+  const HISTORY_LIMIT = 3;
+  const historyRows = <T,>(rows: T[], needsAttention?: (row: T) => boolean): T[] => {
+    if (!cx) return rows;
+    const ordered = needsAttention
+      ? [...rows].sort((a, c) => Number(needsAttention(c)) - Number(needsAttention(a)))
+      : rows;
+    return showAllHistory ? ordered : ordered.slice(0, HISTORY_LIMIT);
+  };
+  const showAllButton = (total: number) => cx && !showAllHistory && total > HISTORY_LIMIT ? (
+    <Button title={`Show all (${total})`} variant="outline" size="sm" onPress={() => setShowAllHistory(true)} />
+  ) : null;
   const beginResolve = (action: string, expectedScope: string) => {
     if (!isCurrentScope(expectedScope) || resolveLock.current.scopeKey !== expectedScope) return false;
     if (resolveLock.current.locked || scopedActions.get(expectedScope)?.busy != null) return false;
@@ -185,11 +199,12 @@ export default function AdminBookingDetailScreen() {
   const timeline = (
     <Card gap={t.spacing.sm}>
       <Text variant="title3">Timeline</Text>
-      {data.events.map((e, i) => (
+      {historyRows(data.events).map((e, i) => (
         <Text key={`${e.at}-${i}`} variant="caption" color="muted">
           {new Date(e.at).toLocaleString('en-IN')} · {e.actor_role} · {e.actor_id ?? 'system'} · {e.to} · {e.note}
         </Text>
       ))}
+      {showAllButton(data.events.length)}
     </Card>
   );
   const navigation = (
@@ -309,7 +324,7 @@ export default function AdminBookingDetailScreen() {
       {moneyLayoutEnabled ? navigation : null}
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Payments</Text>
-        {data.payments.length ? data.payments.map((p) => moneyLayoutEnabled ? (() => {
+        {data.payments.length ? historyRows(data.payments, (p) => !['paid', 'refunded'].includes(p.status)).map((p) => moneyLayoutEnabled ? (() => {
           const transaction = presentMoneyTransaction({
             kind: 'admin-payment', actor: 'admin', parent: { kind: 'service', id: b.id },
             payment: {
@@ -328,6 +343,7 @@ export default function AdminBookingDetailScreen() {
             <Text variant="footnoteStrong">{formatINR(p.amount)}</Text>
           </View>
         )) : <EmptyState compact title="No payments" icon="card-outline" />}
+        {showAllButton(data.payments.length)}
       </Card>
       {!moneyLayoutEnabled ? timeline : null}
       <Card gap={t.spacing.sm}>
@@ -335,7 +351,7 @@ export default function AdminBookingDetailScreen() {
         <Text variant="caption" color="muted">
           Failed refund amounts are failed attempts, not returned cash.
         </Text>
-        {data.refunds.length ? data.refunds.map((refund) => (
+        {data.refunds.length ? historyRows(data.refunds, (refund) => refund.status !== 'refunded').map((refund) => (
           <View key={refund.id} style={{ gap: 2 }}>
             <Text variant="caption" color="muted" critical>Refund {refund.id} · Payment {refund.payment_id}</Text>
             <Text variant="footnoteStrong">
@@ -346,6 +362,7 @@ export default function AdminBookingDetailScreen() {
             </Text>
           </View>
         )) : <EmptyState compact title="No refunds" icon="card-outline" />}
+        {showAllButton(data.refunds.length)}
       </Card>
       <Card gap={t.spacing.sm}>
         <Text variant="title3">Payouts</Text>
@@ -360,7 +377,7 @@ export default function AdminBookingDetailScreen() {
         {hasUnverifiedUnmatchedId ? (
           <Text variant="caption" color="dangerText">Unmatched recovery ID UNVERIFIED / unavailable.</Text>
         ) : null}
-        {data.payouts.length ? data.payouts.map((payout) => (
+        {data.payouts.length ? historyRows(data.payouts, (payout) => payout.status !== 'transferred').map((payout) => (
           <View key={payout.id} style={{ gap: 2 }}>
             <Text variant="caption" color="muted" critical>Payout {payout.id}</Text>
             <Text variant="footnoteStrong" critical>
@@ -380,6 +397,7 @@ export default function AdminBookingDetailScreen() {
             {moneyLayoutEnabled ? data.transfers.filter((transfer) => transfer.payout_id === payout.id).map(transferDetails) : null}
           </View>
         )) : <EmptyState compact title="No payouts" icon="cash-outline" />}
+        {showAllButton(data.payouts.length)}
       </Card>
       <Card gap={t.spacing.sm}>
         <Text variant="title3">{moneyLayoutEnabled ? 'Transfers without a matching payout' : 'Transfers'}</Text>

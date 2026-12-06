@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Switch, View } from 'react-native';
 import { useFeatureControlState } from '../../branding/FeatureFlagsProvider';
-import { Card, ErrorState, Header, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
+import { Card, ErrorState, Header, Input, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { getAdminFeaturePresentation } from '../../lib/adminFeaturePresentation';
 import { getAppFeatures, listFeatures, setFeature, type AdminFeature, type AdminFeatures } from '../../lib/adminApi';
 import { isFeatureOn } from '../../lib/featureFlagModel';
@@ -22,8 +22,14 @@ export function filterAdminFeatureRows(rows: AdminFeature[], query: string): Adm
     !needle || `${feature.label} ${feature.description} ${feature.key} ${feature.group_name}`.toLocaleLowerCase().includes(needle));
 }
 
+export function isHighImpactFeatureKey(key: string): boolean {
+  return key.startsWith('archetype:')
+    || /pay|money|commission|fee|refund|payout|coin|wallet|booking|checkout|oorva_brand|oorva_cx_/i.test(key);
+}
+
 function useAdminFeaturesController() {
   const toast = useToast();
+  const confirm = useConfirm();
   const { refresh } = useFeatureControlState();
   const [features, setFeatures] = useState<AdminFeatures | null>(null);
   const [featureRows, setFeatureRows] = useState<AdminFeature[] | null>(null);
@@ -49,7 +55,10 @@ function useAdminFeaturesController() {
   }, []);
   useFocusEffect(load);
 
-  const change = useCallback(async (key: string, enabled: boolean) => {
+  const cx = features != null && isFeatureOn(features, 'oorva_brand') && isFeatureOn(features, 'oorva_cx_admin');
+  const featureLabels = featureRows;
+
+  const apply = useCallback(async (key: string, enabled: boolean, offerUndo: boolean): Promise<void> => {
     if (writeInFlight.current) return;
     writeInFlight.current = true;
     loadGeneration.current += 1;
@@ -65,12 +74,34 @@ function useAdminFeaturesController() {
 
       setFeatures(canonicalFeatures);
       await refresh();
-      toast({ message: `${enabled ? 'Enabled' : 'Disabled'}. The app will update shortly.`, tone: 'success' });
+      toast({
+        message: `${enabled ? 'Enabled' : 'Disabled'}. The app will update shortly.`,
+        tone: 'success',
+        ...(offerUndo ? { actionLabel: 'Undo', onAction: () => void apply(key, !enabled, false) } : {}),
+      });
     } finally {
       writeInFlight.current = false;
       setSaving(false);
     }
   }, [refresh, toast]);
+
+  const change = useCallback(async (key: string, enabled: boolean): Promise<void> => {
+    if (!cx) return apply(key, enabled, false);
+    if (writeInFlight.current) return;
+    if (isHighImpactFeatureKey(key)) {
+      const name = featureLabels?.find((row) => row.key === key)?.label ?? key;
+      const approved = await confirm({
+        title: `${enabled ? 'Turn on' : 'Turn off'} ${name}?`,
+        message: `This switch affects payments, bookings or the app brand for every user. The change applies immediately.`,
+        confirmLabel: enabled ? 'Turn on' : 'Turn off',
+        cancelLabel: 'Cancel',
+        destructive: !enabled,
+      });
+      if (!approved) return;
+      return apply(key, enabled, false);
+    }
+    return apply(key, enabled, true);
+  }, [apply, confirm, cx, featureLabels]);
 
   return { features, featureRows, error, saving, load, change };
 }

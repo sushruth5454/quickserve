@@ -484,7 +484,11 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
   });
 
   await step('phase-7a-product-enquiry', async () => {
-    await page.getByLabel('Message', { exact: true }).last().fill(`${qaMarker} product enquiry availability and delivery`);
+    // Open the composer from the sticky Ask shop action only when it is not already open (Oorva or CX merchant switch).
+    if (!(await page.locator('textarea[aria-label="Message"]:visible').count())) {
+      await page.getByRole('button', { name: 'Ask shop', exact: true }).click();
+    }
+    await page.locator('textarea[aria-label="Message"]:visible').last().fill(`${qaMarker} product enquiry availability and delivery`);
     await page.getByText('Send enquiry', { exact: true }).first().click();
     await page.waitForURL(/\/enquiry\/[0-9a-f-]{36}$/);
     await page.getByText(qaMarker, { exact: false }).last().waitFor({ state: 'visible' });

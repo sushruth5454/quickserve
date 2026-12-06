@@ -85,7 +85,7 @@ Deno.test("confirmed checkout uses Oorva copy only when both brand flags are str
   const branded = {
     outcome: "captured_applied",
     tone: "success",
-    message: "Payment confirmed. You can close this page and return to Oorva. Your world, closer.",
+    message: "Payment confirmed. You can close this page and return to Oorva.",
   };
   const cases: {
     name: string;

@@ -36,7 +36,7 @@ export function paymentStatus(options = {}) {
         outcome: "captured_applied",
         tone: "success",
         message: brandEnabled === true && externalBrandEnabled === true
-          ? "Payment confirmed. You can close this page and return to Oorva. Your world, closer."
+          ? "Payment confirmed. You can close this page and return to Oorva."
           : "Payment confirmed. You can close this page and return to QuickServe.",
       };
     case "captured_refund_queued":

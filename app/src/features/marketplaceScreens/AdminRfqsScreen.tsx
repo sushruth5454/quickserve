@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { Card, EmptyState, ErrorState, Header, InlineAlert, ListItem, Screen, Skeleton, Text } from '../../components/ui';
 import { getAdminRfqDashboard, type AdminRfqDashboard } from '../rfq/api';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { rfqViewState } from '../rfq/rfqStateModel';
 import { useTheme } from '../../theme';
 
@@ -13,6 +14,8 @@ type AdminRfqDashboardWithDeadlines = Omit<AdminRfqDashboard, 'recent_rfqs'> & {
 
 export default function AdminRfqsScreen() {
   const t = useTheme();
+  const flags = useAppFeatureFlags();
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
   const [dashboard, setDashboard] = useState<AdminRfqDashboardWithDeadlines | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,25 +61,35 @@ export default function AdminRfqsScreen() {
             <Text variant="title2">{dashboard.average_response_minutes} min</Text>
           </Card>
           <Text variant="title3">Recent requests</Text>
-          {dashboard.recent_rfqs.length ? dashboard.recent_rfqs.map((rfq) => {
-            const state = rfqViewState({
-              status: rfq.status,
-              expiresAt: rfq.expires_at,
-              quoteStatus: null,
-              myOutcome: null,
-              canSendQuote: false,
-              nowMs,
-            });
-            return (
+          {dashboard.recent_rfqs.length ? (() => {
+            const rows = dashboard.recent_rfqs.map((rfq) => ({
+              rfq,
+              state: rfqViewState({
+                status: rfq.status,
+                expiresAt: rfq.expires_at,
+                quoteStatus: null,
+                myOutcome: null,
+                canSendQuote: false,
+                nowMs,
+              }),
+            }));
+            const needsAttention = ({ rfq, state }: (typeof rows)[number]) =>
+              rfq.status === 'open' && (rfq.quote_count === 0 || state.blockReason === 'rfq_expired' || state.blockReason === 'deadline_unavailable');
+            const ordered = cx
+              ? [...rows].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)))
+              : rows;
+            return ordered.map(({ rfq, state }) => (
               <ListItem
                 key={rfq.id}
                 icon="document-text-outline"
                 title={rfq.title}
-                subtitle={`${rfq.city} · Raw status ${rfq.status} · ${state.rfqLabel} · Deadline ${new Date(rfq.expires_at).toLocaleDateString()} · ${rfq.quote_count} quote(s)`}
+                subtitle={cx
+                  ? `${rfq.city} · ${state.rfqLabel}${rfq.status === 'open' && rfq.quote_count === 0 ? ' · No quotes yet' : ''} · Deadline ${new Date(rfq.expires_at).toLocaleDateString()} · ${rfq.quote_count} quote(s)`
+                  : `${rfq.city} · Raw status ${rfq.status} · ${state.rfqLabel} · Deadline ${new Date(rfq.expires_at).toLocaleDateString()} · ${rfq.quote_count} quote(s)`}
                 chevron={false}
               />
-            );
-          }) : <EmptyState title="No product RFQs" message="RFQ activity will appear here when the feature is enabled." />}
+            ));
+          })() : <EmptyState title="No product RFQs" message="RFQ activity will appear here when the feature is enabled." />}
         </>
       ) : null}
     </Screen>

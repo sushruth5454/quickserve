@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
+import { Button, Card, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import {
   getCommissionConfig,
   listCommissionCategories,
@@ -32,10 +32,44 @@ function formatCommissionTierSet(tiers: { min_jobs: number; bp: number }[] | und
     .join(', ');
 }
 
+function buildCommissionDiff(serverConfig: AdminCommissionConfig, parsedDraft: AdminCommissionConfig) {
+  const fieldDiff = diffAdminMoneyConfig(serverConfig, parsedDraft)
+    .filter((item) => !item.path.startsWith('tiers[') && !item.path.startsWith('fixed.tiers['));
+  const tierDiff: typeof fieldDiff = [];
+  const currentStandardTiers = formatCommissionTierSet(serverConfig.tiers);
+  const draftStandardTiers = formatCommissionTierSet(parsedDraft.tiers);
+  if (currentStandardTiers !== draftStandardTiers) {
+    tierDiff.push({
+      path: 'tiers',
+      label: 'Standard job tiers',
+      current: currentStandardTiers,
+      draft: draftStandardTiers,
+    });
+  }
+  const currentFixedTiers = formatCommissionTierSet(serverConfig.fixed?.tiers);
+  const draftFixedTiers = formatCommissionTierSet(parsedDraft.fixed?.tiers);
+  if (currentFixedTiers !== draftFixedTiers) {
+    tierDiff.push({
+      path: 'fixed.tiers',
+      label: 'Fixed-price commission tiers',
+      current: currentFixedTiers,
+      draft: draftFixedTiers,
+    });
+  }
+  return [...fieldDiff, ...tierDiff];
+}
+
+function categoryOverrideLabel(bp: number | null | undefined): string {
+  return bp == null ? 'the default schedule' : `${bp} bp`;
+}
+
 export default function AdminCommissionScreen() {
   const t = useTheme();
   const toast = useToast();
-  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
+  const confirm = useConfirm();
+  const flags = useAppFeatureFlags();
+  const moneyLayoutEnabled = flags.isOn('oorva_admin_money_ux');
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
   const { userId, activeRole } = useAuth();
   const [draft, setDraft] = useState<ReturnType<typeof commissionConfigToDraft> | null>(null);
   const [categories, setCategories] = useState<AdminCommissionCategory[] | null>(null);
@@ -150,6 +184,20 @@ export default function AdminCommissionScreen() {
       setFormError((e as Error).message);
       return;
     }
+    if (cx) {
+      const changes = serverConfig ? buildCommissionDiff(serverConfig, config) : [];
+      const summary = changes.length > 0
+        ? changes.map((item) => `${item.label}: ${item.current} → ${item.draft}`).join('\n')
+        : 'No field differs from the last values read from the server.';
+      const approved = await confirm({
+        title: 'Save commission policy?',
+        message: `${summary}\n\nThe server applies the new commission policy as soon as it is saved.`,
+        confirmLabel: 'Save policy',
+        cancelLabel: 'Cancel',
+        destructive: true,
+      });
+      if (!approved) return;
+    }
     setSavingConfig(true);
     let saved: AdminCommissionConfig;
     try {
@@ -178,6 +226,16 @@ export default function AdminCommissionScreen() {
       setCategoryError(`${category.name}: ${(e as Error).message}`);
       return;
     }
+    if (cx) {
+      const approved = await confirm({
+        title: `Save ${category.name} commission?`,
+        message: `Commission for ${category.name} changes from ${categoryOverrideLabel(category.commission_bp)} to ${categoryOverrideLabel(bp)}. The server applies it as soon as it is saved.`,
+        confirmLabel: 'Save commission',
+        cancelLabel: 'Cancel',
+        destructive: true,
+      });
+      if (!approved) return;
+    }
     setSavingCategory(category.id);
     setSavedNotice(null);
     try {
@@ -201,30 +259,7 @@ export default function AdminCommissionScreen() {
   if (moneyLayoutEnabled && serverConfig && draft) {
     try {
       const parsedDraft = parseCommissionDraft(draft, { includeExtensions: true });
-      const fieldDiff = diffAdminMoneyConfig(serverConfig, parsedDraft)
-        .filter((item) => !item.path.startsWith('tiers[') && !item.path.startsWith('fixed.tiers['));
-      const tierDiff: typeof fieldDiff = [];
-      const currentStandardTiers = formatCommissionTierSet(serverConfig.tiers);
-      const draftStandardTiers = formatCommissionTierSet(parsedDraft.tiers);
-      if (currentStandardTiers !== draftStandardTiers) {
-        tierDiff.push({
-          path: 'tiers',
-          label: 'Standard job tiers',
-          current: currentStandardTiers,
-          draft: draftStandardTiers,
-        });
-      }
-      const currentFixedTiers = formatCommissionTierSet(serverConfig.fixed?.tiers);
-      const draftFixedTiers = formatCommissionTierSet(parsedDraft.fixed?.tiers);
-      if (currentFixedTiers !== draftFixedTiers) {
-        tierDiff.push({
-          path: 'fixed.tiers',
-          label: 'Fixed-price commission tiers',
-          current: currentFixedTiers,
-          draft: draftFixedTiers,
-        });
-      }
-      configDiff = [...fieldDiff, ...tierDiff];
+      configDiff = buildCommissionDiff(serverConfig, parsedDraft);
     } catch {
       configDiff = null;
     }
@@ -601,7 +636,7 @@ export default function AdminCommissionScreen() {
                 <View key={category.id} style={{ gap: t.spacing.sm, paddingVertical: t.spacing.sm }}>
                   <View>
                     <Text variant="bodyStrong">{category.name}</Text>
-                    <Text variant="caption" color="muted">{category.archetype.replace('_', ' ')} · {category.active ? 'Active' : 'Inactive'}</Text>
+                    <Text variant="caption" color="muted">{(category.archetype ?? '').replace('_', ' ')} · {category.active ? 'Active' : 'Inactive'}</Text>
                     <Text variant="caption" color="muted">Current: {currentStatus} · Draft: {draftStatus}</Text>
                     {hasAcknowledgedValue ? (
                       <Text variant="caption" color="muted">
