@@ -1,5 +1,11 @@
 import type { ReactElement } from 'react';
-import { CategoryGrid, CategoryGridTile, resolveCategoryGridColumns } from '../CategoryGrid';
+import {
+  CATEGORY_GRID_IMAGE_SIZE,
+  CategoryGrid,
+  CategoryGridTile,
+  categoryGridLabelHeight,
+  resolveCategoryGridColumns,
+} from '../CategoryGrid';
 
 type TestElement = ReactElement<Record<string, any>>;
 
@@ -16,13 +22,13 @@ jest.mock('../../CategoryIcon', () => ({ categoryVisual: () => ({ icon: 'broom',
 jest.mock('../../../lib/haptics', () => ({ haptics: { select: jest.fn() } }));
 jest.mock('../Text', () => ({ Text: 'Text' }));
 jest.mock('../../../theme', () => ({
-  maxFontScale: { subheadStrong: 2 },
-  typography: { subheadStrong: { lineHeight: 20 } },
+  maxFontScale: { footnoteStrong: 2 },
+  typography: { footnoteStrong: { lineHeight: 18 } },
   useTheme: () => ({
     dark: false,
     colors: { primarySoft: 'primarySoftColor' },
-    radii: { md: 12 },
-    spacing: { xs: 4, md: 12 },
+    radii: { md: 12, lg: 16 },
+    spacing: { xs: 4, sm: 8, md: 12, lg: 16, xxl: 24 },
   }),
 }));
 
@@ -96,6 +102,15 @@ describe('CategoryGrid', () => {
     const largeText = CategoryGrid({ items }) as TestElement;
     expect(findByName(largeText.props.children[0], 'CategoryGridTile')).toHaveLength(2);
   });
+
+  it('keeps 24 px between rows, 16 px between columns and a 36 px two-line label slot', () => {
+    const tree = CategoryGrid({ items }) as TestElement;
+    expect(tree.props.style).toMatchObject({ gap: 24 });
+    const rows = tree.props.children as TestElement[];
+    expect(rows[0]?.props.style).toMatchObject({ flexDirection: 'row', gap: 16 });
+    expect(categoryGridLabelHeight(1)).toBe(36);
+    expect(categoryGridLabelHeight(3)).toBe(72);
+  });
 });
 
 describe('CategoryGridTile', () => {
@@ -107,7 +122,7 @@ describe('CategoryGridTile', () => {
     expect(tree.props.accessibilityLabel).toBe('Fridge & washing machine repair, Request a quote');
     const label = find(tree, 'Text')[0];
     expect(label?.props.children).toBe('Fridge repair');
-    expect(label?.props).toMatchObject({ numberOfLines: 2, variant: 'subheadStrong' });
+    expect(label?.props).toMatchObject({ numberOfLines: 2, variant: 'footnoteStrong' });
   });
 
   it('shows the photo when a URI is given and the icon on primarySoft otherwise', () => {
@@ -117,9 +132,14 @@ describe('CategoryGridTile', () => {
 
     const withoutPhoto = CategoryGridTile({ ...base, imageUri: null }) as TestElement;
     expect(findByName(withoutPhoto, 'GridImage')).toHaveLength(0);
-    expect(find(withoutPhoto, 'MaterialCommunityIcons')[0]?.props.size).toBe(40);
+    expect(find(withoutPhoto, 'MaterialCommunityIcons')[0]?.props.size).toBe(32);
     const box = find(withoutPhoto, 'View')[0]!.props.style;
-    expect(box).toMatchObject({ aspectRatio: 1, width: '100%', backgroundColor: 'primarySoftColor' });
+    expect(box).toMatchObject({
+      width: CATEGORY_GRID_IMAGE_SIZE,
+      height: CATEGORY_GRID_IMAGE_SIZE,
+      borderRadius: 16,
+      backgroundColor: 'primarySoftColor',
+    });
   });
 
   it('falls back to the icon after an image load error', () => {

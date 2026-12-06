@@ -90,11 +90,11 @@ Gated by `oorva_brand` AND `oorva_catalogue_grid_ux` (default ON; OFF restores t
 
 | Element | Rule |
 |---|---|
-| Grid | 3 equal columns, gap `spacing.md`. 2 columns when the window is < 360 px or font scale ≥ 1.3. An incomplete last row keeps its tiles left-aligned at column width (no stretching) |
+| Grid | 3 equal columns, 16 px between columns (`spacing.lg`) and 24 px between rows (`spacing.xxl`). 2 columns when the window is < 360 px or font scale ≥ 1.3. An incomplete last row keeps its tiles left-aligned at column width (no stretching) |
 | Preview | A section shows its first 6 categories (existing sort order). With > 6 items, a right-aligned "See all N" link (N = total) opens the section screen, which lists all items in the same grid. With ≤ 6 items there is no link |
-| Media | Square 1:1 photo, radius `radii.md`, via `categoryImageUrl`; subject inside the central 70 % |
-| Fallback | Null path, switch OFF or load error → the category icon centred on `primarySoft` in the same square box. No layout shift |
-| Label | Centred below the media. `category.short_name` when present (trimmed; empty → `name`), else `name`. `subheadStrong`, max 2 lines, wraps only at spaces. A 2-line label height is reserved so rows align. Shrink-to-fit down to 85 % is allowed; the text is never cut off by design, but the 2-line cap is enforced by `numberOfLines` |
+| Media | 72 × 72 px square photo (`CATEGORY_GRID_IMAGE_SIZE`), centred in its column so each tile keeps white space around it; radius `radii.lg`; via `categoryImageUrl`; subject inside the central 70 % |
+| Fallback | Null path, switch OFF or load error → the category icon (32 px) centred on `primarySoft` in the same 72 px box. No layout shift |
+| Label | Centred below the media. `category.short_name` when present (trimmed; empty → `name`), else `name`. 8 px below the image (`spacing.sm`). `footnoteStrong` (13/18), max 2 lines, wraps only at spaces. A 2-line label height (36 px at font scale 1) is reserved so rows align. Shrink-to-fit down to 85 % is allowed; the text is never cut off by design, but the 2-line cap is enforced by `numberOfLines` |
 | Touch | Whole tile, role button, pressed state, haptic select, same navigation as Service row (`/category/[slug]`) |
 | Accessibility | Label "<name>, <caption>" using the full `name` and the same caption rule as the Service row |
 
