@@ -8,6 +8,9 @@
 -- Creator/event category activation is migration-managed (0024); this seed does not change their
 -- global active state. Demo data is reachable only with an explicit app build using
 -- EXPO_PUBLIC_DEMO_CITY="Vijayawada Demo", or by authenticated demo-participant routes.
+-- One demo provider is seeded per bookable category (the group parents household-help, home-repairs
+-- and home-other are excluded). Sangareddy copies of these templates live in seed-sangareddy.sql,
+-- which must run after this file in every demo reset.
 --
 -- The caller MUST mark the transaction as a demo seed:
 --   select set_config('quickserve.demo_seed', '1', true);
@@ -188,7 +191,7 @@ set archetype = 'fixed',
 where slug in ('house-cleaning', 'water-tank-cleaning', 'pest-control')
   and archetype <> 'fixed';
 
--- Demo Home Tutor is the only time-based category, so enabling the archetype exposes nothing else.
+-- Enables the time_based archetype for the time-based demo categories seeded in demo_specs below.
 update public.app_config
    set value = jsonb_set(value, '{time_based}', 'true'::jsonb, true)
  where key = 'archetype_flags';
@@ -287,7 +290,28 @@ insert into demo_specs values
   ('dj', 'Nikhil Demo DJ', '[DEMO ONLY] Bollywood, Tollywood and EDM event sets.', '919000004128', '{"genres":["bollywood","tollywood","edm"]}'),
   ('live-band', 'The Demo Raga Band', '[DEMO ONLY] Acoustic, folk and fusion live performances.', '919000004129', '{"genres":["acoustic","folk","fusion"],"members":5}'),
   ('wedding-planner', 'Divya Demo Weddings', '[DEMO ONLY] Full, partial and day-of wedding planning.', '919000004130', '{"planning_modes":["full-planning","partial-planning","day-coordination"]}'),
-  ('demo-home-tutor', 'Sravani Demo Learning', '[DEMO ONLY] Maths and science tutor for classes 6-12.', '919000004131', '{"subjects":["Mathematics","Science"],"teaching_language":"Telugu"}');
+  ('demo-home-tutor', 'Sravani Demo Learning', '[DEMO ONLY] Maths and science tutor for classes 6-12.', '919000004131', '{"subjects":["Mathematics","Science"],"teaching_language":"Telugu"}'),
+  ('deep-cleaning', 'Lavanya Demo Deep Clean', '[DEMO ONLY] Deep cleaning by a four-person team with supplied chemicals.', '919000004136', '{"specialties":["deep_clean","kitchen","bathroom"],"supplies_mode":"included"}'),
+  ('bathroom-cleaning', 'Padma Demo Bath Care', '[DEMO ONLY] Descaling, grout and fitting cleaning for bathrooms.', '919000004137', '{"specialties":["descaling","grout","fittings"],"supplies_mode":"included"}'),
+  ('kitchen-cleaning', 'Mounika Demo Kitchen Care', '[DEMO ONLY] Chimney, hob and cabinet degreasing for home kitchens.', '919000004138', '{"specialties":["chimney","hob","cabinets"],"supplies_mode":"included"}'),
+  ('sofa-carpet-cleaning', 'Ramesh Demo Upholstery', '[DEMO ONLY] Sofa, mattress and carpet shampoo with quick-dry extraction.', '919000004139', '{"materials":["fabric","leather","carpet"],"supplies_mode":"included"}'),
+  ('full-house-cleaning', 'Sunitha Demo Full Home', '[DEMO ONLY] Full-home cleaning across all rooms with a fixed checklist.', '919000004140', '{"specialties":["full_home","balcony","windows"],"supplies_mode":"included"}'),
+  ('laundry-ironing', 'Kamala Demo Laundry', '[DEMO ONLY] Wash, dry and steam-press pickup with next-day delivery.', '919000004141', '{"services":["wash","dry_clean","iron"],"pickup_mode":"doorstep"}'),
+  ('ac-servicing', 'Harish Demo Cool Care', '[DEMO ONLY] Routine split and window AC servicing with filter wash and coil check.', '919000004142', '{"equipment":["split","window"],"expertise":["routine_service","filter_wash"]}'),
+  ('ro-water-purifier-service', 'Gopal Demo Water Care', '[DEMO ONLY] RO membrane, filter and TDS service for home purifiers.', '919000004143', '{"expertise":["membrane","filter_change","tds_check"]}'),
+  ('appliance-installation', 'Sowmya Demo Installs', '[DEMO ONLY] Installation of geysers, chimneys, washing machines and wall-mount appliances.', '919000004144', '{"appliances":["geyser","chimney","washing_machine"],"expertise":["installation","mounting"]}'),
+  ('home-sanitisation', 'Bhargav Demo Sanitise', '[DEMO ONLY] Fogging and surface sanitisation for homes after illness or move-in.', '919000004145', '{"methods":["fogging","surface_spray"]}'),
+  ('dishwashing', 'Latha Demo Dishes', '[DEMO ONLY] Daily dishwashing and kitchen tidy-up in scheduled slots.', '919000004146', '{"slots":["morning","evening"]}'),
+  ('cooking-meal-prep', 'Bharathi Demo Kitchen', '[DEMO ONLY] Weekly meal prep with Telugu and South Indian menus.', '919000004147', '{"cuisines":["south-indian","telugu"],"dietary_options":["veg","non-veg"]}'),
+  ('daily-cook', 'Jyothi Demo Daily Cook', '[DEMO ONLY] Daily home cooking for breakfast, lunch and dinner slots.', '919000004148', '{"meals":["breakfast","lunch","dinner"],"dietary_options":["veg","non-veg"]}'),
+  ('part-time-cook', 'Sudha Demo Part-time Cook', '[DEMO ONLY] Two-hour part-time cooking for weekday lunches.', '919000004149', '{"meals":["lunch"],"dietary_options":["veg","non-veg"]}'),
+  ('full-time-cook', 'Radha Demo Live-in Cook', '[DEMO ONLY] Full-day household cook with planned weekly menus.', '919000004150', '{"meals":["breakfast","lunch","dinner"],"dietary_options":["veg","non-veg"]}'),
+  ('maid-household-helper', 'Mangamma Demo Home Help', '[DEMO ONLY] Daily household help for sweeping, mopping and laundry support.', '919000004151', '{"tasks":["sweeping","mopping","laundry_support"]}'),
+  ('gardening', 'Venkat Demo Garden Care', '[DEMO ONLY] Lawn mowing, potted plant care and pruning visits.', '919000004152', '{"tasks":["mowing","pruning","potted_plants"]}'),
+  ('babysitting', 'Swathi Demo Childcare', '[DEMO ONLY] Verified childcare for hourly and evening sitting.', '919000004153', '{"age_groups":["toddler","school_age"],"first_aid_trained":true}'),
+  ('elderly-assistance', 'Prabhakar Demo Care Companion', '[DEMO ONLY] Companion support, medicine reminders and errands for seniors.', '919000004154', '{"support":["companionship","medicine_reminders","errands"]}'),
+  ('fridge-washing-machine-repair', 'Anil Demo Fridge and Washer', '[DEMO ONLY] Fridge and washing machine diagnosis with transparent quotes.', '919000004155', '{"appliances":["fridge","washing_machine"],"expertise":["diagnosis","compressor","drum_motor"]}'),
+  ('packers-movers', 'Sai Demo Movers', '[DEMO ONLY] Household shifting with survey, packing and insured transport.', '919000004156', '{"services":["packing","transport","unpacking"],"vehicle_types":["mini_truck","tata_ace"]}');
 
 do $$
 declare

@@ -71,8 +71,22 @@ def test_provider_reset_refuses_booked_user():
     })
 
 
+def test_reset_applies_both_demo_seeds_in_order():
+    helper = load_helper()
+    os.environ["DEMO_PROJECT"] = "1"
+    calls = []
+    helper.database_query = lambda sql: calls.append(sql)
+    helper.reset_seeded_demo_data()
+    assert len(calls) == 2, json.dumps({"database_queries_sent": len(calls)})
+    all_services, sangareddy = calls
+    marker = "select set_config('quickserve.demo_seed', '1', true);"
+    assert marker in all_services and marker in sangareddy, json.dumps({"demo_seed_header_missing": True})
+    assert "demo_only" in all_services and "sg_demo_" in sangareddy, json.dumps({"seed_identity_mismatch": True})
+
+
 if __name__ == "__main__":
     test_demo_project_guard()
     test_cleanup_rejects_unscoped_marker()
     test_provider_reset_refuses_booked_user()
+    test_reset_applies_both_demo_seeds_in_order()
     print("e2e-demo-state: safety tests passed")
