@@ -193,7 +193,24 @@ export default function SportsIndexScreen() {
           <EmptyState icon="football-outline" title="No activities available" message="Please check again later." />
         ) : (
           <>
-            {presentation.composition === 'family' && !state.cxSports ? (
+            {presentation.composition === 'family' && state.cxSports ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: t.spacing.sm }}>
+                {(state.activities ?? []).map((activity) => (
+                  <View key={activity.id} style={{ width: '48%' }}>
+                    <CategoryTile
+                      title={activity.name}
+                      accessibilityLabel={`${activity.name} sports venues`}
+                      imageUri={state.photosEnabled ? categoryImageUrl(activity.image_path) : null}
+                      fallback={<Ionicons name={activity.icon as never} size={t.iconSize.lg} color={t.colors.catSports} />}
+                      onPress={() => router.push({
+                        pathname: '/sports/[activity]',
+                        params: { activity: activity.slug, name: activity.name },
+                      } as Href)}
+                    />
+                  </View>
+                ))}
+              </View>
+            ) : presentation.composition === 'family' ? (
               <TileGrid
                 items={state.activities ?? []}
                 keyExtractor={(activity) => activity.id}
