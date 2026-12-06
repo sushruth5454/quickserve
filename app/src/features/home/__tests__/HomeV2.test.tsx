@@ -474,13 +474,13 @@ describe('HomeV2 CX discovery (oorva_brand and oorva_cx_discovery)', () => {
     expect(elements(off, 'SearchField').map((element) => element.props.placeholder)).toEqual(['home.searchPlaceholder']);
   });
 
-  it('lets the location name take two lines under the gate and keeps one line otherwise', async () => {
+  it('does not clip the location name under the gate and keeps today line caps otherwise', async () => {
     const locationLines = (tree: unknown) =>
       elements(tree, 'Text')
         .filter((element) => textOf(element) === 'City A')
         .map((element) => element.props.numberOfLines);
 
-    expect(locationLines(await loadHome(cxFlags))).toContain(2);
+    expect(locationLines(await loadHome(cxFlags))).toEqual([undefined]);
     expect(locationLines(await loadHome({ ...cxFlags, oorva_cx_discovery: false }))).toContain(2);
     expect(locationLines(await loadHome({ ...cxFlags, oorva_brand: false, oorva_home_ux: false, oorva_cx_discovery: false }))).toContain(1);
   });

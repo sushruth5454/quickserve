@@ -335,7 +335,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
                 {location.label ?? (location.source === 'gps' ? 'Current location' : 'Service location')}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Text variant="calloutStrong" numberOfLines={oorvaHomeUx || cx ? 2 : 1} style={{ flexShrink: 1 }}>
+                <Text variant="calloutStrong" numberOfLines={cx ? undefined : oorvaHomeUx ? 2 : 1} style={{ flexShrink: 1 }}>
                   {location.area}
                   {location.city && location.city !== location.area ? `, ${location.city}` : ''}
                 </Text>
