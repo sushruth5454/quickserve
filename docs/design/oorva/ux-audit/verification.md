@@ -38,7 +38,7 @@ Screenshot names refer to the `e2e-local-screenshots` artifact of run `475140457
 
 ## Interaction consistency (doc 21)
 
-Pass B runs with `oorva_brand` plus `oorva_booking_ux`, `oorva_recurring_ux`, `oorva_sports_ux`, `oorva_venue_ops_ux`, `oorva_rfq_ux`, `oorva_creators_ux` and `category_images` ON (set by `scripts/ci/e2e-flags.py`, mode `oorva-brand-on`); Pass A keeps them OFF. Each CX6 step (`e2e/web-smoke.mjs`, helpers in `e2e/schedule-ux.mjs`) asserts: a CalendarSheet opens from the DateField, no `\n` in chip labels, slot chips in a row have equal width, and no label with `scrollWidth > clientWidth`.
+The E2E run is the Oorva pass: `oorva_brand` plus every Oorva switch and `category_images` are ON (`e2e/e2e-flags.json`, pinned by `scripts/ci/e2e-flags.py pin`). The legacy layout is no longer captured by the main pass; only the short kill-switch smoke (`e2e/fallback-smoke.mjs`, `oorva_brand` OFF on the private local stack) runs without it. Each CX6 step (`e2e/web-smoke.mjs`, helpers in `e2e/schedule-ux.mjs`) asserts: a CalendarSheet opens from the DateField, no `\n` in chip labels, slot chips in a row have equal width, and no label with `scrollWidth > clientWidth`.
 
 Confirmations grep: no `Alert.alert(` or `window.confirm(` in `app/src` outside `__tests__` (checked on this branch).
 
@@ -53,7 +53,7 @@ CX6c results (supersedes the CX6b table; screenshots are in the e2e-local `pass-
 | Prices | Pass: 'To pay now'/'Total' row asserted on book, package and sports checkout; quote asserts the breakdown lines and the footer 'Send quote · ₹N' (no Total row in the workflow-layout editor) | `cx6-book-prices`, `cx6-package-prices`, `cx6-sports-checkout-prices`, `cx6-quote-price-breakdown` |
 | Owner inputs | Pass: no typed hours/date inputs with the switches ON; Opens/Closes/From/Until open the time list | `cx6-venue-owner-hours-timefield`, `cx6-venue-owner-price-timefield`, `cx6-venue-owner-hours` |
 | Confirmations | Pass (grep clean) | n/a |
-| Legacy | Pass: Pass A runs with the switches OFF | Pass A report |
+| Legacy | Superseded: the main pass runs Oorva ON; the fallback smoke (`oorva_brand` OFF) checks the app still loads | Fallback smoke `report.json` (`mode: fallback`) |
 | Layout | Pass (see decision and fix below) | all steps above |
 
 Decision (sports slot label): a priced slot shows only its start time ("6:00 PM") on line 1 and the price on line 2; the full range stays in `ScheduleSummary`. Service windows keep "10 AM – 12 PM". The audit now fails on any chip text that spans two lines.

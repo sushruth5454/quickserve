@@ -2,15 +2,26 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { haptics } from '../../lib/haptics';
-import { useTheme } from '../../theme';
+import { maxFontScale, typography, useTheme } from '../../theme';
 import { categoryVisual } from '../CategoryIcon';
-import { categoryTileTitleHeight } from './CategoryTile';
 import { Text } from './Text';
 
 /** Below this window width the grid drops from three columns to two. */
 export const CATEGORY_GRID_TWO_COLUMN_WIDTH = 360;
 /** At or above this font scale the grid drops to two columns so labels keep their room. */
 export const CATEGORY_GRID_TWO_COLUMN_FONT_SCALE = 1.3;
+
+/** Square photo or icon box, centred in its column so tiles keep white space around them. */
+export const CATEGORY_GRID_IMAGE_SIZE = 72;
+const CATEGORY_GRID_ICON_SIZE = 32;
+const LABEL_VARIANT = 'footnoteStrong' as const;
+const LABEL_LINES = 2;
+
+/** Reserved height for a two-line label, so every row of tiles lines up at any font scale. */
+export function categoryGridLabelHeight(fontScale: number): number {
+  const scale = Math.min(Math.max(fontScale, 1), maxFontScale[LABEL_VARIANT]);
+  return Math.ceil(typography[LABEL_VARIANT].lineHeight! * LABEL_LINES * scale);
+}
 
 export function resolveCategoryGridColumns(width: number, fontScale: number): 2 | 3 {
   return width < CATEGORY_GRID_TWO_COLUMN_WIDTH || fontScale >= CATEGORY_GRID_TWO_COLUMN_FONT_SCALE ? 2 : 3;
@@ -37,7 +48,8 @@ export interface CategoryGridProps {
 }
 
 /**
- * Photo grid of equal square tiles. Three columns by default, two on narrow or large-text screens.
+ * Photo grid: a 72 px image centred in each column with its name below. Three columns by default, two on
+ * narrow or large-text screens. Rows are 24 px apart and columns 16 px apart so tiles do not crowd.
  * An incomplete last row keeps its tiles at column width and left-aligned.
  */
 export function CategoryGrid({ items, testID }: CategoryGridProps) {
@@ -50,9 +62,9 @@ export function CategoryGrid({ items, testID }: CategoryGridProps) {
   }
 
   return (
-    <View testID={testID} style={{ gap: t.spacing.md }}>
+    <View testID={testID} style={{ gap: t.spacing.xxl }}>
       {rows.map((row, rowIndex) => (
-        <View key={rowIndex} style={{ flexDirection: 'row', gap: t.spacing.md }}>
+        <View key={rowIndex} style={{ flexDirection: 'row', gap: t.spacing.lg }}>
           {row.map(({ id, ...item }) => (
             <CategoryGridTile key={id} {...item} />
           ))}
@@ -65,7 +77,7 @@ export function CategoryGrid({ items, testID }: CategoryGridProps) {
   );
 }
 
-/** One square photo-or-icon tile with a reserved two-line label beneath it. */
+/** One centred square photo-or-icon with a reserved two-line label beneath it. */
 export function CategoryGridTile({ label, name, caption, icon, imageUri, onPress, testID }: CategoryGridTileProps) {
   const t = useTheme();
   const { fontScale } = useWindowDimensions();
@@ -81,13 +93,13 @@ export function CategoryGridTile({ label, name, caption, icon, imageUri, onPress
         haptics.select();
         onPress();
       }}
-      style={({ pressed }) => [{ flex: 1, minWidth: 0, gap: t.spacing.xs }, pressed && { opacity: 0.8 }]}
+      style={({ pressed }) => [{ flex: 1, minWidth: 0, alignItems: 'center', gap: t.spacing.sm }, pressed && { opacity: 0.8 }]}
     >
       <View
         style={{
-          aspectRatio: 1,
-          width: '100%',
-          borderRadius: t.radii.md,
+          width: CATEGORY_GRID_IMAGE_SIZE,
+          height: CATEGORY_GRID_IMAGE_SIZE,
+          borderRadius: t.radii.lg,
           backgroundColor: t.colors.primarySoft,
           alignItems: 'center',
           justifyContent: 'center',
@@ -97,11 +109,11 @@ export function CategoryGridTile({ label, name, caption, icon, imageUri, onPress
         {showImage ? (
           <GridImage uri={imageUri!} onError={() => setFailedUri(imageUri!)} />
         ) : (
-          <MaterialCommunityIcons name={visual.icon} size={40} color={visual.tint} />
+          <MaterialCommunityIcons name={visual.icon} size={CATEGORY_GRID_ICON_SIZE} color={visual.tint} />
         )}
       </View>
-      <View style={{ minHeight: categoryTileTitleHeight(fontScale), alignItems: 'center' }}>
-        <Text variant="subheadStrong" align="center" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>
+      <View style={{ width: '100%', minHeight: categoryGridLabelHeight(fontScale), alignItems: 'center' }}>
+        <Text variant={LABEL_VARIANT} align="center" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>
           {label}
         </Text>
       </View>

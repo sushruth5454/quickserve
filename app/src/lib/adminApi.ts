@@ -92,6 +92,8 @@ export interface AdminCategory {
   cities: { city: string; live: boolean }[];
   providers: number;
   bookings_30d: number;
+  short_name?: string | null;
+  merged_into_id?: string | null;
 }
 
 interface AdminCategoryUpsertFields {
@@ -429,6 +431,9 @@ export const setCategoryActive = (id: string, active: boolean) =>
   rpc<void>('admin_set_category_active', { p_category_id: id, p_active: active });
 export const setCategoryCity = (id: string, city: string, live: boolean) =>
   rpc<void>('admin_set_category_city', { p_category_id: id, p_city: city, p_live: live });
+/** Sets both fields on every call: `null` clears the short name or the merge target. */
+export const setCategoryCatalogueFields = (id: string, shortName: string | null, mergedIntoId: string | null) =>
+  rpc<void>('admin_set_category_catalogue_fields', { p_category_id: id, p_short_name: shortName, p_merged_into_id: mergedIntoId });
 export const listProviders = (filter = 'all', search: string | null = null, page?: AdminPageRequest) =>
   rpc<AdminProvider[]>('admin_list_providers', { p_filter: filter, p_search: search, ...pageArgs(page) });
 export const setProviderSuspended = (id: string, suspended: boolean, reason: string) =>
