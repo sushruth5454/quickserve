@@ -13,9 +13,11 @@ import {
   getProviderRecurringPlan,
   reportProviderAbsence,
   requestVisitReschedule,
+  respondRecurringPlan,
   respondVisitReschedule,
 } from '../recurring/providerApi';
 import {
+  canUsePlanAcceptance,
   canUseRecurringReschedule,
   canManageRecurringPlanContext,
   canRequestRecurringReschedule,
@@ -29,7 +31,13 @@ import {
 import type { RecurringOccurrence, RecurringPlanPayload } from '../recurring/providerTypes';
 import { recurringTimeSlots } from '../recurring/scheduleOptions';
 import { useAuth } from '../../lib/auth';
-import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { useAppFeatureFlags, useFeature } from '../../lib/featureFlags';
+import {
+  canRespondToRecurringPlan,
+  recurringDeclineReasonValid,
+  recurringPlanStatusLabel,
+  recurringProviderDecisionLabel,
+} from './recurringPlanCopy';
 import { onboardingApi } from '../../lib/onboarding';
 import type { BookingStatus } from '../../lib/types';
 import { useTheme } from '../../theme';
@@ -90,6 +98,7 @@ function useRecurringProviderDetailController() {
   const { userId } = useAuth();
   const flags = useAppFeatureFlags();
   const layoutEnabled = flags.isOn('oorva_recurring_ux');
+  const cx = useFeature('oorva_brand') && useFeature('oorva_cx_creator');
   const rescheduleEnabled = canUseRecurringReschedule({
     recurring_bookings: flags.isOn('recurring_bookings'),
     recurring_reschedule: flags.isOn('recurring_reschedule'),
@@ -109,6 +118,7 @@ function useRecurringProviderDetailController() {
   const [newDate, setNewDate] = useState('');
   const [newHour, setNewHour] = useState<number | null>(null);
   const [rescheduleReason, setRescheduleReason] = useState('');
+  const [planDeclineReason, setPlanDeclineReason] = useState('');
 
   const load = useCallback(async (guard: { isCurrent: () => boolean }) => {
     if (!guard.isCurrent()) return;
@@ -434,14 +444,50 @@ function useRecurringProviderDetailController() {
       </Text>
     </Card>
   );
+  const planCanBeAnswered = !!plan && cx && canManage
+    && canRespondToRecurringPlan(plan)
+    && flags.isOn('recurring_bookings')
+    && canUsePlanAcceptance({ recurring_plan_acceptance: flags.isOn('recurring_plan_acceptance') });
   const planSection = plan ? (
     <Card gap={t.spacing.xs}>
       <Text variant="title3">{formatRecurrence(plan)}</Text>
-      <Text variant="footnote" color="muted">Status: {plan.status} · Provider decision: {plan.provider_acceptance}</Text>
+      <Text variant="footnote" color="muted">
+        {cx
+          ? `Status: ${recurringPlanStatusLabel(plan.status)} · Provider decision: ${recurringProviderDecisionLabel(plan.provider_acceptance)}`
+          : `Status: ${plan.status} · Provider decision: ${plan.provider_acceptance}`}
+      </Text>
       <Text variant="footnote" color="muted">Starts {plan.starts_on} at {plan.start_time} ({timezone})</Text>
       {plan.ends_on ? <Text variant="footnote" color="muted">Ends {plan.ends_on}</Text> : null}
       {layoutEnabled && recurringPlanEarningsLabel(plan) ? (
         <Text variant="footnoteStrong">{recurringPlanEarningsLabel(plan)}</Text>
+      ) : null}
+      {planCanBeAnswered ? (
+        <View style={{ gap: t.spacing.sm, marginTop: t.spacing.xs }}>
+          <Text variant="calloutStrong">Respond to plan</Text>
+          <Text variant="footnote" color="muted">
+            Accept this recurring plan, or decline it with a reason for the customer.
+          </Text>
+          <TextArea
+            label="Reason for declining"
+            value={planDeclineReason}
+            onChangeText={setPlanDeclineReason}
+            placeholder="Required only if you decline"
+          />
+          <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+            <Button
+              title="Decline plan"
+              variant="outline"
+              disabled={!!busyId || !recurringDeclineReasonValid(planDeclineReason)}
+              onPress={() => void runAction(plan.id, () => respondRecurringPlan(plan.id, false, planDeclineReason.trim()))}
+            />
+            <Button
+              title="Accept plan"
+              loading={busyId === plan.id}
+              disabled={!!busyId}
+              onPress={() => void runAction(plan.id, () => respondRecurringPlan(plan.id, true, ''))}
+            />
+          </View>
+        </View>
       ) : null}
     </Card>
   ) : null;

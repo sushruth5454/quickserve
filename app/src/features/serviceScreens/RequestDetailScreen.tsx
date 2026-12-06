@@ -5,6 +5,7 @@ import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Sect
 import * as api from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatINR } from '../../lib/money';
+import { useCreatorCx } from './creatorCx';
 import type { Proposal, ProposalViewState, ServiceRequest } from '../../lib/types';
 import { QuoteCompareTable } from '../../components/market/QuoteCompareTable';
 import { buildProposalComparison } from '../proposals/comparePresentation';
@@ -71,6 +72,7 @@ export default function RequestDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useAuth();
   const workflowLayoutEnabled = useWorkflowLayoutEnabled();
+  const cx = useCreatorCx();
   const [request, setRequest] = useState<ServiceRequest | null>(null);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [proposalViews, setProposalViews] = useState<Record<string, ProposalViewState>>({});
@@ -260,15 +262,34 @@ export default function RequestDetailScreen() {
           <>
             {comparison ? (
               <>
-                <QuoteCompareTable
-                  rows={comparison.rows}
-                  detailHeaders={['Payment milestones', 'Valid until']}
-                  selectLabel="View / ask provider"
-                  onSelect={openProposal}
-                  selectable={(proposalId) => comparison.selectableIds.has(proposalId)}
-                  excludeFromLowest={(proposalId) => comparison.excludedFromLowestIds.has(proposalId)}
-                  warnings={comparison.warnings}
-                />
+                {cx ? (
+                  <>
+                    {comparison.rows.map((row) => (
+                      <Card key={row.id}>
+                        <Text variant="bodyStrong">{row.who}</Text>
+                        <Text variant="title2" tabular>{formatINR(row.pricePaise)}</Text>
+                        {row.detail1 ? <Text variant="footnote" color="muted">Payments: {row.detail1}</Text> : null}
+                        {row.detail2 ? <Text variant="footnote" color="muted">Valid until: {row.detail2}</Text> : null}
+                        {(comparison.warnings[row.id] ?? []).map((warning) => (
+                          <InlineAlert key={warning} tone="warning" message={warning} />
+                        ))}
+                        {comparison.selectableIds.has(row.id) ? (
+                          <Button title="View / ask provider" variant="outline" onPress={() => openProposal(row.id)} />
+                        ) : null}
+                      </Card>
+                    ))}
+                  </>
+                ) : (
+                  <QuoteCompareTable
+                    rows={comparison.rows}
+                    detailHeaders={['Payment milestones', 'Valid until']}
+                    selectLabel="View / ask provider"
+                    onSelect={openProposal}
+                    selectable={(proposalId) => comparison.selectableIds.has(proposalId)}
+                    excludeFromLowest={(proposalId) => comparison.excludedFromLowestIds.has(proposalId)}
+                    warnings={comparison.warnings}
+                  />
+                )}
                 {comparison.history.length > 0 ? (
                   <Section title="Earlier proposal versions" subtitle="Read-only proposal history.">
                     {comparison.history.map((proposal) => {
