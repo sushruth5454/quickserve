@@ -35,18 +35,24 @@ Pass B runs with `oorva_brand` plus `oorva_booking_ux`, `oorva_recurring_ux`, `o
 
 Confirmations grep: no `Alert.alert(` or `window.confirm(` in `app/src` outside `__tests__` (checked on this branch).
 
-| Doc 21 §4 row | Result | Evidence (Pass B screenshots, 393 / 320 px) |
+CX6c results (supersedes the CX6b table; screenshots are in the e2e-local `pass-b` artifact, files named `NNN-<step>-393.png` / `-320.png`):
+
+| Doc 21 §4 row | Result | Evidence (step names) |
 |---|---|---|
-| One date pattern | Pass (Book, package, recurring start date, sports, RFQ needed-by). Request-new date, proposal deliver-by, provider reschedule and venue-owner TimeField/DateField: not exercised (see skips) | `160-cx6-book-calendar-393.png`, `161-…-320.png`, `165/166-cx6-package-calendar-*`, `170/171-cx6-recurring-start-date-*`, `175/176-cx6-sports-calendar-*`, `180/181-cx6-rfq-needed-by-*` |
-| Availability | Unit tests only; e2e confirms calendar and slot enabled states render | unit tests in `app/src/features/booking/__tests__` |
-| One slot pattern | Pass: Book, package, recurring visit time and sports use `SlotPicker`, equal chip widths | `162/163-cx6-book-slots-*`, `167/168-cx6-package-slots-*`, `172/173-cx6-recurring-visit-time-*`, `177/178-cx6-sports-slots-*` |
-| Summary | Pass: booking detail and assistant "When" use `formatSchedule` (unit tests); RFQ summary asserted by `rfq-needed-by-summary` | `182-cx6-rfq-needed-by.png` |
-| Prices | Not covered by CX6b (quote price breakdown step skipped) | none |
-| Owner inputs | Not exercised: venue-owner hours/price/block step skipped | none |
+| One date pattern | Pass: Book, package, recurring start date, sports, RFQ needed-by, request-new date, provider reschedule "New date", proposal "I will deliver by", venue-owner block date each open `CalendarSheet` | `cx6-book-calendar`, `cx6-package-calendar`, `cx6-recurring-start-date`, `cx6-sports-calendar`, `cx6-rfq-needed-by`, `cx6-request-new-date`, `cx6-recurring-reschedule`, `cx6-proposal-deliver-by`, `cx6-venue-owner-block-date` |
+| Availability | Unit tests only; e2e confirms calendar and slot enabled states render | `app/src/features/booking/__tests__` |
+| One slot pattern | Pass: equal chip widths, no wrapped chip at 393 or 320 | `cx6-book-slots`, `cx6-package-slots`, `cx6-recurring-visit-time`, `cx6-sports-slots`, `cx6-recurring-reschedule-time` |
+| Summary | Pass: booking detail and assistant "When" use `formatSchedule` (unit tests); RFQ summary asserted | `cx6-rfq-needed-by` |
+| Prices | Pass: 'To pay now'/'Total' row asserted on book, package and sports checkout; quote asserts the breakdown lines and the footer 'Send quote · ₹N' (no Total row in the workflow-layout editor) | `cx6-book-prices`, `cx6-package-prices`, `cx6-sports-checkout-prices`, `cx6-quote-price-breakdown` |
+| Owner inputs | Pass: no typed hours/date inputs with the switches ON; Opens/Closes/From/Until open the time list | `cx6-venue-owner-hours-timefield`, `cx6-venue-owner-price-timefield`, `cx6-venue-owner-hours` |
 | Confirmations | Pass (grep clean) | n/a |
-| Legacy | Pass: Pass A runs with the switches OFF and the old selectors | Pass A report |
-| Layout | Pass for the audited screens: no `\n` labels, no clipped text. Finding: at 393 px sports chips with a price wrap long labels ("10 AM – 11 AM") onto two lines | `177-cx6-sports-slots-393.png` |
+| Legacy | Pass: Pass A runs with the switches OFF | Pass A report |
+| Layout | Pass (see decision and fix below) | all steps above |
 
-Skipped soft steps (logged as `CX6 SKIPPED`, they never fail the run): `request-new-date`, `provider-recurring-reschedule`, `proposal-compose-deliver-by` (no open service request visible to the demo provider), `quote-price-breakdown`, `venue-owner-hours-price-block` (the screens' controls did not appear within the wait; the seeded state was not investigated further). The recurring custom-dates multi-select is skipped because the seeded Demo Home Tutor category does not allow the custom frequency.
+Decision (sports slot label): a priced slot shows only its start time ("6:00 PM") on line 1 and the price on line 2; the full range stays in `ScheduleSummary`. Service windows keep "10 AM – 12 PM". The audit now fails on any chip text that spans two lines.
 
-Fix made while verifying: `ChipGrid` padding cells now carry the chips' padding and border, so chips in a short last row match the width of chips in a full row (`SlotChip.tsx`).
+Previously skipped steps now run: the CX6b soft steps ran as the wrong user (the main page is the E2E customer). They now use the seeded Ravi login. Local-only fixtures (a temporary manager membership, the `creator_delivery_deadline` switch, the demo venue owner, a `awaiting_payment` sports booking) are applied through the disposable local Management API inside the e2e script and reverted in `finally`; no production path changed.
+
+App fix found by the venue-owner step: two half-width `TimeField` rows (Opens/Closes, From/Until) clipped "6:00 AM" because of the trailing "Change ›". `FieldRow`/`TimeField` take `compact` and the venue schedule rows use it.
+
+Test-harness fix: the 320 px audit now waits for the re-render after the viewport change.

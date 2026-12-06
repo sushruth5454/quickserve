@@ -55,6 +55,11 @@ export function slotLabel(slot: SlotItem): string {
   return `${formatSlotTime(start)} – ${formatSlotTime(end)}`;
 }
 
+/** Chip line 1: a priced slot (sports) shows only its start time so the price fits on line 2; the range stays in the summary. */
+export function slotChipLabel(slot: SlotItem): string {
+  return slot.priceLabel && !slot.label ? slotLabel({ ...slot, end: undefined }) : slotLabel(slot);
+}
+
 export interface SlotGroup {
   part: DayPart;
   title: 'Morning' | 'Afternoon' | 'Evening';

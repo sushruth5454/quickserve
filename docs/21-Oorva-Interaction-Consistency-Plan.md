@@ -78,7 +78,7 @@ Out of scope here: `ProposalComposeDetailScreen.tsx` (deliver-by date) is still 
 
 | Rule | Value |
 |---|---|
-| Layout | Groups **Morning** (< 12:00), **Afternoon** (12:00–16:59), **Evening** (≥ 17:00), each a 3-column grid of equal chips; 2 columns below 360 px or at font scale ≥ 1.3 | Pass audited; sports chip labels wrap at 393 px |
+| Layout | Groups **Morning** (< 12:00), **Afternoon** (12:00–16:59), **Evening** (≥ 17:00), each a 3-column grid of equal chips; 2 columns below 360 px or at font scale ≥ 1.3 | Pass: priced sports chips show the start time only (price on line 2), so no chip label wraps at 393 or 320 px; half-width TimeField rows use compact so values are not clipped |
 | Label | 12-hour: `10 AM – 12 PM` for windows; `6:00 PM` + optional price line `₹600` for sports slots |
 | States | available · selected (primary fill) · unavailable (muted, not tappable) · full (muted + "Full") |
 | Selection | `single` or `contiguous` (sports multi-slot, max from `getAvailableSportsDurations`) |
@@ -127,17 +127,17 @@ All new UI is behind the switches in the header. Every WP: own worktree `Q:\repo
 
 ## 4. Acceptance
 
-| Check | Pass condition | Status (CX6b) |
+| Check | Pass condition | Status (CX6c) |
 |---|---|---|
-| One date pattern | No day-chip strip, `\n` chip label or typed date remains in the screens in §1 when the switches are on; every date opens `CalendarSheet` | Partial: Book, package, recurring, sports, RFQ pass; other screens skipped (verification.md) |
+| One date pattern | No day-chip strip, `\n` chip label or typed date remains in the screens in §1 when the switches are on; every date opens `CalendarSheet` | Pass: Book, package, recurring, sports, RFQ, request-new, provider reschedule, proposal deliver-by, venue-owner block date (verification.md) |
 | Availability | Disabled calendar days and slots match today's availability functions (`windowAvailable`/`windowFits`, `getSportsSlots`/`slotCellState`, recurring capabilities); unit tests compare old and new enabled sets for the same inputs | Unit tests |
 | One slot pattern | Booking, package and sports slots render through `SlotPicker` with identical chip sizes and states | Pass |
 | Summary | Every screen shows `formatSchedule()` output; no "arrives … between …" / "Selected: …" variants | Pass |
-| Prices | `PriceBreakdown` used in booking, package, quote and sports checkout; total label rule holds | Not covered by CX6b |
-| Owner inputs | Venue hours, price rules and blocks are set without typing; stored values unchanged | Not exercised (skipped) |
+| Prices | `PriceBreakdown` used in booking, package, quote and sports checkout; total label rule holds | Pass: 'To pay now'/'Total' row on book, package and sports checkout; quote shows the breakdown lines and the 'Send quote · ₹N' footer (the workflow-layout quote editor has no Total row) |
+| Owner inputs | Venue hours, price rules and blocks are set without typing; stored values unchanged | Pass: no typed hours/date inputs on the venue-owner screen with the switches ON; Opens/Closes/From/Until open the time list, block date opens CalendarSheet |
 | Confirmations | No `Alert.alert` / `window.confirm` in `app/src` (excluding tests) | Pass (grep clean) |
 | Legacy | Switches OFF ⇒ Pass A screenshots unchanged | Pass (Pass A) |
-| Layout | No clipped or wrapped labels at 320 px and 200 % text in the calendar, slots and summary | Pass audited; sports chip labels wrap at 393 px |
+| Layout | No clipped or wrapped labels at 320 px and 200 % text in the calendar, slots and summary | Pass: priced sports chips show the start time only (price on line 2), so no chip label wraps at 393 or 320 px; half-width TimeField rows use compact so values are not clipped |
 
 ## 5. Open items
 

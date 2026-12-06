@@ -342,6 +342,7 @@ function useRecurringProviderDetailController() {
                   selection="single"
                   value={newHour == null ? [] : [String(newHour)]}
                   onChange={(next) => { if (next[0]) setNewHour(Number(next[0])); }}
+                  inset={64}
                 />
               ) : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>

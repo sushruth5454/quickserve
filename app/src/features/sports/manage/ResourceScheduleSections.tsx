@@ -28,8 +28,8 @@ export function renderOpeningHours(state: ManagementState, actions: SportsVenueM
         <>
           {pickers ? (
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <View style={{ flex: 1 }}><TimeField label="Opens" value={state.opens} onChange={state.setOpens} /></View>
-              <View style={{ flex: 1 }}><TimeField label="Closes" value={state.closes} onChange={state.setCloses} /></View>
+              <View style={{ flex: 1 }}><TimeField compact label="Opens" value={state.opens} onChange={state.setOpens} /></View>
+              <View style={{ flex: 1 }}><TimeField compact label="Closes" value={state.closes} onChange={state.setCloses} /></View>
             </View>
           ) : (
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -71,8 +71,8 @@ export function renderPriceRules(state: ManagementState, actions: SportsVenueMan
       />
       {pickers ? (
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <View style={{ flex: 1 }}><TimeField label="From" value={state.priceStart} onChange={state.setPriceStart} /></View>
-          <View style={{ flex: 1 }}><TimeField label="Until" value={state.priceEnd} onChange={state.setPriceEnd} /></View>
+          <View style={{ flex: 1 }}><TimeField compact label="From" value={state.priceStart} onChange={state.setPriceStart} /></View>
+          <View style={{ flex: 1 }}><TimeField compact label="Until" value={state.priceEnd} onChange={state.setPriceEnd} /></View>
         </View>
       ) : (
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -149,8 +149,8 @@ export function renderUnavailableTimes(state: ManagementState, actions: SportsVe
       )}
       {pickers ? (
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <View style={{ flex: 1 }}><TimeField label="From" value={state.blockStart} onChange={state.setBlockStart} /></View>
-          <View style={{ flex: 1 }}><TimeField label="Until" value={state.blockEnd} onChange={state.setBlockEnd} /></View>
+          <View style={{ flex: 1 }}><TimeField compact label="From" value={state.blockStart} onChange={state.setBlockStart} /></View>
+          <View style={{ flex: 1 }}><TimeField compact label="Until" value={state.blockEnd} onChange={state.setBlockEnd} /></View>
         </View>
       ) : (
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>

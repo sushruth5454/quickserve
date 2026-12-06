@@ -26,7 +26,7 @@ export async function assertCalendarOpen(page) {
 }
 
 export async function assertTimeSheetOpen(page) {
-  await page.getByRole('button', { name: 'Done', exact: true }).locator('visible=true').last().waitFor({ state: 'visible', timeout: 8000 });
+  await page.getByRole('heading', { name: /^(Morning|Afternoon|Evening)$/ }).locator('visible=true').first().waitFor({ state: 'visible', timeout: 8000 });
 }
 
 /** Clicks the day cell for `key`, paging forward when needed. Returns false when the day is unavailable. */
@@ -55,6 +55,7 @@ export async function pickFirstEnabledDay(page, fromOffset = 1, span = 21) {
 export async function closeSheet(page) {
   const done = page.getByRole('button', { name: 'Done', exact: true }).locator('visible=true').last();
   if (await done.count()) await done.click();
+  else await page.getByRole('button', { name: 'Close', exact: true }).locator('visible=true').last().click({ timeout: 3000 }).catch(() => {});
   await page.waitForTimeout(300);
 }
 
@@ -93,9 +94,14 @@ export async function auditSchedule(page, { chips = false } = {}) {
       if (!chipEls.length) problems.push('no slot chips are visible');
       if (widths.length && Math.max(...widths) - Math.min(...widths) > 1.5) problems.push(`slot chip widths differ: ${JSON.stringify([...new Set(widths)])}`);
       for (const el of chipEls) {
-        const lines = (el.innerText ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
-        if (lines.length > 1 && /^\d{1,2}(?::\d{2})?$/.test(lines[0] ?? '')) {
-          problems.push(`chip label wraps onto two lines: ${JSON.stringify(lines)}`);
+        for (const leaf of el.querySelectorAll('*')) {
+          if (leaf.children.length !== 0 || !(leaf.textContent ?? '').trim() || !visible(leaf)) continue;
+          const range = document.createRange();
+          range.selectNodeContents(leaf);
+          const rects = [...range.getClientRects()];
+          const tallest = Math.max(...rects.map((r) => r.height), 1);
+          const span = Math.max(...rects.map((r) => r.bottom)) - Math.min(...rects.map((r) => r.top));
+          if (span > tallest * 1.5) problems.push(`chip text wraps onto two lines: ${JSON.stringify(leaf.textContent)} rects=${JSON.stringify(rects.map((r) => [Math.round(r.top), Math.round(r.height), Math.round(r.width)]))}`);
         }
       }
     }
