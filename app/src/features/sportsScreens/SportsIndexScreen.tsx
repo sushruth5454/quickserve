@@ -54,6 +54,7 @@ function useSportsIndexController() {
   );
   const brandEnabled = flags.isOn('oorva_brand');
   const photosEnabled = familyUxEnabled && flags.isOn('category_images');
+  const cxSports = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_sports');
   const merchantStaffEnabled = flags.isOn('merchant_staff');
   const onlinePaymentsEnabled = flags.isOn('sports_online_payments');
   const { userId } = useAuth();
@@ -105,6 +106,7 @@ function useSportsIndexController() {
     businessError,
     businessVenues,
     brandEnabled,
+    cxSports,
     businessVenuesLoaded,
     error,
     familyUxEnabled,
@@ -191,7 +193,7 @@ export default function SportsIndexScreen() {
           <EmptyState icon="football-outline" title="No activities available" message="Please check again later." />
         ) : (
           <>
-            {presentation.composition === 'family' ? (
+            {presentation.composition === 'family' && !state.cxSports ? (
               <TileGrid
                 items={state.activities ?? []}
                 keyExtractor={(activity) => activity.id}
@@ -216,7 +218,7 @@ export default function SportsIndexScreen() {
                     variant="outlined"
                     style={{
                       width: '48%',
-                      minHeight: 132,
+                      minHeight: state.cxSports ? 96 : 132,
                       justifyContent: 'center',
                     }}
                     onPress={() => router.push({

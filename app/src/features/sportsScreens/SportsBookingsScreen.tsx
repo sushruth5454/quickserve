@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { Badge, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text } from '../../components/ui';
 import { listMyCustomerSportsBookings, type CustomerSportsBooking } from '../sports/api';
+import { groupCustomerSportsBookings } from '../sports/model';
 import {
   getSportsBookingCardPresentation,
   SportsBookingCard,
@@ -59,7 +60,26 @@ export default function SportsBookingsScreen() {
     flags.isOn('oorva_sports_ux'),
     flags.isOn('oorva_brand'),
   );
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_sports');
   const { bookings, error, refresh } = useSportsBookingsController();
+  const grouped = cx && bookings ? groupCustomerSportsBookings(bookings, Date.now()) : null;
+
+  const renderBooking = (booking: CustomerSportsBooking) => (
+    <View key={booking.id}>
+      {cardComposition === 'family' ? (
+        <SportsBookingsHistoryCard
+          booking={booking}
+          onPress={() => router.push(`/sports-booking/${booking.id}` as Href)}
+        />
+      ) : (
+        <SportsBookingCard
+          booking={booking}
+          viewer={cx ? 'customer' : undefined}
+          onPress={() => router.push(`/sports-booking/${booking.id}` as Href)}
+        />
+      )}
+    </View>
+  );
 
   return (
     <Screen header={<Header
@@ -71,24 +91,28 @@ export default function SportsBookingsScreen() {
       ) : !bookings ? (
         [0, 1, 2].map((i) => <Skeleton key={i} height={94} radius={t.radii.lg} />)
       ) : bookings.length === 0 ? (
-        <EmptyState icon="calendar-outline" title="No sports bookings yet" message="Your sports bookings will appear here." />
-      ) : (
-        <View style={{ gap: t.spacing.sm }}>
-          {bookings.map((booking) => (
-            <View key={booking.id}>
-              {cardComposition === 'family' ? (
-                <SportsBookingsHistoryCard
-                  booking={booking}
-                  onPress={() => router.push(`/sports-booking/${booking.id}` as Href)}
-                />
-              ) : (
-                <SportsBookingCard
-                  booking={booking}
-                  onPress={() => router.push(`/sports-booking/${booking.id}` as Href)}
-                />
-              )}
+        <EmptyState
+          icon="calendar-outline"
+          title="No sports bookings yet"
+          message="Your sports bookings will appear here."
+          {...(cx ? { actionLabel: 'Find a venue', onAction: () => router.push('/sports' as Href) } : {})}
+        />
+      ) : grouped ? (
+        <View style={{ gap: t.spacing.md }}>
+          {([
+            ['Needs action', grouped.needsAction],
+            ['Upcoming', grouped.upcoming],
+            ['Past', grouped.past],
+          ] as const).filter(([, items]) => items.length > 0).map(([title, items]) => (
+            <View key={title} style={{ gap: t.spacing.sm }}>
+              <Text variant="title3">{title}</Text>
+              {items.map(renderBooking)}
             </View>
           ))}
+        </View>
+      ) : (
+        <View style={{ gap: t.spacing.sm }}>
+          {bookings.map(renderBooking)}
         </View>
       )}
       <InlineAlert message={error && bookings ? error : null} />

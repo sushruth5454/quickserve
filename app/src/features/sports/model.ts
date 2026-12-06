@@ -200,6 +200,39 @@ export function getSportsBookingStatusLabel(status: SportsBookingStatus | string
   return SPORTS_STATUS_LABELS[status as SportsBookingStatus] ?? 'Updated';
 }
 
+export type SportsBookingViewer = 'owner' | 'customer';
+
+/** Actor-specific label: a venue owner must act on a request, not wait for one. */
+export function getSportsBookingStatusLabelForViewer(
+  status: SportsBookingStatus | string,
+  viewer: SportsBookingViewer,
+): string {
+  if (viewer === 'owner' && status === 'requested') return 'Needs your response';
+  return getSportsBookingStatusLabel(status);
+}
+
+const CUSTOMER_NEEDS_ACTION_STATUSES = new Set<string>(['requested', 'pending_payment', 'awaiting_payment']);
+
+/** Needs action first, then upcoming accepted bookings, then everything else. */
+export function groupCustomerSportsBookings<T extends { status: string; ends_at: string }>(
+  bookings: readonly T[],
+  nowMs: number,
+): { needsAction: T[]; upcoming: T[]; past: T[] } {
+  const needsAction: T[] = [];
+  const upcoming: T[] = [];
+  const past: T[] = [];
+  for (const booking of bookings) {
+    if (CUSTOMER_NEEDS_ACTION_STATUSES.has(booking.status)) {
+      needsAction.push(booking);
+    } else if (booking.status === 'accepted' && Date.parse(booking.ends_at) > nowMs) {
+      upcoming.push(booking);
+    } else {
+      past.push(booking);
+    }
+  }
+  return { needsAction, upcoming, past };
+}
+
 export function getSportsBookingDeadline(booking: {
   status: string;
   expires_at?: string | null;

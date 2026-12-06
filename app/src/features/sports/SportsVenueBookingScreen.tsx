@@ -175,6 +175,7 @@ export function SportsVenueBookingScreen({ venueId }: { venueId: string }) {
   const instantBookingEnabled = flags.isOn('sports_instant_booking');
   const capacitySlotsEnabled = flags.isOn('sports_capacity_slots');
   const multiSlotEnabled = flags.isOn('sports_multi_slot');
+  const cxSports = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_sports');
   const [venue, setVenue] = useState<CustomerSportsVenue | null>(null);
   const [resourceId, setResourceId] = useState('');
   const [date, setDate] = useState(() => indiaDate(1));
@@ -496,6 +497,7 @@ export function SportsVenueBookingScreen({ venueId }: { venueId: string }) {
             loading,
             disabled: !resource || !selectedStart || durationOptions.length === 0 || availablePaymentModes.length === 0 || loading,
             leftIcon: 'calendar-outline',
+            cx: cxSports,
           }}
           above={selectedPaymentMode === 'online' ? (
             <View style={{ gap: t.spacing.xs }}>

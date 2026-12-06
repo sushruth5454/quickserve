@@ -133,6 +133,7 @@ function useRecurringNewDetailController() {
   const recurringEnabled = useFeature('recurring_bookings');
   const featureFlags = useAppFeatureFlags();
   const layoutEnabled = featureFlags.isOn('oorva_recurring_ux');
+  const cxRecurringFooter = featureFlags.isOn('oorva_brand') && featureFlags.isOn('oorva_cx_sports');
   const stepKeys = getBookingStepKeys(featureFlags.isOn('booking_steps'), recurringEnabled);
   const steps = stepKeys?.map((key) => translate(key)) ?? null;
   const { location } = useSelectedLocation();
@@ -569,11 +570,13 @@ function useRecurringNewDetailController() {
       )}
     </View>
   );
+  const cxSendRequest = cxRecurringFooter;
   const requestAction = {
-    title: `Send request to ${providerName}`,
+    title: cxSendRequest ? 'Send request' : `Send request to ${providerName}`,
     onPress: () => void submit(),
     loading: busy,
     disabled: requestDisabled,
+    cx: cxSendRequest,
   };
   const footer = steps ? (
     <PriceFooter
