@@ -107,7 +107,7 @@ describe('CategoryGrid', () => {
     const tree = CategoryGrid({ items }) as TestElement;
     expect(tree.props.style).toMatchObject({ gap: 24 });
     const rows = tree.props.children as TestElement[];
-    expect(rows[0].props.style).toMatchObject({ flexDirection: 'row', gap: 16 });
+    expect(rows[0]?.props.style).toMatchObject({ flexDirection: 'row', gap: 16 });
     expect(categoryGridLabelHeight(1)).toBe(36);
     expect(categoryGridLabelHeight(3)).toBe(72);
   });
