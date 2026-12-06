@@ -1,10 +1,10 @@
 import type React from 'react';
 
-const mockRuntime: {
-  hookIndex: number;
-  states: unknown[];
-  flagsOn: string[];
-} = { hookIndex: 0, states: [], flagsOn: [] };
+const mockRuntime = jest.hoisted(() => ({
+  hookIndex: 0,
+  states: [] as unknown[],
+  flagsOn: [] as string[],
+}));
 
 jest.mock('react', () => {
   const actual = jest.requireActual<typeof import('react')>('react');
