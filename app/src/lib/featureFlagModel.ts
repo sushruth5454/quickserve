@@ -33,6 +33,16 @@ export const FEATURE_PARENTS: Readonly<Record<string, string>> = Object.freeze({
   oorva_admin_money_ux: 'oorva_brand',
   oorva_ai_ux: 'oorva_brand',
   oorva_external_brand: 'oorva_brand',
+  oorva_cx_foundations: 'oorva_brand',
+  oorva_cx_auth: 'oorva_brand',
+  oorva_cx_activity: 'oorva_brand',
+  oorva_cx_provider: 'oorva_brand',
+  oorva_cx_booking: 'oorva_brand',
+  oorva_cx_discovery: 'oorva_brand',
+  oorva_cx_sports: 'oorva_brand',
+  oorva_cx_merchant: 'oorva_brand',
+  oorva_cx_creator: 'oorva_brand',
+  oorva_cx_admin: 'oorva_brand',
 });
 
 export function isFeatureOn(features: Record<string, unknown>, key: string): boolean {
