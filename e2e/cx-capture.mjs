@@ -133,6 +133,20 @@ try {
   await go(guest, '/notifications', 'notifications-guest-signed-out', { note: 'signed-out notifications' });
   await go(guest, '/support', 'support-guest-signed-out', { note: 'signed-out support' });
   await searchFor(guest, 'search-results-guest', 'plumber', { expect: 'results' });
+  await searchFor(guest, 'search-no-results', 'zzqxnothingmatches', { expect: 'no-results' });
+
+  await step(guest, 'search-initial-suggestions', async () => {
+    await guest.goto(`${BASE}/search`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    await guest.getByPlaceholder('What are you looking for?').waitFor({ timeout: 20_000 });
+    await settle(guest, 1500);
+    await shot(guest, 'search-initial-suggestions', 'search screen, no query typed');
+  });
+
+  await step(guest, 'search-error', async () => {
+    await guest.route('**/rest/v1/rpc/*', (route) => route.abort('failed'));
+    await searchFor(guest, 'search-error', 'plumber', { expect: 'error' });
+    await guest.unroute('**/rest/v1/rpc/*');
+  });
   await guest.close();
 
   // Customer: notifications states, search states, support, chat, receipts, sports, shop.
@@ -156,20 +170,6 @@ try {
     await settle(customer, 4000);
     await shot(customer, 'notifications-loading-never-settles', 'list_my_notifications request hangs');
     await customer.unroute('**/rest/v1/rpc/list_my_notifications*');
-  });
-
-  await searchFor(customer, 'search-no-results', 'zzqxnothingmatches', { expect: 'no-results' });
-
-  await step(customer, 'search-initial-suggestions', async () => {
-    await customer.goto(`${BASE}/search`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
-    await settle(customer, 1500);
-    await shot(customer, 'search-initial-suggestions', 'search screen, no query typed');
-  });
-
-  await step(customer, 'search-error', async () => {
-    await customer.route('**/rest/v1/rpc/*', (route) => route.abort('failed'));
-    await searchFor(customer, 'search-error', 'plumber', { expect: 'error' });
-    await customer.unroute('**/rest/v1/rpc/*');
   });
 
   await go(customer, '/support', 'support-index', { note: 'customer support list' });
