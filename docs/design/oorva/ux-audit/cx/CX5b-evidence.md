@@ -33,6 +33,10 @@ Not touched: Edge Functions (including `outbound-brand-get.ts`), migrations, swi
 
 ## Verification
 - Local npm/npx tests were not run (worker rule: CI only). Lane CI and the e2e-local run are the verification.
-- Lane CI run ID: pending
-- e2e-local run ID: pending
-- Screenshots: pending (see PR body)
+- Head SHA: `44573a02325a2b9c70e414ff2c0c060725b8405f`
+- Lane CI run ID: `47633586268` (success)
+- e2e-local run ID: `47634187568` (success)
+- Before capture: run `47630413046`, artifact `e2e-local-screenshots`, `checkout-brand/checkout-brand-on.png` (old tagline repeated in description, confirmation and badge)
+- After capture: run `47634187568`, artifact `e2e-local-screenshots`, `checkout-brand/checkout-brand-on.png` (tagline once, in heading)
+- Legacy check: `checkout-brand-both-off.png` is byte-size identical before and after (25628 bytes)
+- Local copies: `files\cx-screens\CX5b\{before,after}`
