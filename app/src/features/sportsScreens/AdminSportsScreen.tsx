@@ -68,6 +68,7 @@ export function useAdminSportsController() {
   const flags = useAppFeatureFlags();
   const enabled = flags.isOn('sports');
   const adminOpsUxEnabled = flags.isOn('oorva_admin_ops_ux');
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
   const [venues, setVenues] = useState<VenueReview[] | null>(null);
   const [activities, setActivities] = useState<Activity[] | null>(null);
   const [reviewFilter, setReviewFilter] = useState<AdminVenueReviewFilter>('submitted');
@@ -132,17 +133,21 @@ export function useAdminSportsController() {
     await load();
   }, [confirm, load, reason, toast]);
 
-  const toggleActivity = useCallback(async (activity: Activity, active: boolean) => {
+  const toggleActivity = useCallback(async (activity: Activity, active: boolean, offerUndo = cx): Promise<void> => {
     setBusyId(activity.id);
     setError(null);
     const { error: rpcError } = await supabase.rpc('admin_set_sports_activity', { p_id: activity.id, p_active: active });
     setBusyId(null);
     if (rpcError) setError(rpcError.message);
     else {
-      toast({ message: `${activity.name} ${active ? 'enabled' : 'disabled'}`, tone: 'success' });
+      toast({
+        message: `${activity.name} ${active ? 'enabled' : 'disabled'}`,
+        tone: 'success',
+        ...(offerUndo ? { actionLabel: 'Undo', onAction: () => void toggleActivity(activity, !active, false) } : {}),
+      });
       await load();
     }
-  }, [load, toast]);
+  }, [cx, load, toast]);
 
   return {
     enabled,

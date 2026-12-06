@@ -33,6 +33,7 @@ const mockBooking = {
   categories: { name: 'Fitness' },
 };
 
+jest.doMock('@expo/vector-icons', () => ({ Ionicons: 'span' }));
 jest.doMock('expo-router', () => ({
   router: mockRouter,
   useFocusEffect: jest.fn(),

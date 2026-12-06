@@ -48,6 +48,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ returnTo: mockRuntime.returnTo }),
 }));
 jest.mock('react-native', () => ({ View: 'View' }));
+jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('../../components/ui', () => ({
   Badge: 'Badge',
   Card: 'Card',
@@ -172,6 +173,23 @@ beforeEach(() => {
 });
 
 describe('AdminIndexScreen', () => {
+  it('CX10A_ADMIN_ICON_CAPTION prints icon names only with oorva_cx_admin off, and drops the creators note when on', async () => {
+    const creators = { ...dashboard, totals: { ...dashboard.totals, creators: 23, providers_online: 73 } };
+    mockGetDashboard.mockResolvedValue(creators);
+    renderScreen();
+    runFocusedLoad();
+    await drainMicrotasks();
+    const legacy = renderedText(renderScreen());
+    expect(legacy).toContain('people');
+    expect(legacy.join(' ')).toContain('73 online now');
+
+    mockRuntime.featureStates = { oorva_brand: true, oorva_cx_admin: true };
+    const branded = renderedText(renderScreen());
+    expect(branded).not.toContain('people');
+    expect(branded).not.toContain('calendar');
+    expect(branded.join(' ')).not.toContain('73 online now');
+  });
+
   it('CM_DASHBOARD_GROSS_LABEL shows gross wording and preserves returned paise', async () => {
     renderScreen();
     runFocusedLoad();

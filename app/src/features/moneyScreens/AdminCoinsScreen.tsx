@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Switch, View } from 'react-native';
-import { Button, Card, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
+import { Button, Card, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import {
   getAdminCoinSummary,
   getAdminCoinsConfig,
@@ -40,8 +40,11 @@ type CoinFeatureStatus = 'verified' | 'unverified';
 export default function AdminCoinsScreen() {
   const t = useTheme();
   const toast = useToast();
+  const confirm = useConfirm();
   const { userId, activeRole } = useAuth();
-  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
+  const flags = useAppFeatureFlags();
+  const moneyLayoutEnabled = flags.isOn('oorva_admin_money_ux');
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
   const [config, setConfig] = useState<CoinsConfig | null>(null);
   const [draft, setDraft] = useState<ReturnType<typeof coinsConfigToDraft> | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -217,6 +220,25 @@ export default function AdminCoinsScreen() {
       return;
     }
     if (configWriteInFlightRef.current > 0) return;
+    if (cx) {
+      let changes: ReturnType<typeof diffAdminMoneyConfig> = [];
+      try {
+        if (config) changes = diffAdminMoneyConfig(parseCoinsDraft(coinsConfigToDraft(config)), nextConfig);
+      } catch {
+        changes = [];
+      }
+      const summary = changes.length > 0
+        ? changes.map((item) => `${item.label}: ${item.current} → ${item.draft}`).join('\n')
+        : 'No field differs from the last values read from the server.';
+      const approved = await confirm({
+        title: 'Save coins configuration?',
+        message: `${summary}\n\nThe server applies the new coin rules as soon as they are saved. Existing wallet balances are retained.`,
+        confirmLabel: 'Save configuration',
+        cancelLabel: 'Cancel',
+        destructive: true,
+      });
+      if (!approved || configWriteInFlightRef.current > 0) return;
+    }
     configWriteVersionRef.current += 1;
     configWriteInFlightRef.current += 1;
     setSavingConfig(true);
@@ -258,6 +280,19 @@ export default function AdminCoinsScreen() {
   const setFeature = async (key: 'coins_earning' | 'coins_redemption', enabled: boolean) => {
     const configKey = key === 'coins_earning' ? 'coins_earning_enabled' : 'coins_redemption_enabled';
     if (savingFeatureRef.current != null || featureStatusRef.current[configKey] !== 'verified') return;
+    if (cx) {
+      const label = key === 'coins_earning' ? 'earning' : 'redemption';
+      const approved = await confirm({
+        title: `${enabled ? 'Enable' : 'Pause'} coin ${label}?`,
+        message: enabled
+          ? `Customers will be able to ${key === 'coins_earning' ? 'earn' : 'redeem'} coins again. The server applies this immediately.`
+          : `Customers will stop being able to ${key === 'coins_earning' ? 'earn' : 'redeem'} coins. Existing wallet balances are retained. The server applies this immediately.`,
+        confirmLabel: enabled ? 'Enable' : 'Pause',
+        cancelLabel: 'Cancel',
+        destructive: !enabled,
+      });
+      if (!approved || savingFeatureRef.current != null || featureStatusRef.current[configKey] !== 'verified') return;
+    }
     savingFeatureRef.current = key;
     featureWriteRequestVersionsRef.current[configKey] += 1;
     featureWriteInFlightRef.current[configKey] += 1;

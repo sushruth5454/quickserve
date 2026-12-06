@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
+import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { listStuckMoney, type AdminStuckMoney } from '../../lib/adminApi';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -53,6 +53,9 @@ function useAdminRefundsController() {
   const t = useTheme();
   const router = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
+  const flags = useAppFeatureFlags();
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
   const { userId, activeRole } = useAuth();
   const [days, setDays] = useState('');
   const [serverRules, setServerRules] = useState<DisputeRules | null>(null);
@@ -154,8 +157,20 @@ function useAdminRefundsController() {
     }
   };
 
-  const retry = async (refundId: string) => {
+  const retry = async (refund: AdminStuckMoney['refunds'][number]) => {
+    const refundId = refund.refund_id;
     const generation = actionScopeRef.current.generation;
+    if (cx) {
+      const parent = getAdminMoneyParent(refund);
+      const approved = await confirm({
+        title: 'Retry this refund?',
+        message: `${formatINR(refund.amount)} for payment ${refund.payment_id}${parent ? ` (${parent.label} ${parent.id})` : ''} will be refunded again after ${refund.attempts} failed ${refund.attempts === 1 ? 'attempt' : 'attempts'}. This returns real money to the customer.`,
+        confirmLabel: 'Retry refund',
+        cancelLabel: 'Cancel',
+        destructive: true,
+      });
+      if (!approved || actionScopeRef.current.generation !== generation) return;
+    }
     setRetrying(refundId);
     setRefundActionErrors((current) => {
       const next = { ...current };
@@ -328,7 +343,7 @@ export default function AdminRefundsScreen() {
                     variant="outline"
                     loading={retrying === refund.refund_id}
                     disabled={retrying != null}
-                    onPress={() => void retry(refund.refund_id)}
+                    onPress={() => void retry(refund)}
                   />
                 ) : (
                   <>

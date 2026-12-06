@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
+import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { listProblemPayouts, retryPayout, type AdminProblemPayout } from '../../lib/adminApi';
 import { useAuth } from '../../lib/auth';
 import { formatINR } from '../../lib/money';
@@ -42,7 +42,10 @@ function openPayoutParent(router: ReturnType<typeof useRouter>, parent: NonNulla
 function useAdminPayoutsController() {
   const t = useTheme();
   const toast = useToast();
+  const confirm = useConfirm();
   const router = useRouter();
+  const flags = useAppFeatureFlags();
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
   const { userId, activeRole } = useAuth();
   const scopeKey = `admin-payouts:${userId ?? 'signed-out'}:admin:${activeRole}:problem-payouts`;
   const actionRef = useRef({ key: scopeKey, generation: 0, state: emptyPayoutActions() });
@@ -77,6 +80,16 @@ function useAdminPayoutsController() {
         ...state, error: { payoutId: payout.id, message: 'A note is required for every payout retry.' },
       }));
       return;
+    }
+    if (cx) {
+      const approved = await confirm({
+        title: 'Retry this payout?',
+        message: `${formatINR(payout.amount)} to ${payout.provider_name || 'the provider'} (payout ${payout.id}) will be sent again. This moves real money and is recorded with your note: "${note}".`,
+        confirmLabel: 'Retry payout',
+        cancelLabel: 'Cancel',
+        destructive: true,
+      });
+      if (!approved || actionRef.current.generation !== generation || actionRef.current.state.retrying) return;
     }
     updateActions(generation, (state) => ({ ...state, retrying: payout.id, error: null }));
     try {

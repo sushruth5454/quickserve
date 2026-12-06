@@ -35,6 +35,7 @@ const mockGetAdminCoinSummary = jest.fn();
 const mockSetAdminCoinsConfig = jest.fn();
 const mockSetCoinsFeature = jest.fn();
 const mockFlags: Record<string, boolean> = {};
+const mockConfirm = jest.fn();
 let mockReadbackData: unknown;
 let mockCommissionConfig: AdminCommissionConfig;
 let mockServerCategories: AdminCommissionCategory[];
@@ -119,6 +120,7 @@ jest.doMock('../../../components/ui', () => {
       children),
     Skeleton: () => ReactModule.createElement('div', null, 'Loading'),
     Text: ({ children }: { children: React.ReactNode }) => ReactModule.createElement('span', null, children),
+    useConfirm: () => mockConfirm,
     useToast: () => mockToast,
   };
 });
@@ -374,8 +376,10 @@ function deferred<T>() {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockFlags.oorva_admin_money_ux = true;
+  mockConfirm.mockResolvedValue(true);
+  delete mockFlags.oorva_cx_admin;
   mockFlags.oorva_brand = true;
+  mockFlags.oorva_admin_money_ux = true;
   mockFlags.platform_fee_settings = true;
   mockReadbackData = { config: adminCommissionConfig, rows: adminCommissionCategories };
   mockCommissionConfig = adminCommissionConfig;
@@ -1859,6 +1863,52 @@ describe('admin money configuration editors', () => {
     await olderReload;
 
     expect(controller.getSnapshot().data).toEqual({ coinsEarningEnabled: true });
+  });
+
+  it('CX10A-COMMISSION-NO-CRASH renders a category whose archetype is missing, with the cx switch OFF and ON', async () => {
+    const rows = [{ id: 'x', name: 'No Type', active: true, commission_bp: null } as unknown as AdminCommissionCategory];
+    mockServerCategories = rows;
+    mockReadbackData = { config: adminCommissionConfig, rows };
+    await mountMoneyScreen(AdminCommissionScreen);
+    expect(categoryRow('No Type')?.textContent).toContain('Active');
+  });
+
+  it('CX10A-FEES-CONFIRM asks before saving only when oorva_cx_admin is on and honours Cancel', async () => {
+    mockReadbackData = adminPlatformFees;
+    await mountMoneyScreen(AdminFeesScreen);
+    await changeMoneyInput('Inspect booking platform fee (₹)', '30');
+    await pressMoneyButton('Save fee settings');
+    expect(mockConfirm).not.toHaveBeenCalled();
+    expect(mockSetPlatformFees).toHaveBeenCalledTimes(1);
+
+    mockSetPlatformFees.mockClear();
+    mockFlags.oorva_cx_admin = true;
+    mockConfirm.mockResolvedValue(false);
+    await changeMoneyInput('Inspect booking platform fee (₹)', '31');
+    await pressMoneyButton('Save fee settings');
+    expect(mockConfirm).toHaveBeenCalledTimes(1);
+    expect(mockConfirm.mock.calls[0][0].message).toContain('new bookings only');
+    expect(mockSetPlatformFees).not.toHaveBeenCalled();
+
+    mockConfirm.mockResolvedValue(true);
+    await pressMoneyButton('Save fee settings');
+    expect(mockSetPlatformFees).toHaveBeenCalledTimes(1);
+    delete mockFlags.oorva_cx_admin;
+  });
+
+  it('CX10A-COMMISSION-CATEGORY-CONFIRM asks before a category save when oorva_cx_admin is on', async () => {
+    mockReadbackData = { config: adminCommissionConfig, rows: adminCommissionCategories };
+    mockFlags.oorva_cx_admin = true;
+    mockConfirm.mockResolvedValue(false);
+    await mountMoneyScreen(AdminCommissionScreen);
+    await changeCategoryInput('Air Repair', '700');
+    await pressCategorySave('Air Repair');
+    expect(mockConfirm).toHaveBeenCalledTimes(1);
+    expect(mockSetCategoryCommission).not.toHaveBeenCalled();
+    mockConfirm.mockResolvedValue(true);
+    await pressCategorySave('Air Repair');
+    expect(mockSetCategoryCommission).toHaveBeenCalledWith('air', 700);
+    delete mockFlags.oorva_cx_admin;
   });
 
   it('MN-CLASS-C-PARENTS requires both the brand parent and an explicitly enabled money leaf', () => {
