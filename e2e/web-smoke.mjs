@@ -1351,6 +1351,13 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
       } else {
         console.log('CATG see-all: no grid section has more than 6 items in this seed; See all not exercised');
       }
+
+      // The Creators landing (/creators, creators_landing ON) reuses the same grid.
+      await applyFlags({ creators_landing: true });
+      await go('/creators');
+      await page.locator('[data-testid^="catalogue-grid-"]').first().waitFor({ state: 'visible' });
+      await checkGrid(393, 'creators-landing-grid');
+      await snap('catg-creators-landing-grid-393');
     } finally {
       await page.setViewportSize(originalViewport ?? { width: 393, height: 844 });
       await applyFlags(originalFlags);
