@@ -115,7 +115,7 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
     ['oorva_admin_money_ux', 'Oorva admin financial views', 'Existing financial views/controls retained', 'Oorva experience', 222],
     ['oorva_ai_ux', 'Oorva AI presentation', 'Existing AI presentation retained; ai_assistant still controls capability', 'Oorva experience', 223],
     ['oorva_external_brand', 'Oorva outbound display identity', 'Existing outbound display identity; historical records never rewritten', 'Branding', 224],
-    ['oorva_catalogue_grid_ux', 'Oorva catalogue photo grid', 'OFF keeps today\'s list rows; ON shows the 3-column photo grid for Home services and Creators & events', 'Oorva experience', 225],
+    ['oorva_catalogue_grid_ux', 'Oorva catalogue photo grid', 'Show Home services and Creators & events as a 3-column photo grid with See all. Off keeps today\'s list rows.', 'Oorva experience', 225],
   ];
   const rows = await db.query(
     `select key, enabled, label, description, group_name, sort_order

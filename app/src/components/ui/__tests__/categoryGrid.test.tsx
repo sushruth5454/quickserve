@@ -83,7 +83,7 @@ describe('CategoryGrid', () => {
     expect(rows).toHaveLength(2);
     expect(findByName(rows[0], 'CategoryGridTile')).toHaveLength(3);
     expect(findByName(rows[1], 'CategoryGridTile')).toHaveLength(2);
-    expect(find(rows[1], 'View')).toHaveLength(1);
+    expect(find(rows[1], 'View')).toHaveLength(2);
   });
 
   it('switches to two columns at 320 px and at fontScale 1.3', () => {
