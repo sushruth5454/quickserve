@@ -9,7 +9,8 @@ const mockRuntime: {
   hookIndex: number;
   states: unknown[];
   load: ((guard: { isCurrent: () => boolean }) => Promise<void>) | null;
-} = { city: 'City A', slug: 'cleaning', name: 'Cleaning', hookIndex: 0, states: [], load: null };
+  flagsOn: string[];
+} = { city: 'City A', slug: 'cleaning', name: 'Cleaning', hookIndex: 0, states: [], load: null, flagsOn: [] };
 
 jest.mock('react', () => {
   const actual = jest.requireActual<typeof import('react')>('react');
@@ -62,7 +63,7 @@ jest.mock('expo-router', () => ({
 jest.mock('../../../components/ProviderCard', () => ({ ProviderCard: 'ProviderCard' }));
 jest.mock('../../../lib/haptics', () => ({ haptics: { select: jest.fn() } }));
 jest.mock('../../../lib/featureFlags', () => ({
-  useAppFeatureFlags: () => ({ isOn: () => false }),
+  useAppFeatureFlags: () => ({ isOn: (key: string) => mockRuntime.flagsOn.includes(key) }),
 }));
 jest.mock('../../../i18n', () => ({ useT: () => (key: string) => key }));
 jest.mock('../../../components/ui', () => ({
@@ -166,6 +167,7 @@ beforeEach(() => {
   mockRuntime.hookIndex = 0;
   mockRuntime.states = [];
   mockRuntime.load = null;
+  mockRuntime.flagsOn = [];
   getCatalogueCategory.mockReset();
   getCatalogueCategory.mockResolvedValue(null);
   listCataloguePackages.mockReset();
@@ -213,5 +215,24 @@ describe('ArchetypeCategory freshness', () => {
 
     const cards = elements(renderCategory(), 'PackageCard');
     expect(cards.map((card) => card.props.providerName)).toEqual(['City B Provider']);
+  });
+});
+
+describe('ArchetypeCategory Oorva discovery gate', () => {
+  const proposalCategory = () => ({ ...category(), archetype: 'proposal' }) as Category;
+
+  it('keeps legacy proposal label when oorva_cx_discovery is off', () => {
+    const screen = ArchetypeCategory({ category: proposalCategory() });
+    const titles = elements(screen, 'Button').map((button) => button.props.title);
+    expect(titles).toContain('Get proposals from several pros');
+    expect(titles).not.toContain('Compare proposals');
+  });
+
+  it('names the proposal path as the primary action when oorva_brand and oorva_cx_discovery are on', () => {
+    mockRuntime.flagsOn = ['oorva_brand', 'oorva_cx_discovery'];
+    const screen = ArchetypeCategory({ category: proposalCategory() });
+    const buttons = elements(screen, 'Button');
+    const compare = buttons.find((button) => button.props.title === 'Compare proposals');
+    expect(compare?.props.variant).toBe('primary');
   });
 });

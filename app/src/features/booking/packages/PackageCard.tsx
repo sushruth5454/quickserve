@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
 import { Badge, Card, Chip, Text } from '../../../components/ui';
+import { useAppFeatureFlags } from '../../../lib/featureFlags';
 import { formatINR } from '../../../lib/money';
 import type { ServicePackage } from '../../../lib/types';
 import { useTheme } from '../../../theme';
@@ -26,6 +27,8 @@ export function PackageCard({
   onPress?: () => void;
 }) {
   const t = useTheme();
+  const flags = useAppFeatureFlags();
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_discovery');
   const content = (
     <Card variant="elevated" gap={t.spacing.md}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.md }}>
@@ -70,8 +73,8 @@ export function PackageCard({
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xs }}>
         {servicePackage.duration_min != null ? <Chip label={`${servicePackage.duration_min} min`} selected={false} check={false} /> : null}
-        {servicePackage.turnaround_days != null ? <Chip label={`${servicePackage.turnaround_days} day delivery`} selected={false} check={false} /> : null}
-        <Chip label={`${servicePackage.revisions_included ?? 0} revision${servicePackage.revisions_included === 1 ? '' : 's'}`} selected={false} check={false} />
+        {servicePackage.turnaround_days != null && (!cx || servicePackage.turnaround_days > 0) ? <Chip label={`${servicePackage.turnaround_days} day delivery`} selected={false} check={false} /> : null}
+        {!cx || (servicePackage.revisions_included ?? 0) > 0 ? <Chip label={`${servicePackage.revisions_included ?? 0} revision${servicePackage.revisions_included === 1 ? '' : 's'}`} selected={false} check={false} /> : null}
         {servicePackage.usage_rights?.paid_ads_days ? <Chip label={`${servicePackage.usage_rights.paid_ads_days} days paid-ad use`} selected={false} check={false} /> : null}
         {servicePackage.travel_included_km > 0 ? <Chip label={`${servicePackage.travel_included_km} km travel included`} selected={false} check={false} /> : null}
       </View>

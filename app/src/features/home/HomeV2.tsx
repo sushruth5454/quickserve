@@ -53,7 +53,9 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
   const t = useTheme();
   const translate = useT();
   const { unifiedSearch } = homeFeatureState(flags);
-  const oorvaHomeUx = flags.isOn('oorva_brand') && flags.isOn('oorva_home_ux');
+  const branded = flags.isOn('oorva_brand');
+  const cx = branded && flags.isOn('oorva_cx_discovery');
+  const oorvaHomeUx = branded && flags.isOn('oorva_home_ux');
   const pillarPhotos = oorvaHomeUx && flags.isOn('category_images');
   const homeIdentity = useBrandIdentity('home');
   const aiEnabled = aiAssistantEnabled && flags.isOn('ai_assistant');
@@ -182,8 +184,38 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
       </View>
     </Card>
   ) : null;
+  const activeLabel = active ? `Active booking ${active.categories?.name ?? ''}${noServiceCategories && activeCity ? ` in ${activeCity}` : ''}. ${nextStepCopy[active.status] ?? ''}` : '';
+  const activeStrip = active ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={activeLabel}
+      onPress={() => router.push({ pathname: '/booking/[id]', params: { id: active.id } })}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: t.spacing.sm,
+        minHeight: 44,
+        paddingHorizontal: t.spacing.md,
+        borderRadius: t.radii.md,
+        backgroundColor: t.colors.surfaceAlt,
+        opacity: pressed ? 0.8 : 1,
+      })}
+    >
+      <Text variant="footnote" color="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+        {noServiceCategories ? 'Active booking' : translate('home.activeBooking')}
+      </Text>
+      <Text variant="footnote" numberOfLines={1} style={{ flex: 1 }}>
+        {active.categories?.name ?? 'Booking'}
+        {noServiceCategories && activeCity ? ` in ${activeCity}` : ''}
+        {nextStepCopy[active.status] ? ` · ${nextStepCopy[active.status]}` : ''}
+      </Text>
+      <Ionicons name="chevron-forward" size={18} color={t.colors.subtle} />
+    </Pressable>
+  ) : null;
   const gutter = { paddingHorizontal: t.spacing.lg };
   const cardWidth = Math.min(300, Math.round(windowWidth * 0.72));
+  const narrowSearch = cx && windowWidth < 360;
+  const searchPlaceholder = narrowSearch ? 'Search services' : null;
   const singleColumnPillars = windowWidth < 360;
   const pillarCardWidth = singleColumnPillars ? '100%' : '48%';
   const searchInputTypography: TextStyle = { ...t.typography.body, lineHeight: undefined };
@@ -230,7 +262,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
       <TextInput
         value={query}
         onChangeText={setQuery}
-        placeholder='Search "AC repair", "plumber"…'
+        placeholder={searchPlaceholder ?? 'Search "AC repair", "plumber"…'}
         placeholderTextColor={t.colors.muted}
         accessibilityLabel="Search services"
         returnKeyType="search"
@@ -303,7 +335,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
                 {location.label ?? (location.source === 'gps' ? 'Current location' : 'Service location')}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Text variant="calloutStrong" numberOfLines={oorvaHomeUx ? 2 : 1} style={{ flexShrink: 1 }}>
+                <Text variant="calloutStrong" numberOfLines={oorvaHomeUx || cx ? 2 : 1} style={{ flexShrink: 1 }}>
                   {location.area}
                   {location.city && location.city !== location.area ? `, ${location.city}` : ''}
                 </Text>
@@ -319,7 +351,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
             badge={bellCount}
           />
         </View>
-        {oorvaHomeUx && active ? activeCard : null}
+        {oorvaHomeUx && !cx && active ? activeCard : null}
         {oorvaHomeUx && activeError ? (
           <InlineAlert
             title="Active booking status unavailable"
@@ -343,7 +375,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
             {unifiedSearch ? (
               <SearchField
                 mode="entry"
-                placeholder={translate('home.searchPlaceholder')}
+                placeholder={searchPlaceholder ?? translate('home.searchPlaceholder')}
                 onPress={() => router.push('/search')}
               />
             ) : renderInlineSearch}
@@ -356,6 +388,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
             onPress={() => router.push('/search')}
           />
         ) : renderInlineSearch}
+        {oorvaHomeUx && cx && active ? activeStrip : null}
       </View>
 
       {catalogueError && !categories ? <ErrorState message={catalogueError} onRetry={() => void refresh()} /> : null}

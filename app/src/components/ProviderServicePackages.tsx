@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { useAppFeatureFlags } from '../lib/featureFlags';
 import { formatINR } from '../lib/money';
 import type { ServicePackage } from '../lib/types';
 import { useTheme } from '../theme';
@@ -19,6 +20,8 @@ export function packageDisplayPrice(servicePackage: ServicePackage) {
 
 export function ProviderServicePackages({ packages }: { packages: ServicePackage[] }) {
   const t = useTheme();
+  const flags = useAppFeatureFlags();
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_discovery');
   const visible = packages.filter((item) => item.active);
   if (visible.length === 0) return null;
   return (
@@ -47,8 +50,8 @@ export function ProviderServicePackages({ packages }: { packages: ServicePackage
             ))}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xs }}>
-            {item.turnaround_days != null ? <Chip label={`${item.turnaround_days} day turnaround`} selected={false} check={false} /> : null}
-            <Chip label={`${item.revisions_included} revision${item.revisions_included === 1 ? '' : 's'}`} selected={false} check={false} />
+            {item.turnaround_days != null && (!cx || item.turnaround_days > 0) ? <Chip label={`${item.turnaround_days} day turnaround`} selected={false} check={false} /> : null}
+            {!cx || item.revisions_included > 0 ? <Chip label={`${item.revisions_included} revision${item.revisions_included === 1 ? '' : 's'}`} selected={false} check={false} /> : null}
             {item.raw_files_included ? <Chip label="Raw files included" selected={false} check={false} /> : null}
             {item.travel_included_km > 0 ? <Chip label={`${item.travel_included_km} km travel included`} selected={false} check={false} /> : null}
             {item.usage_rights.paid_ads_days ? (
@@ -60,16 +63,39 @@ export function ProviderServicePackages({ packages }: { packages: ServicePackage
               <Chip label={`${item.usage_rights.exclusivity_days} days exclusivity`} selected={false} check={false} />
             ) : null}
           </View>
-          {item.inclusions.length ? (
-            <Text variant="footnote" color="textSecondary">
-              Includes: {item.inclusions.join(', ')}
-            </Text>
-          ) : null}
-          {item.exclusions.length ? (
-            <Text variant="footnote" color="muted">
-              Excludes: {item.exclusions.join(', ')}
-            </Text>
-          ) : null}
+          {cx ? (
+            <>
+              {item.inclusions.length ? (
+                <View style={{ gap: 4 }}>
+                  <Text variant="footnoteStrong" color="muted">Includes</Text>
+                  {item.inclusions.map((line) => (
+                    <Text key={line} variant="footnote" color="textSecondary">• {line}</Text>
+                  ))}
+                </View>
+              ) : null}
+              {item.exclusions.length ? (
+                <View style={{ gap: 4 }}>
+                  <Text variant="footnoteStrong" color="muted">Not included</Text>
+                  {item.exclusions.map((line) => (
+                    <Text key={line} variant="footnote" color="muted">• {line}</Text>
+                  ))}
+                </View>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {item.inclusions.length ? (
+                <Text variant="footnote" color="textSecondary">
+                  Includes: {item.inclusions.join(', ')}
+                </Text>
+              ) : null}
+              {item.exclusions.length ? (
+                <Text variant="footnote" color="muted">
+                  Excludes: {item.exclusions.join(', ')}
+                </Text>
+              ) : null}
+            </>
+          )}
           {item.price_type !== 'fixed' ? (
             <Text variant="caption" color="muted">
               The final payable amount must be fixed in a proposal before payment.
