@@ -221,8 +221,16 @@ describe('ArchetypeCategory freshness', () => {
 describe('ArchetypeCategory Oorva discovery gate', () => {
   const proposalCategory = () => ({ ...category(), archetype: 'proposal' }) as Category;
 
+  function renderProposal() {
+    const wrapper = ArchetypeCategory({ category: proposalCategory() }) as React.ReactElement<{ category: Category }>;
+    mockRuntime.states = [];
+    mockRuntime.hookIndex = 0;
+    const render = wrapper.type as (props: { category: Category }) => React.ReactElement;
+    return render(wrapper.props);
+  }
+
   it('keeps legacy proposal label when oorva_cx_discovery is off', () => {
-    const screen = ArchetypeCategory({ category: proposalCategory() });
+    const screen = renderProposal();
     const titles = elements(screen, 'Button').map((button) => button.props.title);
     expect(titles).toContain('Get proposals from several pros');
     expect(titles).not.toContain('Compare proposals');
@@ -230,7 +238,7 @@ describe('ArchetypeCategory Oorva discovery gate', () => {
 
   it('names the proposal path as the primary action when oorva_brand and oorva_cx_discovery are on', () => {
     mockRuntime.flagsOn = ['oorva_brand', 'oorva_cx_discovery'];
-    const screen = ArchetypeCategory({ category: proposalCategory() });
+    const screen = renderProposal();
     const buttons = elements(screen, 'Button');
     const compare = buttons.find((button) => button.props.title === 'Compare proposals');
     expect(compare?.props.variant).toBe('primary');
