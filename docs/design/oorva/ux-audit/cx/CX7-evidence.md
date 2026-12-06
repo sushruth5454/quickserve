@@ -46,4 +46,5 @@ Accept is inline with the existing confirmation and handler. Decline opens the b
 ## Runs
 - Lane CI green on app code `b94c334d`: `47640304439`; green on test commit `188eb949`: `47643293874`.
 - e2e-local green on `b94c334d`: `47640512581`.
+- Lane CI green on final head `a20f4e9` (test-only fix): `47665285527`. Earlier red runs `47644918564`, `47645338652`, `47665005756` were test-file typecheck and syntax errors, fixed in test files only.
 - Main merge: `origin/main` (`98a948b4`) has no file overlap with this branch (checked by file list). Merged for the final head; e2e-local was not re-dispatched because the branch's own app code is unchanged from `b94c334d`.
