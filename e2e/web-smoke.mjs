@@ -1653,23 +1653,30 @@ await step('proposal-flow-customer-sends-brief', async () => {
   await page.getByLabel('Number of deliverables').first().fill('2');
   await page.getByText('9:16', { exact: true }).first().click();
   const deliverByKey = iso(proposalDay).slice(0, 10);
-  const deliverByRow = page.getByRole('button', { name: /^Deliver by,/ }).first();
+  // Oorva renders the date as a FieldRow button ("Deliver by, Pick a date" or "Event date, Pick a date").
+  const deliverByRow = page.getByRole('button', { name: /^(Deliver by|Event date), / }).first();
   if (await deliverByRow.count()) {
     await deliverByRow.click();
     const [y, m, d] = deliverByKey.split('-').map(Number);
     const deliverByDate = new Date(Date.UTC(y, m - 1, d, 12));
     const spokenDay = `${deliverByDate.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })} ${d} ${deliverByDate.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })}`;
-    for (let hops = 0; hops < 4; hops += 1) {
-      const dayCell = page.getByRole('button', { name: spokenDay, exact: true });
-      if (await dayCell.count()) {
-        await dayCell.first().click();
-        break;
+    await page.getByRole('button', { name: 'Done', exact: true }).first().waitFor({ state: 'visible', timeout: 10000 });
+    let picked = false;
+    for (let hops = 0; hops < 5 && !picked; hops += 1) {
+      const dayCell = page.getByRole('button', { name: spokenDay, exact: true }).first();
+      if (await dayCell.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
+        await dayCell.click();
+        picked = true;
+      } else {
+        await page.getByRole('button', { name: 'Next month', exact: true }).first().click();
       }
-      await page.getByRole('button', { name: 'Next month', exact: true }).first().click();
     }
+    if (!picked) throw new Error(`calendar day not found in the date sheet: ${spokenDay}`);
     await page.getByRole('button', { name: 'Done', exact: true }).first().click();
+    const dateSet = await page.getByRole('button', { name: /^(Deliver by|Event date), (?!Pick a date)/ }).count();
+    if (!dateSet) throw new Error(`date row still shows the placeholder after picking ${spokenDay}`);
   } else {
-    await page.getByLabel('Deliver by', { exact: true }).first().fill(deliverByKey);
+    await page.getByLabel(/^(Deliver by|Event date)$/).first().fill(deliverByKey);
   }
   await page.getByLabel('Venue / area').first().fill('Benz Circle cafe');
   await page.getByLabel('Maximum budget only (₹)').first().fill('15000');
@@ -3444,11 +3451,6 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
         }
 
         flagSnapshot = await privateFlags();
-        if (flagSnapshot.oorva_merchant_shop_ux !== false) {
-          throw new Error(
-            `O27 local baseline must start with the merchant-shop UX leaf OFF: ${JSON.stringify({ actual: flagSnapshot })}`,
-          );
-        }
         if (flagSnapshot.products !== true || flagSnapshot.product_enquiries !== true) {
           throw new Error(`O27 local capability flags must be ON for product/inbox fixtures: ${JSON.stringify({ actual: flagSnapshot })}`);
         }
@@ -4099,7 +4101,7 @@ if (BOOKING_SCHEDULE_UX) {
 await step('switch-to-provider', async () => {
   await page.getByText('Switch to provider mode', { exact: true }).click();
   await page.waitForURL(/\/dashboard$/);
-  await page.getByText(/New requests|Active jobs|Waiting for requests|You're offline/).first().waitFor();
+  await page.getByText(/New requests|Active jobs|Waiting for requests|You're offline|You're marked|Marketplace status/).first().waitFor();
   await assertBrandAppearance('provider');
 });
 await step('dashboard-next-job', async () => {
@@ -4148,7 +4150,7 @@ await step('quote-editor-demo-provider-login', async () => {
   await sendOtpFromUi(demoQuotePage, phoneKey(RAVI_E2E_PHONE), 'signInAs');
   await demoQuotePage.getByLabel('6-digit verification code').fill(OTP);
   await demoQuotePage.waitForURL((url) => new URL(url).pathname === '/dashboard');
-  await demoQuotePage.getByText(/New requests|Active jobs|Waiting for requests|You're offline/).first().waitFor();
+  await demoQuotePage.getByText(/New requests|Active jobs|Waiting for requests|You're offline|You're marked|Marketplace status/).first().waitFor();
   demoQuoteProviderReady = true;
 }, demoQuotePage);
 await step('quote-editor-seed-all-services-inspect-quote', async () => {
@@ -4725,24 +4727,32 @@ await step('new-pro-basics', async () => {
 });
 await step('new-pro-services', async () => {
   if (skipOnboardingStepForReturningProvider('new-pro-services')) return;
-  // Six-step guided service editor: category → expertise → details → pricing → coverage → review.
-  await page.getByRole('radio', { name: /^AC Repair/ }).first().click();
-  await page.getByText('Next', { exact: true }).click();
-  await page.getByText('Step 2 of 6').waitFor();
-  await optional('specialisation', () => page.getByText('Select all', { exact: true }).first().click({ timeout: 3000 }));
-  await page.getByText('Next', { exact: true }).click();
-  await page.getByText('Step 3 of 6').waitFor();
-  await page.getByText('Next', { exact: true }).click();
-  await page.getByText('Step 4 of 6').waitFor();
-  await page.getByLabel('Visit fee in rupees').first().fill('199');
-  await page.getByLabel('Labour rate per job in rupees').first().fill('499');
-  await page.getByText('Next', { exact: true }).click();
-  await page.getByText('Step 5 of 6').waitFor();
-  await page.getByText('Next', { exact: true }).click();
-  await page.getByText('Step 6 of 6').waitFor();
-  await page.getByText(/^Save (service|changes)$/).first().click();
-  await page.getByText(/^Visit ₹199 · Labour ₹499\/job$/).first().waitFor();
-  await page.getByText('Continue', { exact: true }).first().click();
+  // Oorva keeps the editor closed once a service exists; a re-run may already have the AC Repair card saved with these prices.
+  const savedCard = page.getByText(/^Visit ₹199 · Labour ₹499\/job$/).first();
+  const alreadySaved = await savedCard.waitFor({ timeout: 5000 }).then(() => true, () => false);
+  if (!alreadySaved) {
+    await page.getByRole('button', { name: /^(Add another service|Add a service)$/ }).first().click();
+    await page.getByRole('radio', { name: /^AC Repair/ }).first().click();
+    await page.getByText('Next', { exact: true }).click();
+    await page.getByText('Step 2 of 6').waitFor();
+    await optional('specialisation', () => page.getByText('Select all', { exact: true }).first().click({ timeout: 3000 }));
+    await page.getByText('Next', { exact: true }).click();
+    await page.getByText('Step 3 of 6').waitFor();
+    await page.getByText('Next', { exact: true }).click();
+    await page.getByText('Step 4 of 6').waitFor();
+    await page.getByLabel('Visit fee in rupees').first().fill('199');
+    await page.getByLabel('Labour rate per job in rupees').first().fill('499');
+    await page.getByText('Next', { exact: true }).click();
+    await page.getByText('Step 5 of 6').waitFor();
+    await page.getByText('Next', { exact: true }).click();
+    await page.getByText('Step 6 of 6').waitFor();
+    await page.getByText(/^Save (service|changes)$/).first().click();
+    await savedCard.waitFor();
+  } else {
+    console.log('  AC Repair service already saved with the test rate card; editor not reopened.');
+  }
+  // Legacy footer says "Continue"; the Oorva footer says "Done".
+  await page.getByRole('button', { name: /^(Done|Continue)$/ }).first().click();
   await visible('Where do you work?');
 });
 await step('new-pro-area', async () => {

@@ -37,7 +37,7 @@ export async function runFallbackSmoke() {
         ['fallback-home', '/', async () => {
           await page.locator('body').getByText(/Choose a category|Home services|Top rated/).first().waitFor({ state: 'visible' });
         }],
-        ['fallback-category', '/category/ac-repair', async () => {
+        ['fallback-category', '/category/ac-repair?name=AC%20Repair', async () => {
           await page.locator('body').getByText('AC Repair').first().waitFor({ state: 'visible' });
         }],
       ];

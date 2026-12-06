@@ -96,7 +96,8 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
 
   await step('archetype-fixed-package-browse', async () => {
     await go('/category/house-cleaning?name=House%20Cleaning');
-    await page.getByLabel('Book package: Demo 2 BHK deep clean').first().click();
+    // Legacy cards label the button "Book package: <title>"; Oorva cards show a plain "Book package" button.
+    await page.getByRole('button', { name: /^Book package(: Demo 2 BHK deep clean)?$/ }).first().click();
     await page.waitForURL(/\/book\//);
     // The category screen stays mounted (hidden) on web, so match only the visible copy of shared text.
     await page.locator('text="Book package" >> visible=true').first().waitFor();
@@ -475,7 +476,11 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
     await page.getByText('Demo Sandstone Anti-Skid Floor Tile', { exact: true }).first().waitFor();
     await page.getByText('Demo Sandstone Anti-Skid Floor Tile', { exact: true }).first().click();
     await page.waitForURL((url) => new URL(url).pathname === `/product/${DEMO_IDS.tileProduct}`);
-    await page.getByText('Enquire with the shop', { exact: true }).first().waitFor();
+    // Oorva hides the composer behind "Ask shop"; legacy shows it inline under "Enquire with the shop".
+    const askShop = page.getByRole('button', { name: 'Ask shop', exact: true }).first();
+    await askShop.or(page.getByText('Enquire with the shop', { exact: true })).first().waitFor();
+    if (await askShop.isVisible()) await askShop.click();
+    await page.getByText('Send enquiry', { exact: true }).first().waitFor();
   });
 
   await step('phase-7a-product-enquiry', async () => {
