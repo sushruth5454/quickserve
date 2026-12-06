@@ -330,8 +330,15 @@ describe('HomeV2 freshness', () => {
     } as Catalogue;
     const drilldownNodes = async (creatorCx: boolean) => {
       mockRuntime.creatorCx = creatorCx;
+      mockRuntime.hookIndex = 0;
+      mockRuntime.states = [];
+      mockRuntime.load = null;
       getCatalogue.mockResolvedValue(creatorCatalogue);
-      await loadHome(flags, [activeBooking]);
+      listTopRated.mockResolvedValue([{ id: 'rated-provider' }]);
+      listMyBookings.mockResolvedValue([activeBooking]);
+      renderHome(flags);
+      await mockRuntime.load!({ isCurrent: () => true });
+      renderHome(flags);
       mockRuntime.states[SELECTED_FAMILY_SLOT] = 'creative-events';
       return allElements(renderHome(flags));
     };

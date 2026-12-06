@@ -109,7 +109,7 @@ function renderScreen(): ReactElement {
   return ProposalComposeDetailScreen() as ReactElement;
 }
 
-function elements(node: ReactNode, out: ReactElement[] = []): ReactElement[] {
+function elements(node: ReactNode, out: ReactElement<any>[] = []): ReactElement<any>[] {
   if (Array.isArray(node)) {
     node.forEach((child) => elements(child, out));
   } else if (isValidElement(node)) {
