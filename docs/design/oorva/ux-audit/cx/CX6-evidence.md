@@ -32,7 +32,7 @@ Before = baseline run 47619527736 (main 1232fe43). After = e2e-local run 4762430
 |---|---|---|---|
 | A-04 home order | `30-home.png` (active card full, above search) | `30-home.png` (search, assistant, then one-line "Active booking" strip, then categories) | Confirmed |
 | A-05 320 px search | `278-ux-320-home.png` ("Search services, shops, venu…") | `278-ux-320-home.png` ("Search services") | Confirmed |
-| A-05 location at 200 % text | `283-ux-200-text-home.png` ("Vijayawad…") | `283-ux-200-text-home.png` (location still wraps and is cut: "Benz Circle, / Vijayawad…") | Not confirmed in e2e; UNVERIFIED-NATIVE |
+| A-05 location at 200 % text | `307-ux-200-text-home.png` ("Benz Circle, / Vijayawad…") | `307-ux-200-text-home.png` (location wraps in full: "Benz Circle, / Vijayawada / Demo") | Confirmed (e2e run 47628010682); native check still UNVERIFIED-NATIVE |
 | A-06 top-rated subtitle | `57-top-rated-see-all.png` (one line, cut) | `57-top-rated-see-all.png` (two lines, readable) | Confirmed |
 | B-07 creator category | `87-category-bridal-makeup.png` | `87-category-bridal-makeup.png` ("Compare proposals" primary, "Choose a package" section, "Price on request", bulleted Includes) | Confirmed |
 | B-08 filtered list | `106-category-filter-applied.png` | `106-category-filter-applied.png` ("1 filter applied · 1 pro" and "Clear filters" above the list) | Confirmed |
@@ -42,6 +42,7 @@ Before = baseline run 47619527736 (main 1232fe43). After = e2e-local run 4762430
 - Home: if `oorva_home_ux` is OFF but `cx` is ON, the full active card stays in its legacy position. The strip only renders when `oorva_home_ux` is ON.
 - B-06: the zero-value rule is "hide when 0" and does not check the archetype's deliverable flag (not verified in the source).
 - F-06: "Price on request" appears in the price slot on the title row, not on its own line as the finding asked for. Behaviour is correct (no "per <unit>"), placement is not changed.
-- A-05 at 200 % text: the location name is still cut in the e2e screenshot (283). The 320 px search fix is confirmed; the 200 % location fix is not confirmed. UNVERIFIED-NATIVE.
-- UNVERIFIED-NATIVE: the header subtitle wrap on device (A-06) needs a native check. The e2e screenshots are web only.
-- No unit tests for `TopRatedScreen.tsx` or `CategoryDetailScreen.tsx`. The B-08 filter summary and A-06 subtitle are covered by e2e screenshots only.
+- UNVERIFIED-NATIVE: the header subtitle wrap (A-06) and the 200 % location wrap (A-05) need a native-device check. The e2e screenshots are web only.
+- Unit tests cover ON and OFF states for `TopRatedScreen.tsx` and `CategoryDetailScreen.tsx`, plus `HomeV2.tsx`, `PackageCard`, `ProviderServicePackages` and `ArchetypeCategory`.
+- Screenshot file names: the e2e run 47628010682 file `283-new-pro-portfolio.png` is a mis-capture (provider payouts screen). The home 200 % image is `307-ux-200-text-home.png`.
+- Final run IDs: Lane CI 47627785359 (a033d427, green). e2e-local 47628010682 (a033d427, green). Screenshots in `files\cx-screens\CX6\after-final\`.
