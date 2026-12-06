@@ -5,11 +5,15 @@ import { Badge, Button, Card, Chip, EmptyState, ErrorState, Header, InlineAlert,
 import { listMyProductEnquiries, listProductCategories, searchShops, type EnquirySummary, type ProductCategory, type ShopResult } from '../shops/api';
 import { FeatureUnavailable, useShopFeatureFlags } from '../shops/components';
 import { useSelectedLocation } from '../../lib/locationContext';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useTheme } from '../../theme';
+import { isMerchantCxOn } from './merchantCx';
+import { shopEnquiriesSummary } from './merchantQueues';
 
 export default function ShopMarketplaceScreen() {
   const t = useTheme();
   const features = useShopFeatureFlags();
+  const cx = isMerchantCxOn(useAppFeatureFlags().isOn);
   const { location } = useSelectedLocation();
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [shops, setShops] = useState<ShopResult[]>([]);
@@ -55,10 +59,11 @@ export default function ShopMarketplaceScreen() {
   }, [features.products, location.lat, location.lng]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  const enquiriesUnread = enquiries.reduce((sum, enquiry) => sum + (enquiry.customer_unread ?? 0), 0);
 
   return (
     <Screen
-      header={<Header title="Shop local" subtitle="Products from verified neighbourhood shops" />}
+      header={<Header cx={cx} title="Shop local" subtitle="Products from verified neighbourhood shops" />}
       gap={t.spacing.lg}
       refreshing={loading}
       onRefresh={() => void load()}
@@ -89,7 +94,7 @@ export default function ShopMarketplaceScreen() {
         </>
       )}
 
-      <View style={{ gap: t.spacing.sm }}>
+      {!cx ? <View style={{ gap: t.spacing.sm }}>
           <Text variant="title3">Your product enquiries</Text>
           {enquiriesError && !enquiriesRead ? <ErrorState message={enquiriesError} onRetry={() => void load()} /> : null}
           {enquiriesError && enquiriesRead ? <InlineAlert message={`Enquiry history refresh failed. Showing saved history. ${enquiriesError}`} actionLabel="Retry" onAction={() => void load()} /> : null}
@@ -112,7 +117,7 @@ export default function ShopMarketplaceScreen() {
             />
           ) : null}
           {!features.enquiries ? <Text variant="caption" color="muted">Existing product enquiry history is read-only while enquiries are turned off.</Text> : null}
-      </View>
+      </View> : null}
 
       {features.products ? <View style={{ gap: t.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -134,6 +139,26 @@ export default function ShopMarketplaceScreen() {
           <EmptyState title="No verified shops nearby yet" message="Try searching for a product across other nearby areas." />
         ) : null}
       </View> : null}
+
+      {cx ? (
+        <View style={{ gap: t.spacing.sm }}>
+          {enquiriesError && !enquiriesRead ? <ErrorState message={enquiriesError} onRetry={() => void load()} /> : null}
+          {enquiriesError && enquiriesRead ? <InlineAlert message={`Enquiry history refresh failed. Showing saved history. ${enquiriesError}`} actionLabel="Retry" onAction={() => void load()} /> : null}
+          {!(enquiriesError && !enquiriesRead) ? (
+            <ListItem
+              cx
+              icon="chatbubble-ellipses-outline"
+              title="Your product enquiries"
+              subtitle={enquiriesRead ? shopEnquiriesSummary(enquiries.length) : 'Loading your conversations…'}
+              right={enquiriesUnread ? <Badge label={String(enquiriesUnread)} tone="primary" /> : undefined}
+              chevron
+              testID="shops-enquiries-view-all"
+              onPress={() => router.push('/bookings?segment=shop')}
+            />
+          ) : null}
+          {!features.enquiries ? <Text variant="caption" color="muted">Existing product enquiry history is read-only while enquiries are turned off.</Text> : null}
+        </View>
+      ) : null}
     </Screen>
   );
 }

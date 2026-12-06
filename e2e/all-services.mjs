@@ -475,11 +475,16 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
     await page.getByText('Demo Sandstone Anti-Skid Floor Tile', { exact: true }).first().waitFor();
     await page.getByText('Demo Sandstone Anti-Skid Floor Tile', { exact: true }).first().click();
     await page.waitForURL((url) => new URL(url).pathname === `/product/${DEMO_IDS.tileProduct}`);
-    await page.getByText('Enquire with the shop', { exact: true }).first().waitFor();
+    await page.getByText('Enquire with the shop', { exact: true }).first()
+      .or(page.getByRole('button', { name: 'Ask shop', exact: true })).first().waitFor();
   });
 
   await step('phase-7a-product-enquiry', async () => {
-    await page.getByLabel('Message', { exact: true }).last().fill(`${qaMarker} product enquiry availability and delivery`);
+    // With the CX merchant switch ON the composer opens from the sticky Ask shop action.
+    if (!(await page.getByText('Enquire with the shop', { exact: true }).count())) {
+      await page.getByRole('button', { name: 'Ask shop', exact: true }).click();
+    }
+    await page.locator('textarea[aria-label="Message"]:visible').last().fill(`${qaMarker} product enquiry availability and delivery`);
     await page.getByText('Send enquiry', { exact: true }).first().click();
     await page.waitForURL(/\/enquiry\/[0-9a-f-]{36}$/);
     await page.getByText(qaMarker, { exact: false }).last().waitFor({ state: 'visible' });
