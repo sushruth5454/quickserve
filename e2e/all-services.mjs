@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { assertCalendarOpen, chooseSportsDate, closeSheet, istKey, pickDay, sportsChipRegex } from './schedule-ux.mjs';
 
-const E2E_FLAGS_ON = process.env.E2E_FLAGS === 'on';
+const E2E_FLAGS_ON = process.env.E2E_FLAGS !== 'off';
 const sid = (key) => {
   const h = createHash('md5').update(`quickserve-demo-all-services:${key}`).digest('hex');
   return `${h.slice(0, 8)}-5eed-de00-${h.slice(16, 20)}-${h.slice(20, 32)}`;
@@ -96,7 +96,8 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
 
   await step('archetype-fixed-package-browse', async () => {
     await go('/category/house-cleaning?name=House%20Cleaning');
-    await page.getByLabel('Book package: Demo 2 BHK deep clean').first().click();
+    // Legacy cards label the button "Book package: <title>"; Oorva cards show a plain "Book package" button.
+    await page.getByRole('button', { name: /^Book package(: Demo 2 BHK deep clean)?$/ }).first().click();
     await page.waitForURL(/\/book\//);
     // The category screen stays mounted (hidden) on web, so match only the visible copy of shared text.
     await page.locator('text="Book package" >> visible=true').first().waitFor();
@@ -475,13 +476,16 @@ export async function runAllServiceScenarios({ page, go, step, visible, qaMarker
     await page.getByText('Demo Sandstone Anti-Skid Floor Tile', { exact: true }).first().waitFor();
     await page.getByText('Demo Sandstone Anti-Skid Floor Tile', { exact: true }).first().click();
     await page.waitForURL((url) => new URL(url).pathname === `/product/${DEMO_IDS.tileProduct}`);
-    await page.getByText('Enquire with the shop', { exact: true }).first()
-      .or(page.getByRole('button', { name: 'Ask shop', exact: true })).first().waitFor();
+    // Oorva hides the composer behind "Ask shop"; legacy shows it inline under "Enquire with the shop".
+    const askShop = page.getByRole('button', { name: 'Ask shop', exact: true }).first();
+    await askShop.or(page.getByText('Enquire with the shop', { exact: true })).first().waitFor();
+    if (await askShop.isVisible()) await askShop.click();
+    await page.getByText('Send enquiry', { exact: true }).first().waitFor();
   });
 
   await step('phase-7a-product-enquiry', async () => {
-    // With the CX merchant switch ON the composer opens from the sticky Ask shop action.
-    if (!(await page.getByText('Enquire with the shop', { exact: true }).count())) {
+    // Open the composer from the sticky Ask shop action only when it is not already open (Oorva or CX merchant switch).
+    if (!(await page.locator('textarea[aria-label="Message"]:visible').count())) {
       await page.getByRole('button', { name: 'Ask shop', exact: true }).click();
     }
     await page.locator('textarea[aria-label="Message"]:visible').last().fill(`${qaMarker} product enquiry availability and delivery`);

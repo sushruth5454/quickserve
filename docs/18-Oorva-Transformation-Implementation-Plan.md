@@ -449,6 +449,8 @@ All **25** keys default **OFF**, inserted `on conflict(key) do nothing`. Every r
 | `oorva_ai_ux` / Oorva AI presentation | Oorva experience / 223 | `oorva_brand` | Existing AI presentation retained; `ai_assistant` still controls capability |
 | `oorva_external_brand` / Oorva outbound display identity | Branding / 224 | `oorva_brand` | Existing outbound display identity; historical records never rewritten |
 
+**Oorva is the default (migration `0173_oorva_defaults_on.sql`).** Oorva is the final brand. Every `oorva_*` switch above, `category_images` and the redesign parents they build on (`home_v2`, `unified_search`, `creators_landing`, `booking_steps`, `book_again`) are ON by default. `branding_runtime` and `branding_editor` stay OFF: runtime branding without a published version shows the legacy identity with no logo. Admins can still turn any switch OFF as a kill switch, and the client `DEFAULT_FEATURES` fallback matches the server default. E2E tests the Oorva pass; the legacy layout is covered only by the short kill-switch smoke (`e2e/fallback-smoke.mjs`, `oorva_brand` OFF, local stack only).
+
 `FEATURE_PARENTS` is exported once by `app\src\lib\featureFlagModel.ts`; admin presentation imports it. Parent evaluation is recursive/effective, never raw intermediate booleans. Test root OFF/intermediate ON/child ON, child OFF under parent OFF, dynamic registry discovery, admin/non-admin and server rejection. New admin/write capabilities check parent+leaf server-side; UI hiding never authorizes.
 
 | Class | Effective behavior |

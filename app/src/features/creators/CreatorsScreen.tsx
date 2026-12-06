@@ -4,7 +4,8 @@ import { View } from 'react-native';
 import { CategoryIcon, iconForCategory } from '../../components/CategoryIcon';
 import { Button, Card, CategoryRow, CategoryRowGroup, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text } from '../../components/ui';
 import { getCatalogue } from '../catalogue/api';
-import type { Catalogue } from '../catalogue/model';
+import { CatalogueSections } from '../catalogue/CatalogueSections';
+import { groupCatalogueFamilies, type Catalogue } from '../catalogue/model';
 import { categoryActionCaption } from '../../lib/categoryCaption';
 import { categoryImageUrl } from '../../lib/categoryImage';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
@@ -23,6 +24,8 @@ export function CreatorsScreen() {
   const creatorCompositionEnabled = flags.isOn('oorva_creators_ux');
   const rowLayout = flags.isOn('oorva_brand') && creatorCompositionEnabled;
   const photos = rowLayout && flags.isOn('category_images');
+  // Same 3-column photo grid as the Home drilldown (category-display-format.md section 2.4); OFF keeps the rows.
+  const gridLayout = flags.isOn('oorva_brand') && flags.isOn('oorva_catalogue_grid_ux');
   const { location } = useSelectedLocation();
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -43,6 +46,9 @@ export function CreatorsScreen() {
   }, [load]);
 
   const categories = catalogue == null ? [] : creatorCategories(catalogue);
+  const creativeVerticalSlugs = catalogue == null
+    ? []
+    : groupCatalogueFamilies(catalogue.verticals).find((family) => family.slug === 'creative-events')?.verticalSlugs ?? [];
 
   return (
     <Screen header={<Header title={t('creators.title')} subtitle={location.city} />}>
@@ -72,6 +78,9 @@ export function CreatorsScreen() {
                   secondaryLabel="Browse services"
                   onSecondary={() => router.push('/')}
                 />
+              ) : gridLayout ? (
+                // Proposal categories keep "Start a brief" on their category page, so the grid needs no extra buttons.
+                <CatalogueSections verticals={catalogue.verticals} filter="" verticalSlugs={creativeVerticalSlugs} />
               ) : rowLayout ? (
                 <>
                   <CategoryRowGroup>

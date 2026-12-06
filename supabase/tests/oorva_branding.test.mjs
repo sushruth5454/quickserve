@@ -16,7 +16,7 @@ const OORVA_KEYS = [
   'oorva_catalogue_grid_ux',
 ];
 const CX_KEYS = OORVA_KEYS.filter((key) => key.startsWith('oorva_cx_'));
-const DEFAULT_ON_KEYS = [...CX_KEYS, 'oorva_catalogue_grid_ux'];
+const DEFAULT_ON_KEYS = OORVA_KEYS.filter((key) => !['branding_runtime', 'branding_editor'].includes(key));
 const ASSET_STATUS_FLAGS = ['oorva_brand', 'branding_runtime', 'branding_editor'];
 const ASSET_STATUS_FIELDS = [
   'id', 'object_path', 'sha256', 'mime_type', 'byte_length',
@@ -147,7 +147,7 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
     JSON.stringify(actualMetadata) === JSON.stringify(expected)
       && rows.rows.filter((row) => !DEFAULT_ON_KEYS.includes(row.key)).every((row) => row.enabled === false)
       && rows.rows.filter((row) => DEFAULT_ON_KEYS.includes(row.key)).every((row) => row.enabled === true),
-    'all 36 Oorva registry entries match the contract and exact sort order; the ten oorva_cx_* switches and the catalogue grid default ON',
+    'all 36 Oorva registry entries match the contract and exact sort order; every Oorva switch defaults ON except the branding runtime/editor pair',
     { actualMetadata, enabled: rows.rows.map((row) => [row.key, row.enabled]), expected },
   );
 

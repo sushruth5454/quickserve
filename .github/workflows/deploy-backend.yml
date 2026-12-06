@@ -477,7 +477,9 @@ jobs:
              ("0157", "0157_cx_switches.sql"),
              ("0158", "0158_cx8_merchant_staff_lookup.sql"),
              ("0159", "0159_cx_admin_counts_paging.sql"),
+             ("0170", "0170_catalogue_cleanup.sql"),
              ("0171", "0171_catalogue_grid_switch.sql"),
+             ("0173", "0173_oorva_defaults_on.sql"),
              ("0175", "0175_drop_duplicate_create_session_booking.sql"),
           ]:
               if applied(version):

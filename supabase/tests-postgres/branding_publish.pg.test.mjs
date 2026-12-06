@@ -145,6 +145,7 @@ export async function run({ withClient, withTwoClients }) {
         `select public.admin_publish_branding($1::uuid, $2::bigint, $3::text) as snapshot`,
         [versionId, expectedGeneration.toString(), 'Second publisher with stale expected generation'],
       );
+      secondPublish.catch(() => undefined);
       let blockedByPublicationLock = false;
       for (let attempt = 0; attempt < 200; attempt += 1) {
         const activity = await first.query(

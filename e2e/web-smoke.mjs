@@ -1,19 +1,23 @@
 // Web smoke test: logs in with the Supabase test OTP and visits every screen against the configured E2E project.
-// Run by .github/workflows/e2e-web.yml and e2e-local.yml. Env: BASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY, SHOTS_DIR,
-// E2E_CUSTOMER_PHONE, NEW_PRO_PHONE, GUEST_E2E_PHONE (required when E2E_FLAGS=on).
+// Expects the Oorva experience by default (Oorva is the final brand). Run by .github/workflows/e2e-web.yml and
+// e2e-local.yml. Env: BASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY, SHOTS_DIR, E2E_CUSTOMER_PHONE, NEW_PRO_PHONE,
+// GUEST_E2E_PHONE (required). E2E_MODE=fallback runs the short oorva_brand kill-switch smoke (fallback-smoke.mjs).
+// E2E_FLAGS / E2E_OORVA_BRAND=off only exist for ad-hoc runs against a non-Oorva project.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { chromium, devices } from 'playwright';
 import { DEMO_IDS, runAllServiceScenarios } from './all-services.mjs';
 import { assertCalendarOpen, assertTimeSheetOpen, auditSchedule, chooseSportsDate, closeSheet, istKey, openField, pickDay, pickFirstEnabledDay, sportsChipRegex } from './schedule-ux.mjs';
+import { runFallbackSmoke } from './fallback-smoke.mjs';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:8081';
 const SHOTS = process.env.SHOTS_DIR ?? 'e2e-shots';
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY;
 const QA_MARKER = process.env.QA_MARKER ?? `QA-E2E manual-${Date.now()}`;
-const E2E_FLAGS_ON = process.env.E2E_FLAGS === 'on';
-const OORVA_BRAND_ON = process.env.E2E_OORVA_BRAND === 'on';
+const FALLBACK_MODE = process.env.E2E_MODE === 'fallback';
+const E2E_FLAGS_ON = process.env.E2E_FLAGS !== 'off';
+const OORVA_BRAND_ON = process.env.E2E_OORVA_BRAND !== 'off';
 const ASSISTANT_NAME = OORVA_BRAND_ON ? 'Oorva AI' : 'QuickServe AI';
 const ROLE_WELCOME_TEXT = OORVA_BRAND_ON ? 'Welcome to Oorva' : 'Welcome to QuickServe';
 const CITY = (process.env.EXPO_PUBLIC_DEMO_CITY ?? '').trim() || 'Vijayawada';
@@ -22,7 +26,7 @@ const TOP_RATED_DETAIL_TITLE = `Top rated in ${CITY}`;
 const TOP_RATED_RANKING_SUMMARY = /^\d+ verified pros? \u00b7 ranked by average rating, then review count$/;
 const PRIVATE_LOCAL_E2E = process.env.PROJECT_REF === 'local'
   && process.env.SUPABASE_MGMT_URL === 'http://127.0.0.1:54399';
-// Local Pass B enables the oorva_*_ux switches through e2e-flags.py oorva-brand-on.
+// The Oorva pass pins every oorva_*_ux switch ON through e2e-flags.py pin (see e2e/e2e-flags.json).
 const BOOKING_SCHEDULE_UX = PRIVATE_LOCAL_E2E && OORVA_BRAND_ON && E2E_FLAGS_ON;
 const SCHEDULE_SLOT_CHIP = /^\d{1,2}(?::\d{2})? [AP]M – \d{1,2}(?::\d{2})? [AP]M$/;
 const SCHEDULE_SUMMARY_LINE = /^[A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} · \d/;
@@ -74,6 +78,10 @@ let bookAgainAppFlag = null;
 let guestBookBoundaryPassed = false;
 let guestVenuePath = null;
 let guestVenueName = null;
+if (FALLBACK_MODE) {
+  process.exit(await runFallbackSmoke());
+}
+
 const otpCooldownPath = `${SHOTS}/otp-cooldowns.json`;
 let otpCooldowns = {};
 if (existsSync(otpCooldownPath)) {
@@ -212,6 +220,13 @@ async function assertBrandAppearance(screen, target = page) {
 
   if (screen === 'home' && (await publicAppFeatures()).oorva_home_ux) {
     if (count) throw new Error('home mounted the Oorva logo while oorva_home_ux is ON (UX-CUST-001 removes it)');
+    return;
+  }
+
+  // With oorva_provider_ux ON the dashboard uses the composition header (identity caption "Oorva", no logo).
+  if (screen === 'provider' && (await publicAppFeatures()).oorva_provider_ux) {
+    if (count) throw new Error('provider mounted the Oorva logo while oorva_provider_ux is ON (composition header replaces it)');
+    await target.getByText('Oorva', { exact: true }).locator('visible=true').first().waitFor({ state: 'visible' });
     return;
   }
 
@@ -1286,6 +1301,18 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
         await snap(`img-sports-grid-${width}`);
       }
 
+      // Grid with photos (category_images ON): the layout customers see; the icon fallback is checked below.
+      await applyFlags({ oorva_catalogue_grid_ux: true });
+      await page.setViewportSize({ width: 393, height: 844 });
+      await go('/');
+      await page.getByText('Home services', { exact: true }).first().click();
+      await visible('Choose a service');
+      await page.locator('[data-testid^="catalogue-grid-"]').first().waitFor({ state: 'visible' });
+      const gridPhotos = await imagesLoaded('[data-testid^="catalogue-grid-"]');
+      if (gridPhotos.loaded < 3) throw new Error(`home-services grid@393: expected category photos, got ${JSON.stringify(gridPhotos)}`);
+      await snap('catg-home-services-grid-photos-393');
+      await applyFlags({ oorva_catalogue_grid_ux: false });
+
       await applyFlags({ category_images: false });
       await page.setViewportSize({ width: 393, height: 844 });
       await go('/');
@@ -1351,6 +1378,13 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
       } else {
         console.log('CATG see-all: no grid section has more than 6 items in this seed; See all not exercised');
       }
+
+      // The Creators landing (/creators, creators_landing ON) reuses the same grid.
+      await applyFlags({ creators_landing: true });
+      await go('/creators');
+      await page.locator('[data-testid^="catalogue-grid-"]').first().waitFor({ state: 'visible' });
+      await checkGrid(393, 'creators-landing-grid');
+      await snap('catg-creators-landing-grid-393');
     } finally {
       await page.setViewportSize(originalViewport ?? { width: 393, height: 844 });
       await applyFlags(originalFlags);
@@ -1702,23 +1736,30 @@ await step('proposal-flow-customer-sends-brief', async () => {
   await page.getByLabel('Number of deliverables').first().fill('2');
   await page.getByText('9:16', { exact: true }).first().click();
   const deliverByKey = iso(proposalDay).slice(0, 10);
-  const deliverByRow = page.getByRole('button', { name: /^Deliver by,/ }).first();
+  // Oorva renders the date as a FieldRow button ("Deliver by, Pick a date" or "Event date, Pick a date").
+  const deliverByRow = page.getByRole('button', { name: /^(Deliver by|Event date), / }).first();
   if (await deliverByRow.count()) {
     await deliverByRow.click();
     const [y, m, d] = deliverByKey.split('-').map(Number);
     const deliverByDate = new Date(Date.UTC(y, m - 1, d, 12));
     const spokenDay = `${deliverByDate.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })} ${d} ${deliverByDate.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })}`;
-    for (let hops = 0; hops < 4; hops += 1) {
-      const dayCell = page.getByRole('button', { name: spokenDay, exact: true });
-      if (await dayCell.count()) {
-        await dayCell.first().click();
-        break;
+    await page.getByRole('button', { name: 'Done', exact: true }).first().waitFor({ state: 'visible', timeout: 10000 });
+    let picked = false;
+    for (let hops = 0; hops < 5 && !picked; hops += 1) {
+      const dayCell = page.getByRole('button', { name: spokenDay, exact: true }).first();
+      if (await dayCell.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
+        await dayCell.click();
+        picked = true;
+      } else {
+        await page.getByRole('button', { name: 'Next month', exact: true }).first().click();
       }
-      await page.getByRole('button', { name: 'Next month', exact: true }).first().click();
     }
+    if (!picked) throw new Error(`calendar day not found in the date sheet: ${spokenDay}`);
     await page.getByRole('button', { name: 'Done', exact: true }).first().click();
+    const dateSet = await page.getByRole('button', { name: /^(Deliver by|Event date), (?!Pick a date)/ }).count();
+    if (!dateSet) throw new Error(`date row still shows the placeholder after picking ${spokenDay}`);
   } else {
-    await page.getByLabel('Deliver by', { exact: true }).first().fill(deliverByKey);
+    await page.getByLabel(/^(Deliver by|Event date)$/).first().fill(deliverByKey);
   }
   await page.getByLabel('Venue / area').first().fill('Benz Circle cafe');
   await page.getByLabel('Maximum budget only (₹)').first().fill('15000');
@@ -1911,13 +1952,13 @@ await step('assistant-draft-or-busy-fallback', async () => {
     ]);
     if (outcome !== 'http-429') {
       outcome = await Promise.race([
-        page.waitForFunction(() => {
+        page.waitForFunction((busyText) => {
           const body = document.body?.innerText ?? '';
           return body.includes('Review & pay')
-            || body.includes('QuickServe AI is busy right now')
+            || body.includes(busyText)
             || body.includes("You've used today's")
             || body.includes("You're sending messages very quickly");
-        }, undefined, { timeout: 150000 }).then(() => 'message'),
+        }, `${ASSISTANT_NAME.replace(' AI', '')} AI is busy right now`, { timeout: 150000 }).then(() => 'message'),
         rateLimitResponse.then(() => 'http-429'),
       ]);
     }
@@ -1936,7 +1977,7 @@ await step('assistant-draft-or-busy-fallback', async () => {
   // Live progress from real server work, then either a draft or an explicit busy fallback.
   assistantDraftReady = await page.getByText('Review & pay', { exact: true }).last().isVisible().catch(() => false);
   if (!assistantDraftReady) {
-    await page.getByText(/QuickServe AI is busy right now/).last().waitFor({ state: 'visible' });
+    await page.getByText(new RegExp(`${ASSISTANT_NAME.replace(' AI', '')} AI is busy right now`)).last().waitFor({ state: 'visible' });
     await page.getByText('Try again', { exact: true }).last().waitFor({ state: 'visible' });
     const warning = 'AI assistant returned a generic unavailable response; the draft/review path was not validated and the cause may be transient or permanent.';
     softFailures.push(warning);
@@ -1967,7 +2008,7 @@ await step('assistant-review-prefills-book', async () => {
   }
   await page.waitForLoadState('networkidle').catch(() => undefined);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await page.getByText(/^Pre-filled by QuickServe AI/).first().waitFor();
+  await page.getByText(new RegExp(`^Pre-filled by ${ASSISTANT_NAME.replace(' AI', '')} AI`)).first().waitFor();
   const desc = await page.getByLabel('Describe the problem').first().inputValue();
   if (!/cool|AC/i.test(desc)) throw new Error(`description not pre-filled: "${desc}"`);
   // Job brief for the pro, not the customer's raw last message; time preferences live in the slot, not the text.
@@ -3493,11 +3534,6 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON) {
         }
 
         flagSnapshot = await privateFlags();
-        if (flagSnapshot.oorva_merchant_shop_ux !== false) {
-          throw new Error(
-            `O27 local baseline must start with the merchant-shop UX leaf OFF: ${JSON.stringify({ actual: flagSnapshot })}`,
-          );
-        }
         if (flagSnapshot.products !== true || flagSnapshot.product_enquiries !== true) {
           throw new Error(`O27 local capability flags must be ON for product/inbox fixtures: ${JSON.stringify({ actual: flagSnapshot })}`);
         }
@@ -4148,12 +4184,12 @@ if (BOOKING_SCHEDULE_UX) {
 await step('switch-to-provider', async () => {
   await page.getByText('Switch to provider mode', { exact: true }).click();
   await page.waitForURL(/\/dashboard$/);
-  await page.getByText(/New requests|Active jobs|Waiting for requests|You're offline/).first().waitFor();
+  await page.getByText(/^You're (?:marked )?(online|offline)$/).filter({ visible: true }).first().waitFor();
   await assertBrandAppearance('provider');
 });
 await step('dashboard-next-job', async () => {
   await visible('Next job');
-  await page.getByText(/^You're (?:marked )?(online|offline)$/).first().waitFor();
+  await page.getByText(/^You're (?:marked )?(online|offline)$/).filter({ visible: true }).first().waitFor();
 });
 await optional('dashboard-scrolled', () => snapScrolled('dashboard-scrolled', 700));
 await step('earnings', async () => {
@@ -4197,7 +4233,7 @@ await step('quote-editor-demo-provider-login', async () => {
   await sendOtpFromUi(demoQuotePage, phoneKey(RAVI_E2E_PHONE), 'signInAs');
   await demoQuotePage.getByLabel('6-digit verification code').fill(OTP);
   await demoQuotePage.waitForURL((url) => new URL(url).pathname === '/dashboard');
-  await demoQuotePage.getByText(/New requests|Active jobs|Waiting for requests|You're offline/).first().waitFor();
+  await demoQuotePage.getByText(/New requests|Active jobs|Waiting for requests|You're offline|You're marked|Marketplace status/).first().waitFor();
   demoQuoteProviderReady = true;
 }, demoQuotePage);
 await step('quote-editor-seed-all-services-inspect-quote', async () => {
@@ -4671,7 +4707,7 @@ for (const [name, path, wait] of [
   await step(name, async () => {
     await go(path);
     if (wait) await visible(wait);
-    else await page.getByText(/^QS-[0-9A-F]{8} · |New requests|Active jobs/).first().waitFor();
+    else await page.getByText(/^QS-[0-9A-F]{8} · |New requests|Active jobs|^You're (?:marked )?(?:online|offline)$/).filter({ visible: true }).first().waitFor();
   });
 }
 await page.emulateMedia({ colorScheme: 'light' });
@@ -4700,7 +4736,9 @@ await step('after-logout-deep-link', async () => {
 // A 1x1 PNG is enough: the app resizes it client-side before uploading to the public avatars/portfolio buckets.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 async function chooseImage(trigger) {
-  const chooser = page.waitForEvent('filechooser');
+  const chooser = page.waitForEvent('filechooser', { timeout: 15000 });
+  // Without this, a failed trigger leaves the chooser rejection unhandled and crashes the whole run.
+  chooser.catch(() => undefined);
   await trigger();
   await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: PNG });
 }
@@ -4774,24 +4812,36 @@ await step('new-pro-basics', async () => {
 });
 await step('new-pro-services', async () => {
   if (skipOnboardingStepForReturningProvider('new-pro-services')) return;
-  // Six-step guided service editor: category → expertise → details → pricing → coverage → review.
-  await page.getByRole('radio', { name: /^AC Repair/ }).first().click();
-  await page.getByText('Next', { exact: true }).click();
-  await page.getByText('Step 2 of 6').waitFor();
-  await optional('specialisation', () => page.getByText('Select all', { exact: true }).first().click({ timeout: 3000 }));
-  await page.getByText('Next', { exact: true }).click();
-  await page.getByText('Step 3 of 6').waitFor();
-  await page.getByText('Next', { exact: true }).click();
-  await page.getByText('Step 4 of 6').waitFor();
-  await page.getByLabel('Visit fee in rupees').first().fill('199');
-  await page.getByLabel('Labour rate per job in rupees').first().fill('499');
-  await page.getByText('Next', { exact: true }).click();
-  await page.getByText('Step 5 of 6').waitFor();
-  await page.getByText('Next', { exact: true }).click();
-  await page.getByText('Step 6 of 6').waitFor();
-  await page.getByText(/^Save (service|changes)$/).first().click();
-  await page.getByText(/^Visit ₹199 · Labour ₹499\/job$/).first().waitFor();
-  await page.getByText('Continue', { exact: true }).first().click();
+  // Oorva keeps the editor closed once a service exists; a re-run may already have the AC Repair card saved with these prices.
+  const savedCard = page.getByText(/^Visit ₹199 · Labour ₹499\/job$/).first();
+  const alreadySaved = await savedCard.waitFor({ timeout: 5000 }).then(() => true, () => false);
+  if (!alreadySaved) {
+    // Oorva opens the category editor by itself when the provider has no services yet; the add button only exists once one is saved.
+    const categoryRadio = page.getByRole('radio', { name: /^AC Repair/ }).first();
+    if (!(await categoryRadio.waitFor({ timeout: 5000 }).then(() => true, () => false))) {
+      await page.getByRole('button', { name: /^(Add another service|Add a service)$/ }).first().click();
+    }
+    await categoryRadio.click();
+    await page.getByText('Next', { exact: true }).click();
+    await page.getByText('Step 2 of 6').waitFor();
+    await optional('specialisation', () => page.getByText('Select all', { exact: true }).first().click({ timeout: 3000 }));
+    await page.getByText('Next', { exact: true }).click();
+    await page.getByText('Step 3 of 6').waitFor();
+    await page.getByText('Next', { exact: true }).click();
+    await page.getByText('Step 4 of 6').waitFor();
+    await page.getByLabel('Visit fee in rupees').first().fill('199');
+    await page.getByLabel('Labour rate per job in rupees').first().fill('499');
+    await page.getByText('Next', { exact: true }).click();
+    await page.getByText('Step 5 of 6').waitFor();
+    await page.getByText('Next', { exact: true }).click();
+    await page.getByText('Step 6 of 6').waitFor();
+    await page.getByText(/^Save (service|changes)$/).first().click();
+    await savedCard.waitFor();
+  } else {
+    console.log('  AC Repair service already saved with the test rate card; editor not reopened.');
+  }
+  // Legacy footer says "Continue"; the Oorva footer says "Done".
+  await page.getByRole('button', { name: /^(Done|Continue)$/ }).first().click();
   await visible('Where do you work?');
 });
 await step('new-pro-area', async () => {
@@ -4807,7 +4857,7 @@ await step('new-pro-area', async () => {
 await step('new-pro-hours', async () => {
   if (skipOnboardingStepForReturningProvider('new-pro-hours')) return;
   await page.getByText('Mon–Sat, 9 am–7 pm', { exact: true }).first().click();
-  await page.getByText('9 am–7 pm', { exact: true }).first().waitFor();
+  await page.getByText(/9 am–7 pm/).first().waitFor();
   await page.getByText('Save & continue', { exact: true }).first().click();
   await visible('Your work, links & credentials');
 });
@@ -5151,7 +5201,7 @@ const uxSoft = async (name, fn) => {
     softFailures.push(`ux:${name}: ${String(e?.message ?? e).split('\n')[0]}`);
   }
 };
-// review_replies is ON only for the Pass B captures on the disposable local stack; Pass A and hosted runs keep it OFF.
+// review_replies is ON only for the /provider-reviews capture on the disposable local stack and is restored OFF afterwards (hosted runs never toggle it).
 const setLocalReviewReplies = async (enabled) => {
   const response = await fetch('http://127.0.0.1:54399/v1/projects/local/database/query', {
     method: 'POST',
