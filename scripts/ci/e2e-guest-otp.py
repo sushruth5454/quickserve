@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -15,6 +16,10 @@ STATE = Path(os.environ.get(
     str(Path(os.environ.get("RUNNER_TEMP", ".")) / "guest-otp-snapshot.json"),
 ))
 TEST_OTP = "123456"
+# Auth config PATCHes are applied asynchronously, so an immediate GET can still return the old values.
+# Read back for up to READBACK_ATTEMPTS * READBACK_DELAY_SECONDS before treating a change as not persisted.
+READBACK_ATTEMPTS = int(os.environ.get("GUEST_OTP_READBACK_ATTEMPTS", "12"))
+READBACK_DELAY_SECONDS = float(os.environ.get("GUEST_OTP_READBACK_DELAY_SECONDS", "5"))
 
 
 def fail(message):
@@ -198,32 +203,57 @@ def prepare():
     )
     STATE.write_text(json.dumps(state), encoding="utf-8")
     reset_test_user()
-    request_json("PATCH", "config/auth", {
+    temporary = {
         "sms_test_otp": new_value,
         "sms_test_otp_valid_until": temporary_valid_until,
-    })
-    current = get_auth_config()
-    configured = any(
-        re.sub(r"\D", "", entry.partition("=")[0]) == phone
-        and entry.partition("=")[2].strip() == TEST_OTP
-        for entry in current["sms_test_otp"].split(",")
-    )
+    }
     expected_expiry = parse_auth_expiry(temporary_valid_until)
-    actual_expiry = parse_auth_expiry(current["sms_test_otp_valid_until"])
-    expiry_matches = expected_expiry is not None and actual_expiry == expected_expiry
-    if not configured or not expiry_matches:
-        diagnostics = {
+
+    def temporary_otp_status(current):
+        configured = any(
+            re.sub(r"\D", "", entry.partition("=")[0]) == phone
+            and entry.partition("=")[2].strip() == TEST_OTP
+            for entry in current["sms_test_otp"].split(",")
+        )
+        actual_expiry = parse_auth_expiry(current["sms_test_otp_valid_until"])
+        expiry_matches = expected_expiry is not None and actual_expiry == expected_expiry
+        return configured and expiry_matches, {
             "guest_mapping_configured": configured,
             "expiry_matches": expiry_matches,
             "requested_expiry_utc": expected_expiry.isoformat() if expected_expiry else "invalid",
             "actual_expiry_utc": actual_expiry.isoformat() if actual_expiry else "unparseable",
         }
-        request_json("PATCH", "config/auth", state)
-        fail(
-            "temporary guest OTP mapping or expiry was not persisted; "
-            f"verification={json.dumps(diagnostics, sort_keys=True)}; original settings restored"
-        )
-    print("guest-otp: DEMO test account reset and temporary SMS test OTP enabled")
+
+    # One re-send covers an update dropped by Auth; each send gets the full read-back window.
+    diagnostics = {}
+    for send in (1, 2):
+        request_json("PATCH", "config/auth", temporary)
+        persisted, diagnostics, reads = wait_for_auth_config(temporary_otp_status)
+        if persisted:
+            print(
+                "guest-otp: DEMO test account reset and temporary SMS test OTP enabled "
+                f"(send {send}, read-back {reads})"
+            )
+            return
+    diagnostics["sends"] = 2
+    diagnostics["reads_per_send"] = READBACK_ATTEMPTS
+    request_json("PATCH", "config/auth", state)
+    fail(
+        "temporary guest OTP mapping or expiry was not persisted; "
+        f"verification={json.dumps(diagnostics, sort_keys=True)}; original settings restored"
+    )
+
+
+def wait_for_auth_config(check):
+    """Poll the Auth config until check(config) passes; return (passed, diagnostics, reads)."""
+    diagnostics = {}
+    for read in range(1, READBACK_ATTEMPTS + 1):
+        passed, diagnostics = check(get_auth_config())
+        if passed:
+            return True, diagnostics, read
+        if read < READBACK_ATTEMPTS:
+            time.sleep(READBACK_DELAY_SECONDS)
+    return False, diagnostics, READBACK_ATTEMPTS
 
 
 def restore():
@@ -249,18 +279,21 @@ def verify():
     if not STATE.exists():
         fail("guest OTP snapshot is missing; cannot verify restoration")
     state = json.loads(STATE.read_text(encoding="utf-8"))
-    current = get_auth_config()
-    # Auth may re-serialize these settings, so compare entries and instants rather than raw strings.
-    otp_matches = normalized_otp_map(current.get("sms_test_otp")) == normalized_otp_map(state.get("sms_test_otp"))
     expected_expiry = parse_auth_expiry(state.get("sms_test_otp_valid_until"))
-    actual_expiry = parse_auth_expiry(current.get("sms_test_otp_valid_until"))
-    expiry_matches = (
-        actual_expiry == expected_expiry
-        if expected_expiry is not None
-        else current.get("sms_test_otp_valid_until") == state.get("sms_test_otp_valid_until")
-    )
-    if not otp_matches or not expiry_matches:
-        diagnostics = {"otp_entries_match": otp_matches, "expiry_matches": expiry_matches}
+
+    def restored_status(current):
+        # Auth may re-serialize these settings, so compare entries and instants rather than raw strings.
+        otp_matches = normalized_otp_map(current.get("sms_test_otp")) == normalized_otp_map(state.get("sms_test_otp"))
+        actual_expiry = parse_auth_expiry(current.get("sms_test_otp_valid_until"))
+        expiry_matches = (
+            actual_expiry == expected_expiry
+            if expected_expiry is not None
+            else current.get("sms_test_otp_valid_until") == state.get("sms_test_otp_valid_until")
+        )
+        return otp_matches and expiry_matches, {"otp_entries_match": otp_matches, "expiry_matches": expiry_matches}
+
+    restored, diagnostics, _ = wait_for_auth_config(restored_status)
+    if not restored:
         fail(
             "restored SMS test OTP settings differ from the original snapshot; "
             f"verification={json.dumps(diagnostics, sort_keys=True)}"
