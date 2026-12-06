@@ -16,6 +16,14 @@ Gate: `oorva_brand` AND `oorva_cx_admin` (default ON, admin kill switch). OFF = 
 
 H-04 and H-08 belong to WP-CX10b.
 
+## Added unit tests (tests-only follow-up)
+Each runs for brand+cx_admin ON, cx_admin OFF, and brand OFF (OFF = legacy).
+- Payout and refund retry confirmation (`money/__tests__/transactionPresentation.test.ts`): dialog names amount, party and consequence; Cancel does not call retry; Confirm calls it once; note requirement and pending lock unchanged.
+- Features switch undo/confirm (`components/__tests__/AdminFeaturesScreen.test.tsx`): non-high-impact shows Undo that restores the previous value; high-impact confirms instead.
+- Shops category undo (`features/shops/__tests__/shopReviewPresentation.test.ts`) and Sports activity undo (`features/sports/sports/__tests__/venueReviewPresentation.test.ts`).
+- Lane CI for this push: see PR #23 (run id recorded there).
+
+
 ## Screenshots (Pass B, all Oorva ON)
 Before = run 47619527736 (`before\pass-b`), after = run 47629195211 (`after\pass-b`):
 

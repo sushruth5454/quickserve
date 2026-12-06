@@ -1355,6 +1355,94 @@ describe('MN12 screen interaction regressions', () => {
     expect(ui.reload).not.toHaveBeenCalled();
   });
 
+  describe('CX10A retry confirmations', () => {
+    const failedPayout = {
+      id: 'p-1', status: 'failed', provider_name: 'Ravi Plumbing', booking_id: 'booking-1', sports_booking_id: null,
+      amount: 9000, gross: 10000, commission: 1000,
+      transfers: [{ id: 'transfer-1', status: 'failed', amount: 9000, attempts: 1,
+        booking_id: 'booking-1', sports_booking_id: null, pack_purchase_id: null,
+        rail: null, gateway_status: null, processing_started_at: null, last_error: null }],
+    };
+    const failedRefundData = () => ({
+      money: { refunds: [{
+        refund_id: 'refund-1', payment_id: 'payment-1', booking_id: 'booking-1',
+        sports_booking_id: null, pack_purchase_id: null, amount: 1250, status: 'failed',
+        attempts: 2, last_error: null, created_at: '2026-01-01T00:00:00Z', processing_started_at: null,
+      }], transfers: [] },
+      rules: { max_days_after_close: 30 },
+    });
+    const gates: Array<[string, Record<string, boolean>, boolean]> = [
+      ['brand and cx_admin ON', { oorva_brand: true, oorva_cx_admin: true }, true],
+      ['cx_admin OFF', { oorva_brand: true, oorva_cx_admin: false }, false],
+      ['brand OFF', { oorva_brand: false, oorva_cx_admin: true }, false],
+    ];
+
+    it.each(gates)('payout retry with %s', async (_name, flags, confirms) => {
+      ui.flags = flags;
+      ui.data = [failedPayout];
+      let finish: (() => void) | undefined;
+      ui.retry.mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
+      await render(PayoutsScreen);
+
+      await click(buttonNamed('Retry payout'));
+      expect(ui.confirm).not.toHaveBeenCalled();
+      expect(ui.retry).not.toHaveBeenCalled();
+      expect(container.textContent).toContain('A note is required');
+
+      await click(container.querySelector('[data-input="Retry note (required)"]'));
+      if (confirms) {
+        ui.confirm.mockResolvedValueOnce(false);
+        await click(buttonNamed('Retry payout'));
+        expect(ui.retry).not.toHaveBeenCalled();
+        expect(ui.confirm).toHaveBeenCalledTimes(1);
+        ui.confirm.mockClear();
+      }
+      await click(buttonNamed('Retry payout'));
+      if (confirms) {
+        expect(ui.confirm).toHaveBeenCalledTimes(1);
+        const dialog = ui.confirm.mock.calls[0][0] as { message: string; destructive: boolean };
+        expect(dialog.message).toContain('₹90.00');
+        expect(dialog.message).toContain('Ravi Plumbing');
+        expect(dialog.message).toContain('moves real money');
+        expect(dialog.destructive).toBe(true);
+      } else {
+        expect(ui.confirm).not.toHaveBeenCalled();
+      }
+      expect(ui.retry).toHaveBeenCalledTimes(1);
+      expect(ui.retry).toHaveBeenCalledWith('p-1', 'retry reason');
+      expect((buttonNamed('Retry payout') as HTMLButtonElement).disabled).toBe(true);
+      await act(async () => { finish?.(); await Promise.resolve(); });
+    });
+
+    it.each(gates)('refund retry with %s', async (_name, flags, confirms) => {
+      ui.flags = flags;
+      ui.data = failedRefundData();
+      await render(RefundScreen);
+
+      if (confirms) {
+        ui.confirm.mockResolvedValueOnce(false);
+        await click(buttonNamed('Retry refund'));
+        expect(ui.confirm).toHaveBeenCalledTimes(1);
+        expect(ui.rpc).not.toHaveBeenCalledWith('admin_retry_refund', expect.anything());
+        ui.confirm.mockClear();
+      }
+      await click(buttonNamed('Retry refund'));
+      if (confirms) {
+        expect(ui.confirm).toHaveBeenCalledTimes(1);
+        const dialog = ui.confirm.mock.calls[0][0] as { message: string; destructive: boolean };
+        expect(dialog.message).toContain('₹12.50');
+        expect(dialog.message).toContain('payment-1');
+        expect(dialog.message).toContain('2 failed attempts');
+        expect(dialog.message).toContain('returns real money');
+        expect(dialog.destructive).toBe(true);
+      } else {
+        expect(ui.confirm).not.toHaveBeenCalled();
+      }
+      const retries = ui.rpc.mock.calls.filter(([name]) => name === 'admin_retry_refund');
+      expect(retries).toEqual([['admin_retry_refund', { p_refund_id: 'refund-1' }]]);
+    });
+  });
+
   it('MN12-DISPUTE-SETTINGS-ACTOR-SCOPE ignores late save feedback after the actor changes', async () => {
     ui.flags = { oorva_brand: true, oorva_admin_money_ux: true };
     ui.data = { money: { refunds: [], transfers: [] }, rules: { max_days_after_close: 30 } };
