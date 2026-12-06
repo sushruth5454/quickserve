@@ -27,7 +27,10 @@ const TOP_RATED_RANKING_SUMMARY = /^\d+ verified pros? \u00b7 ranked by average 
 const PRIVATE_LOCAL_E2E = process.env.PROJECT_REF === 'local'
   && process.env.SUPABASE_MGMT_URL === 'http://127.0.0.1:54399';
 // The Oorva pass pins every oorva_*_ux switch ON through e2e-flags.py pin (see e2e/e2e-flags.json).
-const BOOKING_SCHEDULE_UX = PRIVATE_LOCAL_E2E && OORVA_BRAND_ON && E2E_FLAGS_ON;
+// The app shows the Oorva schedule UI (calendar sheet, slot chips) on any stack once Oorva is ON.
+const SCHEDULE_UX_UI = OORVA_BRAND_ON && E2E_FLAGS_ON;
+// CX6 steps that also seed/mutate data through private fixtures stay on the local stack only.
+const BOOKING_SCHEDULE_UX = PRIVATE_LOCAL_E2E && SCHEDULE_UX_UI;
 const SCHEDULE_SLOT_CHIP = /^\d{1,2}(?::\d{2})? [AP]M – \d{1,2}(?::\d{2})? [AP]M$/;
 const SCHEDULE_SUMMARY_LINE = /^[A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} · \d/;
 const PHONE = process.env.E2E_CUSTOMER_PHONE ?? '9999999999';
@@ -718,7 +721,7 @@ await step('returning-provider-switch-to-customer', async () => {
   await visible('Bookings');
 });
 
-await runAllServiceScenarios({ page, go, step, visible, qaMarker: QA_MARKER, scheduleUx: BOOKING_SCHEDULE_UX });
+await runAllServiceScenarios({ page, go, step, visible, qaMarker: QA_MARKER, scheduleUx: SCHEDULE_UX_UI });
 const sportsScenarioBookingMatch = new URL(page.url()).pathname.match(/^\/sports-booking\/([0-9a-f-]{36})$/i);
 const sportsScenarioBookingId = sportsScenarioBookingMatch?.[1] ?? null;
 if (!sportsScenarioBookingId) {
@@ -1895,7 +1898,7 @@ await step('book-screen', async () => {
 });
 await step('book-screen-ready', async () => {
   await page.getByLabel('Describe the problem').first().fill('Split AC not cooling, only the fan runs');
-  if (BOOKING_SCHEDULE_UX) {
+  if (SCHEDULE_UX_UI) {
     await page.getByLabel(/^Date, /).first().click();
     await page.getByRole('button', { name: 'Tomorrow', exact: true }).first().click();
     await page.getByRole('button', { name: 'Done', exact: true }).first().click();
@@ -2018,7 +2021,7 @@ await step('assistant-review-prefills-book', async () => {
   const requestedSlotParts = /^(\d{4}-\d{2}-\d{2})@(8|10|12|14|16|18)$/.exec(requestedSlot);
   if (!requestedSlotParts) throw new Error(`assistant did not prefill a scheduled time window: ${JSON.stringify({ requestedSlot, url: page.url() })}`);
   const requestedDay = dayLabelFromDateKey(requestedSlotParts[1]);
-  if (BOOKING_SCHEDULE_UX) {
+  if (SCHEDULE_UX_UI) {
     const summaryLines = (await page.locator('body').innerText())
       .split(/\r?\n/)
       .map((line) => line.trim())
