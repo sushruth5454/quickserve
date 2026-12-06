@@ -86,7 +86,11 @@ jest.mock('../../../lib/locationContext', () => ({
   }),
 }));
 jest.mock('../../../theme', () => ({
-  useTheme: () => ({ spacing: { md: 16, lg: 24 }, radii: { lg: 16 } }),
+  useTheme: () => ({
+    spacing: { md: 16, lg: 24 },
+    radii: { lg: 16 },
+    colors: { primarySoft: 'primarySoft', primaryText: 'primaryText' },
+  }),
 }));
 jest.mock('../../booking/packages/PackageCard', () => ({ PackageCard: 'PackageCard' }));
 jest.mock('../../booking/packages/packageModel', () => ({ canPayInstantly: () => true }));
