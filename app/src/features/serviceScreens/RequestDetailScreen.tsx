@@ -2,9 +2,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useCallback, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Section, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
+import { Badge } from '../../components/ui/Badge';
+import { getLowestQuoteId } from '../../components/market/compareModel';
 import * as api from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatINR } from '../../lib/money';
+import { useT } from '../../i18n';
 import { useCreatorCx } from './creatorCx';
 import type { Proposal, ProposalViewState, ServiceRequest } from '../../lib/types';
 import { QuoteCompareTable } from '../../components/market/QuoteCompareTable';
@@ -84,6 +87,7 @@ export default function RequestDetailScreen() {
   const [requestLocationMode, setRequestLocationMode] = useState<'remote' | 'event' | 'unknown'>('unknown');
   const confirm = useConfirm();
   const toast = useToast();
+  const t = useT();
 
   const load = useCallback(async (guard: { isCurrent: () => boolean }) => {
     if (!guard.isCurrent()) return;
@@ -150,6 +154,9 @@ export default function RequestDetailScreen() {
     );
   const comparison = request
     ? buildProposalComparison(proposals, proposalViews, request)
+    : null;
+  const lowestCxQuoteId = comparison
+    ? getLowestQuoteId(comparison.rows, (proposalId) => comparison.excludedFromLowestIds.has(proposalId))
     : null;
   const briefPresentation = request ? requestBriefPresentation(request.intake) : null;
 
@@ -267,6 +274,7 @@ export default function RequestDetailScreen() {
                     {comparison.rows.map((row) => (
                       <Card key={row.id}>
                         <Text variant="bodyStrong">{row.who}</Text>
+                        {row.id === lowestCxQuoteId ? <Badge tone="success" label={t('compare.lowest')} /> : null}
                         <Text variant="title2" tabular>{formatINR(row.pricePaise)}</Text>
                         {row.detail1 ? <Text variant="footnote" color="muted">Payments: {row.detail1}</Text> : null}
                         {row.detail2 ? <Text variant="footnote" color="muted">Valid until: {row.detail2}</Text> : null}

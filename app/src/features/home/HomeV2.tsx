@@ -28,6 +28,7 @@ import { useTheme } from '../../theme';
 import { getCatalogue } from '../catalogue/api';
 import { CatalogueSections } from '../catalogue/CatalogueSections';
 import { groupCatalogueFamilies, type Catalogue } from '../catalogue/model';
+import { useCreatorCx } from '../serviceScreens/creatorCx';
 import { homeFeatureState, pillarInputs, popularCategories, type HomeFlagReader } from './homeModel';
 
 const PILLAR_COPY = {
@@ -56,6 +57,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
   const branded = flags.isOn('oorva_brand');
   const cx = branded && flags.isOn('oorva_cx_discovery');
   const oorvaHomeUx = branded && flags.isOn('oorva_home_ux');
+  const creatorCx = useCreatorCx();
   const pillarPhotos = oorvaHomeUx && flags.isOn('category_images');
   const homeIdentity = useBrandIdentity('home');
   const aiEnabled = aiAssistantEnabled && flags.isOn('ai_assistant');
@@ -155,6 +157,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
   const popular = popularCategories(catalogue);
   const noServiceCategories = categories !== null && categories.length === 0;
   const unserved = noServiceCategories && !flags.isOn('sports') && !flags.isOn('products');
+  const creatorChoicesFirst = creatorCx && !unserved && selectedFamily?.slug === 'creative-events';
   const activeCity = active?.providers?.city ?? null;
   const activeCard = active ? (
     <Card
@@ -351,8 +354,8 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
             badge={bellCount}
           />
         </View>
-        {oorvaHomeUx && !cx && active ? activeCard : null}
-        {oorvaHomeUx && activeError ? (
+        {oorvaHomeUx && !cx && !creatorChoicesFirst && active ? activeCard : null}
+        {oorvaHomeUx && !creatorChoicesFirst && activeError ? (
           <InlineAlert
             title="Active booking status unavailable"
             message={activeError}
@@ -370,7 +373,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
           />
         ) : null}
 
-        {oorvaHomeUx ? (
+        {creatorChoicesFirst ? null : oorvaHomeUx ? (
           <View style={{ gap: t.spacing.md }}>
             {unifiedSearch ? (
               <SearchField
@@ -393,8 +396,8 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
 
       {catalogueError && !categories ? <ErrorState message={catalogueError} onRetry={() => void refresh()} /> : null}
 
-      {!oorvaHomeUx && active ? <View style={gutter}>{activeCard}</View> : null}
-      {!oorvaHomeUx && activeError ? (
+      {!oorvaHomeUx && active && !creatorChoicesFirst ? <View style={gutter}>{activeCard}</View> : null}
+      {!oorvaHomeUx && activeError && !creatorChoicesFirst ? (
         <View style={gutter}>
           <InlineAlert
             title="Active booking status unavailable"
@@ -457,6 +460,27 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
               <CatalogueSections verticals={catalogue?.verticals ?? []} filter={query} verticalSlugs={selectedFamily?.verticalSlugs} />
             )}
           </Section>
+          {creatorChoicesFirst ? (
+            <View style={{ gap: t.spacing.md }}>
+              {activeCard}
+              {activeError ? (
+                <InlineAlert
+                  title="Active booking status unavailable"
+                  message={activeError}
+                  actionLabel="Retry"
+                  onAction={() => void refresh()}
+                />
+              ) : null}
+              {unifiedSearch ? (
+                <SearchField
+                  mode="entry"
+                  placeholder={translate('home.searchPlaceholder')}
+                  onPress={() => router.push('/search')}
+                />
+              ) : renderInlineSearch}
+              {aiEntry}
+            </View>
+          ) : null}
         </View>
       ) : (
         <View style={[gutter, { gap: t.spacing.section }]}>
