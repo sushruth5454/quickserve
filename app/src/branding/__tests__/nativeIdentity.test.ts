@@ -168,11 +168,14 @@ describe('Oorva candidate build isolation', () => {
     expect(easJson.build['oorva-review-android']).toEqual({ extends: 'oorva-candidate' });
   });
 
-  it('builds only on manual dispatch, never from main', () => {
+  it('builds only on manual dispatch or the dedicated candidate branch, never from main', () => {
     const text = workflow('build-oorva-candidate.yml');
     expect(text).toMatch(/^on:\n  workflow_dispatch:/m);
-    expect(text).not.toMatch(/^\s+(push|pull_request|schedule):/m);
+    expect(text).toContain("  push:\n    branches: ['candidate/oorva-o33']\n");
+    expect(text).not.toMatch(/^\s+(pull_request|schedule):/m);
+    expect(text.match(/^\s+push:/gm)).toHaveLength(1);
     expect(text).toContain('refs/heads/main');
+    expect(text).toContain("inputs.action != 'update'");
     expect(text).toContain('--profile oorva-candidate');
     expect(text).toContain('eas update --branch "$RELEASE_BRANCH"');
     expect(text).toContain('node native-identity.js apply');

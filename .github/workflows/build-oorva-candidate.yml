@@ -6,7 +6,9 @@ name: Build Oorva candidate (isolated Android APK)
 # next to the production app and never receives production updates. build-apk.yml and publish-app.yml are untouched.
 #   action=build   builds the candidate APK (profile oorva-candidate, channel oorva-candidate)
 #   action=update  publishes this ref's JS to the oorva-candidate channel (candidate runtime only)
-# Do not dispatch from main before D07b.
+# Do not dispatch from main before D07b. GitHub only dispatches workflows that exist on the default branch, so
+# until D07b the candidate is also built by pushing the reviewed SHA to the dedicated candidate/oorva-o33 branch
+# (push builds the APK; it never publishes updates and never runs for any other branch).
 on:
   workflow_dispatch:
     inputs:
@@ -15,6 +17,8 @@ on:
         type: choice
         options: [build, update]
         default: build
+  push:
+    branches: ['candidate/oorva-o33']
 
 concurrency: build-oorva-candidate
 
@@ -108,7 +112,7 @@ jobs:
           '
 
       - name: Build candidate APK on EAS
-        if: ${{ inputs.action == 'build' }}
+        if: ${{ inputs.action != 'update' }}
         run: |
           eas build --platform android --profile oorva-candidate --non-interactive --json --wait > build.json
           node -e '
@@ -164,7 +168,7 @@ jobs:
 
       # Expo's build logs need the Expo login; print the failing build's error and log tail into this run instead.
       - name: Show EAS build error
-        if: ${{ failure() && inputs.action == 'build' }}
+        if: ${{ failure() && inputs.action != 'update' }}
         run: |
           ID=$(eas build:list --platform android --limit 1 --json --non-interactive | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].id))')
           eas build:view "$ID" --json > failed.json || true
