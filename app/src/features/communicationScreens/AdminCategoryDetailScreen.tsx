@@ -10,6 +10,7 @@ import {
   type AdminCategoryUpsert,
 } from '../../lib/adminApi';
 import { useAuth } from '../../lib/auth';
+import { AdminCategoryCatalogueCard } from './AdminCategoryCatalogueCard';
 import { AdminCategoryImageCard } from './AdminCategoryImageCard';
 import { useFeature } from '../../lib/featureFlags';
 import { useTheme } from '../../theme';
@@ -1145,6 +1146,15 @@ export default function AdminCategoryEditorScreen() {
 
       {imagesOn && categoryId && category ? (
         <AdminCategoryImageCard categoryId={categoryId} slug={category.slug} imagePath={category.image_path} onSaved={() => void load()} />
+      ) : null}
+
+      {categoryId && category ? (
+        <AdminCategoryCatalogueCard
+          category={category}
+          rows={rows ?? []}
+          hasMergedChildren={(rows ?? []).some((row) => row.merged_into_id === categoryId)}
+          onSaved={() => void load()}
+        />
       ) : null}
 
       {draft.archetype === 'fixed' || draft.archetype === 'time_based' ? (
