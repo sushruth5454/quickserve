@@ -16,6 +16,7 @@ import { onboardingApi, type ProviderSchedule } from '../../../lib/onboarding';
 import { asapAvailable, windowFits } from '../../../lib/onboarding/availability';
 import type { TravelPreview } from '../../../lib/types';
 import { buildBookingPayload, readPaise, type BookingPricePreview } from './model';
+import { useFieldScroll } from './useFieldScroll';
 
 export function useBookScreenController() {
   const t = useTheme();
@@ -23,6 +24,7 @@ export function useBookScreenController() {
   const pay = usePayment();
   const recurringEnabled = useFeature('recurring_bookings');
   const featureFlags = useAppFeatureFlags();
+  const fieldScroll = useFieldScroll();
   const { providerServiceId, packageId, archetype, ...prefillParams } = useLocalSearchParams<{
     providerServiceId: string;
     packageId?: string;
@@ -281,7 +283,7 @@ export function useBookScreenController() {
     days, day, prefill, description, setDescription, photos, setPhotos, mode, setMode,
     dayIndex, setDayIndex, hour, setHour, editorOpen, setEditorOpen, busy, error,
     travel, travelChecking, load, slotOk, dayOk, asapOk, pickPhoto, selectedIssues, toggleIssue,
-    hasAddress, scheduledAt, travelApproved, travelPending, blocker, submit,
+    hasAddress, scheduledAt, travelApproved, travelPending, blocker, submit, fieldScroll,
   };
 }
 

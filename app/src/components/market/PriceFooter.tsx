@@ -15,6 +15,8 @@ export interface PriceFooterProps {
     loading?: boolean;
     leftIcon?: IconName;
     accessibilityHint?: string;
+    /** `oorva_cx_*` opt-in forwarded to Button (CX0-contract.md). */
+    cx?: boolean;
   };
   note?: { text: string; tone?: 'muted' | 'warningText' } | null;
   above?: ReactNode;

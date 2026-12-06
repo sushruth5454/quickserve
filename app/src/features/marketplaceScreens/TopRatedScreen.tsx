@@ -11,7 +11,9 @@ import { useEntityRefresh } from '../../lib/useEntityRefresh';
 
 export default function TopRatedScreen() {
   const t = useTheme();
-  const catalogueUx = useAppFeatureFlags().isOn('oorva_catalogue_ux');
+  const flags = useAppFeatureFlags();
+  const catalogueUx = flags.isOn('oorva_catalogue_ux');
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_discovery');
   const { location } = useSelectedLocation();
   const city = location.city;
   const scope = JSON.stringify([city]);
@@ -43,7 +45,7 @@ export default function TopRatedScreen() {
 
   return (
     <Screen
-      header={<Header title={header.title} subtitle={header.subtitle} />}
+      header={<Header title={header.title} subtitle={header.subtitle} {...(cx ? { cx: true, subtitleLines: 2 } : {})} />}
       refreshing={refreshing}
       onRefresh={() => void refresh()}
       gap={t.spacing.md}
