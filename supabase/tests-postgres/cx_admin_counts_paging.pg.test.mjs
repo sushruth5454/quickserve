@@ -88,8 +88,9 @@ async function seedMoney(client, ids) {
   ]) {
     transfers[name] = (await client.query(`
       insert into public.payout_transfers (payout_id, source_payment_id, amount, status, attempts, last_error,
-                                           created_at, processing_started_at)
-      values ($1::uuid, $2::uuid, 100, $3::public.transfer_status, 1, $4::text, $5::timestamptz, $6::timestamptz)
+                                           created_at, processing_started_at, release_after)
+      values ($1::uuid, $2::uuid, 100, $3::public.transfer_status, 1, $4::text, $5::timestamptz, $6::timestamptz,
+              $5::timestamptz)
       returning id
     `, [payouts.pendingWithError, paymentId, status, error, iso(7, day), startedAt])).rows[0].id;
   }
