@@ -23,7 +23,7 @@ jobs:
           print(f"whitespace in key id: {key_id != key_id.strip()}; in secret: {secret != secret.strip()}")
           auth = base64.b64encode(f"{key_id}:{secret}".encode()).decode()
           req = urllib.request.Request(
-              "https://api.razorpay.com/v1/payment_links?count=1",
+              "https://api.razorpay.com/v1/orders?count=1",
               headers={"Authorization": f"Basic {auth}"},
           )
           try:
@@ -38,26 +38,26 @@ jobs:
               raise SystemExit(1)
           PY
 
-      - name: Create a test-mode payment link shaped like create-payment's
+      - name: Create a test-mode order shaped like create-payment's
+        # Orders + Standard Checkout is what create-payment uses (payment links are capped at 30 in test mode).
+        # The order is never paid; Razorpay leaves it in status "created" and it expires.
         run: |
           python3 - <<'PY'
           import base64, json, os, urllib.error, urllib.request, uuid
           auth = base64.b64encode(f"{os.environ['RAZORPAY_KEY_ID']}:{os.environ['RAZORPAY_KEY_SECRET']}".encode()).decode()
           body = {
-              "amount": 19900, "currency": "INR", "accept_partial": False,
-              "reference_id": str(uuid.uuid4()), "description": "QuickServe visit fee (credentials check)",
-              "customer": {"contact": "+919999999999"},
-              "notify": {"sms": False, "email": False}, "reminder_enable": False,
+              "amount": 100, "currency": "INR",
+              "receipt": str(uuid.uuid4()),
               "notes": {"purpose": "visit_fee", "check": "ci"},
           }
-          req = urllib.request.Request("https://api.razorpay.com/v1/payment_links", data=json.dumps(body).encode(),
+          req = urllib.request.Request("https://api.razorpay.com/v1/orders", data=json.dumps(body).encode(),
                                        headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json"}, method="POST")
           try:
               with urllib.request.urlopen(req, timeout=20) as res:
-                  link = json.loads(res.read().decode())
-                  print(f"payment link created: status {res.status}, link status {link.get('status')}")
+                  order = json.loads(res.read().decode())
+                  print(f"order created: status {res.status}, order status {order.get('status')}")
           except urllib.error.HTTPError as e:
               detail = json.loads(e.read().decode() or "{}").get("error", {})
-              print(f"payment link failed: {e.code}; code={detail.get('code')}; description={detail.get('description')}")
+              print(f"order failed: {e.code}; code={detail.get('code')}; description={detail.get('description')}")
               raise SystemExit(1)
           PY
