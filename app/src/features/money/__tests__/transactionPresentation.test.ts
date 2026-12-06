@@ -1401,7 +1401,7 @@ describe('MN12 screen interaction regressions', () => {
       if (confirms) {
         expect(ui.confirm).toHaveBeenCalledTimes(1);
         const dialog = ui.confirm.mock.calls[0][0] as { message: string; destructive: boolean };
-        expect(dialog.message).toContain('₹90.00');
+        expect(dialog.message).toContain('₹90 to Ravi');
         expect(dialog.message).toContain('Ravi Plumbing');
         expect(dialog.message).toContain('moves real money');
         expect(dialog.destructive).toBe(true);
