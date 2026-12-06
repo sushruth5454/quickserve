@@ -16,5 +16,15 @@ Gate: `oorva_brand` AND `oorva_cx_admin` (default ON, admin kill switch). OFF = 
 
 H-04 and H-08 belong to WP-CX10b.
 
-## Screenshots
-Before: e2e-local-screenshots of run 47619527736. After: see the PR description. Admin screens with no capture are UNCAPTURED and covered by unit tests. Native-only behaviour (scrolling chip row, confirm dialog look): UNVERIFIED-NATIVE.
+## Screenshots (Pass B, all Oorva ON)
+Before = run 47619527736 (`before\pass-b`), after = run 47629195211 (`after\pass-b`):
+
+| Screen | Before | After |
+|---|---|---|
+| /admin shell header | 264-admin-brand-header.png | 288-admin-brand-header.png |
+| /admin/shops (error, recovered, approve) | 265/266/268 | 289/290/292 |
+| /admin/features | 269-admin-feature-registry.png | 293-admin-feature-registry.png |
+
+Confirmed by viewing 292: one horizontally scrolling chip row, Title Case labels. The "all" chip stays lowercase because `e2e/web-smoke.mjs` clicks `getByText('all', {exact: true})`; change it when the smoke pass is updated.
+
+All other touched admin screens (home, payouts, refunds, fees, commission, coins, bookings, booking detail, RFQs, sports) have no capture in this run: UNCAPTURED, covered by unit tests. Native-only behaviour (scrolling chip row, confirm dialog look): UNVERIFIED-NATIVE.
