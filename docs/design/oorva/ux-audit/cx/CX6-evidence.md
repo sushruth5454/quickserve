@@ -17,11 +17,31 @@ Gate: `cx = oorva_brand && oorva_cx_discovery`. With the gate OFF, rendering is 
 
 ## Tests
 
-- `features/catalogue/__tests__/ArchetypeCategory.test.tsx`: legacy proposal label with the gate OFF; "Compare proposals" as the primary action with the gate ON.
-- Not verified locally: no local test runs (policy). Results come from Lane CI and e2e-local.
+- `features/home/__tests__/HomeV2.test.tsx`: "HomeV2 CX discovery" block covers gate ON (default) and OFF, search placeholder at width < 360, and strip order.
+- `features/booking/packages/__tests__/PackageCard.test.tsx` (new): zero-value chips hidden under `cx`; inclusions and exclusions as lists.
+- `components/__tests__/ProviderServicePackages.test.tsx` (new): same chip and list rules.
+- `features/catalogue/__tests__/ArchetypeCategory.test.tsx`: legacy label with the gate OFF; "Compare proposals" primary with the gate ON; "Price on request" without "per <unit>".
+- Not covered by unit tests: `TopRatedScreen.tsx` and `CategoryDetailScreen.tsx` (B-08 filter summary and clear action).
+- Lane CI run 47624071770 (head 8a4022e8): pass. e2e-local run 47624301375 (head 8a4022e8): pass.
+
+## Screenshot evidence
+
+Before = baseline run 47619527736 (main 1232fe43). After = e2e-local run 47624301375, Pass B (all Oorva ON). Files under `files\cx-screens\CX6\{before,after}\pass-b\`.
+
+| Finding | Before | After | Result |
+|---|---|---|---|
+| A-04 home order | `30-home.png` (active card full, above search) | `30-home.png` (search, assistant, then one-line "Active booking" strip, then categories) | Confirmed |
+| A-05 320 px search | `278-ux-320-home.png` ("Search services, shops, venu…") | `278-ux-320-home.png` ("Search services") | Confirmed |
+| A-05 location at 200 % text | `283-ux-200-text-home.png` ("Vijayawad…") | `283-ux-200-text-home.png` (location still wraps and is cut: "Benz Circle, / Vijayawad…") | Not confirmed in e2e; UNVERIFIED-NATIVE |
+| A-06 top-rated subtitle | `57-top-rated-see-all.png` (one line, cut) | `57-top-rated-see-all.png` (two lines, readable) | Confirmed |
+| B-07 creator category | `87-category-bridal-makeup.png` | `87-category-bridal-makeup.png` ("Compare proposals" primary, "Choose a package" section, "Price on request", bulleted Includes) | Confirmed |
+| B-08 filtered list | `106-category-filter-applied.png` | `106-category-filter-applied.png` ("1 filter applied · 1 pro" and "Clear filters" above the list) | Confirmed |
 
 ## Open items
 
 - Home: if `oorva_home_ux` is OFF but `cx` is ON, the full active card stays in its legacy position. The strip only renders when `oorva_home_ux` is ON.
 - B-06: the zero-value rule is "hide when 0" and does not check the archetype's deliverable flag (not verified in the source).
-- UNVERIFIED-NATIVE: the 320 px and 200 % text-scale behaviour (A-05) and the header subtitle wrap (A-06) need a device check. The e2e screenshots are web only.
+- F-06: "Price on request" appears in the price slot on the title row, not on its own line as the finding asked for. Behaviour is correct (no "per <unit>"), placement is not changed.
+- A-05 at 200 % text: the location name is still cut in the e2e screenshot (283). The 320 px search fix is confirmed; the 200 % location fix is not confirmed. UNVERIFIED-NATIVE.
+- UNVERIFIED-NATIVE: the header subtitle wrap on device (A-06) needs a native check. The e2e screenshots are web only.
+- No unit tests for `TopRatedScreen.tsx` or `CategoryDetailScreen.tsx`. The B-08 filter summary and A-06 subtitle are covered by e2e screenshots only.
