@@ -3,7 +3,11 @@
 values afterwards, so toggling switches in the admin app never breaks E2E and E2E never leaves the
 owner's settings changed.
 
-Usage: python3 scripts/ci/e2e-flags.py pin|legacy-off|redesign-on|restore|verify
+Usage: python3 scripts/ci/e2e-flags.py pin|fallback-off|restore|verify
+  pin           snapshot the owner's values, then pin every switch in e2e/e2e-flags.json (Oorva ON)
+  fallback-off  local stack only: turn the Oorva kill switch (oorva_brand) OFF for the short fallback smoke
+  restore       put back the values captured by pin (only switches pin changed)
+  verify        check the restored values match the snapshot
 Env:   SUPABASE_ACCESS_TOKEN, PROJECT_REF, optional SUPABASE_MGMT_URL (local stand-in for e2e-local),
        E2E_FLAGS_STATE (snapshot file, default e2e-flags-before.json).
 """
@@ -25,15 +29,6 @@ REDESIGN_FLAGS = (
 )
 BRAND_FLAG = "oorva_brand"
 HOME_FLAG = "oorva_home_ux"
-LOCAL_UX_FLAGS = (
-    "oorva_booking_ux",
-    "oorva_recurring_ux",
-    "oorva_sports_ux",
-    "oorva_venue_ops_ux",
-    "oorva_rfq_ux",
-    "oorva_creators_ux",
-    "category_images",
-)
 RESTORE_FLAGS = (*REDESIGN_FLAGS, BRAND_FLAG, HOME_FLAG)
 
 
@@ -80,40 +75,9 @@ def read_flags(keys):
     return values
 
 
-def read_redesign_flags():
-    return read_flags(REDESIGN_FLAGS)
-
-
-def set_redesign_flags(enabled):
-    expected = {key: enabled for key in REDESIGN_FLAGS}
-    read_redesign_flags()
-    apply(expected)
-    actual = read_redesign_flags()
-    if actual != expected:
-        sys.exit(f"e2e-flags: redesign switch update did not persist: {json.dumps(actual, sort_keys=True)}")
-    state = "ON" if enabled else "OFF"
-    print(f"e2e-flags: set all {len(REDESIGN_FLAGS)} redesign switches {state}")
-
-
-def set_brand_flag(enabled):
-    expected = {BRAND_FLAG: enabled}
-    read_flags((BRAND_FLAG,))
-    apply(expected)
-    actual = read_flags((BRAND_FLAG,))
-    if actual != expected:
-        sys.exit(f"e2e-flags: Oorva brand update did not persist: {json.dumps(actual, sort_keys=True)}")
-    state = "ON" if enabled else "OFF"
-    print(f"e2e-flags: set local Oorva brand {state}")
-
-
-def set_ux_flags(enabled):
-    expected = {key: enabled for key in LOCAL_UX_FLAGS}
-    read_flags(LOCAL_UX_FLAGS)
-    apply(expected)
-    actual = read_flags(LOCAL_UX_FLAGS)
-    if actual != expected:
-        sys.exit(f"e2e-flags: Oorva interaction switch update did not persist: {json.dumps(actual, sort_keys=True)}")
-    print(f"e2e-flags: set local Oorva interaction switches {'ON' if enabled else 'OFF'}: {', '.join(LOCAL_UX_FLAGS)}")
+def require_local_stack(mode):
+    if os.environ.get("SUPABASE_MGMT_URL") != "http://127.0.0.1:54399" or os.environ.get("PROJECT_REF") != "local":
+        sys.exit(f"e2e-flags: {mode} is restricted to the private local E2E stack")
 
 
 def main(mode):
@@ -131,22 +95,21 @@ def main(mode):
         changed = {k: v for k, v in want.items() if k in before and before[k] != v}
         missing = sorted(k for k in want if k not in before)
         apply(want)
+        applied = {k: v for k, v in want.items() if k in before}
+        actual_pinned = read_flags(tuple(applied))
+        if actual_pinned != applied:
+            sys.exit(f"e2e-flags: pinned switch update did not persist: {json.dumps(actual_pinned, sort_keys=True)}")
         print(f"e2e-flags: pinned {len(want)} switches; changed for this run: {json.dumps(changed)}")
         if missing:
             print(f"e2e-flags: not in this database yet (ignored): {', '.join(missing)}")
-    elif mode == "legacy-off":
-        set_redesign_flags(False)
-        set_brand_flag(False)
-    elif mode == "redesign-on":
-        set_redesign_flags(True)
-    elif mode == "oorva-brand-on":
-        if (
-            os.environ.get("SUPABASE_MGMT_URL") != "http://127.0.0.1:54399"
-            or os.environ.get("PROJECT_REF") != "local"
-        ):
-            sys.exit("e2e-flags: oorva-brand-on is restricted to the private local E2E stack")
-        set_brand_flag(True)
-        set_ux_flags(True)
+    elif mode == "fallback-off":
+        require_local_stack(mode)
+        expected = {BRAND_FLAG: False}
+        apply(expected)
+        actual = read_flags((BRAND_FLAG,))
+        if actual != expected:
+            sys.exit(f"e2e-flags: Oorva kill switch update did not persist: {json.dumps(actual, sort_keys=True)}")
+        print("e2e-flags: set Oorva kill switch oorva_brand OFF for the fallback smoke")
     elif mode == "restore":
         if not os.path.exists(STATE):
             sys.exit("e2e-flags: snapshot is missing; cannot restore owner values")
@@ -167,18 +130,18 @@ def main(mode):
             before = json.load(f)
         if not isinstance(before, dict):
             sys.exit("e2e-flags: snapshot has an unexpected shape")
-        expected = {key: before[key] for key in RESTORE_FLAGS if key in before}
-        if len(expected) != len(RESTORE_FLAGS):
+        expected = {key: before[key] for key in wanted() if key in before}
+        if set(RESTORE_FLAGS) - set(before):
             sys.exit("e2e-flags: snapshot is missing required feature switches")
-        actual = read_flags(RESTORE_FLAGS)
+        actual = read_flags(tuple(expected))
         if actual != expected:
             sys.exit(
                 "e2e-flags: restored switch values differ from snapshot: "
                 f"expected={json.dumps(expected, sort_keys=True)} actual={json.dumps(actual, sort_keys=True)}"
             )
-        print("e2e-flags: all redesign switches, oorva_brand and oorva_home_ux match the original snapshot")
+        print(f"e2e-flags: all {len(expected)} pinned switches match the original snapshot")
     else:
-        sys.exit("usage: e2e-flags.py pin|legacy-off|redesign-on|oorva-brand-on|restore|verify")
+        sys.exit("usage: e2e-flags.py pin|fallback-off|restore|verify")
 
 
 if __name__ == "__main__":

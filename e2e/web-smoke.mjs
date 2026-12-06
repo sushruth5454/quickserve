@@ -1,19 +1,23 @@
 // Web smoke test: logs in with the Supabase test OTP and visits every screen against the configured E2E project.
-// Run by .github/workflows/e2e-web.yml and e2e-local.yml. Env: BASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY, SHOTS_DIR,
-// E2E_CUSTOMER_PHONE, NEW_PRO_PHONE, GUEST_E2E_PHONE (required when E2E_FLAGS=on).
+// Expects the Oorva experience by default (Oorva is the final brand). Run by .github/workflows/e2e-web.yml and
+// e2e-local.yml. Env: BASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY, SHOTS_DIR, E2E_CUSTOMER_PHONE, NEW_PRO_PHONE,
+// GUEST_E2E_PHONE (required). E2E_MODE=fallback runs the short oorva_brand kill-switch smoke (fallback-smoke.mjs).
+// E2E_FLAGS / E2E_OORVA_BRAND=off only exist for ad-hoc runs against a non-Oorva project.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { chromium, devices } from 'playwright';
 import { DEMO_IDS, runAllServiceScenarios } from './all-services.mjs';
 import { assertCalendarOpen, assertTimeSheetOpen, auditSchedule, chooseSportsDate, closeSheet, istKey, openField, pickDay, pickFirstEnabledDay, sportsChipRegex } from './schedule-ux.mjs';
+import { runFallbackSmoke } from './fallback-smoke.mjs';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:8081';
 const SHOTS = process.env.SHOTS_DIR ?? 'e2e-shots';
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY;
 const QA_MARKER = process.env.QA_MARKER ?? `QA-E2E manual-${Date.now()}`;
-const E2E_FLAGS_ON = process.env.E2E_FLAGS === 'on';
-const OORVA_BRAND_ON = process.env.E2E_OORVA_BRAND === 'on';
+const FALLBACK_MODE = process.env.E2E_MODE === 'fallback';
+const E2E_FLAGS_ON = process.env.E2E_FLAGS !== 'off';
+const OORVA_BRAND_ON = process.env.E2E_OORVA_BRAND !== 'off';
 const ASSISTANT_NAME = OORVA_BRAND_ON ? 'Oorva AI' : 'QuickServe AI';
 const ROLE_WELCOME_TEXT = OORVA_BRAND_ON ? 'Welcome to Oorva' : 'Welcome to QuickServe';
 const CITY = (process.env.EXPO_PUBLIC_DEMO_CITY ?? '').trim() || 'Vijayawada';
@@ -22,7 +26,7 @@ const TOP_RATED_DETAIL_TITLE = `Top rated in ${CITY}`;
 const TOP_RATED_RANKING_SUMMARY = /^\d+ verified pros? \u00b7 ranked by average rating, then review count$/;
 const PRIVATE_LOCAL_E2E = process.env.PROJECT_REF === 'local'
   && process.env.SUPABASE_MGMT_URL === 'http://127.0.0.1:54399';
-// Local Pass B enables the oorva_*_ux switches through e2e-flags.py oorva-brand-on.
+// The Oorva pass pins every oorva_*_ux switch ON through e2e-flags.py pin (see e2e/e2e-flags.json).
 const BOOKING_SCHEDULE_UX = PRIVATE_LOCAL_E2E && OORVA_BRAND_ON && E2E_FLAGS_ON;
 const SCHEDULE_SLOT_CHIP = /^\d{1,2}(?::\d{2})? [AP]M – \d{1,2}(?::\d{2})? [AP]M$/;
 const SCHEDULE_SUMMARY_LINE = /^[A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} · \d/;
@@ -74,6 +78,10 @@ let bookAgainAppFlag = null;
 let guestBookBoundaryPassed = false;
 let guestVenuePath = null;
 let guestVenueName = null;
+if (FALLBACK_MODE) {
+  process.exit(await runFallbackSmoke());
+}
+
 const otpCooldownPath = `${SHOTS}/otp-cooldowns.json`;
 let otpCooldowns = {};
 if (existsSync(otpCooldownPath)) {
@@ -5094,7 +5102,7 @@ const uxSoft = async (name, fn) => {
     softFailures.push(`ux:${name}: ${String(e?.message ?? e).split('\n')[0]}`);
   }
 };
-// review_replies is ON only for the Pass B captures on the disposable local stack; Pass A and hosted runs keep it OFF.
+// review_replies is ON only for the /provider-reviews capture on the disposable local stack and is restored OFF afterwards (hosted runs never toggle it).
 const setLocalReviewReplies = async (enabled) => {
   const response = await fetch('http://127.0.0.1:54399/v1/projects/local/database/query', {
     method: 'POST',

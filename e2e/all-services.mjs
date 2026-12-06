@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { assertCalendarOpen, chooseSportsDate, closeSheet, istKey, pickDay, sportsChipRegex } from './schedule-ux.mjs';
 
-const E2E_FLAGS_ON = process.env.E2E_FLAGS === 'on';
+const E2E_FLAGS_ON = process.env.E2E_FLAGS !== 'off';
 const sid = (key) => {
   const h = createHash('md5').update(`quickserve-demo-all-services:${key}`).digest('hex');
   return `${h.slice(0, 8)}-5eed-de00-${h.slice(16, 20)}-${h.slice(20, 32)}`;
