@@ -7,6 +7,7 @@ import { formatINR, rupeesToPaise } from '../lib/money';
 import type { PublicReview } from '../lib/apiTypes';
 import type { Provider, ProviderService, RateUnit, SkillLevel } from '../lib/types';
 import type { BusinessProviderContext } from '../features/merchantStaff/api';
+import { useFeature } from '../branding/FeatureFlagsProvider';
 import { useTheme } from '../theme';
 import { CategoryIcon, iconForSlug } from './CategoryIcon';
 import { skillLabel } from './ProviderCard';
@@ -25,6 +26,9 @@ function isOwnerProvider(provider: ProviderContext): provider is Provider {
 export function ProviderMeSections({ provider, compositionEnabled = false }: { provider: ProviderContext; compositionEnabled?: boolean }) {
   const t = useTheme();
   const toast = useToast();
+  const brandedFlag = useFeature('oorva_brand');
+  const cxFlag = useFeature('oorva_cx_provider');
+  const cx = brandedFlag && cxFlag;
   const webSwitchThumb = { activeThumbColor: t.colors.onPrimary } as object;
   const [services, setServices] = useState<ReadState<ProviderService[]>>({ value: null, error: null, loading: true });
   const [reviews, setReviews] = useState<ReadState<PublicReview[]>>({ value: null, error: null, loading: true });
@@ -204,6 +208,18 @@ export function ProviderMeSections({ provider, compositionEnabled = false }: { p
         <ListItem icon="list-outline" title="Job history" chevron onPress={() => router.push('/jobs')} />
       </Group>
 
+      {cx ? (
+        <Group title="Reviews received">
+          <ListItem
+            icon="star-outline"
+            title="All reviews"
+            value={provider.rating_count > 0 ? Number(provider.rating_avg).toFixed(1) : undefined}
+            subtitle={provider.rating_count > 0 ? `${provider.rating_count} rating${provider.rating_count === 1 ? '' : 's'}` : 'No ratings yet'}
+            chevron
+            onPress={() => router.push('/provider-reviews')}
+          />
+        </Group>
+      ) : (
       <Group title="Reviews received">
         {reviews.value === null && reviews.loading ? (
           <View style={{ padding: t.spacing.lg }}>
@@ -266,6 +282,7 @@ export function ProviderMeSections({ provider, compositionEnabled = false }: { p
           </>
         )}
       </Group>
+      )}
 
       <ServiceEditSheet
         service={editing}

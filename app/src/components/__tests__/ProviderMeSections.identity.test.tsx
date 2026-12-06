@@ -9,6 +9,11 @@ const mockGetProviderDetail = jest.fn();
 const mockUpsertService = jest.fn();
 const mockDeleteService = jest.fn();
 const mockToast = jest.fn();
+const mockUseFeature = jest.fn((_key: string) => false);
+
+jest.mock('../../branding/FeatureFlagsProvider', () => ({
+  useFeature: (key: string) => mockUseFeature(key),
+}));
 
 jest.mock('react', () => {
   const actual = jest.requireActual<typeof import('react')>('react');
@@ -202,6 +207,34 @@ describe('ProviderMeSections identity labels and read errors', () => {
     });
     expect(mockToast).toHaveBeenCalledWith({ message: 'Repair is enabled', tone: 'success' });
     expect(mockToast.mock.calls[0][0].message).not.toContain('live');
+  });
+
+  it('CX4-REVIEWS-ROW-ROUTES when the Oorva gates are ON, the Reviews row opens /provider-reviews and no inline group renders', async () => {
+    mockUseFeature.mockImplementation((key: string) => key === 'oorva_brand' || key === 'oorva_cx_provider');
+    mockGetDetails.mockResolvedValueOnce({ reviews: [{ id: 'review-1', rating: 5, created_at: '2026-01-01T00:00:00Z', comment: 'Good work', provider_reply: null }] } as never);
+    renderSections();
+    runFocusedLoad();
+    await drainMicrotasks();
+    const tree = renderSections();
+
+    const text = renderedText(tree).join(' ');
+    expect(text).not.toContain('Good work');
+    const row = findElements(tree, 'ListItem').find((node) => node.props.title === 'All reviews');
+    expect(row).toBeDefined();
+    row?.props.onPress();
+    expect(mockRouter.push).toHaveBeenCalledWith('/provider-reviews');
+  });
+
+  it('CX4-REVIEWS-ROW-OFF keeps the inline Reviews group when either gate is OFF', async () => {
+    mockUseFeature.mockImplementation((key: string) => key === 'oorva_brand');
+    mockGetDetails.mockResolvedValueOnce({ reviews: [{ id: 'review-1', rating: 5, created_at: '2026-01-01T00:00:00Z', comment: 'Good work', provider_reply: null }] } as never);
+    renderSections();
+    runFocusedLoad();
+    await drainMicrotasks();
+    const tree = renderSections();
+
+    expect(renderedText(tree).join(' ')).toContain('Good work');
+    expect(findElements(tree, 'ListItem').find((node) => node.props.title === 'All reviews')).toBeUndefined();
   });
 
   it('ID-REVIEWS-ERROR-NOT-EMPTY shows a review-specific retry without retrying services', async () => {
