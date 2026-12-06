@@ -11,6 +11,7 @@ async function one(client, sql, params = []) {
 
 async function as(client, uid, sql, params = []) {
   await client.query(`select set_config('request.jwt.claim.sub', $1::text, false)`, [uid ?? '']);
+  await client.query(`select set_config('request.jwt.claim.role', 'authenticated', false)`);
   await client.query('set role authenticated');
   try {
     return (await client.query(sql, params)).rows;
@@ -118,8 +119,14 @@ async function providerIdsFor(client, uid, slug, provider) {
   };
 }
 
-async function searchDiagnostics(client, { city, provider, control, canonical, child }) {
+async function searchDiagnostics(client, { city, provider, control, canonical, child, customer }) {
   const family = await one(client, 'select public._category_slugs_for_search($1::text) as slugs', [child.slug]);
+  const authContext = await as(client, customer, `
+    select public._guest_browse_enabled() as guest_browse,
+           current_setting('role', true) as role_guc,
+           current_setting('request.jwt.claim.role', true) as jwt_role,
+           (select count(*)::int from public.search_providers($1::text, 16.50::double precision, 80.60::double precision)) as wrapper_rows
+  `, [child.slug]);
   const rawChild = await client.query(`
     select provider_id from public._search_providers_phase0(
       $1::text, 16.50::double precision, 80.60::double precision, 'recommended', null, null, null, false, 50
@@ -134,6 +141,7 @@ async function searchDiagnostics(client, { city, provider, control, canonical, c
   const flags = await one(client, `select value from public.app_config where key = 'archetype_flags'`);
   return {
     family: family.slugs,
+    authContext: authContext[0],
     rawChildHitIds: rawChild.rows.map((r) => r.provider_id),
     rawCanonicalHitIds: rawCanonical.rows.map((r) => r.provider_id),
     providerId: provider,
@@ -197,7 +205,7 @@ export async function run(context) {
 
       const onSearch = await providerIdsFor(client, customer, child.slug, provider);
       if (!onSearch.search) {
-        const diag = await searchDiagnostics(client, { city, provider, control: fx.control, canonical, child });
+        const diag = await searchDiagnostics(client, { city, provider, control: fx.control, canonical, child, customer });
         assert.fail(`switch ON: searching by merged slug returns canonical providers. diag=${JSON.stringify(diag)}`);
       }
       assert.equal(onSearch.search, true, 'switch ON: searching by merged slug returns canonical providers');

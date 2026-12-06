@@ -355,7 +355,11 @@ as $$
       join public.provider_services as ps on ps.id = h.provider_service_id
       join public.categories as c on c.id = ps.category_id
      where public._guest_browse_enabled()
-       and public._is_bookable(public._catalogue_canonical_id(c.id), h.provider_id, h.city, c.archetype, null)
+       and public._is_bookable(
+             public._catalogue_canonical_id(c.id), h.provider_id, h.city,
+             (select cc.archetype from public.categories as cc where cc.id = public._catalogue_canonical_id(c.id)),
+             null
+           )
   )
   select b.provider_id, b.provider_service_id, b.full_name, b.avatar_url, b.city, b.skill_level,
          b.visit_fee, b.labour_rate, b.rate_unit, b.rating_avg, b.rating_count, b.jobs_completed,
