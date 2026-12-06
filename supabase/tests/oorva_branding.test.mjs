@@ -14,6 +14,7 @@ const OORVA_KEYS = [
   'oorva_cx_booking', 'oorva_cx_discovery', 'oorva_cx_sports', 'oorva_cx_merchant',
   'oorva_cx_creator', 'oorva_cx_admin',
 ];
+const CX_KEYS = OORVA_KEYS.filter((key) => key.startsWith('oorva_cx_'));
 const ASSET_STATUS_FLAGS = ['oorva_brand', 'branding_runtime', 'branding_editor'];
 const ASSET_STATUS_FIELDS = [
   'id', 'object_path', 'sha256', 'mime_type', 'byte_length',
@@ -118,16 +119,16 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
     ['oorva_admin_money_ux', 'Oorva admin financial views', 'Existing financial views/controls retained', 'Oorva experience', 222],
     ['oorva_ai_ux', 'Oorva AI presentation', 'Existing AI presentation retained; ai_assistant still controls capability', 'Oorva experience', 223],
     ['oorva_external_brand', 'Oorva outbound display identity', 'Existing outbound display identity; historical records never rewritten', 'Branding', 224],
-    ['oorva_cx_foundations', 'Oorva CX shared components', 'Shared header subtitles, list rows and buttons keep today\'s single-line clipping and sizing', 'Oorva experience', 225],
-    ['oorva_cx_auth', 'Oorva CX sign-in and brand lockup', 'Sign-in, role, verify and location screens keep today\'s layout and logo size', 'Oorva experience', 226],
-    ['oorva_cx_activity', 'Oorva CX notifications and activity', 'Notifications, activity and booking-detail screens keep today\'s layout and wording', 'Oorva experience', 227],
-    ['oorva_cx_provider', 'Oorva CX provider workspace', 'Provider profile hub, Me tab and services step keep today\'s layout and wording', 'Oorva experience', 228],
-    ['oorva_cx_booking', 'Oorva CX booking and checkout', 'Booking and checkout screens keep today\'s layout and wording; pricing is unchanged either way', 'Oorva experience', 229],
-    ['oorva_cx_discovery', 'Oorva CX discovery and home', 'Home, category and top-rated screens keep today\'s layout and wording', 'Oorva experience', 230],
-    ['oorva_cx_sports', 'Oorva CX sports and venue owner', 'Sports and venue-owner screens keep today\'s layout and wording', 'Oorva experience', 231],
-    ['oorva_cx_merchant', 'Oorva CX shops and merchant', 'Shop and merchant screens keep today\'s layout and wording; new merchant controls stay hidden', 'Oorva experience', 232],
-    ['oorva_cx_creator', 'Oorva CX creator workspace', 'Creator and proposal screens keep today\'s layout and wording', 'Oorva experience', 233],
-    ['oorva_cx_admin', 'Oorva CX admin tools', 'Admin screens keep today\'s layout and controls; new confirmations and reason prompts stay hidden', 'Oorva experience', 234],
+    ['oorva_cx_foundations', 'Oorva CX shared components', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: single-line header subtitles, list rows and buttons as before', 'Oorva experience', 225],
+    ['oorva_cx_auth', 'Oorva CX sign-in and brand lockup', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: sign-in, role, verify and location screens and logo size as before', 'Oorva experience', 226],
+    ['oorva_cx_activity', 'Oorva CX notifications and activity', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: notifications, activity and booking-detail screens as before', 'Oorva experience', 227],
+    ['oorva_cx_provider', 'Oorva CX provider workspace', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: provider profile hub, Me tab and services step as before', 'Oorva experience', 228],
+    ['oorva_cx_booking', 'Oorva CX booking and checkout', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: booking and checkout screens as before; pricing is unchanged either way', 'Oorva experience', 229],
+    ['oorva_cx_discovery', 'Oorva CX discovery and home', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: home, category and top-rated screens as before', 'Oorva experience', 230],
+    ['oorva_cx_sports', 'Oorva CX sports and venue owner', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: sports and venue-owner screens as before', 'Oorva experience', 231],
+    ['oorva_cx_merchant', 'Oorva CX shops and merchant', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: shop and merchant screens as before; new merchant controls are hidden', 'Oorva experience', 232],
+    ['oorva_cx_creator', 'Oorva CX creator workspace', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: creator and proposal screens as before', 'Oorva experience', 233],
+    ['oorva_cx_admin', 'Oorva CX admin tools', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: admin screens and controls as before; new confirmations and reason prompts are hidden', 'Oorva experience', 234],
   ];
   const rows = await db.query(
     `select key, enabled, label, description, group_name, sort_order
@@ -141,9 +142,31 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
   ]);
   check(
     JSON.stringify(actualMetadata) === JSON.stringify(expected)
-      && rows.rows.every((row) => row.enabled === false),
-    'all 35 Oorva registry entries match the OFF contract and exact sort order',
+      && rows.rows.filter((row) => !CX_KEYS.includes(row.key)).every((row) => row.enabled === false)
+      && rows.rows.filter((row) => CX_KEYS.includes(row.key)).every((row) => row.enabled === true),
+    'all 35 Oorva registry entries match the contract and exact sort order; the ten oorva_cx_* switches default ON',
     { actualMetadata, enabled: rows.rows.map((row) => [row.key, row.enabled]), expected },
+  );
+
+  const brandBefore = (await db.query(`select enabled from public.feature_flags where key = 'oorva_brand'`)).rows[0].enabled;
+  await db.query(`update public.feature_flags set enabled = false where key = 'oorva_brand'`);
+  const parentOff = await db.query(
+    `select key, public._oorva_feature_enabled(key) as effective
+       from public.feature_flags where key = any($1::text[]) order by key`,
+    [CX_KEYS],
+  );
+  await db.query(`update public.feature_flags set enabled = true where key = 'oorva_brand'`);
+  const parentOn = await db.query(
+    `select key, public._oorva_feature_enabled(key) as effective
+       from public.feature_flags where key = any($1::text[]) order by key`,
+    [CX_KEYS],
+  );
+  await db.query(`update public.feature_flags set enabled = $1 where key = 'oorva_brand'`, [brandBefore]);
+  check(
+    parentOff.rows.length === 10 && parentOff.rows.every((row) => row.effective === false)
+      && parentOn.rows.length === 10 && parentOn.rows.every((row) => row.effective === true),
+    'default-ON oorva_cx_* switches are effective OFF while oorva_brand is OFF and effective ON once it is ON',
+    { parentOff: parentOff.rows, parentOn: parentOn.rows },
   );
 
   await db.query(`
