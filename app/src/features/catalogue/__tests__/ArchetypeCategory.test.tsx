@@ -67,6 +67,7 @@ jest.mock('../../../lib/featureFlags', () => ({
 }));
 jest.mock('../../../i18n', () => ({ useT: () => (key: string) => key }));
 jest.mock('../../../components/ui', () => ({
+  Badge: 'Badge',
   Button: 'Button',
   Card: 'Card',
   EmptyState: 'EmptyState',
@@ -246,5 +247,46 @@ describe('ArchetypeCategory Oorva discovery gate', () => {
     const buttons = elements(screen, 'Button');
     const compare = buttons.find((button) => button.props.title === 'Compare proposals');
     expect(compare?.props.variant).toBe('primary');
+  });
+});
+
+describe('ArchetypeCategory catalogue package copy (oorva_cx_discovery)', () => {
+  function quotePackage(): CataloguePackage {
+    return {
+      package: {
+        id: 'package-quote', title: 'Quote package', active: true, price_type: 'quote', price: null,
+        price_min: null, price_max: null, unit: 'session', sort_order: 1, turnaround_days: 0, revisions_included: 0,
+      },
+      providerName: 'Quote Provider', providerServiceId: 'service-quote', providerId: 'provider-quote',
+      city: 'City A', providerOnline: true, providerPaused: false, rating: 0, ratingCount: 0,
+    } as unknown as CataloguePackage;
+  }
+
+  function findCatalogueCards(node: unknown): Array<React.ReactElement<{ item: CataloguePackage; actionLabel: string }>> {
+    if (Array.isArray(node)) return node.flatMap(findCatalogueCards);
+    if (!ReactRuntime.isValidElement(node)) return [];
+    const element = node as React.ReactElement<{ children?: unknown }>;
+    const own = typeof element.type === 'function' && element.type.name === 'CataloguePackageCard'
+      ? [element as React.ReactElement<{ item: CataloguePackage; actionLabel: string }>]
+      : [];
+    return [...own, ...findCatalogueCards(element.props.children)];
+  }
+
+  function renderQuotePackageCard(): string {
+    mockRuntime.flagsOn = ['oorva_catalogue_ux', 'oorva_brand', 'oorva_cx_discovery'];
+    mockRuntime.states = [{ scope: JSON.stringify(['cleaning', 'City A']), packages: [quotePackage()] }, null];
+    mockRuntime.hookIndex = 0;
+    const screen = ArchetypeCategory({ category: category() });
+    const [card] = findCatalogueCards(screen);
+    const render = card.type as (props: unknown) => React.ReactElement;
+    return JSON.stringify(render(card.props));
+  }
+
+  it('shows quote-priced packages as "Price on request" without a unit suffix and hides zero chips', () => {
+    const rendered = renderQuotePackageCard();
+    expect(rendered).toContain('Price on request');
+    expect(rendered).not.toContain('per session');
+    expect(rendered).not.toContain('0 revisions');
+    expect(rendered).not.toContain('0 day delivery');
   });
 });

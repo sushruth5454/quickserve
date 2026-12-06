@@ -11,7 +11,9 @@ const mockRuntime: {
   identitySource: 'legacy' | 'bundled' | 'published';
   identityContexts: string[];
   pillars: string[];
+  width: number;
 } = {
+  width: 390,
   city: 'City A',
   hookIndex: 0,
   states: [],
@@ -62,7 +64,7 @@ jest.mock('react-native', () => ({
   ScrollView: 'ScrollView',
   TextInput: 'TextInput',
   View: 'View',
-  useWindowDimensions: () => ({ width: 390 }),
+  useWindowDimensions: () => ({ width: mockRuntime.width }),
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
@@ -210,6 +212,7 @@ beforeEach(() => {
   mockRuntime.identitySource = 'legacy';
   mockRuntime.identityContexts = [];
   mockRuntime.pillars = ['home'];
+  mockRuntime.width = 390;
   getCatalogue.mockReset();
   listTopRated.mockReset();
   listMyBookings.mockReset();
@@ -375,5 +378,110 @@ describe('HomeV2 freshness', () => {
     const leafOffActive = leafOffNodes.findIndex((element) =>
       element.type === 'Card' && String(element.props.accessibilityLabel).startsWith('Active booking'));
     expect(leafOffSearch).toBeLessThan(leafOffActive);
+  });
+});
+
+function textOf(node: unknown): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (!ReactRuntime.isValidElement(node)) return '';
+  return textOf((node as React.ReactElement<{ children?: unknown }>).props.children);
+}
+
+function signature(tree: unknown): string[] {
+  return allElements(tree).map((element) => {
+    const type = typeof element.type === 'string' ? element.type : (element.type as { name?: string }).name;
+    return [
+      type,
+      element.props.accessibilityLabel ?? '',
+      element.props.placeholder ?? '',
+      element.props.numberOfLines ?? '',
+    ].join('|');
+  });
+}
+
+const cxActiveBooking = {
+  id: 'booking-1',
+  status: 'confirmed',
+  categories: { name: 'Boiler repair', slug: 'city-a-service' },
+  providers: { city: 'City A' },
+  archetype: 'inspect_quote',
+};
+const cxFlags = {
+  oorva_brand: true,
+  oorva_home_ux: true,
+  oorva_cx_discovery: true,
+  unified_search: true,
+};
+const isActiveStrip = (element: React.ReactElement<Record<string, unknown>>) =>
+  element.type === 'Pressable' && String(element.props.accessibilityLabel).startsWith('Active booking');
+const isActiveCard = (element: React.ReactElement<Record<string, unknown>>) =>
+  element.type === 'Card' && String(element.props.accessibilityLabel).startsWith('Active booking');
+
+describe('HomeV2 CX discovery (oorva_brand and oorva_cx_discovery)', () => {
+  it('orders location, search, then the compact active strip, with no full active card', async () => {
+    const nodes = allElements(await loadHome(cxFlags, [cxActiveBooking]));
+    const location = nodes.findIndex((element) =>
+      element.type === 'Pressable' && String(element.props.accessibilityLabel).startsWith('Service location:'));
+    const search = nodes.findIndex((element) => element.type === 'SearchField');
+    const strip = nodes.findIndex(isActiveStrip);
+
+    expect(nodes.some(isActiveCard)).toBe(false);
+    expect(location).toBeGreaterThanOrEqual(0);
+    expect(location).toBeLessThan(search);
+    expect(search).toBeLessThan(strip);
+  });
+
+  it('routes the compact active strip to the same booking destination', async () => {
+    const nodes = allElements(await loadHome(cxFlags, [cxActiveBooking]));
+    const { router } = require('expo-router') as { router: { push: jest.Mock } };
+    (nodes.find(isActiveStrip)!.props.onPress as () => void)();
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/booking/[id]', params: { id: 'booking-1' } });
+  });
+
+  it('keeps the full active card and no strip when oorva_cx_discovery is off', async () => {
+    const nodes = allElements(await loadHome({ ...cxFlags, oorva_cx_discovery: false }, [cxActiveBooking]));
+    expect(nodes.some(isActiveCard)).toBe(true);
+    expect(nodes.some(isActiveStrip)).toBe(false);
+  });
+
+  it('renders the same tree as an absent switch when oorva_cx_discovery is off', async () => {
+    const { oorva_cx_discovery: _ignored, ...absent } = cxFlags;
+    const off = await loadHome({ ...cxFlags, oorva_cx_discovery: false }, [cxActiveBooking]);
+    const absentTree = await loadHome(absent, [cxActiveBooking]);
+    expect(signature(off)).toEqual(signature(absentTree));
+  });
+
+  it('renders the same tree with oorva_cx_discovery on or off when oorva_brand is off', async () => {
+    const brandOff = { ...cxFlags, oorva_brand: false };
+    const on = await loadHome(brandOff, [cxActiveBooking]);
+    const off = await loadHome({ ...brandOff, oorva_cx_discovery: false }, [cxActiveBooking]);
+    expect(signature(on)).toEqual(signature(off));
+    expect(allElements(on).some(isActiveStrip)).toBe(false);
+  });
+
+  it('shortens the search prompt only below 360 px under the gate', async () => {
+    mockRuntime.width = 320;
+    const narrow = await loadHome(cxFlags);
+    expect(elements(narrow, 'SearchField').map((element) => element.props.placeholder)).toEqual(['Search services']);
+
+    mockRuntime.width = 390;
+    const wide = await loadHome(cxFlags);
+    expect(elements(wide, 'SearchField').map((element) => element.props.placeholder)).toEqual(['home.searchPlaceholder']);
+
+    mockRuntime.width = 320;
+    const off = await loadHome({ ...cxFlags, oorva_cx_discovery: false });
+    expect(elements(off, 'SearchField').map((element) => element.props.placeholder)).toEqual(['home.searchPlaceholder']);
+  });
+
+  it('lets the location name take two lines under the gate and keeps one line otherwise', async () => {
+    const locationLines = (tree: unknown) =>
+      elements(tree, 'Text')
+        .filter((element) => textOf(element) === 'City A')
+        .map((element) => element.props.numberOfLines);
+
+    expect(locationLines(await loadHome(cxFlags))).toContain(2);
+    expect(locationLines(await loadHome({ ...cxFlags, oorva_cx_discovery: false }))).toContain(2);
+    expect(locationLines(await loadHome({ ...cxFlags, oorva_brand: false, oorva_home_ux: false, oorva_cx_discovery: false }))).toContain(1);
   });
 });
