@@ -206,13 +206,24 @@ interface HeaderProps {
   right?: ReactNode;
   large?: boolean;
   transparent?: boolean;
+  /**
+   * `oorva_cx_foundations` opt-in (docs/design/oorva/ux-audit/cx/CX0-contract.md). When true, `titleLines` and
+   * `subtitleLines` apply; omitted or false keeps the legacy one-line clamp.
+   */
+  cx?: boolean;
+  /** Title line limit when `cx` is true (default 1; 0 = no limit). */
+  titleLines?: number;
+  /** Subtitle line limit when `cx` is true (default 2; 0 = no limit). */
+  subtitleLines?: number;
   children?: ReactNode;
 }
 
-export function Header({ title, subtitle, back = true, onBack, right, large, transparent, children }: HeaderProps) {
+export function Header({ title, subtitle, back = true, onBack, right, large, transparent, cx, titleLines, subtitleLines, children }: HeaderProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const scrolled = useContext(ScrollEdgeContext);
+  const titleMax = cx ? (titleLines ?? 1) : 1;
+  const subtitleMax = cx ? (subtitleLines ?? 2) : 1;
   const goBack = () => {
     if (onBack) return onBack();
     if (router.canGoBack()) router.back();
@@ -240,12 +251,12 @@ export function Header({ title, subtitle, back = true, onBack, right, large, tra
         {back && !large ? <IconButton icon="chevron-back" accessibilityLabel="Go back" onPress={goBack} size={24} /> : null}
         <View style={{ flex: 1, paddingHorizontal: back && !large ? 0 : 0 }}>
           {title ? (
-            <Text variant={large ? 'largeTitle' : 'title3'} accessibilityRole="header" numberOfLines={1}>
+            <Text variant={large ? 'largeTitle' : 'title3'} accessibilityRole="header" numberOfLines={titleMax}>
               {title}
             </Text>
           ) : null}
           {subtitle ? (
-            <Text variant="footnote" color="muted" numberOfLines={1}>
+            <Text variant="footnote" color="muted" numberOfLines={subtitleMax}>
               {subtitle}
             </Text>
           ) : null}

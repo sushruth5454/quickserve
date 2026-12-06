@@ -73,11 +73,13 @@ export default function AuthLoginScreen() {
   const authUxFlag = useFeature('oorva_auth_ux');
   const branded = identity.source === 'bundled';
   const authUx = branded && authUxFlag;
+  const cxAuth = useFeature('oorva_cx_auth') && branded;
   const brandHeader = branded ? (
     <BrandLogo
       context="auth"
       variant="full"
       colorScheme="dark"
+      trimmed={cxAuth}
       testID="oorva-brand-login"
     />
   ) : (

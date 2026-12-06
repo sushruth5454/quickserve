@@ -2,7 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Button, Header, InlineAlert, OTPInput, Screen, Text, useToast } from '../../components/ui';
+import { Button, Header, IconButton, InlineAlert, OTPInput, Screen, Text, useToast } from '../../components/ui';
+import { BrandLogo } from '../../branding/BrandLogo';
 import { useFeature } from '../../branding/FeatureFlagsProvider';
 import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { getMyProfile, getMyProvider, isDemoMode, sendOtp, verifyOtp } from '../../lib/api';
@@ -129,11 +130,48 @@ function useAuthVerifyController() {
   return { t, phone, code, setCode, busy, error, setError, left, otpVerified, submit, resend };
 }
 
+/** One header for the code-entry step: back control, proportionate mark and tagline inside the brand band. */
+function CxVerifyHeader({ tagline, testID }: { tagline: string | null; testID: string }) {
+  const t = useTheme();
+  const { useSafeAreaInsets } = require('react-native-safe-area-context') as typeof import('react-native-safe-area-context');
+  const insets = useSafeAreaInsets();
+  return (
+    <LinearGradient
+      testID={testID}
+      colors={[t.colors.heroFrom, t.colors.heroTo]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ paddingTop: insets.top, paddingBottom: t.spacing.lg }}
+    >
+      <View style={{ paddingHorizontal: t.spacing.xs, minHeight: 52, justifyContent: 'center', alignItems: 'flex-start' }}>
+        <IconButton
+          icon="chevron-back"
+          color="onHero"
+          accessibilityLabel="Go back"
+          onPress={() => goBackOr(router, '/login' as Href)}
+          size={24}
+        />
+      </View>
+      <View style={{ paddingHorizontal: t.spacing.xxl, gap: t.spacing.xs }}>
+        <BrandLogo
+          context="auth"
+          variant="full"
+          colorScheme="dark"
+          trimmed
+          imageStyle={{ width: 112, height: 29 }}
+          testID="oorva-brand-verify"
+        />
+        {tagline ? <Text variant="footnote" style={{ color: t.colors.onHero, opacity: 0.92 }}>{tagline}</Text> : null}
+      </View>
+    </LinearGradient>
+  );
+}
 export default function AuthVerifyScreen() {
   const { t, phone, code, setCode, busy, error, setError, left, otpVerified, submit, resend } = useAuthVerifyController();
   const identity = useBrandIdentity('auth');
   const authUxFlag = useFeature('oorva_auth_ux');
   const authUx = identity.source === 'bundled' && authUxFlag;
+  const cxAuth = useFeature('oorva_cx_auth') && identity.source === 'bundled';
   const ctaTitle = otpVerified ? 'Retry' : 'Verify & continue';
   const cta = (
     <Button
@@ -148,13 +186,13 @@ export default function AuthVerifyScreen() {
 
   return (
     <Screen
-      header={<Header />}
+      header={cxAuth ? <CxVerifyHeader tagline={identity.tagline ?? null} testID={authUx ? 'o13c-auth-ux' : 'cx-auth-verify-header'} /> : <Header />}
       background={t.colors.surface}
       gutter={t.spacing.xxl}
       gap={t.spacing.xxl}
       footer={authUx ? undefined : cta}
     >
-      {authUx ? (
+      {authUx && !cxAuth ? (
         <View testID="o13c-auth-ux" style={{ marginHorizontal: -t.spacing.xxl }}>
           <LinearGradient
             colors={[t.colors.heroFrom, t.colors.heroTo]}

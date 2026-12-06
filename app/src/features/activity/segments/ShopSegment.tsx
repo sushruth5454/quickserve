@@ -6,6 +6,7 @@ import { listMyProductEnquiries, type EnquirySummary } from '../../shops/api';
 import { listMyCustomerRfqs, type CustomerRfqSummary } from '../../rfq/api';
 import { RfqStatusLabel } from '../../rfq/components';
 import { useTheme } from '../../../theme';
+import { ActivityStatusBadge } from '../ActivityStatusBadge';
 import { fmtDate } from '../model';
 import type { MarkRead, RegisterRefresh } from './types';
 
@@ -14,11 +15,13 @@ export function ShopSegment({
   rfqEnabled,
   registerRefresh,
   markRead,
+  experience = false,
 }: {
   enquiriesEnabled: boolean;
   rfqEnabled: boolean;
   registerRefresh: RegisterRefresh;
   markRead: MarkRead;
+  experience?: boolean;
 }) {
   const t = useTheme();
   const [enquiries, setEnquiries] = useState<EnquirySummary[] | null>(null);
@@ -68,10 +71,11 @@ export function ShopSegment({
               gap={t.spacing.xs}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
-                <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{enquiry.product_name ?? 'Shop enquiry'}</Text>
+                <Text variant="bodyStrong" numberOfLines={experience ? 2 : 1} style={{ flex: 1 }}>{enquiry.product_name ?? 'Shop enquiry'}</Text>
                 {enquiry.customer_unread ? <Text variant="captionStrong" color="primaryText">{enquiry.customer_unread} unread</Text> : null}
+                {experience ? <ActivityStatusBadge status={enquiry.status} /> : null}
               </View>
-              <Text variant="footnote" color="muted">{enquiry.shop_name} · {enquiry.status}</Text>
+              <Text variant="footnote" color="muted">{experience ? enquiry.shop_name : `${enquiry.shop_name} · ${enquiry.status}`}</Text>
               <Text variant="caption" color="muted">{fmtDate(enquiry.last_message_at)}</Text>
             </Card>
         ))}
@@ -95,7 +99,7 @@ export function ShopSegment({
               gap={t.spacing.xs}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
-                <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{rfq.title}</Text>
+                <Text variant="bodyStrong" numberOfLines={experience ? 2 : 1} style={{ flex: 1 }}>{rfq.title}</Text>
                 <RfqStatusLabel status={rfq.status} />
               </View>
               <Text variant="footnote" color="muted">{rfq.category_name} · {rfq.area}, {rfq.city}</Text>

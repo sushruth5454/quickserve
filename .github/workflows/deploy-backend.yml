@@ -474,6 +474,7 @@ jobs:
              ("0154", "0154_wp5_review_replies.sql"),
              ("0155", "0155_wp8_category_images.sql"),
              ("0156", "0156_wp8_category_image_wiring.sql"),
+             ("0157", "0157_cx_switches.sql"),
              ("0173", "0173_oorva_defaults_on.sql"),
           ]:
               if applied(version):
