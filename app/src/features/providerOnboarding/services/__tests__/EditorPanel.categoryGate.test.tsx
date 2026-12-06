@@ -86,8 +86,8 @@ describe('EditorPanel category step gate (WP-CX4 / G-05)', () => {
     expect(list).toBeDefined();
 
     const rendered = collect((list!.type as (props: unknown) => Node)(list!.props));
-    const styles = rendered.map((node) => node.props.style as Record<string, unknown> | undefined).filter(Boolean);
-    expect(styles.some((style) => style.flexBasis === '45%' || style.minWidth === 148)).toBe(false);
+    const styles = rendered.map((node) => node.props.style as Record<string, unknown> | undefined);
+    expect(styles.some((style) => style?.flexBasis === '45%' || style?.minWidth === 148)).toBe(false);
     const electrician = rendered.find((node) => node.props.children === 'Electrician');
     expect(electrician?.props.numberOfLines).toBeUndefined();
   });

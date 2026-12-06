@@ -221,7 +221,7 @@ describe('ProviderMeSections identity labels and read errors', () => {
     expect(text).not.toContain('Good work');
     const row = findElements(tree, 'ListItem').find((node) => node.props.title === 'All reviews');
     expect(row).toBeDefined();
-    row?.props.onPress();
+    (row?.props.onPress as () => void)();
     expect(mockRouter.push).toHaveBeenCalledWith('/provider-reviews');
   });
 
