@@ -31,7 +31,8 @@ import {
 import type { RecurringOccurrence, RecurringPlanPayload } from '../recurring/providerTypes';
 import { recurringTimeSlots } from '../recurring/scheduleOptions';
 import { useAuth } from '../../lib/auth';
-import { useAppFeatureFlags, useFeature } from '../../lib/featureFlags';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { useCreatorCx } from './creatorCx';
 import {
   canRespondToRecurringPlan,
   recurringDeclineReasonValid,
@@ -98,7 +99,7 @@ function useRecurringProviderDetailController() {
   const { userId } = useAuth();
   const flags = useAppFeatureFlags();
   const layoutEnabled = flags.isOn('oorva_recurring_ux');
-  const cx = useFeature('oorva_brand') && useFeature('oorva_cx_creator');
+  const cx = useCreatorCx();
   const rescheduleEnabled = canUseRecurringReschedule({
     recurring_bookings: flags.isOn('recurring_bookings'),
     recurring_reschedule: flags.isOn('recurring_reschedule'),

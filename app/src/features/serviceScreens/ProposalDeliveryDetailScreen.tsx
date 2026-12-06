@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Button, Header, InlineAlert, Input, Screen, Section, Text, useToast } from '../../components/ui';
 import * as api from '../../lib/api';
-import { useFeature } from '../../lib/featureFlags';
+import { useCreatorCx } from './creatorCx';
 
 type DeliveryLinkDraft = { title: string; url: string };
 
@@ -29,7 +29,7 @@ function useProposalDeliveryDetailController() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const toast = useToast();
   const legacyWorkflowLayoutEnabled = useWorkflowLayoutEnabled();
-  const cx = useFeature('oorva_brand') && useFeature('oorva_cx_creator');
+  const cx = useCreatorCx();
   const workflowLayoutEnabled = legacyWorkflowLayoutEnabled || cx;
   const [links, setLinks] = useState<DeliveryLinkDraft[]>([{ title: '', url: '' }]);
   const [bookingContext, setBookingContext] = useState<{ status: string | null; deadline: string | null } | null>(null);
