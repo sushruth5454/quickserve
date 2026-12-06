@@ -87,6 +87,13 @@ const paymentReceiptTableAbsentBeforeSeed = (await db.query(`
 
 const seed = fs.readFileSync(path.join(here, '..', 'seed-all-services.sql'), 'utf8')
   .replace("begin;\n\n", "begin;\nselect set_config('quickserve.demo_seed', '1', true);\n\n", 1);
+const sangareddySeed = fs.readFileSync(path.join(here, '..', 'seed-sangareddy.sql'), 'utf8')
+  .replace("begin;\n\n", "begin;\nselect set_config('quickserve.demo_seed', '1', true);\n\n", 1);
+// seed-all-services deletes every demo_only user, including the Sangareddy providers, so both must reload in order.
+const loadDemoSeeds = async () => {
+  await db.exec(seed);
+  await db.exec(sangareddySeed);
+};
 await db.query(`
   insert into auth.users (id, phone, raw_app_meta_data, raw_user_meta_data)
   values (
@@ -97,7 +104,7 @@ await db.query(`
   )
   on conflict (id) do nothing
 `);
-await db.exec(seed);
+await loadDemoSeeds();
 const countQuery = `
   select
     (select count(*)::int from auth.users where raw_user_meta_data->>'demo_only' = 'true') demo_users,
@@ -184,12 +191,12 @@ const [recurringSchedule] = (await db.query(`
 ])).rows;
 let resetError = null;
 try {
-  await db.exec(seed);
+  await loadDemoSeeds();
 } catch (error) {
   resetError = error;
   await db.exec('rollback');
   await db.query(`delete from public.recurring_schedules where id = $1::uuid`, [recurringSchedule.id]);
-  await db.exec(seed);
+  await loadDemoSeeds();
 }
 const second = await db.query(countQuery);
 const demoReceiptsAfterReset = (await db.query(`
@@ -446,13 +453,56 @@ ok(fixedDue.n >= 1 && fixedSettled?.amount === fixedDue.total && fixedSettled.st
   && fixedSettled.unpaid === 0 && fixedSettled.refunds === 0,
   `one fixed-package payment settles all due rows and sends the request (${JSON.stringify(fixedSettled)})`);
 
-// The seed must reload cleanly on the complete migration chain used by lane CI.
+// Group parents (household-help, home-repairs, home-other) are section headers, not bookable categories.
+const sangareddyCoverage = async () => (await db.query(`
+  select c.slug,
+         (select count(*)::int
+            from public.providers p
+            join auth.users u on u.id = p.id
+            join public.provider_services ps on ps.provider_id = p.id and ps.active and ps.category_id = c.id
+           where p.city = 'Sangareddy'
+             and u.raw_app_meta_data->>'demo_only' = 'true'
+             and public._is_bookable(c.id, p.id, 'Sangareddy', c.archetype, null)) as bookable_providers
+    from public.categories c
+   where c.active and not c.restricted
+     and c.slug not in ('household-help', 'home-repairs', 'home-other')
+   order by c.slug
+`)).rows;
+const sangareddyGaps = (rows) => rows.filter((row) => row.bookable_providers < 1).map((row) => row.slug);
+const sangareddyCounts = `
+  select (select count(*)::int from auth.users where raw_user_meta_data->>'demo_city' = 'Sangareddy') users,
+         (select count(*)::int from public.providers where city = 'Sangareddy') providers,
+         (select count(*)::int from public.provider_services ps join public.providers p on p.id = ps.provider_id
+            where p.city = 'Sangareddy') services,
+         (select count(*)::int from public.service_packages sp join public.provider_services ps on ps.id = sp.provider_service_id
+            join public.providers p on p.id = ps.provider_id where p.city = 'Sangareddy') packages,
+         (select count(*)::int from public.category_cities where city in ('Sangareddy', 'Sangareddi')) launches
+`;
+const sangareddyCoverageBeforeReload = await sangareddyCoverage();
+ok(sangareddyCoverageBeforeReload.length > 0 && sangareddyGaps(sangareddyCoverageBeforeReload).length === 0,
+  `every active bookable category has a bookable Sangareddy demo provider after both seeds: ${JSON.stringify({
+    checked: sangareddyCoverageBeforeReload.length,
+    gaps: sangareddyGaps(sangareddyCoverageBeforeReload),
+  })}`);
+const sangareddyCountsBeforeReload = (await db.query(sangareddyCounts)).rows[0];
+
+// The seeds must reload cleanly on the complete migration chain used by lane CI.
 let reloadError = null;
 try {
-  await db.exec(seed);
+  await loadDemoSeeds();
 } catch (error) {
   reloadError = error.message;
 }
-ok(!reloadError, `seed reloads cleanly on the latest migrations (${reloadError ?? 'ok'})`);
+ok(!reloadError, `seeds reload cleanly on the latest migrations (${reloadError ?? 'ok'})`);
+const sangareddyCountsAfterReload = (await db.query(sangareddyCounts)).rows[0];
+const sangareddyCoverageAfterReload = await sangareddyCoverage();
+ok(JSON.stringify(sangareddyCountsBeforeReload) === JSON.stringify(sangareddyCountsAfterReload)
+  && sangareddyCountsAfterReload.providers > 0
+  && sangareddyGaps(sangareddyCoverageAfterReload).length === 0,
+`Sangareddy demo seed is idempotent and keeps full category coverage across reloads: ${JSON.stringify({
+    before: sangareddyCountsBeforeReload,
+    after: sangareddyCountsAfterReload,
+    gaps: sangareddyGaps(sangareddyCoverageAfterReload),
+  })}`);
 
 if (failures.length) process.exit(1);

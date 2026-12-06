@@ -5,6 +5,7 @@ export { Button, type ButtonProps, type ButtonVariant, type IconName } from './B
 export { Card } from './Card';
 export { CountBadge } from './CountBadge';
 export { CATEGORY_ROW_INSET, CategoryRow, CategoryRowGroup, type CategoryRowProps } from './CategoryRow';
+export { CategoryGrid, CategoryGridTile, resolveCategoryGridColumns, type CategoryGridProps, type CategoryGridTileProps } from './CategoryGrid';
 export { CategoryTile, categoryTileTitleHeight, type CategoryTileProps } from './CategoryTile';
 export { Divider } from './Divider';
 export { EmptyState, ErrorState, InlineAlert } from './EmptyState';

@@ -12,6 +12,7 @@ const OORVA_KEYS = [
   'oorva_cx_foundations', 'oorva_cx_auth', 'oorva_cx_activity', 'oorva_cx_provider',
   'oorva_cx_booking', 'oorva_cx_discovery', 'oorva_cx_sports', 'oorva_cx_merchant',
   'oorva_cx_creator', 'oorva_cx_admin',
+  'oorva_catalogue_grid_ux',
 ];
 
 const config = {

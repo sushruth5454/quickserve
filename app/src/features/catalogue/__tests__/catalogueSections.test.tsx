@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 import type { CatalogueCategory, CatalogueVertical } from '../model';
 
@@ -18,6 +19,7 @@ jest.mock('../../../components/CategoryIcon', () => ({
 }));
 jest.mock('../../../components/ui', () => ({
   Card: 'Card',
+  CategoryGrid: 'CategoryGrid',
   CategoryRow: 'CategoryRow',
   CategoryRowGroup: 'CategoryRowGroup',
   EmptyState: 'EmptyState',
@@ -110,5 +112,115 @@ describe('CatalogueSections layout', () => {
     );
     expect(rows[1]?.props.imageUri).toBeNull();
     expect(rows[1]?.props.icon).toBe('tv');
+  });
+});
+
+function gridCategory(
+  slug: string,
+  name: string,
+  vertical: string,
+  patch: Partial<CatalogueCategory> = {},
+): CatalogueCategory {
+  return {
+    id: slug,
+    slug,
+    name,
+    icon: 'tv',
+    image_path: null,
+    pricing_mode: 'quote',
+    sort_order: 1,
+    active: true,
+    vertical,
+    archetype: 'inspect_quote',
+    ...patch,
+  } as CatalogueCategory;
+}
+
+function gridVertical(slug: string, count: number): CatalogueVertical {
+  return {
+    slug,
+    label: slug,
+    categories: Array.from({ length: count }, (_, index) => gridCategory(`${slug}-${index}`, `Service ${index}`, slug)),
+  };
+}
+
+function turnOn(...keys: string[]) {
+  for (const key of keys) mockFeatures[key] = true;
+}
+
+describe('CatalogueSections grid layout', () => {
+  it('renders the first six categories of a grid family as a grid by default', () => {
+    turnOn('oorva_brand', 'oorva_catalogue_grid_ux');
+    const tree = CatalogueSections({ verticals: [gridVertical('home-repairs', 8)], filter: '' }) as TestElement;
+    const grids = find(tree, 'CategoryGrid');
+    expect(grids).toHaveLength(1);
+    expect(grids[0]?.props.items).toHaveLength(6);
+    expect(find(tree, 'CategoryRow')).toHaveLength(0);
+  });
+
+  it('shows a See all link only for sections with more than six items and opens the full section', () => {
+    turnOn('oorva_brand', 'oorva_catalogue_grid_ux');
+    const large = CatalogueSections({ verticals: [gridVertical('home-repairs', 8)], filter: '' }) as TestElement;
+    const [section] = find(large, 'Section');
+    expect(section?.props.actionLabel).toBe('See all 8');
+    section?.props.onAction();
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/catalogue-section/[slug]',
+      params: { slug: 'home-repairs', label: 'home-repairs' },
+    });
+
+    const exact = CatalogueSections({ verticals: [gridVertical('home-repairs', 6)], filter: '' }) as TestElement;
+    expect(find(exact, 'Section')[0]?.props.actionLabel).toBeUndefined();
+    expect(find(exact, 'Section')[0]?.props.onAction).toBeUndefined();
+  });
+
+  it('labels tiles with the short name, falls back to the name when it is blank, and keeps the full name for accessibility', () => {
+    turnOn('oorva_brand', 'oorva_catalogue_grid_ux');
+    const vertical: CatalogueVertical = {
+      slug: 'home-repairs',
+      label: 'Home repairs',
+      categories: [
+        gridCategory('fridge', 'Fridge & washing machine repair', 'home-repairs', { short_name: 'Fridge repair' }),
+        gridCategory('ac', 'AC Repair', 'home-repairs', { short_name: '   ' }),
+      ],
+    };
+    const [grid] = find(CatalogueSections({ verticals: [vertical], filter: '' }) as TestElement, 'CategoryGrid');
+    const [first, second] = grid!.props.items;
+    expect(first).toMatchObject({ label: 'Fridge repair', name: 'Fridge & washing machine repair', caption: 'Request a quote' });
+    expect(second).toMatchObject({ label: 'AC Repair', name: 'AC Repair' });
+  });
+
+  it('keeps the category rows when the search filter is not empty', () => {
+    turnOn('oorva_brand', 'oorva_catalogue_ux', 'oorva_catalogue_grid_ux');
+    const tree = CatalogueSections({ verticals: [gridVertical('home-repairs', 8)], filter: 'service' }) as TestElement;
+    expect(find(tree, 'CategoryGrid')).toHaveLength(0);
+    expect(find(tree, 'CategoryRow')).toHaveLength(8);
+  });
+
+  it('keeps the category rows when oorva_catalogue_grid_ux is off', () => {
+    turnOn('oorva_brand', 'oorva_catalogue_ux');
+    const tree = CatalogueSections({ verticals: [gridVertical('home-repairs', 8)], filter: '' }) as TestElement;
+    expect(find(tree, 'CategoryGrid')).toHaveLength(0);
+    expect(find(tree, 'CategoryRow')).toHaveLength(8);
+  });
+
+  it('keeps the legacy cards when oorva_brand is off even with the grid switch on', () => {
+    turnOn('oorva_catalogue_grid_ux');
+    const tree = CatalogueSections({ verticals: [gridVertical('home-repairs', 2)], filter: '' }) as TestElement;
+    expect(find(tree, 'CategoryGrid')).toHaveLength(0);
+    expect(find(tree, 'AnimatedView')).toHaveLength(2);
+  });
+
+  it('renders Creators & events as a grid', () => {
+    turnOn('oorva_brand', 'oorva_catalogue_grid_ux');
+    const tree = CatalogueSections({ verticals: [gridVertical('photo-video', 3)], filter: '' }) as TestElement;
+    expect(find(tree, 'CategoryGrid')).toHaveLength(1);
+  });
+
+  it('keeps families outside the grid list on rows', () => {
+    turnOn('oorva_brand', 'oorva_catalogue_ux', 'oorva_catalogue_grid_ux');
+    const tree = CatalogueSections({ verticals: [gridVertical('beauty-wellness', 2)], filter: '' }) as TestElement;
+    expect(find(tree, 'CategoryGrid')).toHaveLength(0);
+    expect(find(tree, 'CategoryRow')).toHaveLength(2);
   });
 });

@@ -28,6 +28,7 @@ import {
   useFeatureControlState,
 } from '../src/branding/FeatureFlagsProvider';
 import { AppearanceProvider } from '../src/branding/AppearanceProvider';
+import { LaunchGate } from '../src/branding/LaunchExperience';
 
 export { RouteErrorBoundary as ErrorBoundary };
 
@@ -149,6 +150,7 @@ function RootNavigator() {
           <Stack.Screen name="category/[slug]" />
           <Stack.Screen name="provider/[id]" />
           <Stack.Screen name="top-rated" />
+          <Stack.Screen name="catalogue-section/[slug]" />
           <Stack.Screen name="location" options={{ animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         <Stack.Protected guard={signedIn && !choosingRole}>
@@ -220,7 +222,7 @@ export default function RootLayout() {
         <FeatureFlagsProvider>
           <AppearanceProvider>
             <ThemeProvider manropeReady={headingsUseManrope}>
-              {appFontsReady ? <ThemedApp /> : <FullScreenLoader />}
+              <LaunchGate>{appFontsReady ? <ThemedApp /> : <FullScreenLoader />}</LaunchGate>
             </ThemeProvider>
           </AppearanceProvider>
         </FeatureFlagsProvider>

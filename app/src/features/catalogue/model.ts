@@ -38,6 +38,19 @@ const FAMILY_DEFINITIONS: Array<Pick<CatalogueFamily, 'slug' | 'label'> & { vert
   { slug: 'learning', label: 'Learning & sessions', verticalSlugs: ['learning', 'education', 'tutoring'] },
 ];
 
+/** Families rendered as the 3-column photo grid when `oorva_catalogue_grid_ux` is on (owner decision, 2026-12-06). Code constant: no client reader for `app_config` exists. */
+export const CATALOGUE_GRID_FAMILIES: readonly string[] = ['home', 'creative-events'];
+
+export function catalogueFamilySlugForVertical(verticalSlug: string): string | null {
+  return FAMILY_DEFINITIONS.find((definition) => definition.verticalSlugs.includes(verticalSlug))?.slug ?? null;
+}
+
+/** A section is grid-eligible when its categories belong to a family in `CATALOGUE_GRID_FAMILIES`. */
+export function isCatalogueGridSection(section: CatalogueSection): boolean {
+  const family = catalogueFamilySlugForVertical(section.categories[0]?.vertical?.trim() || 'other');
+  return family != null && CATALOGUE_GRID_FAMILIES.includes(family);
+}
+
 const LABELS: Record<string, string> = {
   'home-repairs': 'Home repairs',
   'home-services': 'Home services',
@@ -57,10 +70,10 @@ export function normaliseCatalogue(payload: unknown): Catalogue {
     const value = row as Record<string, unknown>;
     if (Array.isArray(value.categories)) {
       for (const child of value.categories) {
-        if (isCategory(child)) flat.push({ ...child, vertical: child.vertical ?? String(value.slug ?? value.vertical ?? 'other') });
+        if (isCategory(child)) flat.push(normaliseShortName({ ...child, vertical: child.vertical ?? String(value.slug ?? value.vertical ?? 'other') }));
       }
     } else if (isCategory(value)) {
-      flat.push(value);
+      flat.push(normaliseShortName(value));
     }
   }
 
@@ -72,6 +85,14 @@ export function normaliseCatalogue(payload: unknown): Catalogue {
   const categories = [...groups, ...services]
     .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
   return { categories, verticals: groupVerticals(categories) };
+}
+
+/** Trims `short_name`; a blank or null value is removed so callers can fall back to `name`. */
+function normaliseShortName(category: CatalogueCategory): CatalogueCategory {
+  const { short_name: raw, ...rest } = category;
+  if (raw === undefined) return category;
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  return trimmed ? { ...rest, short_name: trimmed } : rest;
 }
 
 function objectValue(payload: unknown): Array<Record<string, unknown>> {

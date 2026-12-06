@@ -68,21 +68,30 @@ def sql_literal(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def reset_seeded_demo_data():
-    seed_path = Path("supabase/seed-all-services.sql")
+DEMO_SEED_FILES = ("seed-all-services.sql", "seed-sangareddy.sql")
+
+
+def demo_seed_sql(name):
+    seed_path = Path("supabase") / name
     if not seed_path.is_file():
-        fail("supabase/seed-all-services.sql is missing")
+        fail(f"supabase/{name} is missing")
     seed = seed_path.read_text(encoding="utf-8")
     transaction_start = "begin;\n\n"
     if seed.count(transaction_start) != 1:
-        fail("seed-all-services.sql does not have the expected transaction header")
-    sql = seed.replace(
+        fail(f"{name} does not have the expected transaction header")
+    return seed.replace(
         transaction_start,
         "begin;\nselect set_config('quickserve.demo_seed', '1', true);\n\n",
         1,
     )
-    database_query(sql)
-    print("e2e-demo-state: seeded DEMO fixtures reset")
+
+
+def reset_seeded_demo_data():
+    # Order matters: seed-all-services deletes every demo_only user, then seed-sangareddy recreates its providers
+    # from the Vijayawada templates that seed-all-services just wrote.
+    for name in DEMO_SEED_FILES:
+        database_query(demo_seed_sql(name))
+    print("e2e-demo-state: seeded DEMO fixtures reset (all services, then Sangareddy)")
 
 
 def cleanup_qa_rows():

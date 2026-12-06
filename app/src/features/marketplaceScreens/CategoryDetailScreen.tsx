@@ -90,6 +90,7 @@ function InspectQuoteCategory() {
   const translate = useT();
   const flags = useAppFeatureFlags();
   const catalogueUx = flags.isOn('oorva_catalogue_ux');
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_discovery');
   const aiOn = aiAssistantEnabled && flags.isOn('ai_assistant');
   const { slug, name } = useLocalSearchParams<{ slug: string; name?: string }>();
   const { location: place, coords } = useSelectedLocation();
@@ -261,10 +262,23 @@ function InspectQuoteCategory() {
               <Text variant="title3">Describe once. Compare fixed proposals.</Text>
               <Text color="textSecondary">No money moves until you accept one proposal and pay its protected advance.</Text>
               <Button
-                title="Get proposals"
+                title={cx ? 'Compare proposals' : 'Get proposals'}
                 onPress={() => router.push({ pathname: '/request/new', params: { categoryId: category.id, name: category.name } })}
               />
             </Card>
+          ) : null}
+          {cx && activeCount > 0 && count > 0 && !loading && !error ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md }}>
+              <Text variant="footnote" color="muted">
+                {activeCount} filter{activeCount === 1 ? '' : 's'} applied · {count} pro{count === 1 ? '' : 's'}
+              </Text>
+              <Button
+                title="Clear filters"
+                variant="ghost"
+                size="sm"
+                onPress={() => setFilters((f) => ({ ...DEFAULT_FILTERS, sort: f.sort }))}
+              />
+            </View>
           ) : null}
           {error ? (
             <ErrorState message={error} onRetry={() => void refresh()} />

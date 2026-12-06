@@ -13,8 +13,10 @@ const OORVA_KEYS = [
   'oorva_cx_foundations', 'oorva_cx_auth', 'oorva_cx_activity', 'oorva_cx_provider',
   'oorva_cx_booking', 'oorva_cx_discovery', 'oorva_cx_sports', 'oorva_cx_merchant',
   'oorva_cx_creator', 'oorva_cx_admin',
+  'oorva_catalogue_grid_ux',
 ];
 const CX_KEYS = OORVA_KEYS.filter((key) => key.startsWith('oorva_cx_'));
+const DEFAULT_ON_KEYS = OORVA_KEYS.filter((key) => !['branding_runtime', 'branding_editor'].includes(key));
 const ASSET_STATUS_FLAGS = ['oorva_brand', 'branding_runtime', 'branding_editor'];
 const ASSET_STATUS_FIELDS = [
   'id', 'object_path', 'sha256', 'mime_type', 'byte_length',
@@ -129,6 +131,7 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
     ['oorva_cx_merchant', 'Oorva CX shops and merchant', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: shop and merchant screens as before; new merchant controls are hidden', 'Oorva experience', 232],
     ['oorva_cx_creator', 'Oorva CX creator workspace', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: creator and proposal screens as before', 'Oorva experience', 233],
     ['oorva_cx_admin', 'Oorva CX admin tools', 'ON by default (Oorva is final). Turn OFF in admin to restore the previous layout: admin screens and controls as before; new confirmations and reason prompts are hidden', 'Oorva experience', 234],
+    ['oorva_catalogue_grid_ux', 'Oorva catalogue photo grid', 'Show Home services and Creators & events as a 3-column photo grid with See all. Off keeps today\'s list rows.', 'Oorva experience', 235],
   ];
   const rows = await db.query(
     `select key, enabled, label, description, group_name, sort_order
@@ -140,11 +143,11 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
   const actualMetadata = rows.rows.map((row) => [
     row.key, row.label, row.description, row.group_name, row.sort_order,
   ]);
-  const runtimeKeys = ['branding_runtime', 'branding_editor'];
   check(
     JSON.stringify(actualMetadata) === JSON.stringify(expected)
-      && rows.rows.every((row) => row.enabled === !runtimeKeys.includes(row.key)),
-    'all 35 Oorva registry entries are ON by default except the branding runtime/editor pair, including the ten oorva_cx_* switches, with exact sort order',
+      && rows.rows.filter((row) => !DEFAULT_ON_KEYS.includes(row.key)).every((row) => row.enabled === false)
+      && rows.rows.filter((row) => DEFAULT_ON_KEYS.includes(row.key)).every((row) => row.enabled === true),
+    'all 36 Oorva registry entries match the contract and exact sort order; every Oorva switch defaults ON except the branding runtime/editor pair',
     { actualMetadata, enabled: rows.rows.map((row) => [row.key, row.enabled]), expected },
   );
 
@@ -217,7 +220,7 @@ await scenario('O03-effective-parent-role-and-direct-access', async () => {
        from public.feature_flags where key = any($1::text[]) order by key`,
     [OORVA_KEYS],
   );
-  check(enabled.rows.length === 35 && enabled.rows.every((row) => row.effective === true),
+  check(enabled.rows.length === 36 && enabled.rows.every((row) => row.effective === true),
     'server parent graph enables every Oorva key when its complete ancestor path is ON', enabled.rows);
 
   await setFlags(OORVA_KEYS.filter((key) => key !== 'oorva_brand'));

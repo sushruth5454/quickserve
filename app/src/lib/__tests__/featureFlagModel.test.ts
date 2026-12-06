@@ -10,6 +10,7 @@ describe('feature flag parent model', () => {
       oorva_launch_animation: 'oorva_brand',
       oorva_home_ux: 'oorva_brand',
       oorva_auth_ux: 'oorva_brand',
+      oorva_catalogue_grid_ux: 'oorva_brand',
       oorva_catalogue_ux: 'oorva_brand',
       oorva_booking_ux: 'oorva_brand',
       oorva_recurring_ux: 'oorva_brand',

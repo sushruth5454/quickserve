@@ -223,9 +223,69 @@ jobs:
           QA_MARKER: 'QA-E2E local ${{ github.run_id }}-${{ github.run_attempt }}'
         run: python3 scripts/ci/e2e-demo-state.py cleanup-qa
 
+      - name: Snapshot all Oorva switches for Pass C
+        id: all_on_snapshot
+        if: ${{ always() && steps.cleanup_final.outcome == 'success' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: local
+          PROJECT_REF: local
+          SUPABASE_MGMT_URL: http://127.0.0.1:54399
+          E2E_FLAGS_ALL_ON_STATE: ${{ runner.temp }}/e2e-flags-all-on-snapshot.json
+        run: python3 scripts/ci/e2e-flags-all-on.py snapshot
+
+      - name: Turn every Oorva switch ON for Pass C
+        id: all_on_flags
+        if: ${{ always() && steps.all_on_snapshot.outcome == 'success' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: local
+          PROJECT_REF: local
+          SUPABASE_MGMT_URL: http://127.0.0.1:54399
+          E2E_FLAGS_ALL_ON_STATE: ${{ runner.temp }}/e2e-flags-all-on-snapshot.json
+        run: python3 scripts/ci/e2e-flags-all-on.py all-on
+
+      - name: Capture states with every Oorva switch ON (Pass C)
+        id: pass_c
+        if: ${{ always() && steps.all_on_flags.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: e2e
+        env:
+          BASE_URL: http://localhost:8081
+          SHOTS_DIR: ${{ github.workspace }}/e2e-shots
+          DEMO_PROJECT: '1'
+          E2E_CUSTOMER_PHONE: '9999999999'
+          NEW_PRO_PHONE: '9000000301'
+          ADMIN_E2E_PHONE: '9000000901'
+        run: SUPABASE_URL="$LOCAL_API_URL" SUPABASE_ANON_KEY="$LOCAL_ANON_KEY" node cx-capture.mjs
+
+      - name: Restore Oorva switches after Pass C
+        id: restore_all_on_flags
+        if: ${{ always() && steps.all_on_snapshot.outcome == 'success' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: local
+          PROJECT_REF: local
+          SUPABASE_MGMT_URL: http://127.0.0.1:54399
+          E2E_FLAGS_ALL_ON_STATE: ${{ runner.temp }}/e2e-flags-all-on-snapshot.json
+        run: python3 scripts/ci/e2e-flags-all-on.py restore
+
+      - name: Verify Oorva switches were restored after Pass C
+        id: verify_all_on_flags
+        if: ${{ always() && steps.all_on_snapshot.outcome == 'success' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: local
+          PROJECT_REF: local
+          SUPABASE_MGMT_URL: http://127.0.0.1:54399
+          E2E_FLAGS_ALL_ON_STATE: ${{ runner.temp }}/e2e-flags-all-on-snapshot.json
+        run: python3 scripts/ci/e2e-flags-all-on.py verify
+
+      - name: Remove Pass C flag snapshot
+        if: always()
+        env:
+          E2E_FLAGS_ALL_ON_STATE: ${{ runner.temp }}/e2e-flags-all-on-snapshot.json
+        run: rm -f "$E2E_FLAGS_ALL_ON_STATE"
+
       - name: Turn the Oorva kill switch OFF for the fallback smoke
         id: fallback_off
-        if: always() && steps.cleanup_final.outcome == 'success'
+        if: ${{ always() && steps.verify_all_on_flags.outcome == 'success' }}
         env:
           SUPABASE_ACCESS_TOKEN: local
           PROJECT_REF: local
@@ -235,7 +295,7 @@ jobs:
 
       - name: Run kill-switch fallback smoke (oorva_brand OFF)
         id: fallback_smoke
-        if: always() && steps.fallback_off.outcome == 'success'
+        if: ${{ always() && steps.fallback_off.outcome == 'success' }}
         continue-on-error: true
         working-directory: e2e
         env:
@@ -298,8 +358,13 @@ jobs:
           FALLBACK_SMOKE_OUTCOME: ${{ steps.fallback_smoke.outcome }}
           RESTORE_FLAGS_OUTCOME: ${{ steps.restore_flags.outcome }}
           VERIFY_FLAGS_OUTCOME: ${{ steps.verify_flags.outcome }}
+          ALL_ON_SNAPSHOT_OUTCOME: ${{ steps.all_on_snapshot.outcome }}
+          ALL_ON_FLAGS_OUTCOME: ${{ steps.all_on_flags.outcome }}
+          PASS_C_OUTCOME: ${{ steps.pass_c.outcome }}
+          RESTORE_ALL_ON_OUTCOME: ${{ steps.restore_all_on_flags.outcome }}
+          VERIFY_ALL_ON_OUTCOME: ${{ steps.verify_all_on_flags.outcome }}
         run: |
-          for outcome in "$PIN_FLAGS_OUTCOME" "$TEST_OTP_OUTCOME" "$TEST_DEMO_STATE_OUTCOME" "$RESET_DEMO_OUTCOME" "$SEED_SETTINGS_OUTCOME" "$RESEED_SANGAREDDY_OUTCOME" "$RESET_NEW_PRO_OUTCOME" "$PREPARE_GUEST_OTP_OUTCOME" "$OORVA_PASS_OUTCOME" "$RESTORE_GUEST_OTP_OUTCOME" "$VERIFY_GUEST_OTP_OUTCOME" "$CLEANUP_GUEST_OTP_OUTCOME" "$CLEANUP_FINAL_OUTCOME" "$FALLBACK_OFF_OUTCOME" "$FALLBACK_SMOKE_OUTCOME" "$RESTORE_FLAGS_OUTCOME" "$VERIFY_FLAGS_OUTCOME"; do
+          for outcome in "$PIN_FLAGS_OUTCOME" "$TEST_OTP_OUTCOME" "$TEST_DEMO_STATE_OUTCOME" "$RESET_DEMO_OUTCOME" "$SEED_SETTINGS_OUTCOME" "$RESEED_SANGAREDDY_OUTCOME" "$RESET_NEW_PRO_OUTCOME" "$PREPARE_GUEST_OTP_OUTCOME" "$OORVA_PASS_OUTCOME" "$RESTORE_GUEST_OTP_OUTCOME" "$VERIFY_GUEST_OTP_OUTCOME" "$CLEANUP_GUEST_OTP_OUTCOME" "$CLEANUP_FINAL_OUTCOME" "$ALL_ON_SNAPSHOT_OUTCOME" "$ALL_ON_FLAGS_OUTCOME" "$PASS_C_OUTCOME" "$RESTORE_ALL_ON_OUTCOME" "$VERIFY_ALL_ON_OUTCOME" "$FALLBACK_OFF_OUTCOME" "$FALLBACK_SMOKE_OUTCOME" "$RESTORE_FLAGS_OUTCOME" "$VERIFY_FLAGS_OUTCOME"; do
             if [ "$outcome" != "success" ]; then
               echo "Local E2E gate failed; step outcome: $outcome"
               exit 1

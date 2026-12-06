@@ -21,6 +21,13 @@ Screenshot names refer to the `e2e-local-screenshots` artifact of run `475140457
 - SQL: `supabase/tests/oorva_ux_wp5_wp8.test.mjs`, with `0154` and `0155` parse checks, registered in `supabase/tests/package.json`.
 - Smoke (`e2e/web-smoke.mjs`): `ux-otp-paste` now asserts a formatted partial paste (`12 34`) is normalised to `1234` without submitting; `/provider-reviews` visit with `review_replies` toggled ON for Pass B on the private local stack only (restored OFF afterwards); brand text scan; dark captures; extra 320 px and 200 % captures. Checks that can miss are soft (`report.json` `softFailures`) so they cannot break login.
 
+## Catalogue photo grid (layout B) evidence
+
+- Switch: `supabase/migrations/0171_catalogue_grid_switch.sql` registers `oorva_catalogue_grid_ux` (default ON, parent `oorva_brand`). The same file redefines `_oorva_feature_enabled` (the 0157 definition, including the ten `oorva_cx_*` parents, plus the new parent entry) so the parent link is enforced; the parent list must stay a superset of every earlier definition, because a missing key evaluates as OFF server-side. Sort order 235, after `oorva_cx_admin`. This is the only SQL change in this lane. Parse and private-Postgres checks: Lane CI 47621386220 (sql, app, private-postgres) green on lane head `aef3ff22`.
+- Unit: `app/src/components/ui/__tests__/categoryGrid.test.tsx` (3 columns at 393 px, 2 at 320 px and at fontScale 1.3, incomplete row left-aligned, short-name label, two-line label, accessibility label, photo versus icon fallback). `app/src/features/catalogue/__tests__/catalogueSections.test.tsx` (grid by default for `home` and `creative-events`, six-item preview, See all only above six, search keeps rows, switch OFF keeps rows, other families keep rows). Green in Lane CI 47621386220.
+- E2E: `IMG-category-display-format` in `e2e/web-smoke.mjs` counts grid tiles at 393 and 320 px for Home services and Creators & events and checks the See all link for sections above six items. E2E web (local Supabase) 47621388612 green on `aef3ff22`.
+- Known limits: `CATALOGUE_GRID_FAMILIES` is a code constant (no client `app_config` reader exists). Label clipping on Android with `adjustsFontSizeToFit` is UNVERIFIED-NATIVE.
+
 ## Known gaps
 
 - Me-tab Reviews row (UX-PRO-007): `app/src/components/ProviderMeSections.tsx` is not wired to `/provider-reviews`; its "Reviews received" group still renders inline.
