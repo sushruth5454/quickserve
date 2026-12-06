@@ -481,6 +481,7 @@ jobs:
              ("0173", "0173_oorva_defaults_on.sql"),
              ("0174", "0174_category_sentence_case.sql"),
              ("0175", "0175_drop_duplicate_create_session_booking.sql"),
+             ("0176", "0176_perf_book_sports_slot_idempotency.sql"),
           ]:
               if applied(version):
                   print(f"{version} already applied; skipped.")
