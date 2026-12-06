@@ -174,6 +174,7 @@ async function cleanup() {
     `delete from public.product_enquiries where id = '${FX.enquiry}'`,
     `delete from public.rfqs where id = '${FX.rfq}'`,
   ];
+  if (originals.receiptFlag !== undefined) statements.push(`update public.feature_flags set enabled = ${originals.receiptFlag}, updated_at = now() where key = 'payment_receipts'`);
   if (originals.venueOwner) statements.push(`update public.sports_venues set owner_id = '${originals.venueOwner}' where id = '${DEMO_IDS.sportsVenue}'`);
   if (originals.shopOwner) statements.push(`update public.shops set owner_id = '${originals.shopOwner}' where id = '${DEMO_IDS.tileShop}'`);
   for (const statement of statements) {
@@ -311,6 +312,14 @@ try {
     from public.sports_resources r where r.venue_id = '${DEMO_IDS.sportsVenue}' limit 1`);
 
   await go(customer, `/support/${FX.thread}`, 'support-thread', { note: 'fixture thread with customer and admin messages', narrow: true });
+  // The smoke pins payment_receipts OFF; turn it on locally for the receipt captures and restore it in cleanup().
+  const [receiptFlag] = await sql(`select enabled from public.feature_flags where key = 'payment_receipts'`).catch(() => []);
+  if (receiptFlag) {
+    originals.receiptFlag = receiptFlag.enabled;
+    await fixture('payment_receipts on', `update public.feature_flags set enabled = true, updated_at = now() where key = 'payment_receipts'`);
+    await customer.reload({ waitUntil: 'domcontentloaded' });
+    await settle(customer, 2000);
+  }
   await go(customer, `/receipt/${FX.payFailed}`, 'receipt-failed', { note: 'fixture failed payment', narrow: true, modes: ['zoom'] });
   await go(customer, `/receipt/${FX.payCreated}`, 'receipt-created', { note: 'fixture created payment', narrow: true });
   await go(customer, `/receipt/${FX.payPaid}`, 'receipt-paid', { note: 'fixture paid payment', narrow: true });
@@ -372,7 +381,7 @@ try {
       insert into public.product_enquiry_messages (enquiry_id, sender_id, from_shop, body) values ('${FX.enquiry}', '${customerId}', false, 'Is this tile in stock for 200 sq ft?')`);
     await fixture('open rfq', `insert into public.rfqs (id, customer_id, category_id, title, city, area, lat, lng, needed_by)
       select '${FX.rfq}', '${customerId}', id, 'CX11 capture: floor tiles', 'Vijayawada', 'Benz Circle', 16.5, 80.65, current_date + 10 from public.product_categories limit 1;
-      insert into public.rfq_items (rfq_id, seq, description, quantity, unit) values ('${FX.rfq}', 1, 'Anti-skid floor tile 2x2', 200, 'sq ft');
+      insert into public.rfq_items (rfq_id, seq, description, quantity, unit) values ('${FX.rfq}', 1, 'Anti-skid floor tile 2x2', 200, 'sqft');
       insert into public.rfq_recipients (rfq_id, shop_id) values ('${FX.rfq}', '${shopId}')`);
   }
   await go(provider, '/merchant-work', 'merchant-work', { note: 'merchant work as shop owner', narrow: true });
@@ -394,9 +403,16 @@ try {
     await resize(provider, W_PHONE);
     await provider.goto(`${BASE}/sports/manage`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
     await settle(provider, 1500);
-    await provider.getByText(/Benz Circle/i).first().click({ timeout: 8000 });
-    await settle(provider, 1500);
-    await provider.getByText(/Weekdays|Opening hours|Hours/i).first().scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+    await provider.getByRole('button', { name: /^Select venue / }).locator('visible=true').first().click({ timeout: 8000 });
+    const edit = provider.getByRole('button', { name: /^Edit .+ resource .+, \d+ minute slot$/ }).locator('visible=true').first();
+    await edit.scrollIntoViewIfNeeded({ timeout: 20_000 });
+    await edit.click();
+    const closed = provider.getByText('Closed — tap to set hours', { exact: true }).locator('visible=true').first();
+    if (await closed.count()) await closed.click();
+    const opens = provider.getByRole('button', { name: /^Opens, / }).locator('visible=true').first();
+    await opens.scrollIntoViewIfNeeded();
+    await opens.waitFor({ timeout: 10_000 });
+    await settle(provider, 800);
     await shootVariants(provider, 'venue-owner-hours', { narrow: true, note: 'venue editor with weekday chips and Opens/Closes (D-07, 219/220)' });
   });
 
@@ -482,9 +498,11 @@ try {
     await resize(admin, W_PHONE);
     await admin.goto(`${BASE}/admin/features`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
     await settle(admin, 2000);
-    await admin.getByRole('switch').first().click({ timeout: 8000 });
+    const row = admin.getByText(/platform fee|payment|commission|coins|refund|payout|brand/i).first()
+      .locator('xpath=ancestor::*[.//*[@role="switch"]][1]');
+    await row.getByRole('switch').first().click({ timeout: 8000 });
     await admin.getByRole('button', { name: /^(Turn on|Turn off)$/ }).first().waitFor({ timeout: 8000 });
-    await shot(admin, 'admin-feature-high-impact-confirm', 'H-03 confirm for the first switch (the list starts with a money or archetype switch)');
+    await shot(admin, 'admin-feature-high-impact-confirm', 'H-03 confirm for a money, payment or brand switch');
     await admin.getByRole('button', { name: 'Cancel', exact: true }).first().click();
   });
 
@@ -495,13 +513,16 @@ try {
     await settle(admin, 2000);
     const more = admin.getByRole('button', { name: 'Load more', exact: true });
     await more.first().waitFor({ timeout: 10_000 });
+    await more.first().scrollIntoViewIfNeeded();
     await shootVariants(admin, 'admin-audit-load-more', { narrow: false, note: 'first page with Load more (H-04)' });
     for (let i = 0; i < 20; i += 1) {
       if (!(await more.first().isVisible().catch(() => false))) break;
       await more.first().click();
       await admin.waitForTimeout(700);
     }
-    await admin.getByText(/Older entries are not listed here/).waitFor({ timeout: 10_000 });
+    const capNotice = admin.getByText(/Older entries are not listed here/);
+    await capNotice.waitFor({ timeout: 10_000 });
+    await capNotice.scrollIntoViewIfNeeded();
     await shootVariants(admin, 'admin-audit-cap-notice', { narrow: false, note: 'cap notice after paging to the limit (H-04)' });
   });
   await adminSession.context.close();
