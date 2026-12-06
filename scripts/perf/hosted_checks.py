@@ -1,8 +1,6 @@
 """Hosted DEMO checks for the performance audit. Runs only inside the temporary perf workflow.
 
 Subcommands:
-  live-cities   Compare list_live_cities() before/after migration 0176 and time both.
-                The migration runs inside a DO block that always raises, so every change is rolled back.
   booking-race  Concurrent book_sports_slot calls on QA-marked demo bookings, then deletes them.
 
 Secrets come from env vars and are never printed.
@@ -17,10 +15,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run_probe import _http, _mgmt_headers, _redact, _run_sql  # noqa: E402
+from run_probe import _http, _redact, _run_sql  # noqa: E402
 
 IST = timezone(timedelta(hours=5, minutes=30))
-MIGRATION = Path(__file__).resolve().parents[2] / "supabase" / "migrations" / "0176_perf_list_live_cities.sql"
 QA_NOTE = "QA-PERF-CONC"
 RACE_PARALLEL = 20
 IDEMPOTENCY_PARALLEL = 10
@@ -30,44 +27,9 @@ def _ref():
     return os.environ["SUPABASE_PROJECT_REF"]
 
 
-def cmd_live_cities():
-    migration = MIGRATION.read_text(encoding="utf-8")
-    assert "$mig$" not in migration
-    timed = "execute 'explain (analyze, format json) select * from public.list_live_cities()' into v_plan;"
-    block = f"""
-do $do$
-declare
-  v_old jsonb; v_new jsonb; v_plan json; v_acl_old text; v_acl_new text;
-  v_old_ms numeric := 1e9; v_new_ms numeric := 1e9;
-begin
-  select proacl::text into v_acl_old from pg_proc where oid = 'public.list_live_cities()'::regprocedure;
-  select jsonb_agg(to_jsonb(x)) into v_old from (select * from public.list_live_cities()) x;
-  for i in 1..3 loop
-    {timed}
-    v_old_ms := least(v_old_ms, (v_plan->0->>'Execution Time')::numeric);
-  end loop;
-  execute $mig${migration}$mig$;
-  select proacl::text into v_acl_new from pg_proc where oid = 'public.list_live_cities()'::regprocedure;
-  select jsonb_agg(to_jsonb(x)) into v_new from (select * from public.list_live_cities()) x;
-  for i in 1..3 loop
-    {timed}
-    v_new_ms := least(v_new_ms, (v_plan->0->>'Execution Time')::numeric);
-  end loop;
-  raise exception 'LIVE_CITIES_CHECK equal=% acl_same=% rows=% old_ms=% new_ms=% old_acl=% new_acl=% old=% new=%',
-    (v_old is not distinct from v_new), (v_acl_old is not distinct from v_acl_new),
-    jsonb_array_length(coalesce(v_old, '[]'::jsonb)), v_old_ms, v_new_ms, v_acl_old, v_acl_new, v_old, v_new;
-end
-$do$;
-"""
-    status, ms, body = _run_sql(_ref(), block)
-    text = json.dumps(_redact(body), default=str)
-    print(f"live-cities -> HTTP {status} in {ms} ms")
-    print(text[:4000])
-
-
 def _sql_rows(sql):
     status, _, body = _run_sql(_ref(), sql)
-    if status != 200 or not isinstance(body, list):
+    if status not in (200, 201) or not isinstance(body, list):
         raise SystemExit(f"SQL failed: HTTP {status} {json.dumps(_redact(body), default=str)[:400]}")
     return body
 
@@ -198,13 +160,10 @@ def cmd_booking_race():
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("live-cities", "booking-race"):
+    if len(sys.argv) < 2 or sys.argv[1] != "booking-race":
         print(__doc__)
         return 2
-    if sys.argv[1] == "live-cities":
-        cmd_live_cities()
-    else:
-        cmd_booking_race()
+    cmd_booking_race()
     return 0
 
 
