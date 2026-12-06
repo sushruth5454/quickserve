@@ -124,8 +124,8 @@ jobs:
             const release = require("./native-release.json").candidate;
             console.log("status:", b.status, "id:", b.id);
             const apk = b.artifacts && (b.artifacts.applicationArchiveUrl || b.artifacts.buildUrl);
-            const owner = b.project?.ownerAccount?.name;
-            const page = owner ? "https://expo.dev/accounts/" + owner + "/projects/" + b.project.slug + "/builds/" + b.id : "(see expo.dev builds, id " + b.id + ")";
+            const owner = b.app?.ownerAccount?.name;
+            const page = owner ? "https://expo.dev/accounts/" + owner + "/projects/" + b.app.slug + "/builds/" + b.id : "(see expo.dev builds, id " + b.id + ")";
             const out = [
               "## Oorva candidate Android APK (isolated)", "",
               "Status: **" + b.status + "**", "",
@@ -134,9 +134,9 @@ jobs:
               "Build page (shareable install link and QR): " + page, "",
               "| Field | Value |", "|---|---|",
               "| Name | " + release.name + " |",
-              "| Package | `" + release.androidPackage + "` |",
-              "| Runtime version | `" + b.runtimeVersion + "` |",
-              "| Update channel | `" + (b.channel || release.channel) + "` |",
+              "| Package | `" + b.appIdentifier + "` |",
+              "| Runtime version | `" + (b.runtime && b.runtime.version) + "` |",
+              "| Update channel | `" + (b.updateChannel && b.updateChannel.name) + "` |",
               "| Embedded source SHA | `" + process.env.GITHUB_SHA + "` |",
               "| App version / version code | " + b.appVersion + " / " + b.appBuildVersion + " |",
               "| iOS | NOT VERIFIED (no Apple developer account) |",
