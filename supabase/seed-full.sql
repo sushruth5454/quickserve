@@ -21,22 +21,22 @@
 -- YOUR BOOKINGS AS CUSTOMER (booking # = first 8 chars of the id, as shown in the app)
 --   #fc000001 pending_payment       Plumber (Suresh)            pay the visit fee to move it on
 --   #fc000002 requested             Electrician (Lakshmi)       start OTP 3816 (shown after she accepts)
---   #fc000003 accepted              House Cleaning (Durga)      START OTP 4821 (visible now)
---   #fc000004 en_route              Car Mechanic (Satish)       START OTP 5193 (visible now)
---   #fc000005 inspecting            Pest Control (PestGuard)
---   #fc000006 quote_sent            AC Repair (Ravi)            quote v1: labour 1,500 + capacitor 650 -> you pay 1,980 now
---   #fc000007 awaiting_payment      Appliance Repair (Madhavi)  quote approved, balance due 1,830
+--   #fc000003 accepted              Home cleaning (Durga)       START OTP 4821 (visible now)
+--   #fc000004 en_route              Car mechanic (Satish)       START OTP 5193 (visible now)
+--   #fc000005 inspecting            Pest control (PestGuard)
+--   #fc000006 quote_sent            AC repair (Ravi)            quote v1: labour 1,500 + capacitor 650 -> you pay 1,980 now
+--   #fc000007 awaiting_payment      Appliance repair (Madhavi)  quote approved, balance due 1,830
 --   #fc000008 in_progress           Painter (Colour Craft)      change order v2 waiting for you: +2,200
 --   #fc000009 completion_requested  Carpenter (Yesu Babu)       END OTP 7350 (visible now)
 --   #fc000010 completed             Electrician (Srinivas Rao)  not reviewed yet -> leave a review
 --   #fc000011 closed                Plumber (Nagaraju)          reviewed 5 stars
---   #fc000012 closed_no_work        Bike Mechanic (Shaik)       quote rejected, visit fee kept by pro
+--   #fc000012 closed_no_work        Bike mechanic (Shaik)       quote rejected, visit fee kept by pro
 --   #fc000013 declined              Water Tank (Ramesh)         visit fee refunded
---   #fc000014 expired               Car Mechanic (Gopi)         visit fee refunded
---   #fc000015 cancelled             House Cleaning (Anitha)     visit fee refunded
---   #fc000016 disputed              AC Repair (Venkata Ramana)  payout frozen
---   #fc000017 refunded              Pest Control (Eswar)        full refund after dispute
--- YOUR JOBS AS PROVIDER (switch role in the app; you offer AC Repair + Electrician)
+--   #fc000014 expired               Car mechanic (Gopi)         visit fee refunded
+--   #fc000015 cancelled             Home cleaning (Anitha)      visit fee refunded
+--   #fc000016 disputed              AC repair (Venkata Ramana)  payout frozen
+--   #fc000017 refunded              Pest control (Eswar)        full refund after dispute
+-- YOUR JOBS AS PROVIDER (switch role in the app; you offer AC repair + Electrician)
 --   #fb000001 requested             Anjali  (AC)      ~13 min left on the countdown; start OTP 1739
 --   #fb000002 requested             Rahul   (Elec.)   ~8 min left;                      start OTP 2604
 --   #fb000003 accepted              Kalyan  (AC)      start OTP 6284 (tap Start trip, then enter it)
@@ -801,7 +801,7 @@ select pg_temp.sid('rc:' || ps.id || ':' || r.title), ps.id, r.title, r.price
  where not exists (select 1 from public.rate_card_items x where x.provider_service_id = ps.id and x.title = r.title);
 
 -- -----------------------------------------------------------------------------------------------------
--- 6. Founder: both roles, two addresses, a verified online provider profile (AC Repair + Electrician)
+-- 6. Founder: both roles, two addresses, a verified online provider profile (AC repair + Electrician)
 -- -----------------------------------------------------------------------------------------------------
 insert into public.profiles (id, full_name, role_customer, role_provider)
 values (pg_temp.founder(), 'QuickServe Founder', true, true)
