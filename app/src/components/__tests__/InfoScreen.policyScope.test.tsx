@@ -39,7 +39,7 @@ jest.mock('../../lib/featureFlags', () => ({
   }),
 }));
 jest.mock('../../branding/useBrandIdentity', () => ({
-  useBrandIdentity: () => ({ displayName: 'QuickServe' }),
+  useBrandIdentity: () => ({ displayName: mockFlags.oorva_brand === true ? 'Oorva' : 'QuickServe' }),
 }));
 jest.mock('../../theme', () => ({ useTheme: jest.fn() }));
 
@@ -198,6 +198,31 @@ describe('Info screen policy scope', () => {
 
     expect(mockToast).toHaveBeenCalledWith({ message: 'Email app unavailable', tone: 'error' });
     expect(mockToast.mock.calls[0][0].message).not.toContain('Deletion request recorded');
+  });
+
+  it('resolves the product name through brand identity: Oorva when brand is ON, unchanged QuickServe when OFF', () => {
+    mockFlags.oorva_brand = true;
+    const on = collectText(renderTopic('terms')).join(' ');
+    expect(on).toContain('Using Oorva');
+    expect(on).toContain('Oorva connects you with independent service providers.');
+    expect(on).not.toContain('QuickServe');
+    expect(on).toContain('support@quickserve.app');
+
+    for (const key of Object.keys(mockFlags)) delete mockFlags[key];
+    const off = collectText(renderTopic('terms')).join(' ');
+    expect(off).toContain('Using QuickServe');
+    expect(off).toContain('QuickServe connects you with independent service providers.');
+    expect(off).toContain('support@quickserve.app');
+    expect(off).not.toContain('Oorva');
+  });
+
+  it('keeps safety and privacy copy and contact details identical with brand ON and OFF', () => {
+    const offSafety = collectText(renderTopic('safety')).join(' ');
+    const offPrivacy = collectText(renderTopic('privacy')).join(' ');
+    mockFlags.oorva_brand = true;
+    expect(collectText(renderTopic('safety')).join(' ')).toBe(offSafety);
+    expect(collectText(renderTopic('privacy')).join(' ')).toBe(offPrivacy);
+    expect(offPrivacy).toContain('support@quickserve.app');
   });
 
   it('keeps guest sign-in help and configured support actions available', () => {

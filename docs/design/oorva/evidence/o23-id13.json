@@ -16,7 +16,20 @@
   "decisions": {
     "E0": "APPROVED",
     "D01": "APPROVED",
-    "D05-policy-scope": "PENDING_FOR_FINAL_PUBLIC_TEXT; does not block this stage's development or main promotion"
+    "D05-policy-scope": "APPROVED (owner 2026-12-06): existing approved QuickServe wording with only the display name resolved through useBrandIdentity(context).displayName; no new fee/refund/guarantee/domain/issuer policy"
+  },
+  "d05PolicyScope": {
+    "approvedBy": "owner",
+    "approvedOn": "2026-12-06",
+    "rule": "Public safety/agreement/deletion copy = existing approved QuickServe wording, with only the product display name resolved through useBrandIdentity(context).displayName (Oorva when oorva_brand ON, QuickServe when OFF). Legal issuer, support contact, domains and URLs are unchanged.",
+    "copyTable": [
+      { "context": "account (terms: Using <name>)", "old": "Using QuickServe / QuickServe connects you with independent service providers.", "new": "Using ${displayName} / ${displayName} connects you with independent service providers. (brand ON: Oorva; OFF: QuickServe, unchanged)" },
+      { "context": "account (terms intro, privacy 'Get a copy', support contact)", "old": "support@quickserve.app", "new": "support@quickserve.app (unchanged; not rebranded)" },
+      { "context": "safety topic", "old": "No product name in copy; ID13-qualified quote/proposal and 24-hour release wording", "new": "Unchanged (no name position to resolve)" },
+      { "context": "deletion confirm/outcome/email copy", "old": "No product name in copy; subject OORVA_ACCOUNT_DELETION_EMAIL_SUBJECT only when oorva_brand and oorva_external_brand are on", "new": "Unchanged" },
+      { "context": "providerTermsSummary (onboarding ReviewSection)", "old": "brandName from useBrandIdentity", "new": "Unchanged (already resolved through brand identity)" }
+    ],
+    "notRestored": "Pre-ID13 safety wording ('Every booking on QuickServe is protected', 'Code-protected visits', 'Money held safely') was NOT restored because it contains guarantee/protection claims the owner rule excludes; the ID13-qualified wording on main is treated as the approved existing wording."
   },
   "implementation": {
     "routeHostExtraction": "MECHANICAL_EXTRACTION_VERIFIED",
@@ -62,8 +75,8 @@
   "review": {
     "focusedMoneyLegalCopyReview": "PASS",
     "reviewScope": "Focused review of O23-ID13 copy and preservation constraints only.",
-    "publicCopyApproval": "NOT_CLAIMED",
-    "D05-policy-scope": "PENDING"
+    "publicCopyApproval": "APPROVED (owner 2026-12-06, D05-policy-scope)",
+    "D05-policy-scope": "APPROVED (owner 2026-12-06)"
   },
   "validation": {
     "command": "pwsh -NoProfile -File $Helper -Suite app -Filter \"src.components.__tests__.InfoScreen[.]policyScope[.]test[.]tsx$\"",
