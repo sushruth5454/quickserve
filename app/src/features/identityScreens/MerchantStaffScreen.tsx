@@ -5,6 +5,13 @@ import { Button, Card, ErrorState, Header, InlineAlert, Input, Screen, Skeleton,
 import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useAuth } from '../../lib/auth';
+import { normalizeIndianPhone } from '../../lib/phone';
+import { isMerchantCxOn } from '../marketplaceScreens/merchantCx';
+import {
+  addBusinessMemberByPhone,
+  STAFF_PHONE_INVALID_MESSAGE,
+  staffPhoneStatusMessage,
+} from './merchantStaffPhone';
 import {
   addBusinessMember,
   listBusinessMembers,
@@ -40,7 +47,11 @@ function useMerchantStaffController() {
   const flags = useAppFeatureFlags();
   const enabled = flags.isOn('merchant_staff');
   const businessStaffUx = flags.isOn('oorva_brand') && flags.isOn('oorva_business_staff_ux');
+  const cx = isMerchantCxOn(flags.isOn);
   const [memberId, setMemberId] = useState('');
+  const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [role, setRole] = useState<Exclude<MerchantRole, 'owner'>>('staff');
   const [read, setRead] = useState<StaffReadState>({
     userId: null,
@@ -110,6 +121,32 @@ function useMerchantStaffController() {
     }
   };
 
+  const addByPhone = async () => {
+    if (!canManage || busy || !userId) return;
+    if (!normalizeIndianPhone(phone)) {
+      setPhoneError(STAFF_PHONE_INVALID_MESSAGE);
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    setPhoneError(null);
+    setNotice(null);
+    try {
+      const status = await addBusinessMemberByPhone(userId, phone, role);
+      if (status === 'no_account') {
+        setNotice(staffPhoneStatusMessage(status));
+        return;
+      }
+      setPhone('');
+      await load();
+      toast({ message: staffPhoneStatusMessage(status), tone: 'success' });
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const remove = async (member: BusinessMember) => {
     if (!canManage || !userId || busy) return;
     setBusy(true);
@@ -117,7 +154,9 @@ function useMerchantStaffController() {
     try {
       const confirmed = await confirm({
         title: 'Remove business access?',
-        message: `Remove ${member.full_name || `${brandName} user`} (${member.member_id}) from all businesses owned by ${userId}?`,
+        message: cx
+          ? `Remove ${member.full_name || `${brandName} user`} from all businesses you own?`
+          : `Remove ${member.full_name || `${brandName} user`} (${member.member_id}) from all businesses owned by ${userId}?`,
         confirmLabel: 'Remove access',
         cancelLabel: 'Keep access',
         destructive: true,
@@ -136,20 +175,26 @@ function useMerchantStaffController() {
   return {
     actionError,
     add,
+    addByPhone,
     authLoading,
     brandName,
     busy,
     businessStaffUx,
     canManage,
+    cx,
     enabled,
     load,
     memberId,
     members: currentRead.value,
+    notice,
+    phone,
+    phoneError,
     readError: currentRead.error,
     refreshing: currentRead.refreshing,
     remove,
     role,
     setMemberId,
+    setPhone: (value: string) => { setPhone(value); setPhoneError(null); setNotice(null); },
     setRole,
     userId,
   };
@@ -185,7 +230,7 @@ export default function MerchantStaffScreen() {
   }
 
   return (
-    <Screen header={<Header title={title} subtitle={`Manage access for existing ${state.brandName} users`} onBack={() => router.back()} />} gap={t.spacing.md}>
+    <Screen header={<Header cx={state.cx} title={title} subtitle={`Manage access for existing ${state.brandName} users`} onBack={() => router.back()} />} gap={t.spacing.md}>
       {state.actionError ? <InlineAlert message={state.actionError} /> : null}
       <Text variant="footnote" color="muted">
         Membership is owner-wide: each member’s access covers all businesses owned by the business owner, not one shop or venue.
@@ -204,7 +249,33 @@ export default function MerchantStaffScreen() {
         <Skeleton height={76} radius={t.radii.lg} />
       ) : (
         <>
-          {state.canManage ? (
+          {state.canManage ? (state.cx ? (
+            <Card gap={t.spacing.md}>
+              <Text variant="title3">Add staff by phone number</Text>
+              <Text variant="footnote" color="muted">
+                Enter the mobile number of someone who already has an {state.brandName} account. This does not send a text or invitation link.
+              </Text>
+              <Input
+                label="Mobile number"
+                value={state.phone}
+                onChangeText={state.setPhone}
+                prefix="+91"
+                keyboardType="phone-pad"
+                autoComplete="tel"
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={16}
+                placeholder="98765 43210"
+                error={state.phoneError}
+              />
+              <ViewRole role={state.role} onChange={state.setRole} cx />
+              {state.notice ? <InlineAlert tone="info" message={state.notice} /> : null}
+              <Button cx title="Add staff access" onPress={() => void state.addByPhone()} loading={state.busy} disabled={state.busy || !state.phone.trim()} />
+              <Text variant="caption" color="muted">
+                After access is added, staff can open Business work from their account.
+              </Text>
+            </Card>
+          ) : (
             <Card gap={t.spacing.md}>
               <Text variant="title3">Add an existing user</Text>
               <Text variant="footnote" color="muted">
@@ -225,13 +296,15 @@ export default function MerchantStaffScreen() {
               <ViewRole role={state.role} onChange={state.setRole} />
               <Button title="Add staff access" onPress={() => void state.add()} loading={state.busy} disabled={state.busy || !state.memberId.trim()} />
             </Card>
-          ) : null}
+          )) : null}
           <Text variant="title3">Members (current and inactive)</Text>
           {state.members.length ? state.members.map((member) => (
             <Card key={member.member_id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
               <View style={{ flex: 1 }}>
                 <Text variant="calloutStrong">{member.full_name || `${state.brandName} user`}</Text>
-                <Text variant="caption" color="muted">{member.role} · {member.active ? 'Active' : 'Inactive'} · {member.member_id}</Text>
+                {state.cx
+                  ? <Text variant="caption" color="muted">{member.role} · {member.active ? 'Active' : 'Inactive'}</Text>
+                  : <Text variant="caption" color="muted">{member.role} · {member.active ? 'Active' : 'Inactive'} · {member.member_id}</Text>}
                 <Text variant="caption" color="muted">Rights: {getMemberRoleRights(member.role)}</Text>
               </View>
               {state.canManage && member.active ? (
@@ -255,13 +328,13 @@ function getMemberRoleRights(role: MerchantRole): string {
   return 'Owner account.';
 }
 
-function ViewRole({ role, onChange }: { role: Exclude<MerchantRole, 'owner'>; onChange: (value: Exclude<MerchantRole, 'owner'>) => void }) {
+function ViewRole({ role, onChange, cx }: { role: Exclude<MerchantRole, 'owner'>; onChange: (value: Exclude<MerchantRole, 'owner'>) => void; cx?: boolean }) {
   const t = useTheme();
   return (
     <Card gap={t.spacing.sm} variant="outlined">
       <Text variant="captionStrong">Role</Text>
-      <Button title="Staff · view jobs, RFQs and chat" variant={role === 'staff' ? 'secondary' : 'outline'} onPress={() => onChange('staff')} />
-      <Button title="Manager · staff access plus quotes" variant={role === 'manager' ? 'secondary' : 'outline'} onPress={() => onChange('manager')} />
+      <Button cx={cx} title="Staff · view jobs, RFQs and chat" variant={role === 'staff' ? 'secondary' : 'outline'} onPress={() => onChange('staff')} />
+      <Button cx={cx} title="Manager · staff access plus quotes" variant={role === 'manager' ? 'secondary' : 'outline'} onPress={() => onChange('manager')} />
       <Text variant="caption" color="muted">
         Managers cannot manage members, payouts, prices, or verification.
       </Text>

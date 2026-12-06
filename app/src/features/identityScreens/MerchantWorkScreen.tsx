@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, Skeleton, Text } from '../../components/ui';
 import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { isMerchantCxOn } from '../marketplaceScreens/merchantCx';
 import { listMyBusinessMemberships, type BusinessMembership } from '../merchantStaff/api';
 import { useTheme } from '../../theme';
 
@@ -79,6 +80,7 @@ function useMerchantWorkController() {
   const flags = useAppFeatureFlags();
   const brandName = useBrandIdentity('account').displayName;
   const businessStaffUxEnabled = flags.isOn('oorva_brand') && flags.isOn('oorva_business_staff_ux');
+  const cx = isMerchantCxOn(flags.isOn);
   const features: BusinessWorkFeatures = {
     merchantStaff: flags.isOn('merchant_staff'),
     products: flags.isOn('products'),
@@ -119,7 +121,7 @@ function useMerchantWorkController() {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  return { brandName, businessStaffUxEnabled, features, load, read };
+  return { brandName, businessStaffUxEnabled, cx, features, load, read };
 }
 
 export default function MerchantWorkScreen() {
@@ -133,6 +135,7 @@ export default function MerchantWorkScreen() {
   return (
     <Screen
       header={<Header
+        cx={state.cx}
         title="Business work"
         subtitle={state.businessStaffUxEnabled ? 'All businesses' : 'Jobs and requests assigned to you'}
       />}
@@ -155,7 +158,18 @@ export default function MerchantWorkScreen() {
             />
           ) : null}
           {state.read.value.length === 0 && !state.read.error ? (
-            <EmptyState title="No active business access" message={`Ask a business owner to add your existing ${state.brandName} user ID.`} />
+            state.cx ? (
+              <EmptyState
+                title="No active business access"
+                message="Only a business owner can give you access. Ask them to open Manage business staff, add your phone number and choose your role, then check again here."
+                actionLabel="Check again"
+                onAction={() => void state.load()}
+                secondaryLabel="Go back"
+                onSecondary={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+              />
+            ) : (
+              <EmptyState title="No active business access" message={`Ask a business owner to add your existing ${state.brandName} user ID.`} />
+            )
           ) : state.read.value.map((membership) => {
             const presentation = getBusinessWorkPresentation(membership, state.features);
             return (
