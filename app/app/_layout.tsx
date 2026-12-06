@@ -28,6 +28,7 @@ import {
   useFeatureControlState,
 } from '../src/branding/FeatureFlagsProvider';
 import { AppearanceProvider } from '../src/branding/AppearanceProvider';
+import { LaunchGate } from '../src/branding/LaunchExperience';
 
 export { RouteErrorBoundary as ErrorBoundary };
 
@@ -220,7 +221,7 @@ export default function RootLayout() {
         <FeatureFlagsProvider>
           <AppearanceProvider>
             <ThemeProvider manropeReady={headingsUseManrope}>
-              {appFontsReady ? <ThemedApp /> : <FullScreenLoader />}
+              <LaunchGate>{appFontsReady ? <ThemedApp /> : <FullScreenLoader />}</LaunchGate>
             </ThemeProvider>
           </AppearanceProvider>
         </FeatureFlagsProvider>

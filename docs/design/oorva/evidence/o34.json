@@ -1,0 +1,77 @@
+{
+  "stage": "O34",
+  "title": "Oorva launch reveal animation (runtime-switched, cold start only)",
+  "implementationBaseSha": "9166f0e7",
+  "note": "Lane branch lane/oorva-o34. The final head SHA and its CI run ids are recorded in the stage report, not in this file, because a file cannot name the commit that contains it.",
+  "approvals": {
+    "D04": "APPROVED by owner 2026-12-06: animation behind oorva_launch_animation; cold start only; never on resume or after login; OFF on web and in Expo Go; reduce motion respected; short; never blocks the app; legacy behaviour when the switch or oorva_brand is OFF",
+    "switchDefault": "NOT changed by this lane. oorva_launch_animation default-ON is delivered by lane/oorva-default-on (migration 0173).",
+    "deviceCheck": "owner-waived 2026-12-06 — NOT VERIFIED on a physical device"
+  },
+  "approach": {
+    "decisionModel": "app/src/branding/launchModel.ts is a pure plan function (resolveLaunchPlan). It is the only place that decides off, static or animate, and it is unit-tested.",
+    "nativeHold": "app/src/branding/launchBootstrap.ts holds the native splash only on an eligible candidate binary (native, not Expo Go, expo.extra.appVariant oorva-candidate, ExpoSplashScreen module present). It releases on overlay ready, off, error, or a 2500 ms watchdog.",
+    "gate": "app/src/branding/LaunchExperience.tsx renders LaunchGate around the app. The app is always mounted underneath, so every outcome hands off. Flags wait at most 800 ms, then commit OFF. Cold start is claimed once through a module-scope latch.",
+    "overlay": "Opaque overlay using the geometry backgroundColor, the symbol, the wordmark and the tagline. Uses the native driver and is time-boxed to duration + 200 ms. A render error inside the overlay releases the splash and removes the overlay.",
+    "duration": "1800 ms from app/assets/brand/launch-geometry.json motionReference.durationMs, clamped to 0..1800. Zero duration or reduce motion gives a static frame with a 120 ms fade.",
+    "wiring": "app/app/_layout.tsx wraps the existing ternary (ThemedApp or FullScreenLoader) in LaunchGate inside FeatureFlagsProvider and ThemeProvider. RouteErrorBoundary releases the splash on render error."
+  },
+  "productionUnchanged": {
+    "baseline": "origin/main",
+    "checkedFiles": [
+      "app/app.json",
+      "app/assets/icon.png",
+      "app/package.json",
+      ".github/workflows/build-apk.yml",
+      ".github/workflows/publish-app.yml"
+    ],
+    "result": "git diff origin/main is empty for all five files (verified before commit)"
+  },
+  "filesChanged": [
+    "app/src/branding/launchModel.ts",
+    "app/src/branding/launchBootstrap.ts",
+    "app/src/branding/LaunchExperience.tsx",
+    "app/src/branding/__tests__/launchModel.test.ts",
+    "app/app/_layout.tsx",
+    "app/src/components/RouteErrorBoundary.tsx",
+    "app/assets/brand/launch-geometry.json",
+    "docs/design/oorva/evidence/o34.json"
+  ],
+  "coverage": {
+    "switchOffOrBrandOff": "resolveLaunchPlan returns off/switch-off (legacy path)",
+    "defaultOnPath": "resolveLaunchPlan returns animate 1800 when both switches are ON and eligible",
+    "webAndExpoGo": "isBinaryEligible is false on web and in Expo Go, so the plan is off/not-binary",
+    "reduceMotion": "static/reduce-motion; unknown preference at the deadline gives static/reduce-motion-unknown",
+    "coldStartOnce": "createColdStartLatch claims once per process; the gate turns later mounts into off/not-cold-start",
+    "failureAndTimeout": "flags timeout gives off/flags-timeout; failed render gives off/failed (LaunchErrorBoundary); overlay timer gives off/completed",
+    "limit": "Component-level behaviour (overlay rendering, native splash calls) has no jest test: the repo has no @testing-library and no expo-splash-screen dependency. Those paths are NOT VERIFIED by test."
+  },
+  "ci": {
+    "lanePushTrigger": "Lane CI (tests only) on lane/oorva-o34",
+    "fullSuite": "lane-ci.yml with all=true on lane/oorva-o34",
+    "e2eWeb": "E2E web (local Supabase) on integrate/oorva-o34-check",
+    "runIds": "recorded in the stage report for the final head SHA"
+  },
+  "deviations": [
+    "Doc 18 may call for the real expo-splash-screen plugin in app.json. Not done: the splash plugin stays candidate-only in native-identity.js, so app.json and package.json are unchanged.",
+    "The native splash module is read from globalThis.expo.modules.ExpoSplashScreen, not imported. SDK 57 runtime behaviour of this access is NOT VERIFIED.",
+    "Candidate detection uses expo.extra.appVariant === 'oorva-candidate' (set by native-identity.js). Its presence in the embedded manifest is NOT VERIFIED on a device.",
+    "launch-geometry.json nativeImage paths were checked as repo-root-relative and both exist (light: app/assets/splash-icon.png, dark: app/assets/brand/native/splash-icon-dark.png). The dark entry was corrected in this stage; the field is metadata only and no code reads it.",
+    "Default-ON of oorva_launch_animation is not set here (see approvals)."
+  ],
+  "deviceVerification": {
+    "android": "owner-waived 2026-12-06 — NOT VERIFIED on a physical device",
+    "ios": "NOT VERIFIED (no Apple developer account)",
+    "unverifiedItems": [
+      "launch reveal timing and visual alignment with the native splash",
+      "native-to-JS frame handoff",
+      "reduce motion on a device",
+      "cold start versus resume and login on a device",
+      "lockup layout at real screen sizes"
+    ]
+  },
+  "easBuild": {
+    "status": "not built in this stage (no candidate workflow change)"
+  },
+  "recommendation": "Code and tests are ready for CI on the lane head. The native launch behaviour is NOT VERIFIED on a device (owner waived the check 2026-12-06). Default-ON belongs to lane/oorva-default-on."
+}

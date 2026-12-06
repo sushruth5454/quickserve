@@ -17,7 +17,7 @@
   "dark": {
     "backgroundColor": "#0C1B21",
     "foregroundColor": "#80D4D4",
-    "nativeImage": "app/assets/splash-icon-dark.png",
+    "nativeImage": "app/assets/brand/native/splash-icon-dark.png",
     "jsImage": "app/assets/brand/native/splash-icon-dark.png"
   },
   "wordmark": {

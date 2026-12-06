@@ -1,5 +1,7 @@
 import type { ErrorBoundaryProps } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { releaseNativeSplash } from '../branding/launchBootstrap';
 import { getRuntimeBrandName } from '../branding/runtimeBrandName';
 import { fallbackPalette, fallbackTypography } from '../theme/fallback';
 
@@ -9,6 +11,9 @@ import { fallbackPalette, fallbackTypography } from '../theme/fallback';
  */
 export function RouteErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const brandName = getRuntimeBrandName();
+  useEffect(() => {
+    releaseNativeSplash('render-error');
+  }, []);
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, gap: 12, backgroundColor: fallbackPalette.surface }}>
       <Text accessibilityRole="header" style={{ ...fallbackTypography.title2, color: fallbackPalette.text }}>Something went wrong on this screen</Text>
