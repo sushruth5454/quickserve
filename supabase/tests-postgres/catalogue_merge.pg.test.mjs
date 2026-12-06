@@ -43,7 +43,7 @@ async function insertCategory(client, label, name, { shortName = null, mergedInt
 
 async function createFixture(client) {
   const tag = randomUUID().replace(/-/g, '');
-  const city = `Merge PG ${tag}`;
+  let city = `Merge PG ${tag}`;
   const customer = randomUUID();
   const provider = randomUUID();
   const control = randomUUID();
@@ -70,6 +70,10 @@ async function createFixture(client) {
       ($3::uuid, $2::text, extensions.st_setsrid(extensions.st_makepoint(80.60, 16.50), 4326),
        'verified', now(), 'approved', true, false, false)
   `, [provider, city, control]);
+  // providers_normalise_city (0036) rewrites a city to the live launch city covering the base location,
+  // so launch rows must use the stored city, not the requested label.
+  const { rows: [stored] } = await client.query('select city from providers where id = $1::uuid', [provider]);
+  city = stored.city;
 
   const canonical = await insertCategory(client, `merge-canon-${tag}`, `Canon ${tag}`);
   const child = await insertCategory(client, `merge-child-${tag}`, `Child ${tag}`, {
