@@ -32,6 +32,7 @@ LOCAL_UX_FLAGS = (
     "oorva_venue_ops_ux",
     "oorva_rfq_ux",
     "oorva_creators_ux",
+    "oorva_catalogue_grid_ux",
     "category_images",
     "oorva_cx_foundations",
     "oorva_cx_auth",

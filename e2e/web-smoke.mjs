@@ -1156,7 +1156,7 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
     }
     const token = process.env.SUPABASE_ACCESS_TOKEN;
     if (!token) throw new Error('Local Management API token is missing for the IMG category display check');
-    const flagKeys = ['creators_landing', 'oorva_brand', 'oorva_home_ux', 'oorva_catalogue_ux', 'oorva_creators_ux', 'oorva_sports_ux', 'category_images'];
+    const flagKeys = ['creators_landing', 'oorva_brand', 'oorva_home_ux', 'oorva_catalogue_ux', 'oorva_creators_ux', 'oorva_sports_ux', 'category_images', 'oorva_catalogue_grid_ux'];
     const privateQuery = async (query) => {
       const response = await fetch('http://127.0.0.1:54399/v1/projects/local/database/query', {
         method: 'POST',
@@ -1245,6 +1245,7 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
         oorva_creators_ux: true,
         oorva_sports_ux: true,
         category_images: true,
+        oorva_catalogue_grid_ux: false,
       });
       for (const width of [393, 320]) {
         await page.setViewportSize({ width, height: 844 });
@@ -1294,6 +1295,62 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
       if (fallback.some((row) => row.hasImage)) throw new Error('category_images OFF still rendered photos');
       checkRows(fallback, 393, 'home-services-icons');
       await snap('img-home-services-icon-fallback-393');
+
+      await applyFlags({ oorva_catalogue_grid_ux: true, creators_landing: false });
+      const gridReport = () => page.evaluate(() => [...document.querySelectorAll('[data-testid^="catalogue-grid-"]')].map((grid) => {
+        const tiles = [...grid.querySelectorAll('[role="button"]')].map((tile) => tile.getBoundingClientRect());
+        return {
+          testId: grid.getAttribute('data-testid'),
+          tiles: tiles.length,
+          columns: new Set(tiles.map((rect) => Math.round(rect.left))).size,
+          widths: new Set(tiles.map((rect) => Math.round(rect.width))).size,
+        };
+      }));
+      const checkGrid = async (width, label) => {
+        const grids = await gridReport();
+        if (!grids.length) throw new Error(`${label}@${width}: no catalogue grid rendered (oorva_catalogue_grid_ux ON)`);
+        const expectedColumns = width < 360 ? 2 : 3;
+        for (const grid of grids) {
+          if (grid.tiles < 1 || grid.tiles > 6) throw new Error(`${label}@${width}: ${grid.testId} has ${grid.tiles} tiles, expected 1-6`);
+          if (grid.widths !== 1) throw new Error(`${label}@${width}: ${grid.testId} tiles are not one width`);
+          const expected = Math.min(expectedColumns, grid.tiles);
+          if (grid.columns !== expected) throw new Error(`${label}@${width}: ${grid.testId} has ${grid.columns} columns, expected ${expected}`);
+        }
+        console.log(`CATG ${label}@${width}: ${JSON.stringify(grids.map((grid) => [grid.testId, grid.tiles, grid.columns]))}`);
+      };
+      for (const width of [393, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await go('/');
+        await page.getByText('Home services', { exact: true }).first().click();
+        await visible('Choose a service');
+        await page.locator('[data-testid^="catalogue-grid-"]').first().waitFor({ state: 'visible' });
+        await checkGrid(width, 'home-services-grid');
+        await snap(`catg-home-services-grid-${width}`);
+
+        await go('/');
+        await page.getByText('Creators & freelancers', { exact: true }).first().click();
+        await visible('Choose a service');
+        await page.locator('[data-testid^="catalogue-grid-"]').first().waitFor({ state: 'visible' });
+        await checkGrid(width, 'creators-events-grid');
+        await snap(`catg-creators-events-grid-${width}`);
+      }
+
+      await page.setViewportSize({ width: 393, height: 844 });
+      await go('/');
+      await page.getByText('Home services', { exact: true }).first().click();
+      await visible('Choose a service');
+      await page.locator('[data-testid^="catalogue-grid-"]').first().waitFor({ state: 'visible' });
+      const seeAll = page.getByText(/^See all \d+$/).first();
+      if (await seeAll.count()) {
+        const total = Number((await seeAll.innerText()).match(/\d+/)[0]);
+        await seeAll.click();
+        await page.locator('[data-testid="catalogue-section-grid"]').waitFor({ state: 'visible' });
+        const shown = await page.locator('[data-testid="catalogue-section-grid"] [role="button"]').count();
+        if (shown !== total) throw new Error(`See all screen shows ${shown} items, expected ${total}`);
+        await snap('catg-section-see-all-393');
+      } else {
+        console.log('CATG see-all: no grid section has more than 6 items in this seed; See all not exercised');
+      }
     } finally {
       await page.setViewportSize(originalViewport ?? { width: 393, height: 844 });
       await applyFlags(originalFlags);

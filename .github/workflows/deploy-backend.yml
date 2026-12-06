@@ -476,6 +476,7 @@ jobs:
              ("0156", "0156_wp8_category_image_wiring.sql"),
              ("0157", "0157_cx_switches.sql"),
              ("0170", "0170_catalogue_cleanup.sql"),
+             ("0171", "0171_catalogue_grid_switch.sql"),
           ]:
               if applied(version):
                   print(f"{version} already applied; skipped.")

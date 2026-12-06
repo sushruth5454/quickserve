@@ -9,13 +9,14 @@
 
 ## Summary
 
-**Three display formats cover the whole app.** A screen picks one by role, never by area. The same photo file is used everywhere a category appears.
+**Four display formats cover the whole app.** A screen picks one by role, never by area. The same photo file is used everywhere a category appears.
 
 | Format | Use for | Component |
 |---|---|---|
 | **Hero tile** | The 4 home pillars only (top-level choice) | `CategoryTile` `variant="overlay"`, `TileGrid` 2 columns |
 | **Image tile** | A short set (≤ 8) of peers the user scans visually: sports activities | `CategoryTile` `variant="stacked"`, `TileGrid` 2 columns |
-| **Service row** | Any list of services or categories that can be long or have long names: Home services, Creators & events, search results, Creators screen, shop categories | New `CategoryRow`, one column, grouped in one card per section |
+| **Grid tile** | Browsing a family drilldown with many services: Home services, Creators & events (preview of 6 plus "See all N") | `CategoryGrid` / `CategoryGridTile`, 3 columns (2 below 360 px or font scale ≥ 1.3), behind `oorva_catalogue_grid_ux` |
+| **Service row** | Any list of services or categories that can be long or have long names: search results, Creators screen, shop categories, and every list with `oorva_catalogue_grid_ux` OFF | `CategoryRow`, one column, grouped in one card per section |
 
 Shop/product category **filters** stay as chips (horizontal scroll), with no photo, because they filter a list rather than navigate.
 
@@ -83,14 +84,29 @@ All sizes use doc 20 §4.1 tokens. Measurements are for 393 px wide; rules hold 
 | Accessibility | Label "<name>, <caption>", role button |
 | Animation | Existing `FadeInDown`, delay capped at 10 rows |
 
+### 2.4 Grid tile (family drilldowns: Home services, Creators & events)
+
+Gated by `oorva_brand` AND `oorva_catalogue_grid_ux` (default ON; OFF restores the Service row). Applies only to families in `CATALOGUE_GRID_FAMILIES` (`home`, `creative-events`) and only when the search field is empty. Search results stay Service rows.
+
+| Element | Rule |
+|---|---|
+| Grid | 3 equal columns, gap `spacing.md`. 2 columns when the window is < 360 px or font scale ≥ 1.3. An incomplete last row keeps its tiles left-aligned at column width (no stretching) |
+| Preview | A section shows its first 6 categories (existing sort order). With > 6 items, a right-aligned "See all N" link (N = total) opens the section screen, which lists all items in the same grid. With ≤ 6 items there is no link |
+| Media | Square 1:1 photo, radius `radii.md`, via `categoryImageUrl`; subject inside the central 70 % |
+| Fallback | Null path, switch OFF or load error → the category icon centred on `primarySoft` in the same square box. No layout shift |
+| Label | Centred below the media. `category.short_name` when present (trimmed; empty → `name`), else `name`. `subheadStrong`, max 2 lines, wraps only at spaces. A 2-line label height is reserved so rows align. Shrink-to-fit down to 85 % is allowed; the text is never cut off by design, but the 2-line cap is enforced by `numberOfLines` |
+| Touch | Whole tile, role button, pressed state, haptic select, same navigation as Service row (`/category/[slug]`) |
+| Accessibility | Label "<name>, <caption>" using the full `name` and the same caption rule as the Service row |
+
 ## 3. Where each format applies
 
 | Screen | File | Today | Target format |
 |---|---|---|---|
 | Home pillars | `app/src/features/home/HomeV2.tsx` (`home-pillar-grid`) | `CategoryTile` stacked, icon only | Hero tile + pillar photo |
-| Home services / Creators & events drilldown | `app/src/features/catalogue/CatalogueSections.tsx` | Two-column 47 % cards, names split over 2 lines | Service row |
-| Home search results (matching services) | same `CatalogueSections` | same | Service row |
-| Creators screen category list | `app/src/features/creators/CreatorsScreen.tsx` (~line 71) | Full-width card, icon + 2-line name | Service row |
+| Home services drilldown | `app/src/features/catalogue/CatalogueSections.tsx` | Two-column 47 % cards, names split over 2 lines | Grid tile behind `oorva_catalogue_grid_ux` (OFF → Service row); "See all N" for > 6 items |
+| Creators & events drilldown | same `CatalogueSections` (`creative-events` family) | same | Grid tile behind `oorva_catalogue_grid_ux` (OFF → Service row); "See all N" for > 6 items |
+| Home search results (matching services) | same `CatalogueSections` | same | Service row (search filter non-empty) |
+| Creators screen category list | `app/src/features/creators/CreatorsScreen.tsx` (~line 71) | Full-width card, icon + 2-line name | Service row (not edited in this lane; the grid applies only where `CatalogueSections` renders) |
 | Sports activity grid | `app/src/features/sportsScreens/SportsIndexScreen.tsx` (~line 191) | `CategoryTile` stacked, generic icon | Image tile + sports photo |
 | Shop / product category filters | `app/src/features/marketplaceScreens/ProductsScreen.tsx` (~line 349) | Chips | Chips (unchanged); photo shown only in the shop category browse list if one is added later |
 | Admin category editor | `app/src/features/communicationScreens/AdminCategoryDetailScreen.tsx` | No image | Preview (1:1 and 4:3 crops side by side) + upload |
@@ -102,6 +118,9 @@ All sizes use doc 20 §4.1 tokens. Measurements are for 393 px wide; rules hold 
 |---|---|
 | Consistency | Home services, Creators & events, search results and the Creators screen render identical rows (same height, thumbnail, type, caption rule) |
 | Names | No name is cut off or split mid-word at 393 px or 320 px; names use at most 2 lines at spaces, and most fit on one line at 393 px; longest seeded names checked: "Fridge & washing machine repair", "Maternity & Newborn Photography" |
+| Grid columns | With `oorva_catalogue_grid_ux` ON: Home services and Creators & events show 3 equal columns at 393 px and 2 at 320 px (E2E `IMG-category-display-format`, `CATG` checks) |
+| Grid preview | ≤ 6 items: no "See all" link. > 6 items: "See all N" shows the count N and the section screen lists all N items in the grid |
+| Grid switch | `oorva_catalogue_grid_ux` OFF renders today's Service rows (kill switch); search results are Service rows with the switch ON |
 | Images | Every seeded category, sports activity, product category and pillar shows its photo with `category_images` ON |
 | Fallback | Switch OFF or a missing file shows the icon in the same box; no layout shift |
 | Legacy | With `oorva_brand` OFF, Pass A screenshots unchanged |

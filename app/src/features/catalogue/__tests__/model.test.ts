@@ -1,8 +1,10 @@
 import { CATEGORY_SLUG_TO_ICON } from '../../../components/categoryIconMap';
 import {
   buildCatalogueSections,
+  CATALOGUE_GRID_FAMILIES,
   groupCatalogueFamilies,
   groupVerticals,
+  isCatalogueGridSection,
   normaliseCatalogue,
   packagePrice,
   type CatalogueCategory,
@@ -68,6 +70,29 @@ test('HSC-03 ON shows legacy cleaning-vertical categories exactly once under the
 
   expect(slugs).toEqual(['house-cleaning', 'pest-control', 'water-tank-cleaning']);
   expect(sections.map((section) => section.label)).toEqual(['Household help', 'Repair & maintenance']);
+});
+
+test('short_name is trimmed on normalise and blank values are removed', () => {
+  const catalogue = normaliseCatalogue([
+    category('fridge', 'home-repairs', 1, { short_name: '  Fridge repair  ' }),
+    category('ac', 'home-repairs', 2, { short_name: '   ' }),
+    category('oven', 'home-repairs', 3, { short_name: null }),
+  ]);
+  const bySlug = (slug: string) => catalogue.categories.find((item) => item.slug === slug);
+
+  expect(bySlug('fridge')?.short_name).toBe('Fridge repair');
+  expect(bySlug('ac')).not.toHaveProperty('short_name');
+  expect(bySlug('oven')).not.toHaveProperty('short_name');
+});
+
+test('grid families are home and creative-events; other families stay on rows', () => {
+  expect(CATALOGUE_GRID_FAMILIES).toEqual(['home', 'creative-events']);
+  const section = (vertical: string) => ({ slug: vertical, label: vertical, categories: [category(vertical, vertical, 1)] });
+
+  expect(isCatalogueGridSection(section('home-repairs'))).toBe(true);
+  expect(isCatalogueGridSection(section('photo-video'))).toBe(true);
+  expect(isCatalogueGridSection(section('beauty-wellness'))).toBe(false);
+  expect(isCatalogueGridSection(section('learning'))).toBe(false);
 });
 
 test.each(['household-help', 'home-repairs', 'home-other'])(
