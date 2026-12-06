@@ -77,7 +77,9 @@ async function runEffects() {
   const effects = [...mockState.effects.values()];
   mockState.effects.clear();
   effects.forEach((effect) => effect());
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  for (let tick = 0; tick < 5; tick += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }
 
 function elements(node: ReactNode, out: ReactElement<any>[] = []): ReactElement<any>[] {
@@ -139,7 +141,10 @@ describe('F-02 ProposalDeliveryDetailScreen booking-context retry', () => {
 
     renderScreen();
     await runEffects();
-    retryAlert(renderScreen())?.props.onAction();
+    const failedAlert = retryAlert(renderScreen());
+    expect(failedAlert).toBeDefined();
+    expect(getServiceBookingUiState).toHaveBeenCalledTimes(1);
+    failedAlert?.props.onAction();
 
     let tree = renderScreen();
     expect(retryAlert(tree)).toBeUndefined();
