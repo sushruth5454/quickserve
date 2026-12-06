@@ -277,7 +277,9 @@ describe('ArchetypeCategory catalogue package copy (oorva_cx_discovery)', () => 
     mockRuntime.states = [{ scope: JSON.stringify(['cleaning', 'City A']), packages: [quotePackage()] }, null];
     mockRuntime.hookIndex = 0;
     const screen = ArchetypeCategory({ category: category() });
-    const [card] = findCatalogueCards(screen);
+    const cards = findCatalogueCards(screen);
+    const card = cards[0];
+    if (!card) throw new Error('CataloguePackageCard not rendered');
     const render = card.type as (props: unknown) => React.ReactElement;
     return JSON.stringify(render(card.props));
   }
