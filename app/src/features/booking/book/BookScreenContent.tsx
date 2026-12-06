@@ -17,6 +17,8 @@ import { PackageBookingScreen } from '../packages/PackageBookingScreen';
 import { hasSupportedRecurringFrequency } from '../packages/packageModel';
 import { BookAddressPriceSections } from './BookAddressPriceSections';
 import { BookIssueSection } from './BookIssueSection';
+import { BookingChecklist } from './BookingChecklist';
+import { openBookRequirements } from './bookRequirements';
 import { BookScheduleSection } from './BookScheduleSection';
 import { getBookingStepKeys } from './model';
 import type { BookScreenController } from './useBookScreenController';
@@ -29,6 +31,7 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
     editorOpen, setEditorOpen, travel, travelChecking, busy, blocker, submit, error, bookingEntry,
   } = controller;
   const bookingStepKeys = getBookingStepKeys(featureFlags.isOn('booking_steps'), recurringEnabled);
+  const cx = featureFlags.isOn('oorva_brand') && featureFlags.isOn('oorva_cx_booking');
   useEffect(() => {
     if (bookingEntry?.kind === 'proposal-request' && featureFlags.archetypes?.proposal === true) {
       router.replace({ pathname: bookingEntry.pathname, params: bookingEntry.params } as Href);
@@ -105,15 +108,30 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
       case 'booking.step.address':
         return controller.hasAddress;
       case 'booking.step.review':
-        return !!pricePreview && !priceError;
+        return !!pricePreview && !priceError && !(cx && blocker);
     }
   });
+  const issueReady = description.trim().length > 0;
   const bookingProgress = bookingStepKeys
     ? {
-        completed: bookingStepReadiness?.filter(Boolean).length ?? 0,
-        total: bookingStepKeys.length,
+        completed: (bookingStepReadiness?.filter(Boolean).length ?? 0) + (cx && issueReady ? 1 : 0),
+        total: bookingStepKeys.length + (cx ? 1 : 0),
       }
     : null;
+  const openRequirements = cx
+    ? openBookRequirements({ description, scheduledAt: controller.scheduledAt, hasAddress: controller.hasAddress })
+    : [];
+  const checklist = cx && openRequirements.length ? (
+    <BookingChecklist
+      items={openRequirements.map((item) => ({
+        key: item.key,
+        label: item.label,
+        onPress: () => controller.fieldScroll.goTo(item.key),
+      }))}
+    />
+  ) : null;
+  const requirementBlockers = ['Describe the issue to continue', 'Add your full address to continue', 'Pick a time slot to continue'];
+  const footerBlocker = cx && blocker && openRequirements.length && requirementBlockers.includes(blocker) ? null : blocker;
   const travelAction = travel?.needs_approval
     ? controller.travelPending
       ? 'Waiting for provider'
@@ -125,6 +143,7 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
   const title = `Book ${service.categories?.name ?? 'service'}`;
   const footer = !familyEnabled ? null : scheduleUxEnabled(featureFlags) ? (
     <FooterActions
+      cx={cx}
       primary={{
         title: travelChecking ? 'Checking travel…' : travelAction,
         onPress: () => void submit(),
@@ -133,16 +152,22 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
         rightIcon: 'lock-closed',
         accessibilityLabel: travelChecking ? 'Checking travel' : travelAction,
       }}
-      notice={
+      notice={checklist ? (
+        <>
+          {checklist}
+          {footerBlocker ? <Text variant="caption" color="warningText">{footerBlocker}</Text> : null}
+        </>
+      ) : (
         <Text variant="caption" color={blocker ? 'warningText' : 'muted'}>
           {blocker ?? `Free cancellation until ${firstName} accepts · full refund if no one does`}
         </Text>
-      }
+      )}
     />
   ) : (
     <PriceFooter
       caption="To pay now"
       amountLabel={formatINR(pricePreview.pay_now)}
+      above={checklist}
       cta={{
         title: travelChecking ? 'Checking travel…' : travelAction,
         onPress: () => void submit(),
@@ -150,13 +175,15 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
         disabled: !!blocker || controller.travelPending,
         leftIcon: 'lock-closed',
         accessibilityHint: blocker ?? undefined,
+        ...(cx ? { cx: true } : {}),
       }}
-      note={{
+      note={checklist ? (footerBlocker ? { text: footerBlocker, tone: 'warningText' } : null) : {
         text: blocker ?? `Free cancellation until ${firstName} accepts · full refund if no one does`,
         tone: blocker ? 'warningText' : 'muted',
       }}
     />
   );
+
   const content = (
     <>
       {!familyEnabled ? <InlineAlert tone="warning" message="Inspect bookings are not currently available. Existing bookings remain accessible from Bookings." /> : null}
@@ -221,6 +248,23 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
         </View>
       </View>
 
+      {cx ? (
+        <View
+          testID="booking-pay-now-summary"
+          accessible
+          accessibilityLabel={`To pay now ${formatINR(pricePreview.pay_now)}. Estimated minimum total ${formatINR(pricePreview.total)}`}
+          style={{ padding: t.spacing.md, borderRadius: t.radii.md, backgroundColor: t.colors.primarySoft, gap: 2 }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: t.spacing.md }}>
+            <Text variant="calloutStrong">To pay now</Text>
+            <Text variant="title2" color="primaryText" tabular>{formatINR(pricePreview.pay_now)}</Text>
+          </View>
+          <Text variant="footnote" color="textSecondary">
+            Estimated minimum total {formatINR(pricePreview.total)}. The final amount is the provider’s approved quote.
+          </Text>
+        </View>
+      ) : null}
+
       {bookingModeOptions.length > 1 ? (
         <SegmentedControl
           options={bookingModeOptions.map((value) => ({
@@ -245,8 +289,22 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
         />
       ) : null}
 
-      <BookIssueSection controller={controller} />
-      <BookScheduleSection controller={controller} firstName={firstName} />
+      {cx ? (
+        <View
+          ref={controller.fieldScroll.nodeFor('issue')}
+          onLayout={controller.fieldScroll.layoutFor('issue')}
+        >
+          <BookIssueSection controller={controller} />
+        </View>
+      ) : <BookIssueSection controller={controller} />}
+      {cx ? (
+        <View
+          ref={controller.fieldScroll.nodeFor('time')}
+          onLayout={controller.fieldScroll.layoutFor('time')}
+        >
+          <BookScheduleSection controller={controller} firstName={firstName} />
+        </View>
+      ) : <BookScheduleSection controller={controller} firstName={firstName} />}
       <BookAddressPriceSections controller={controller} firstName={firstName} range={range} pricePreview={pricePreview} />
       <InlineAlert message={error} />
       {service?.providers?.paused ? (
@@ -257,7 +315,7 @@ export function BookScreenContent({ controller }: { controller: BookScreenContro
     </>
   );
   const bookingScreen = (
-    <Screen header={<Header title={title} />} gap={t.spacing.section} footer={footer}>
+    <Screen header={<Header title={title} />} gap={t.spacing.section} footer={footer} scrollRef={cx ? controller.fieldScroll.scrollRef : undefined}>
       {content}
     </Screen>
   );
