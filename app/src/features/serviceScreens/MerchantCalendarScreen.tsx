@@ -12,6 +12,7 @@ import {
   providerDateKey,
 } from '../recurring/providerPresentation';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { isMerchantCxOn } from '../marketplaceScreens/merchantCx';
 import { formatINR } from '../../lib/money';
 import { useAuth } from '../../lib/auth';
 import { onboardingApi } from '../../lib/onboarding';
@@ -64,6 +65,7 @@ function useMerchantCalendarController() {
     merchant_calendar: flags.isOn('merchant_calendar'),
     recurring_bookings: flags.isOn('recurring_bookings'),
   });
+  const cx = isMerchantCxOn(flags.isOn);
   const [mode, setMode] = useState<ViewMode>('week');
   const [offset, setOffset] = useState(0);
   const [timezone, setTimezone] = useState('Asia/Kolkata');
@@ -142,12 +144,15 @@ function useMerchantCalendarController() {
   const openVisit = (item: ProviderRecurringScheduleItem) => router.push(providerCalendarVisitRoute(item.id));
   const openPlan = (item: ProviderRecurringScheduleItem) =>
     router.push(providerCalendarPlanRoute(item.recurring_schedule_id, providerId));
+  const todayKey = cx ? providerDateKey(new Date(), timezone) : null;
 
   return {
     t,
     identity,
     layoutEnabled,
     calendarEnabled,
+    cx,
+    todayKey,
     businessName,
     businessCity,
     mode,
@@ -180,6 +185,17 @@ export default function MerchantCalendarScreen() {
     );
   }
 
+  const todayButton = (size?: 'sm') => calendar.cx ? (
+    <Button
+      cx
+      title="Today"
+      size={size}
+      variant="outline"
+      disabled={calendar.offset === 0}
+      accessibilityLabel={calendar.offset === 0 ? 'Showing today' : 'Go to today'}
+      onPress={() => calendar.setOffset(0)}
+    />
+  ) : null;
   const legacyToolbar = (
     <View style={{ gap: t.spacing.md }}>
       <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
@@ -201,6 +217,7 @@ export default function MerchantCalendarScreen() {
             calendar.setOffset(0);
           }}
         />
+        {todayButton()}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
         <Button title="Previous" variant="outline" accessibilityHint={`Go to the previous ${calendar.mode}`} onPress={() => calendar.setOffset((value) => value - 1)} />
@@ -237,6 +254,7 @@ export default function MerchantCalendarScreen() {
               calendar.setOffset(0);
             }}
           />
+          {todayButton('sm')}
         </View>
         <Text variant="footnoteStrong" accessibilityRole="header">
           {calendar.range ? (calendar.range.from === calendar.range.to
@@ -266,11 +284,20 @@ export default function MerchantCalendarScreen() {
   ) : calendar.error && calendar.items == null ? (
     <ErrorState message={calendar.error} onRetry={() => void calendar.refresh()} />
   ) : !calendar.items?.length ? (
-    <EmptyState title="No recurring visits" message="There are no recurring visits in this period." />
+    calendar.cx && calendar.offset !== 0 ? (
+      <EmptyState
+        title="No recurring visits"
+        message="There are no recurring visits in this period."
+        actionLabel="Go to today"
+        onAction={() => calendar.setOffset(0)}
+      />
+    ) : (
+      <EmptyState title="No recurring visits" message="There are no recurring visits in this period." />
+    )
   ) : (
     calendar.groupedItems.map(([date, dayItems]) => (
       <View key={date} style={{ gap: t.spacing.sm }}>
-        <Text variant="title3" accessibilityRole="header">{dateTitle(date)}</Text>
+        <Text variant="title3" accessibilityRole="header">{calendar.todayKey === date ? `Today · ${dateTitle(date)}` : dateTitle(date)}</Text>
         {dayItems.map((item) => (
           <Card key={item.id} gap={t.spacing.sm}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: t.spacing.sm }}>
@@ -313,7 +340,7 @@ export default function MerchantCalendarScreen() {
 
   return (
     <Screen
-      header={<Header title="Recurring calendar" subtitle="Provider visits by day or week" onBack={() => router.back()} />}
+      header={<Header cx={calendar.cx} title="Recurring calendar" subtitle="Provider visits by day or week" onBack={() => router.back()} />}
       gap={t.spacing.md}
       refreshing={calendar.loading || calendar.refreshing}
       onRefresh={() => void calendar.refresh()}

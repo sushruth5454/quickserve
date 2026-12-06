@@ -30,7 +30,9 @@ function useAdminBookingsController() {
 
 export default function AdminBookingsScreen() {
   const { t, filter, setFilter, q, setQ, rows, error, load, readback } = useAdminBookingsController();
-  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
+  const flags = useAppFeatureFlags();
+  const moneyLayoutEnabled = flags.isOn('oorva_admin_money_ux');
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
   return (
     <Screen
       header={<Header title="All bookings" subtitle="Payments and disputes" />}
@@ -83,9 +85,9 @@ export default function AdminBookingsScreen() {
           </Text>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="calloutStrong">Booking total {formatINR(b.total_amount)}</Text>
-            <Text variant="footnote" color="muted">Legacy paid total {formatINR(b.paid_paise)}</Text>
+            {cx ? null : <Text variant="footnote" color="muted">Legacy paid total {formatINR(b.paid_paise)}</Text>}
           </View>
-          <View style={{ gap: t.spacing.xs }}>
+          {cx ? null : <View style={{ gap: t.spacing.xs }}>
             <Text variant="caption" color="muted">
               Cash captured {formatINR(b.cash_captured_paise)} · Coins applied {formatINR(b.coins_applied_paise)}
               {' · Demo captured '}{formatINR(b.demo_captured_paise)}
@@ -96,7 +98,7 @@ export default function AdminBookingsScreen() {
               {' · Failed attempts '}{formatINR(b.refund_failed_paise)}
             </Text>
             <Text variant="captionStrong">Net held {formatINR(b.net_held_paise)}</Text>
-          </View>
+          </View>}
           {moneyLayoutEnabled ? <Text variant="captionStrong" color="primaryText">View booking details</Text> : null}
         </Card>
       ))}

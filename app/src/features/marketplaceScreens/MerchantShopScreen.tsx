@@ -28,6 +28,8 @@ import { newPlacesSession } from '../../lib/places';
 import { parseRupees } from '../../lib/onboarding/validation';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useRfqFeatureFlags } from '../rfq/components';
+import { isMerchantCxOn } from './merchantCx';
+import MerchantWorkQueues from './MerchantWorkQueues';
 import { useTheme } from '../../theme';
 
 type ShopWorkspaceSection = 'readiness' | 'details' | 'catalogue';
@@ -110,6 +112,7 @@ export default function MerchantShopScreen() {
   const features = useShopFeatureFlags();
   const appFeatures = useAppFeatureFlags();
   const workspaceEnabled = appFeatures.isOn('oorva_merchant_shop_ux') && appFeatures.isOn('oorva_brand');
+  const cx = isMerchantCxOn(appFeatures.isOn);
   const { rfq: rfqEnabled } = useRfqFeatureFlags();
   const { location } = useSelectedLocation();
   const sessionRef = useRef(newPlacesSession());
@@ -545,11 +548,21 @@ export default function MerchantShopScreen() {
   const shopDetailsCollapsed = Boolean(shop && workspaceEnabled && !shopDetailsExpanded);
 
   return (
-    <Screen header={<Header title="My shop" subtitle="Manage your local shop and catalogue" />} gap={t.spacing.md} refreshing={loading} onRefresh={() => void load()}>
+    <Screen header={<Header cx={cx} title="My shop" subtitle="Manage your local shop and catalogue" />} gap={t.spacing.md} refreshing={loading} onRefresh={() => void load()}>
       {error && !hasRead ? <ErrorState message={error} onRetry={() => void load()} /> : null}
       {error && hasRead ? <InlineAlert message={`Refresh failed. Showing saved shop data; changes are disabled until a successful refresh. ${error}`} actionLabel="Retry" onAction={() => void load()} /> : null}
       <InlineAlert message={actionError} />
       {loading ? <Skeleton height={160} radius={t.radii.lg} /> : null}
+      {cx && shop ? (
+        <MerchantWorkQueues
+          shopId={shop.id}
+          enquiriesEnabled={features.enquiries}
+          rfqEnabled={rfqEnabled}
+          refreshKey={readsCurrent}
+          onOpenEnquiries={() => router.push({ pathname: '/merchant-enquiries', params: { ownerId: shop.owner_id, shopId: shop.id } })}
+          onOpenRfqs={() => router.push({ pathname: '/merchant-rfqs', params: { ownerId: shop.owner_id, shopId: shop.id } })}
+        />
+      ) : null}
       {workspaceSections.map((section) => {
         if (section === 'readiness' && shop) {
           return (
