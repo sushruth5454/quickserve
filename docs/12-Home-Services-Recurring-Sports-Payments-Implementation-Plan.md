@@ -610,6 +610,7 @@ Wire to merged B/D RPCs; billing cycle display (paid/due/next charge) from Lane 
    - sports approval online: request → venue accepts → pay → Confirmed; sports pay-at-venue instant;
    - sports cancel with refund amount shown.
    Demo fixtures must be isolated (existing `seed-all-services.sql` + `demo_only` markers) and never used by production code paths.
+   Sangareddy demo coverage: `supabase/seed-sangareddy.sql` gives every active bookable category at least one DEMO provider in Sangareddy (`supabase/tests/all_services_seed.test.mjs` asserts this). `seed-all-services.sql` deletes every `demo_only` user, so the hosted reset (`scripts/ci/e2e-demo-state.py`) and local CI always apply `seed-all-services.sql` first and then `seed-sangareddy.sql`. Do not run `seed-sangareddy.sql` alone.
 2. BDD/DDD/traceability artifacts per feature (`home-services-catalogue`, `recurring-plans`, `recurring-billing`, `sports-payments`, `admin-rules`) in `docs/content/engineering/fundamentals/delivery-methods/{bdd,ddd,bdd-ddd-tdd}/artifacts/` with real CI run IDs.
 3. Update this doc's status table and `docs/01-PRD.md` addendum status.
 4. **Owner production checklist** (not automatable): Razorpay test-mode payment for a sports booking and a recurring cycle; webhook events `order.paid`, `payment.failed`, refunds visible in Razorpay dashboard; venue-owner payout account verification; confirm R10 business numbers; confirm `pg_cron` jobs listed by the deploy step; then enable flags city by city.

@@ -2,8 +2,10 @@
 -- QUICKServe SANGAREDDY DEMO PROVIDERS — CI / MANUAL TEST ENVIRONMENTS ONLY (never production)
 -- --------------------------------------------------------------------------------------------------
 -- Adds verified, online demo providers around Sangareddy (Telangana) so the app can be tested there.
--- Each provider copies the service settings and packages of the matching seed-all-services.sql demo provider,
--- so run that seed first (it also deletes every demo_only user; re-run this file after it).
+-- Covers every active bookable category (one or more providers each; the 3 group parents are not bookable).
+-- Each provider copies the service settings, rate card, packages and social link of the matching
+-- seed-all-services.sql demo template, so run that seed first (it deletes every demo_only user), then this file.
+-- scripts/ci/e2e-demo-state.py and scripts/ci/local-supabase.sh apply both in that order.
 -- Idempotent: each run deletes and recreates only the providers created here (raw_user_meta_data.demo_city).
 --
 -- The caller MUST mark the transaction as a demo seed:
@@ -76,7 +78,44 @@ insert into sg_specs values
   ('wp-1', 'wedding-photographer', 'Sai Teja Weddings', '[DEMO ONLY] Candid and traditional wedding photography.', '919000005214', 'Sangareddy Town', 17.6230, 78.0850, 0, 4.9, 33, 55, 8),
   ('bm-2', 'bridal-makeup', 'Keerthi Bridal Studio', '[DEMO ONLY] HD and airbrush bridal makeup with trial.', '919000005215', 'Pothireddypally', 17.6270, 78.0800, 0, 4.8, 28, 64, 6),
   ('ig-1', 'instagram-influencer', 'Sneha Sangareddy Vlogs', '[DEMO ONLY] Telugu food and lifestyle creator for local businesses.', '919000005216', 'Kandi', 17.6050, 78.1090, 0, 4.6, 12, 25, 3),
-  ('ht-1', 'demo-home-tutor', 'Sravya Tutions', '[DEMO ONLY] Maths and science home tutor for classes 6-10.', '919000005217', 'Sanjeeva Nagar', 17.6290, 78.0910, 0, 4.8, 15, 40, 6);
+  ('ht-1', 'demo-home-tutor', 'Sravya Tutions', '[DEMO ONLY] Maths and science home tutor for classes 6-10.', '919000005217', 'Sanjeeva Nagar', 17.6290, 78.0910, 0, 4.8, 15, 40, 6),
+  ('rm-1', 'reel-maker', 'Harsha Reel Studio', '[DEMO ONLY] Short-form reels and motion edits for local shops.', '919000005218', 'Sangareddy Town', 17.6210, 78.0880, 0, 4.6, 22, 48, 4),
+  ('ugc-1', 'ugc-creator', 'Pooja Creator Lab', '[DEMO ONLY] UGC product demos and founder testimonials.', '919000005219', 'Kandi', 17.6020, 78.1120, 0, 4.5, 17, 35, 3),
+  ('yt-1', 'youtube-creator', 'Chaitanya Frames', '[DEMO ONLY] Local business and product YouTube integrations.', '919000005220', 'Fasalwadi', 17.6390, 78.0710, 0, 4.4, 14, 22, 4),
+  ('cc-1', 'candid-photographer', 'Rahul Candid Moments', '[DEMO ONLY] Natural candid photography for private events.', '919000005221', 'Rajampet', 17.6150, 78.0960, 0, 4.7, 26, 60, 6),
+  ('pw-1', 'pre-wedding-shoot', 'Nithya Love Stories', '[DEMO ONLY] Location-led pre-wedding photo sessions.', '919000005222', 'Pothireddypally', 17.6248, 78.0867, 0, 4.8, 19, 38, 5),
+  ('pp-1', 'product-photographer', 'Vamsi Product Studio', '[DEMO ONLY] E-commerce and food product photography.', '919000005223', 'Sanjeeva Nagar', 17.6280, 78.0930, 0, 4.5, 16, 41, 4),
+  ('ev-1', 'event-videographer', 'Naveen Event Films', '[DEMO ONLY] Multi-camera event films with same-day teasers.', '919000005224', 'Sangareddy Town', 17.6195, 78.0821, 0, 4.6, 21, 47, 7),
+  ('mn-1', 'maternity-newborn', 'Lalitha Maternity Portraits', '[DEMO ONLY] Safe maternity and newborn lifestyle sessions at home or studio.', '919000005225', 'Kandi', 17.6080, 78.1040, 0, 4.9, 24, 52, 6),
+  ('dr-1', 'drone-operator', 'Sandeep Aerial Views', '[DEMO ONLY] Aerial coverage for weddings and events with location permission checks.', '919000005226', 'Patancheru Road', 17.5950, 78.1180, 0, 4.4, 11, 19, 3),
+  ('pb-1', 'photo-booth', 'Bhavana Booth Works', '[DEMO ONLY] Open-air and 360 photo booth setups for events.', '919000005227', 'Rajampet', 17.6130, 78.0990, 0, 4.5, 13, 30, 3),
+  ('ct-1', 'caterer', 'Sri Lakshmi Caterers', '[DEMO ONLY] Telugu and South Indian catering for functions up to 800 guests.', '919000005228', 'Pothireddypally', 17.6305, 78.0790, 0, 4.6, 29, 88, 12),
+  ('dc-1', 'decorator', 'Mounika Event Decor', '[DEMO ONLY] Floral, pastel and traditional event decoration.', '919000005229', 'Fasalwadi', 17.6350, 78.0750, 0, 4.7, 18, 44, 5),
+  ('dj-1', 'dj', 'Teja DJ Nights', '[DEMO ONLY] Tollywood, Bollywood and EDM event sets.', '919000005230', 'Kandi', 17.6020, 78.1120, 0, 4.5, 15, 36, 6),
+  ('lb-1', 'live-band', 'Sangareddy Sur Band', '[DEMO ONLY] Acoustic, folk and fusion live performances.', '919000005231', 'Sangareddy Town', 17.6230, 78.0850, 0, 4.6, 12, 27, 8),
+  ('mh-1', 'mehendi-artist', 'Shaheen Mehendi Art', '[DEMO ONLY] Bridal and guest mehendi with natural henna cones.', '919000005232', 'Sanjeeva Nagar', 17.6260, 78.0950, 0, 4.8, 37, 95, 7),
+  ('wp-2', 'wedding-planner', 'Sirisha Wedding Planners', '[DEMO ONLY] Full, partial and day-of wedding planning.', '919000005233', 'Pothireddypally', 17.6270, 78.0800, 0, 4.7, 20, 33, 9),
+  ('dcl-1', 'deep-cleaning', 'Venkata Deep Clean Crew', '[DEMO ONLY] Four-person deep-cleaning crew with supplied chemicals.', '919000005234', 'Sanjeeva Nagar', 17.6290, 78.0910, 0, 4.6, 23, 70, 6),
+  ('bc-1', 'bathroom-cleaning', 'Usha Bath Care', '[DEMO ONLY] Descaling, grout and fitting cleaning for bathrooms.', '919000005235', 'Fasalwadi', 17.6390, 78.0710, 0, 4.5, 18, 54, 5),
+  ('kc-1', 'kitchen-cleaning', 'Pavani Kitchen Shine', '[DEMO ONLY] Chimney, hob and cabinet degreasing for home kitchens.', '919000005236', 'Kandi', 17.6050, 78.1090, 0, 4.6, 16, 41, 4),
+  ('sc-1', 'sofa-carpet-cleaning', 'Mohan Upholstery Care', '[DEMO ONLY] Sofa, mattress and carpet shampoo with quick-dry extraction.', '919000005237', 'Rajampet', 17.6130, 78.0960, 0, 4.5, 20, 58, 7),
+  ('fh-1', 'full-house-cleaning', 'Shanti Full Home Clean', '[DEMO ONLY] Full-home cleaning across all rooms with a fixed checklist.', '919000005238', 'Sangareddy Town', 17.6210, 78.0880, 0, 4.7, 31, 92, 6),
+  ('lu-1', 'laundry-ironing', 'Ganesh Laundry Express', '[DEMO ONLY] Wash, dry and steam-press pickup with next-day delivery.', '919000005239', 'Pothireddypally', 17.6248, 78.0867, 0, 4.4, 27, 110, 8),
+  ('acs-1', 'ac-servicing', 'Kiran AC Service Point', '[DEMO ONLY] Routine split and window AC servicing with filter wash and coil check.', '919000005240', 'Patancheru Road', 17.5950, 78.1180, 0, 4.6, 25, 80, 6),
+  ('ai-1', 'appliance-installation', 'Rakesh Install Works', '[DEMO ONLY] Installation of geysers, chimneys, washing machines and wall-mount appliances.', '919000005241', 'Sanjeeva Nagar', 17.6280, 78.0930, 0, 4.5, 14, 39, 7),
+  ('ro-1', 'ro-water-purifier-service', 'Nagesh RO Care', '[DEMO ONLY] RO membrane, filter and TDS service for home purifiers.', '919000005242', 'Rajampet', 17.6150, 78.0960, 0, 4.6, 19, 62, 5),
+  ('fw-1', 'fridge-washing-machine-repair', 'Srikanth Fridge Works', '[DEMO ONLY] Fridge and washing machine diagnosis with transparent quotes.', '919000005243', 'Kandi', 17.6020, 78.1120, 0, 4.5, 21, 57, 9),
+  ('hs-1', 'home-sanitisation', 'Chandu Sanitise Team', '[DEMO ONLY] Fogging and surface sanitisation for homes after illness or move-in.', '919000005244', 'Fasalwadi', 17.6350, 78.0750, 0, 4.7, 9, 18, 3),
+  ('dw-1', 'dishwashing', 'Rukmini Dish Helper', '[DEMO ONLY] Daily dishwashing and kitchen tidy-up in scheduled slots.', '919000005245', 'Sangareddy Town', 17.6230, 78.0850, 0, 4.4, 12, 46, 4),
+  ('cmp-1', 'cooking-meal-prep', 'Vijaya Meal Prep Kitchen', '[DEMO ONLY] Weekly meal prep with Telugu and South Indian menus.', '919000005246', 'Pothireddypally', 17.6305, 78.0790, 0, 4.6, 17, 42, 5),
+  ('dcook-1', 'daily-cook', 'Saraswathi Daily Cook', '[DEMO ONLY] Daily home cooking for breakfast, lunch and dinner slots.', '919000005247', 'Sanjeeva Nagar', 17.6260, 78.0950, 0, 4.7, 16, 38, 8),
+  ('ptc-1', 'part-time-cook', 'Pushpa Lunch Cook', '[DEMO ONLY] Two-hour part-time cooking for weekday lunches.', '919000005248', 'Kandi', 17.6080, 78.1040, 0, 4.5, 13, 29, 6),
+  ('ftc-1', 'full-time-cook', 'Chandrika Home Cook', '[DEMO ONLY] Full-day household cook with planned weekly menus.', '919000005249', 'Rajampet', 17.6130, 78.0990, 0, 4.6, 10, 21, 7),
+  ('mhh-1', 'maid-household-helper', 'Ellamma Home Help', '[DEMO ONLY] Daily household help for sweeping, mopping and laundry support.', '919000005250', 'Sanjeeva Nagar', 17.6290, 78.0910, 0, 4.4, 15, 44, 5),
+  ('gd-1', 'gardening', 'Narasimha Garden Care', '[DEMO ONLY] Lawn mowing, potted plant care and pruning visits.', '919000005251', 'Fasalwadi', 17.6390, 78.0710, 0, 4.5, 11, 24, 6),
+  ('bs-1', 'babysitting', 'Keerthana Childcare', '[DEMO ONLY] Verified childcare for hourly and evening sitting.', '919000005252', 'Sangareddy Town', 17.6195, 78.0821, 0, 4.8, 18, 36, 4),
+  ('ea-1', 'elderly-assistance', 'Ramana Senior Companion', '[DEMO ONLY] Companion support, medicine reminders and errands for seniors.', '919000005253', 'Pothireddypally', 17.6248, 78.0867, 0, 4.7, 12, 27, 6),
+  ('pm-1', 'packers-movers', 'Jagadish Packers and Movers', '[DEMO ONLY] Household shifting with survey, packing and insured transport.', '919000005254', 'Patancheru Road', 17.5950, 78.1180, 0, 4.3, 24, 65, 10);
 
 create temp table sg_ids on commit drop as
 select id from auth.users where coalesce(raw_user_meta_data ->> 'demo_city', '') = 'Sangareddy';
@@ -199,6 +238,21 @@ select pg_temp.sg_sid('package:' || s.key || ':' || p.id), pg_temp.sg_sid('servi
   from sg_specs s
   join public.service_packages p on p.provider_service_id = pg_temp.src_sid('service:' || s.slug) and p.active;
 
+-- Social/website link per provider, same kind and stats as the template; URLs and handles use the spec key so
+-- every provider is unique (instagram hosts must stay instagram.com; 0030 host/kind check).
+insert into public.provider_links (
+  id, provider_id, kind, url, handle, verified_method, stats, stats_synced_at, status, reviewed_at, created_at
+)
+select pg_temp.sg_sid('social:' || s.key), pg_temp.sg_sid('provider:' || s.key), src.kind,
+       case when src.kind = 'instagram' then 'https://www.instagram.com/sg_demo_' || replace(s.key, '-', '_')
+            else 'https://demo.example/sangareddy/' || s.key end,
+       'sg_demo_' || replace(s.key, '-', '_'),
+       src.verified_method, src.stats, now(), 'approved', now(), now() - interval '90 days'
+  from sg_specs s
+  join public.provider_links src on src.id = pg_temp.src_sid('social:' || s.slug)
+on conflict (provider_id, kind) do update
+set url = excluded.url, handle = excluded.handle, status = 'approved', stats = excluded.stats;
+
 -- Founder: a saved Sangareddy address to pick in "Select location".
 insert into public.addresses (id, user_id, label, line1, city, lat, lng, is_default, created_at)
 select pg_temp.sg_sid('founder:sangareddy-home'), u.id, 'Sangareddy (demo)',
@@ -219,6 +273,8 @@ select 'DEMO ONLY' as dataset,
        (select count(*) from public.providers where city = 'Sangareddy') as providers,
        (select count(*) from public.provider_services ps join public.providers p on p.id = ps.provider_id where p.city = 'Sangareddy') as services,
        (select count(*) from public.service_packages sp join public.provider_services ps on ps.id = sp.provider_service_id
-          join public.providers p on p.id = ps.provider_id where p.city = 'Sangareddy') as packages;
+          join public.providers p on p.id = ps.provider_id where p.city = 'Sangareddy') as packages,
+       (select count(distinct ps.category_id) from public.provider_services ps join public.providers p on p.id = ps.provider_id
+          where p.city = 'Sangareddy' and ps.active) as categories;
 
 commit;
