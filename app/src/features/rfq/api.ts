@@ -289,7 +289,9 @@ export async function sendSupplierQuote(input: {
   return unwrap(data as string | null, error);
 }
 
-export async function getAdminRfqDashboard(): Promise<AdminRfqDashboard> {
-  const { data, error } = await supabase.rpc('admin_rfq_dashboard');
+export async function getAdminRfqDashboard(page?: { limit: number; offset?: number }): Promise<AdminRfqDashboard> {
+  const { data, error } = page
+    ? await supabase.rpc('admin_rfq_dashboard', { p_limit: page.limit, p_offset: page.offset ?? 0 })
+    : await supabase.rpc('admin_rfq_dashboard');
   return unwrap(data as AdminRfqDashboard | null, error);
 }
