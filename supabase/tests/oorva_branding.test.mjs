@@ -9,7 +9,7 @@ const OORVA_KEYS = [
   'oorva_creators_ux', 'oorva_account_ux', 'oorva_comms_ux', 'oorva_provider_ux',
   'oorva_onboarding_ux', 'oorva_merchant_shop_ux', 'oorva_business_staff_ux',
   'oorva_venue_ops_ux', 'oorva_admin_ops_ux', 'oorva_admin_config_ux',
-  'oorva_admin_money_ux', 'oorva_ai_ux', 'oorva_external_brand',
+  'oorva_admin_money_ux', 'oorva_ai_ux', 'oorva_external_brand', 'oorva_catalogue_grid_ux',
 ];
 const ASSET_STATUS_FLAGS = ['oorva_brand', 'branding_runtime', 'branding_editor'];
 const ASSET_STATUS_FIELDS = [
@@ -115,6 +115,7 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
     ['oorva_admin_money_ux', 'Oorva admin financial views', 'Existing financial views/controls retained', 'Oorva experience', 222],
     ['oorva_ai_ux', 'Oorva AI presentation', 'Existing AI presentation retained; ai_assistant still controls capability', 'Oorva experience', 223],
     ['oorva_external_brand', 'Oorva outbound display identity', 'Existing outbound display identity; historical records never rewritten', 'Branding', 224],
+    ['oorva_catalogue_grid_ux', 'Oorva catalogue photo grid', 'OFF keeps today\'s list rows; ON shows the 3-column photo grid for Home services and Creators & events', 'Oorva experience', 225],
   ];
   const rows = await db.query(
     `select key, enabled, label, description, group_name, sort_order
@@ -129,7 +130,7 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
   check(
     JSON.stringify(actualMetadata) === JSON.stringify(expected)
       && rows.rows.every((row) => row.enabled === false),
-    'all 25 Oorva registry entries match the OFF contract and exact sort order',
+    'all 26 Oorva registry entries match the OFF contract and exact sort order',
     { actualMetadata, enabled: rows.rows.map((row) => [row.key, row.enabled]), expected },
   );
 
@@ -181,7 +182,7 @@ await scenario('O03-effective-parent-role-and-direct-access', async () => {
        from public.feature_flags where key = any($1::text[]) order by key`,
     [OORVA_KEYS],
   );
-  check(enabled.rows.length === 25 && enabled.rows.every((row) => row.effective === true),
+  check(enabled.rows.length === 26 && enabled.rows.every((row) => row.effective === true),
     'server parent graph enables every Oorva key when its complete ancestor path is ON', enabled.rows);
 
   await setFlags(OORVA_KEYS.filter((key) => key !== 'oorva_brand'));

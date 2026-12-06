@@ -53,6 +53,8 @@ export interface Category {
   id: string;
   slug: string;
   name: string;
+  /** Optional short label for compact tiles (photo grid). Omitted or empty means use `name`. */
+  short_name?: string | null;
   icon: string;
   /** Path inside the public `category-images` bucket; render only through `categoryImageUrl`. */
   image_path?: string | null;

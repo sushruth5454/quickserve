@@ -149,6 +149,7 @@ function RootNavigator() {
           <Stack.Screen name="category/[slug]" />
           <Stack.Screen name="provider/[id]" />
           <Stack.Screen name="top-rated" />
+          <Stack.Screen name="catalogue-section/[slug]" />
           <Stack.Screen name="location" options={{ animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         <Stack.Protected guard={signedIn && !choosingRole}>

@@ -8,7 +8,7 @@ const OORVA_KEYS = [
   'oorva_creators_ux', 'oorva_account_ux', 'oorva_comms_ux', 'oorva_provider_ux',
   'oorva_onboarding_ux', 'oorva_merchant_shop_ux', 'oorva_business_staff_ux',
   'oorva_venue_ops_ux', 'oorva_admin_ops_ux', 'oorva_admin_config_ux',
-  'oorva_admin_money_ux', 'oorva_ai_ux', 'oorva_external_brand',
+  'oorva_admin_money_ux', 'oorva_ai_ux', 'oorva_external_brand', 'oorva_catalogue_grid_ux',
 ];
 
 const config = {
