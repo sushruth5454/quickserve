@@ -10,6 +10,7 @@ const mockApi = {
   adminShopDashboard: jest.fn(),
 };
 const mockToast = jest.fn();
+const mockFlags: Record<string, boolean> = {};
 const mockInputChanges = new Map<string, (value: string) => void>();
 
 const mockDom = new (require('jsdom').JSDOM)('<!doctype html><html><body></body></html>');
@@ -27,7 +28,7 @@ jest.doMock('expo-router', () => {
     },
   };
 });
-jest.doMock('react-native', () => ({ View: 'div' }));
+jest.doMock('react-native', () => ({ View: 'div', ScrollView: 'div' }));
 jest.doMock('../../../components/ui', () => {
   const ReactModule = require('react') as typeof React;
   return {
@@ -55,6 +56,9 @@ jest.doMock('../../../components/ui', () => {
     useToast: () => mockToast,
   };
 });
+jest.doMock('../../../lib/featureFlags', () => ({
+  useAppFeatureFlags: () => ({ isOn: (key: string) => mockFlags[key] === true }),
+}));
 jest.doMock('../api', () => ({
   adminListProductCategories: (...args: unknown[]) => mockApi.adminListProductCategories(...args),
   adminListShops: (...args: unknown[]) => mockApi.adminListShops(...args),
@@ -135,6 +139,7 @@ async function press(label: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  for (const key of Object.keys(mockFlags)) delete mockFlags[key];
   mockInputChanges.clear();
   mockApi.adminListShops.mockResolvedValue([shop('submitted')]);
   mockApi.adminListProductCategories.mockResolvedValue([]);
@@ -147,6 +152,38 @@ afterEach(async () => {
   if (root) await testAct(() => root?.unmount());
   container?.remove();
   root = undefined;
+});
+
+describe('CX10A product category undo', () => {
+  it.each([
+    ['brand and cx_admin ON', { oorva_brand: true, oorva_cx_admin: true }, true],
+    ['cx_admin OFF', { oorva_brand: true }, false],
+    ['brand OFF', { oorva_cx_admin: true }, false],
+  ] as Array<[string, Record<string, boolean>, boolean]>)('disable with %s', async (_name, flags, undo) => {
+    Object.assign(mockFlags, flags);
+    mockApi.adminListProductCategories.mockResolvedValue([
+      { id: 'cat-1', slug: 'tiles', name: 'Tiles', active: true, sort_order: 1 },
+    ]);
+    await mount();
+    await press('Disable');
+    assertActual('Disable writes once', mockApi.adminSetProductCategoryActive.mock.calls, [['cat-1', false]]);
+
+    if (!undo) {
+      assertActual('No toast without cx', mockToast.mock.calls.length, 0);
+      return;
+    }
+    const toast = mockToast.mock.calls[0]![0] as { actionLabel?: string; onAction?: () => void };
+    assertActual('Undo offered', toast.actionLabel, 'Undo');
+    await testAct(async () => {
+      toast.onAction!();
+      await flush();
+    });
+    assertActual('Undo restores the previous value', mockApi.adminSetProductCategoryActive.mock.calls, [
+      ['cat-1', false],
+      ['cat-1', true],
+    ]);
+    assertActual('Undo itself offers no second undo', mockToast.mock.calls.length, 1);
+  });
 });
 
 describe('shop review presentation', () => {

@@ -1,9 +1,12 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { View } from 'react-native';
 import { Button, EmptyState, ErrorState, Header, InlineAlert, ListItem, Screen, Skeleton, Text } from '../../components/ui';
+import { useMerchantCx } from './merchantCx';
 import { listShopProductEnquiries, type EnquirySummary } from '../shops/api';
 import { useShopFeatureFlags } from '../shops/components';
 import { useTheme } from '../../theme';
+import { enquiryStatusLabel, groupMerchantEnquiries } from './merchantQueues';
 
 function routeParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -20,6 +23,7 @@ export default function MerchantEnquiriesScreen() {
   const ownerId = routeParam(params.ownerId);
   const shopId = routeParam(params.shopId);
   const features = useShopFeatureFlags();
+  const cx = useMerchantCx();
   const [enquiries, setEnquiries] = useState<EnquirySummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,12 +64,29 @@ export default function MerchantEnquiriesScreen() {
   };
 
   return (
-    <Screen header={<Header title="Shop enquiries" subtitle="Customer conversations about your catalogue" />} gap={t.spacing.md} refreshing={loading} onRefresh={() => void load()}>
+    <Screen header={<Header cx={cx} title="Shop enquiries" subtitle="Customer conversations about your catalogue" />} gap={t.spacing.md} refreshing={loading} onRefresh={() => void load()}>
       {error && !hasReadCurrentScope ? <ErrorState message={error} onRetry={() => void load()} /> : null}
       {error && hasReadCurrentScope ? <InlineAlert message={`Refresh failed. Showing saved enquiry history. ${error}`} actionLabel="Retry" onAction={() => void load()} /> : null}
       {!features.enquiries ? <Text variant="caption" color="muted">Existing enquiry history is read-only while product enquiries are turned off.</Text> : null}
       <Text variant="captionStrong">{shopId ? 'Selected shop' : 'All businesses'}</Text>
-      {loading && !hasReadCurrentScope ? <Skeleton height={80} radius={t.radii.lg} /> : visibleEnquiries.length ? visibleEnquiries.map((enquiry) => (
+      {loading && !hasReadCurrentScope ? <Skeleton height={80} radius={t.radii.lg} /> : visibleEnquiries.length ? (cx ? groupMerchantEnquiries(visibleEnquiries).map((group) => (
+        <View key={group.key} style={{ gap: t.spacing.xs }}>
+          <Text variant="captionStrong" accessibilityRole="header">{`${group.title} (${group.items.length})`}</Text>
+          {group.items.map((enquiry) => (
+            <ListItem
+              key={enquiry.id}
+              cx
+              subtitleLines={3}
+              icon="chatbubble-ellipses-outline"
+              title={enquiry.product_name ?? 'General shop enquiry'}
+              subtitle={`${enquiry.shop_name} · ${enquiry.customer_name ?? 'Customer'} · ${enquiryStatusLabel(enquiry.status)} · ${new Date(enquiry.last_message_at).toLocaleDateString()}`}
+              right={enquiry.shop_unread ? <Text variant="captionStrong" color="primaryText">{enquiry.shop_unread} new</Text> : undefined}
+              chevron
+              onPress={() => router.push(`/enquiry/${enquiry.id}`)}
+            />
+          ))}
+        </View>
+      )) : visibleEnquiries.map((enquiry) => (
         <ListItem
           key={enquiry.id}
           icon="chatbubble-ellipses-outline"
@@ -75,13 +96,13 @@ export default function MerchantEnquiriesScreen() {
           chevron
           onPress={() => router.push(`/enquiry/${enquiry.id}`)}
         />
-      )) : hasReadCurrentScope ? (
+      ))) : hasReadCurrentScope ? (
         <EmptyState
           title={shopId ? 'No enquiries for this selected shop' : 'No enquiries yet'}
           message="Customer questions will appear here."
         />
       ) : null}
-      <Button title="Manage my shop" variant="outline" onPress={manageShop} />
+      <Button cx={cx} title="Manage my shop" variant="outline" onPress={manageShop} />
     </Screen>
   );
 }
