@@ -391,7 +391,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
             onPress={() => router.push('/search')}
           />
         ) : renderInlineSearch}
-        {oorvaHomeUx && cx && active ? activeStrip : null}
+        {oorvaHomeUx && cx && active && !creatorChoicesFirst ? activeStrip : null}
       </View>
 
       {catalogueError && !categories ? <ErrorState message={catalogueError} onRetry={() => void refresh()} /> : null}
@@ -462,7 +462,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
           </Section>
           {creatorChoicesFirst ? (
             <View style={{ gap: t.spacing.md }}>
-              {activeCard}
+              {oorvaHomeUx && cx ? activeStrip : activeCard}
               {activeError ? (
                 <InlineAlert
                   title="Active booking status unavailable"

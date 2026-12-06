@@ -328,7 +328,7 @@ describe('HomeV2 freshness', () => {
       ...catalogue('city-a-service'),
       verticals: [{ slug: 'creators', label: 'Creators', categories: [] }],
     } as Catalogue;
-    const drilldownNodes = async (creatorCx: boolean) => {
+    const drilldownNodes = async (creatorCx: boolean, homeFlags: Record<string, boolean> = flags) => {
       mockRuntime.creatorCx = creatorCx;
       mockRuntime.hookIndex = 0;
       mockRuntime.states = [];
@@ -336,11 +336,11 @@ describe('HomeV2 freshness', () => {
       getCatalogue.mockResolvedValue(creatorCatalogue);
       listTopRated.mockResolvedValue([{ id: 'rated-provider' }]);
       listMyBookings.mockResolvedValue([activeBooking]);
-      renderHome(flags);
+      renderHome(homeFlags);
       await mockRuntime.load!({ isCurrent: () => true });
-      renderHome(flags);
+      renderHome(homeFlags);
       mockRuntime.states[SELECTED_FAMILY_SLOT] = 'creative-events';
-      return allElements(renderHome(flags));
+      return allElements(renderHome(homeFlags));
     };
 
     const nodes = await drilldownNodes(true);
@@ -364,6 +364,20 @@ describe('HomeV2 freshness', () => {
     const legacyActive = legacyNodes.findIndex((element) =>
       element.type === 'Card' && String(element.props.accessibilityLabel).startsWith('Active booking'));
     expect(legacyActive).toBeLessThan(legacyChoices);
+
+    const stripLabel = (element: { type: unknown; props: Record<string, unknown> }) =>
+      element.type === 'Pressable' && String(element.props.accessibilityLabel).startsWith('Active booking');
+    const discoveryFlags = { ...flags, oorva_cx_discovery: true };
+    const discoveryNodes = await drilldownNodes(true, discoveryFlags);
+    const discoveryChoices = discoveryNodes.findIndex((element) =>
+      element.type === 'Section' && element.props.title === 'Choose a service');
+    const discoveryStrip = discoveryNodes.findIndex(stripLabel);
+    expect(discoveryChoices).toBeGreaterThanOrEqual(0);
+    expect(discoveryStrip).toBeGreaterThan(discoveryChoices);
+
+    const legacyDiscovery = await drilldownNodes(false, discoveryFlags);
+    expect(legacyDiscovery.findIndex(stripLabel)).toBeLessThan(legacyDiscovery.findIndex((element) =>
+      element.type === 'Section' && element.props.title === 'Choose a service'));
   });
 
   it('MK-HOME-single-AI keeps one AI entry in the shared hub and removes it when AI is off', async () => {
