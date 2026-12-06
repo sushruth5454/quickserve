@@ -10,6 +10,9 @@ const OORVA_KEYS = [
   'oorva_onboarding_ux', 'oorva_merchant_shop_ux', 'oorva_business_staff_ux',
   'oorva_venue_ops_ux', 'oorva_admin_ops_ux', 'oorva_admin_config_ux',
   'oorva_admin_money_ux', 'oorva_ai_ux', 'oorva_external_brand',
+  'oorva_cx_foundations', 'oorva_cx_auth', 'oorva_cx_activity', 'oorva_cx_provider',
+  'oorva_cx_booking', 'oorva_cx_discovery', 'oorva_cx_sports', 'oorva_cx_merchant',
+  'oorva_cx_creator', 'oorva_cx_admin',
 ];
 const ASSET_STATUS_FLAGS = ['oorva_brand', 'branding_runtime', 'branding_editor'];
 const ASSET_STATUS_FIELDS = [
@@ -115,6 +118,16 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
     ['oorva_admin_money_ux', 'Oorva admin financial views', 'Existing financial views/controls retained', 'Oorva experience', 222],
     ['oorva_ai_ux', 'Oorva AI presentation', 'Existing AI presentation retained; ai_assistant still controls capability', 'Oorva experience', 223],
     ['oorva_external_brand', 'Oorva outbound display identity', 'Existing outbound display identity; historical records never rewritten', 'Branding', 224],
+    ['oorva_cx_foundations', 'Oorva CX shared components', 'Shared header subtitles, list rows and buttons keep today\'s single-line clipping and sizing', 'Oorva experience', 225],
+    ['oorva_cx_auth', 'Oorva CX sign-in and brand lockup', 'Sign-in, role, verify and location screens keep today\'s layout and logo size', 'Oorva experience', 226],
+    ['oorva_cx_activity', 'Oorva CX notifications and activity', 'Notifications, activity and booking-detail screens keep today\'s layout and wording', 'Oorva experience', 227],
+    ['oorva_cx_provider', 'Oorva CX provider workspace', 'Provider profile hub, Me tab and services step keep today\'s layout and wording', 'Oorva experience', 228],
+    ['oorva_cx_booking', 'Oorva CX booking and checkout', 'Booking and checkout screens keep today\'s layout and wording; pricing is unchanged either way', 'Oorva experience', 229],
+    ['oorva_cx_discovery', 'Oorva CX discovery and home', 'Home, category and top-rated screens keep today\'s layout and wording', 'Oorva experience', 230],
+    ['oorva_cx_sports', 'Oorva CX sports and venue owner', 'Sports and venue-owner screens keep today\'s layout and wording', 'Oorva experience', 231],
+    ['oorva_cx_merchant', 'Oorva CX shops and merchant', 'Shop and merchant screens keep today\'s layout and wording; new merchant controls stay hidden', 'Oorva experience', 232],
+    ['oorva_cx_creator', 'Oorva CX creator workspace', 'Creator and proposal screens keep today\'s layout and wording', 'Oorva experience', 233],
+    ['oorva_cx_admin', 'Oorva CX admin tools', 'Admin screens keep today\'s layout and controls; new confirmations and reason prompts stay hidden', 'Oorva experience', 234],
   ];
   const rows = await db.query(
     `select key, enabled, label, description, group_name, sort_order
@@ -129,7 +142,7 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
   check(
     JSON.stringify(actualMetadata) === JSON.stringify(expected)
       && rows.rows.every((row) => row.enabled === false),
-    'all 25 Oorva registry entries match the OFF contract and exact sort order',
+    'all 35 Oorva registry entries match the OFF contract and exact sort order',
     { actualMetadata, enabled: rows.rows.map((row) => [row.key, row.enabled]), expected },
   );
 
@@ -181,7 +194,7 @@ await scenario('O03-effective-parent-role-and-direct-access', async () => {
        from public.feature_flags where key = any($1::text[]) order by key`,
     [OORVA_KEYS],
   );
-  check(enabled.rows.length === 25 && enabled.rows.every((row) => row.effective === true),
+  check(enabled.rows.length === 35 && enabled.rows.every((row) => row.effective === true),
     'server parent graph enables every Oorva key when its complete ancestor path is ON', enabled.rows);
 
   await setFlags(OORVA_KEYS.filter((key) => key !== 'oorva_brand'));

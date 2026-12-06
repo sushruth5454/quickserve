@@ -33,6 +33,16 @@ LOCAL_UX_FLAGS = (
     "oorva_rfq_ux",
     "oorva_creators_ux",
     "category_images",
+    "oorva_cx_foundations",
+    "oorva_cx_auth",
+    "oorva_cx_activity",
+    "oorva_cx_provider",
+    "oorva_cx_booking",
+    "oorva_cx_discovery",
+    "oorva_cx_sports",
+    "oorva_cx_merchant",
+    "oorva_cx_creator",
+    "oorva_cx_admin",
 )
 RESTORE_FLAGS = (*REDESIGN_FLAGS, BRAND_FLAG, HOME_FLAG)
 
