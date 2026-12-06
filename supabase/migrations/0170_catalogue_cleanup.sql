@@ -43,9 +43,6 @@ begin
   if v_target.merged_into_id is not null then
     raise exception 'merge target is itself merged; merge chains are not allowed' using errcode = 'check_violation';
   end if;
-  if v_target.archetype is distinct from new.archetype then
-    raise exception 'merge target must share archetype' using errcode = 'check_violation';
-  end if;
   if exists (select 1 from public.categories x where x.merged_into_id = new.id) then
     raise exception 'category has merged children and cannot itself be merged' using errcode = 'check_violation';
   end if;

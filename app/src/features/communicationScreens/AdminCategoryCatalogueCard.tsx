@@ -15,11 +15,11 @@ export function normalizeShortName(input: string): { value: string | null; error
   return { value, error: null };
 }
 
-/** Leaf categories of the same archetype that are not merged themselves. */
-export function getMergeCandidates(categoryId: string, archetype: string | null, rows: AdminCategory[]): AdminCategory[] {
-  if (!archetype) return [];
+/** Categories of the same family (vertical) that are not merged themselves. */
+export function getMergeCandidates(categoryId: string, vertical: string | null, rows: AdminCategory[]): AdminCategory[] {
+  if (!vertical) return [];
   return rows
-    .filter((row) => row.id !== categoryId && !row.merged_into_id && row.archetype === archetype)
+    .filter((row) => row.id !== categoryId && !row.merged_into_id && row.vertical === vertical)
     .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
 }
 
@@ -48,8 +48,8 @@ export function AdminCategoryCatalogueCard({
   }, [category.id, category.short_name, category.merged_into_id]);
 
   const candidates = useMemo(
-    () => getMergeCandidates(category.id, category.archetype, rows),
-    [category.id, category.archetype, rows],
+    () => getMergeCandidates(category.id, category.vertical, rows),
+    [category.id, category.vertical, rows],
   );
   const currentTarget = rows.find((row) => row.id === mergeDraft) ?? null;
   const short = normalizeShortName(shortDraft);

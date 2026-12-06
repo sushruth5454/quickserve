@@ -114,7 +114,7 @@ Migration `0170_catalogue_cleanup.sql` adds two columns to `public.categories`:
 | Column | Meaning |
 |---|---|
 | `short_name` | Label shown on photo tiles. Trimmed, 1 to 22 characters, or null (the tile shows `name`). |
-| `merged_into_id` | Canonical category this one was merged into. Not self; no chains (a target must not itself be merged, and a merged category cannot have merged children). Same `archetype` required. |
+| `merged_into_id` | Canonical category this one was merged into. Not self; no chains (a target must not itself be merged, and a merged category cannot have merged children). The archetype may differ: `full-house-cleaning` (time-based) merges into `house-cleaning` (fixed) because the owner approved it. The admin picker limits candidates to the same vertical (family). |
 
 The trigger `_categories_merge_guard` enforces these rules in both directions.
 
@@ -132,7 +132,7 @@ When ON:
 
 ### Admin
 
-`AdminCategoryCatalogueCard` (in `AdminCategoryDetailScreen`) edits `short_name` and `merged_into_id` through `admin_set_category_catalogue_fields`. That RPC is admin-only and writes `admin_audit_log`. The merge picker lists only unmerged categories of the same archetype. It is disabled when the category already has merged children. Each merge needs an explicit confirmation. The main category save does not send these fields, and `admin_upsert_category` does not write them.
+`AdminCategoryCatalogueCard` (in `AdminCategoryDetailScreen`) edits `short_name` and `merged_into_id` through `admin_set_category_catalogue_fields`. That RPC is admin-only and writes `admin_audit_log`. The merge picker lists only unmerged categories of the same vertical (family). It is disabled when the category already has merged children. Each merge needs an explicit confirmation. The main category save does not send these fields, and `admin_upsert_category` does not write them.
 
 ### Data clean-up
 
