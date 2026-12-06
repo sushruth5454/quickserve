@@ -32,7 +32,7 @@ const verifyUrl = `${project}/functions/v1/verify-payment`;
 const legacyHeading = 'QuickServe';
 const oorvaHeading = 'Oorva — Your world, closer.';
 const legacyDesc = 'Nearo · QS-FC000006 · Visit fee';
-const oorvaDesc = 'Oorva · QS-FC000006 · Visit fee — Your world, closer.';
+const oorvaDesc = 'Oorva · QS-FC000006 · Visit fee';
 const on = { oorva_brand: true, oorva_external_brand: true };
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Cache-Control': 'no-store' };
 function withTimeout(promise, message) {
@@ -193,18 +193,18 @@ try {
       }
       await page.waitForFunction(() => window.__brandUpdates > 0);
       assert.equal(await page.locator('#brand-heading').textContent(), scenario.enabled ? oorvaHeading : legacyHeading, scenario.name);
-      assert.equal(await page.title(), scenario.enabled ? 'Oorva · Secure payment · Your world, closer.' : 'QuickServe · Secure payment', scenario.name);
+      assert.equal(await page.title(), scenario.enabled ? 'Oorva · Secure payment' : 'QuickServe · Secure payment', scenario.name);
       assert.equal(await page.locator('#brand-badge').textContent(), scenario.enabled
-        ? 'Payments are processed by Razorpay. Oorva never sees your card or UPI PIN. Your world, closer.'
+        ? 'Payments are processed by Razorpay. Oorva never sees your card or UPI PIN.'
         : 'Payments are processed by Razorpay. QuickServe never sees your card or UPI PIN.', scenario.name);
       if (scenario.invalidLink) {
         assert.equal(await page.locator('#status').textContent(), scenario.enabled
-          ? 'This payment link is invalid. Go back to Oorva and tap Pay again. Your world, closer.'
+          ? 'This payment link is invalid. Go back to Oorva and tap Pay again.'
           : 'This payment link is invalid. Go back to QuickServe and tap Pay again.', scenario.name);
         assert.equal(await page.evaluate(() => window.__checkout.opens), 0);
       } else {
         const displayedDesc = scenario.missingDesc
-          ? (scenario.enabled ? 'Oorva payment — Your world, closer.' : 'QuickServe payment')
+          ? (scenario.enabled ? 'Oorva payment' : 'QuickServe payment')
           : scenario.description ?? (scenario.enabled ? oorvaDesc : legacyDesc);
         assert.equal(await page.locator('#desc').textContent(), `${displayedDesc} · test mode`, scenario.name);
       }
@@ -219,7 +219,7 @@ try {
         const expected = pending ? 'Confirmation pending; return to your booking to check status.'
           : scenario.outcome === 'captured_refund_queued' ? 'Payment was captured; a refund is queued. Return to your booking to check status.'
           : scenario.outcome === 'review_required' ? 'Payment was captured, but needs review. Return to your booking to check status.'
-          : scenario.enabled ? 'Payment confirmed. You can close this page and return to Oorva. Your world, closer.'
+          : scenario.enabled ? 'Payment confirmed. You can close this page and return to Oorva.'
           : 'Payment confirmed. You can close this page and return to QuickServe.';
         await page.waitForFunction((message) => document.querySelector('#status')?.textContent === message, expected);
         const statusClass = await page.locator('#status').getAttribute('class');

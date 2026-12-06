@@ -6,6 +6,8 @@ import { listMySupplierRfqs, supplierRfqDetailRouteParams, type SupplierRfqSumma
 import { useRfqFeatureFlags } from '../rfq/components';
 import { nearestFutureRfqDeadlineMs, rfqViewState } from '../rfq/rfqStateModel';
 import { useTheme } from '../../theme';
+import { useMerchantCx } from './merchantCx';
+import { groupSupplierRfqs } from './merchantQueues';
 
 function routeParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -36,6 +38,7 @@ export default function MerchantRfqsScreen() {
   const shopId = routeParam(params.shopId);
   const identity = useRfqDisplayIdentity();
   const { rfq: enabled } = useRfqFeatureFlags();
+  const cx = useMerchantCx();
   const [rfqs, setRfqs] = useState<SupplierRfqSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -120,9 +123,40 @@ export default function MerchantRfqsScreen() {
       router.push('/merchant-shop');
     }
   };
+  const renderRfq = (rfq: SupplierRfqSummary) => {
+    const viewState = rfqViewState({
+      status: rfq.rfq_status,
+      expiresAt: rfq.expires_at,
+      quoteStatus: rfq.quote_status,
+      myOutcome: rfq.my_outcome,
+      canSendQuote: false,
+      nowMs,
+    });
+    return (
+      <ListItem
+        key={`${rfq.shop_id}:${rfq.rfq_id}`}
+        cx={cx}
+        subtitleLines={cx ? 3 : undefined}
+        icon="document-text-outline"
+        title={rfq.title}
+        subtitle={`${rfq.shop_name} · ${rfq.category_name} · ${rfq.item_count} item(s) · ${rfq.area}, ${rfq.city} · Needed by ${new Date(`${rfq.needed_by}T00:00:00`).toLocaleDateString()}`}
+        right={
+          <View style={{ alignItems: 'flex-end', gap: t.spacing.xs }}>
+            <Text variant="captionStrong">RFQ: {viewState.rfqLabel}</Text>
+            <Text variant="captionStrong">Quote: {viewState.quoteLabel}</Text>
+          </View>
+        }
+        chevron
+        onPress={() => router.push({
+          pathname: '/rfq/merchant/[id]',
+          params: supplierRfqDetailRouteParams(rfq),
+        })}
+      />
+    );
+  };
   return (
     <Screen
-      header={<Header title="Supplier RFQs" subtitle={`Requests routed to your verified ${identity.displayName} shop`} />}
+      header={<Header cx={cx} title="Supplier RFQs" subtitle={`Requests routed to your verified ${identity.displayName} shop`} />}
       gap={t.spacing.md}
       refreshing={loading}
       onRefresh={() => void load()}
@@ -131,41 +165,18 @@ export default function MerchantRfqsScreen() {
       {error && hasReadCurrentScope ? <InlineAlert message={`Refresh failed. Showing saved supplier RFQ history. ${error}`} actionLabel="Retry" onAction={() => void load()} /> : null}
       {!enabled ? <Text variant="caption" color="muted">Existing RFQ history is read-only while product RFQs are turned off.</Text> : null}
       <Text variant="captionStrong">{shopId ? 'Selected shop' : 'All businesses'}</Text>
-      {loading && !hasReadCurrentScope ? <Skeleton height={84} radius={t.radii.lg} /> : visibleRfqs.length ? visibleRfqs.map((rfq) => {
-        const viewState = rfqViewState({
-          status: rfq.rfq_status,
-          expiresAt: rfq.expires_at,
-          quoteStatus: rfq.quote_status,
-          myOutcome: rfq.my_outcome,
-          canSendQuote: false,
-          nowMs,
-        });
-        return (
-          <ListItem
-            key={`${rfq.shop_id}:${rfq.rfq_id}`}
-            icon="document-text-outline"
-            title={rfq.title}
-            subtitle={`${rfq.shop_name} · ${rfq.category_name} · ${rfq.item_count} item(s) · ${rfq.area}, ${rfq.city} · Needed by ${new Date(`${rfq.needed_by}T00:00:00`).toLocaleDateString()}`}
-            right={
-              <View style={{ alignItems: 'flex-end', gap: t.spacing.xs }}>
-                <Text variant="captionStrong">RFQ: {viewState.rfqLabel}</Text>
-                <Text variant="captionStrong">Quote: {viewState.quoteLabel}</Text>
-              </View>
-            }
-            chevron
-            onPress={() => router.push({
-              pathname: '/rfq/merchant/[id]',
-              params: supplierRfqDetailRouteParams(rfq),
-            })}
-          />
-        );
-      }) : hasReadCurrentScope ? (
+      {loading && !hasReadCurrentScope ? <Skeleton height={84} radius={t.radii.lg} /> : visibleRfqs.length ? (cx ? groupSupplierRfqs(visibleRfqs, nowMs).map((group) => (
+        <View key={group.key} style={{ gap: t.spacing.xs }}>
+          <Text variant="captionStrong" accessibilityRole="header">{`${group.title} (${group.items.length})`}</Text>
+          {group.items.map(renderRfq)}
+        </View>
+      )) : visibleRfqs.map(renderRfq)) : hasReadCurrentScope ? (
         <EmptyState
           title={shopId ? 'No recent RFQs for this selected shop' : 'No recent RFQs'}
           message="Requests routed to your shop and their outcomes appear here for 30 days."
         />
       ) : null}
-      <Button title="Manage my shop" variant="outline" onPress={manageShop} />
+      <Button cx={cx} title="Manage my shop" variant="outline" onPress={manageShop} />
     </Screen>
   );
 }

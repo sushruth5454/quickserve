@@ -84,6 +84,7 @@ jest.doMock('../../../lib/locationContext', () => ({
   useSelectedLocation: () => ({ location: { city: 'Test City', area: 'Test Area', lat: 1, lng: 2 }, ready: true }),
 }));
 jest.doMock('../../../theme', () => ({ useTheme: () => ({ spacing: { xs: 4, sm: 8, md: 12 }, radii: { lg: 12 } }) }));
+jest.doMock('../../../lib/featureFlags', () => ({ useAppFeatureFlags: () => ({ isOn: () => false }) }));
 
 const RfqNewScreen = require('../../marketplaceScreens/RfqNewScreen').default as React.ComponentType;
 const MerchantRfqsScreen = require('../../marketplaceScreens/MerchantRfqsScreen').default as React.ComponentType;

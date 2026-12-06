@@ -8,6 +8,7 @@ const mockRuntime = {
   refs: [] as Array<{ current: unknown } | undefined>,
 };
 const mockToast = jest.fn();
+const mockConfirm = jest.fn();
 const mockGetAppFeatures = jest.fn();
 const mockListFeatures = jest.fn();
 const mockSetFeature = jest.fn();
@@ -49,6 +50,7 @@ jest.mock('../../components/ui', () => ({
   Screen: 'Screen',
   Skeleton: 'Skeleton',
   Text: 'Text',
+  useConfirm: () => mockConfirm,
   useToast: () => mockToast,
 }));
 jest.mock('../../branding/FeatureFlagsProvider', () => ({
@@ -67,9 +69,72 @@ jest.mock('../../theme', () => ({
 }));
 
 const ReactRuntime = require('react') as typeof import('react');
-const { default: AdminFeaturesScreen } = require('../../features/communicationScreens/AdminFeaturesScreen') as {
+const { default: AdminFeaturesScreen, isHighImpactFeatureKey } = require('../../features/communicationScreens/AdminFeaturesScreen') as {
   default: () => unknown;
+  isHighImpactFeatureKey: (key: string) => boolean;
 };
+
+describe('CX10A high-impact feature switches', () => {
+  it('confirms money, booking, brand and archetype switches but not cosmetic ones', () => {
+    for (const key of ['platform_fee_settings', 'coins_earning', 'oorva_brand', 'oorva_cx_admin', 'archetype:remote']) {
+      expect(isHighImpactFeatureKey(key)).toBe(true);
+    }
+    for (const key of ['sports', 'oorva_catalogue_grid']) {
+      expect(isHighImpactFeatureKey(key)).toBe(false);
+    }
+  });
+});
+
+describe('CX10A feature switch undo and confirmation', () => {
+  const cxState = (flags: Record<string, boolean>) =>
+    ({ ...featureState(), ...flags }) as AdminFeatures;
+  const gates: Array<[string, Record<string, boolean>, boolean]> = [
+    ['brand and cx_admin ON', { oorva_brand: true, oorva_cx_admin: true }, true],
+    ['cx_admin OFF', { oorva_brand: true, oorva_cx_admin: false }, false],
+    ['brand OFF', { oorva_brand: false, oorva_cx_admin: true }, false],
+  ];
+
+  it.each(gates)('non-high-impact switch with %s', async (_name, flags, cx) => {
+    mockRuntime.states[0] = cxState(flags);
+    changeSwitch(renderScreen(), 'Sports', false);
+    await drainMicrotasks();
+
+    expect(mockConfirm).not.toHaveBeenCalled();
+    expectExact(mockSetFeature.mock.calls, [['sports', false]]);
+    const toast = mockToast.mock.calls[0]![0] as { actionLabel?: string; onAction?: () => void };
+    if (!cx) {
+      expect(toast.actionLabel).toBeUndefined();
+      return;
+    }
+    expect(toast.actionLabel).toBe('Undo');
+    toast.onAction!();
+    await drainMicrotasks();
+    expectExact(mockSetFeature.mock.calls, [['sports', false], ['sports', true]]);
+    const undoToast = mockToast.mock.calls[1]![0] as { actionLabel?: string };
+    expect(undoToast.actionLabel).toBeUndefined();
+  });
+
+  it.each(gates)('high-impact switch with %s', async (_name, flags, cx) => {
+    mockRuntime.states[0] = cxState(flags);
+    mockConfirm.mockResolvedValueOnce(false);
+    changeSwitch(renderScreen(), 'Online payments', false);
+    await drainMicrotasks();
+
+    if (!cx) {
+      expect(mockConfirm).not.toHaveBeenCalled();
+      expectExact(mockSetFeature.mock.calls, [['sports_online_payments', false]]);
+      return;
+    }
+    expect(mockConfirm).toHaveBeenCalledTimes(1);
+    expect(mockConfirm.mock.calls[0]![0]).toMatchObject({ title: 'Turn off Online payments?', cancelLabel: 'Cancel' });
+    expect(mockSetFeature).not.toHaveBeenCalled();
+
+    changeSwitch(renderScreen(), 'Online payments', false);
+    await drainMicrotasks();
+    expectExact(mockSetFeature.mock.calls, [['sports_online_payments', false]]);
+    expect((mockToast.mock.calls[0]![0] as { actionLabel?: string }).actionLabel).toBeUndefined();
+  });
+});
 
 const featureRows: AdminFeature[] = [
   {
@@ -178,6 +243,7 @@ beforeEach(() => {
   mockRuntime.refs = [];
   mockControlFeatures = { oorva_brand: true, oorva_admin_config_ux: true };
   mockToast.mockReset();
+  mockConfirm.mockReset().mockResolvedValue(true);
   mockGetAppFeatures.mockReset().mockResolvedValue(featureState());
   mockListFeatures.mockReset().mockResolvedValue(featureRows);
   mockSetFeature.mockReset().mockResolvedValue(featureState());

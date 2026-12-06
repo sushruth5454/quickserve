@@ -475,6 +475,7 @@ jobs:
              ("0155", "0155_wp8_category_images.sql"),
              ("0156", "0156_wp8_category_image_wiring.sql"),
              ("0157", "0157_cx_switches.sql"),
+             ("0158", "0158_cx8_merchant_staff_lookup.sql"),
              ("0170", "0170_catalogue_cleanup.sql"),
              ("0171", "0171_catalogue_grid_switch.sql"),
           ]:

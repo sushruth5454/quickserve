@@ -289,15 +289,20 @@ Deno.test("unbound checkout projection keeps gateway bytes and arbitrary incomin
   }
   const display = checkoutBrandDisplay(desc, on, true);
   assertEquals(display.gatewayDescription, desc);
-  assertEquals(display.displayDescription, "Oorva · QS-FC000006 · Visit fee — Your world, closer. · test mode");
+  assertEquals(display.displayDescription, "Oorva · QS-FC000006 · Visit fee · test mode");
   assertEquals(display.heading, "Oorva — Your world, closer.");
-  assertEquals(display.title, "Oorva · Secure payment · Your world, closer.");
-  assertEquals(display.badge, "Payments are processed by Razorpay. Oorva never sees your card or UPI PIN. Your world, closer.");
-  assertEquals(display.invalid, "This payment link is invalid. Go back to Oorva and tap Pay again. Your world, closer.");
-  assertEquals(checkoutBrandDisplay("Nearo · QS-12345678 · Approved add-on", on).displayDescription, "Oorva · QS-12345678 · Approved add-on — Your world, closer.");
-  assertEquals(checkoutBrandDisplay("Nearo · QS-12345678 · Job payment", on).displayDescription, "Oorva · QS-12345678 · Job payment — Your world, closer.");
+  assertEquals(display.title, "Oorva · Secure payment");
+  assertEquals(display.badge, "Payments are processed by Razorpay. Oorva never sees your card or UPI PIN.");
+  assertEquals(display.invalid, "This payment link is invalid. Go back to Oorva and tap Pay again.");
+  assertEquals(checkoutBrandDisplay("Nearo · QS-12345678 · Approved add-on", on).displayDescription, "Oorva · QS-12345678 · Approved add-on");
+  assertEquals(checkoutBrandDisplay("Nearo · QS-12345678 · Job payment", on).displayDescription, "Oorva · QS-12345678 · Job payment");
   assertEquals(checkoutBrandDisplay("", on).gatewayDescription, "QuickServe payment");
-  assertEquals(checkoutBrandDisplay("", on).displayDescription, "Oorva payment — Your world, closer.");
+  assertEquals(checkoutBrandDisplay("", on).displayDescription, "Oorva payment");
+  const tagline = "Your world, closer.";
+  const enabledFields = checkoutBrandDisplay("Nearo · QS-12345678 · Visit fee", on, true);
+  assertEquals(Object.values(enabledFields).filter((value) => String(value).includes(tagline)), [enabledFields.heading]);
+  assertEquals(paymentStatus({ httpStatus: 200, body: { ok: true, outcome: "captured_applied" }, brandEnabled: true, externalBrandEnabled: true }).message, "Payment confirmed. You can close this page and return to Oorva.");
+
   const arbitrary = "Customer QuickServe Nearo " + "x".repeat(100);
   assertEquals(checkoutBrandDisplay(arbitrary, on).displayDescription, arbitrary.slice(0, 80));
   assertEquals(checkoutBrandDisplay(arbitrary, on).gatewayDescription, arbitrary.slice(0, 80));

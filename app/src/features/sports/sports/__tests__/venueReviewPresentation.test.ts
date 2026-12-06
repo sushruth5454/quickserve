@@ -5,6 +5,7 @@ const mockRpc = jest.fn();
 const mockConfirm = jest.fn().mockResolvedValue(false);
 const mockToast = jest.fn();
 const mockFlags = { sports: true, oorva_brand: true, oorva_admin_ops_ux: true };
+const mockCx = { brand: false, cxAdmin: false };
 let mockSportsReadLoad: ((guard: { isCurrent: () => boolean }) => Promise<void>) | undefined;
 
 const venueRows = [
@@ -73,6 +74,8 @@ jest.doMock('../../../../lib/featureFlags', () => ({
     isOn: (key: string) => {
       if (key === 'sports') return mockFlags.sports;
       if (key === 'oorva_admin_ops_ux') return mockFlags.oorva_brand && mockFlags.oorva_admin_ops_ux;
+      if (key === 'oorva_brand') return mockCx.brand;
+      if (key === 'oorva_cx_admin') return mockCx.cxAdmin;
       return false;
     },
   }),
@@ -144,6 +147,8 @@ beforeEach(() => {
   mockFlags.oorva_brand = true;
   mockFlags.oorva_admin_ops_ux = true;
   mockSportsReadLoad = undefined;
+  mockCx.brand = false;
+  mockCx.cxAdmin = false;
   mockRpc.mockReset().mockImplementation((name: string) => {
     if (name === 'admin_list_sports_venues') return Promise.resolve({ data: venueRows, error: null });
     if (name === 'admin_list_sports_activities') return Promise.resolve({ data: activityRows, error: null });
@@ -160,6 +165,43 @@ afterEach(async () => {
   }
   root = undefined;
   jest.clearAllMocks();
+});
+
+describe('CX10A sports activity undo', () => {
+  it.each([
+    ['brand and cx_admin ON', true, true, true],
+    ['cx_admin OFF', true, false, false],
+    ['brand OFF', false, true, false],
+  ] as Array<[string, boolean, boolean, boolean]>)('disable with %s', async (_name, brand, cxAdmin, undo) => {
+    mockCx.brand = brand;
+    mockCx.cxAdmin = cxAdmin;
+    await renderAdminScreen();
+    const toggle = container.querySelector('input[type="checkbox"]');
+    if (!toggle) throw new Error('missing activity switch');
+    await testAct(async () => {
+      toggle.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      await flushMicrotasks();
+    });
+    const setCalls = () => mockRpc.mock.calls.filter(([name]) => name === 'admin_set_sports_activity');
+    expect(setCalls()).toEqual([['admin_set_sports_activity', { p_id: 'activity-1', p_active: false }]]);
+    expect(mockConfirm).not.toHaveBeenCalled();
+
+    const toast = mockToast.mock.calls[0]![0] as { actionLabel?: string; onAction?: () => void };
+    if (!undo) {
+      expect(toast.actionLabel).toBeUndefined();
+      return;
+    }
+    expect(toast.actionLabel).toBe('Undo');
+    await testAct(async () => {
+      toast.onAction!();
+      await flushMicrotasks();
+    });
+    expect(setCalls()).toEqual([
+      ['admin_set_sports_activity', { p_id: 'activity-1', p_active: false }],
+      ['admin_set_sports_activity', { p_id: 'activity-1', p_active: true }],
+    ]);
+    expect((mockToast.mock.calls[1]![0] as { actionLabel?: string }).actionLabel).toBeUndefined();
+  });
 });
 
 describe('SP-QUEUE-FILTER-COUNTS', () => {
