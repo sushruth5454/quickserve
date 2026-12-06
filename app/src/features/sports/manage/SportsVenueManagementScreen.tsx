@@ -17,7 +17,7 @@ import {
   renderPriceRules,
   renderUnavailableTimes,
 } from './ResourceScheduleSections';
-import { renderVenueDetails, renderVenueSwitcher } from './VenueEditorSections';
+import { renderVenueActions, renderVenueDetails, renderVenueSwitcher } from './VenueEditorSections';
 import {
   getBookingsForVenue,
   getManagementLoadPresentation,
@@ -86,7 +86,7 @@ export default function SportsVenueManagementScreen() {
                 </>
               ) : selectedIsOwner && state.selectedId ? (
                 renderOwnerManagementSections(
-                  renderVenueSwitcher(state, t.spacing),
+                  renderVenueSwitcher(state, t.spacing, !cx),
                   renderVenueBookingLists(getVenueBookingSections(venueBookings, new Date()), t.spacing.sm, venueOpsUxEnabled, cx, acceptRequest),
                   <>
                     {renderVenueDetails(state, actions, t.spacing)}
@@ -100,6 +100,8 @@ export default function SportsVenueManagementScreen() {
                     ) : null}
                   </>,
                   venueOpsUxEnabled || cx,
+                  cx,
+                  cx ? renderVenueActions(state, t.spacing) : null,
                 )
               ) : selectedIsOwner || showCreateForm ? (
                 <>
