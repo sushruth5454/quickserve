@@ -9,6 +9,7 @@ const mockPay = jest.fn();
 const mockFlags = {
   oorva_brand: true,
   oorva_booking_ux: true,
+  oorva_cx_booking: false,
   booking_steps: true,
   recurring_bookings: false,
   archetypes: { fixed: true, inspect_quote: true, time_based: true, proposal: true },
@@ -196,12 +197,14 @@ jest.doMock('../../../../components/market/BookingStepLayout', () => {
 jest.doMock('../../../../components/market/PriceFooter', () => {
   const ReactModule = require('react') as typeof React;
   return {
-    PriceFooter: ({ caption, amountLabel, cta, note }: {
+    PriceFooter: ({ caption, amountLabel, cta, note, above }: {
       caption: string;
       amountLabel: string;
+      above?: React.ReactNode;
       cta: { title: string; onPress: () => void; disabled?: boolean; loading?: boolean; accessibilityHint?: string };
       note?: { text: string } | null;
     }) => ReactModule.createElement('div', { 'data-testid': 'price-footer' },
+      above,
       ReactModule.createElement('span', null, `${caption}: ${amountLabel}`),
       ReactModule.createElement('button', {
         type: 'button',
@@ -348,6 +351,7 @@ beforeEach(() => {
   Object.assign(mockFlags, {
     oorva_brand: true,
     oorva_booking_ux: true,
+    oorva_cx_booking: false,
     booking_steps: true,
     recurring_bookings: false,
     archetypes: { fixed: true, inspect_quote: true, time_based: true, proposal: true },
@@ -382,6 +386,24 @@ afterEach(async () => {
 });
 
 describe('fixed package checkout layout', () => {
+  it('SV-UI-FIXED-CX5-01 adds the pay-now summary and an open-requirements checklist only when oorva_cx_booking is on', async () => {
+    await mount();
+    expect(container.querySelector('[data-testid="booking-pay-now-summary"]')).toBeNull();
+    expect(container.querySelector('[data-testid="booking-checklist"]')).toBeNull();
+
+    mockFlags.oorva_cx_booking = true;
+    await rerender();
+    expect(container.querySelector('[data-testid="booking-pay-now-summary"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="booking-checklist"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="Pick a day and time slot"]')).not.toBeNull();
+    const payButton = [...container.querySelectorAll('button')].find((button) => button.getAttribute('aria-label') === 'Pay & book');
+    expect(payButton?.disabled).toBe(true);
+
+    mockFlags.oorva_brand = false;
+    await rerender();
+    expect(container.querySelector('[data-testid="booking-checklist"]')).toBeNull();
+  });
+
   it('SV-UI-FIXED-01 submits the selected working-hours interval and visible saved address exactly', async () => {
     await mount();
 

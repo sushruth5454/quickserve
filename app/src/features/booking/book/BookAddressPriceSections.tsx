@@ -25,9 +25,9 @@ export function BookAddressPriceSections({
   const bookingUxEnabled = controller.featureFlags.isOn('oorva_booking_ux');
   const identity = useBrandIdentity('paymentOverlay');
   const scheduleUx = scheduleUxEnabled(controller.featureFlags);
-  return (
-    <>
-      <Block title="Address">
+  const cx = controller.featureFlags.isOn('oorva_brand') && controller.featureFlags.isOn('oorva_cx_booking');
+  const addressBlock = (
+    <Block title="Address">
         <Card padding={t.spacing.md} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
           <View
             style={{ width: 40, height: 40, borderRadius: t.radii.md, backgroundColor: t.colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}
@@ -66,10 +66,38 @@ export function BookAddressPriceSections({
           </>
         ) : null}
       </Block>
+  );
+  return (
+    <>
+      {cx ? (
+        <View
+          ref={controller.fieldScroll.nodeFor('address')}
+          onLayout={controller.fieldScroll.layoutFor('address')}
+        >
+          {addressBlock}
+        </View>
+      ) : addressBlock}
 
       <Block title="Price details">
         <Card gap={t.spacing.md}>
-          {scheduleUx ? (
+          {cx ? (
+            <View style={{ gap: t.spacing.md }}>
+              <PriceRow label="Visit / inspection fee" amount={pricePreview.visit_fee} hint="Adjusted in your final bill" />
+              <PriceRow label="Platform fee" amount={pricePreview.platform_fee} hint="Added to the final bill — not charged now" emphasis="muted" />
+              <PriceRow
+                label="Estimated total (minimum)"
+                amount={pricePreview.total}
+                hint="Includes the platform fee. The provider's approved quote sets the final service amount."
+                emphasis="muted"
+              />
+              <View
+                testID="booking-pay-now-line"
+                style={{ padding: t.spacing.md, borderRadius: t.radii.md, backgroundColor: t.colors.primarySoft }}
+              >
+                <PriceRow label={totalLabel(pricePreview.pay_now)} amount={pricePreview.pay_now} emphasis="total" />
+              </View>
+            </View>
+          ) : scheduleUx ? (
             <PriceBreakdown
               lines={[
                 { label: 'Visit / inspection fee', amount: pricePreview.visit_fee, hint: 'Adjusted in your final bill' },

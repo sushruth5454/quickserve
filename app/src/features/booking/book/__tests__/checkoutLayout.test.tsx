@@ -5,7 +5,8 @@ jest.mock('../../../../branding/useBrandIdentity', () => ({
 }));
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
-const mockFlags = { oorva_brand: true, oorva_booking_ux: true, booking_steps: true };
+const mockGoTo = jest.fn();
+const mockFlags = { oorva_brand: true, oorva_booking_ux: true, booking_steps: true, oorva_cx_booking: false };
 const mockSetPriceAttempt = jest.fn();
 const mockPreview = {
   visit_fee: 500,
@@ -34,6 +35,17 @@ jest.doMock('react-native', () => {
   const ReactModule = require('react') as typeof React;
   return {
     StyleSheet: { hairlineWidth: 1 },
+    Pressable: ({ children, onPress, accessibilityLabel, testID }: {
+      children?: React.ReactNode;
+      onPress?: () => void;
+      accessibilityLabel?: string;
+      testID?: string;
+    }) => ReactModule.createElement('button', {
+      type: 'button',
+      'aria-label': accessibilityLabel,
+      'data-testid': testID,
+      onClick: onPress,
+    }, children),
     View: ({ children, accessibilityRole, accessibilityLabel, accessibilityValue, testID }: {
       children?: React.ReactNode;
       accessibilityRole?: string;
@@ -201,9 +213,11 @@ type TestRoot = { render: (element: React.ReactElement) => void; unmount: () => 
 let root: TestRoot | undefined;
 let container: HTMLDivElement;
 
-function TestCheckout({ initialAddress = false, initialPriceError = false }: {
+function TestCheckout({ initialAddress = false, initialPriceError = false, description = 'Leaking kitchen tap', timePicked = true }: {
   initialAddress?: boolean;
   initialPriceError?: boolean;
+  description?: string;
+  timePicked?: boolean;
 }) {
   const [location, setLocation] = React.useState({
     addressId: initialAddress ? 'address-1' : null,
@@ -247,7 +261,7 @@ function TestCheckout({ initialAddress = false, initialPriceError = false }: {
     packageId: undefined,
     recurringEnabled: false,
     featureFlags,
-    description: 'Leaking kitchen tap',
+    description,
     setDescription: jest.fn(),
     editorOpen,
     setEditorOpen,
@@ -257,12 +271,17 @@ function TestCheckout({ initialAddress = false, initialPriceError = false }: {
     travelApproved: false,
     mode: 'schedule',
     asapOk: false,
-    hour: 10,
-    scheduledAt: new Date('2026-12-02T04:30:00.000Z'),
+    hour: timePicked ? 10 : null,
+    scheduledAt: timePicked ? new Date('2026-12-02T04:30:00.000Z') : undefined,
     day: { date: new Date('2026-12-02T00:00:00.000Z') },
     slotOk: () => true,
     busy: false,
-    blocker: location.addressId && location.line1 ? null : 'Add your full address to continue',
+    blocker: !description.trim()
+      ? 'Describe the issue to continue'
+      : !(location.addressId && location.line1)
+        ? 'Add your full address to continue'
+        : !timePicked ? 'Pick a time slot to continue' : null,
+    fieldScroll: { goTo: mockGoTo, nodeFor: () => undefined, layoutFor: () => undefined, scrollRef: { current: null } },
     submit: jest.fn(),
     error: null,
     bookingEntry: { kind: 'inspect' },
@@ -273,7 +292,7 @@ function TestCheckout({ initialAddress = false, initialPriceError = false }: {
   return <BookScreenContent controller={controller} />;
 }
 
-async function mount(props: { initialAddress?: boolean; initialPriceError?: boolean } = {}) {
+async function mount(props: { initialAddress?: boolean; initialPriceError?: boolean; description?: string; timePicked?: boolean } = {}) {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -299,6 +318,7 @@ beforeEach(() => {
   mockFlags.oorva_brand = true;
   mockFlags.oorva_booking_ux = true;
   mockFlags.booking_steps = true;
+  mockFlags.oorva_cx_booking = false;
 });
 
 afterEach(async () => {
@@ -342,5 +362,62 @@ describe('S36 booking checkout layout', () => {
     expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('3');
     expect(container.textContent).toContain('Schedule');
     expect(container.textContent).toContain('To pay now: 500');
+  });
+});
+
+describe('oorva_cx_booking booking layout', () => {
+  it('SV-UI-CX5-OFF-01 keeps the previous tree (no checklist, no pay-now summary, single blocker line) with the switch off', async () => {
+    await mount({ initialAddress: true, description: '' });
+
+    expect(container.querySelector('[data-testid="booking-checklist"]')).toBeNull();
+    expect(container.querySelector('[data-testid="booking-pay-now-summary"]')).toBeNull();
+    expect(container.textContent).toContain('Describe the issue to continue');
+    expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuemax')).toBe('4');
+  });
+
+  it('SV-UI-CX5-OFF-02 keeps the previous tree when oorva_brand is off even if the cx switch is on', async () => {
+    mockFlags.oorva_cx_booking = true;
+    mockFlags.oorva_brand = false;
+    await mount({ initialAddress: true, description: '' });
+
+    expect(container.querySelector('[data-testid="booking-checklist"]')).toBeNull();
+    expect(container.querySelector('[data-testid="booking-pay-now-summary"]')).toBeNull();
+  });
+
+  it('SV-UI-CX5-ON-01 never reports all sections ready while the issue is empty, and lists every open requirement', async () => {
+    mockFlags.oorva_cx_booking = true;
+    await mount({ description: '', timePicked: false });
+
+    const progress = container.querySelector('[role="progressbar"]');
+    expect(progress?.getAttribute('aria-valuemax')).toBe('5');
+    expect(Number(progress?.getAttribute('aria-valuenow'))).toBeLessThan(5);
+    expect(progress?.getAttribute('aria-label')).not.toContain('5 of 5');
+    for (const key of ['issue', 'time', 'address']) {
+      expect(container.querySelector(`[data-testid="booking-checklist-${key}"]`)).not.toBeNull();
+    }
+    expect(container.querySelector('[data-testid="booking-pay-now-summary"]')).not.toBeNull();
+    const payButton = [...container.querySelectorAll('button')].find((button) => button.getAttribute('aria-label')?.includes('book'));
+    expect(payButton?.disabled).toBe(true);
+  });
+
+  it('SV-UI-CX5-ON-02 jumps to the field when a checklist item is pressed', async () => {
+    mockFlags.oorva_cx_booking = true;
+    await mount({ description: '' });
+
+    const item = container.querySelector('[data-testid="booking-checklist-issue"]') as HTMLButtonElement;
+    await testAct(async () => {
+      item.click();
+    });
+    expect(mockGoTo).toHaveBeenCalledWith('issue');
+  });
+
+  it('SV-UI-CX5-ON-03 reports all ready and no checklist when every input is complete', async () => {
+    mockFlags.oorva_cx_booking = true;
+    await mount({ initialAddress: true });
+
+    expect(container.querySelector('[data-testid="booking-checklist"]')).toBeNull();
+    const progress = container.querySelector('[role="progressbar"]');
+    expect(progress?.getAttribute('aria-valuenow')).toBe('5');
+    expect(progress?.getAttribute('aria-valuemax')).toBe('5');
   });
 });
