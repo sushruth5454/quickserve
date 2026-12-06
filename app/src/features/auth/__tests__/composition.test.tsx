@@ -536,12 +536,14 @@ describe('CX1 oorva_cx_auth lockup', () => {
     resetRuntime();
     on();
     const cx = render(() => VerifyScreen()) as React.ReactElement<Record<string, unknown>>;
-    expect((cx.props.header as React.ReactElement).type).toBe('LinearGradient');
-    expect(elements(cx.props.header, 'IconButton')).toHaveLength(1);
+    const headerEl = cx.props.header as React.ReactElement<Record<string, unknown>>;
+    const band = (headerEl.type as (props: unknown) => React.ReactElement)(headerEl.props);
+    expect(band.type).toBe('LinearGradient');
+    expect(elements(band, 'IconButton')).toHaveLength(1);
     expect(elements(cx.props.children, 'LinearGradient')).toHaveLength(0);
     expect(elements(cx.props.children, 'OTPInput')).toHaveLength(1);
     mockRouter.canGoBack.mockReturnValue(false);
-    (elements(cx.props.header, 'IconButton')[0]!.props.onPress as () => void)();
+    (elements(band, 'IconButton')[0]!.props.onPress as () => void)();
     expect(mockRouter.replace).toHaveBeenCalledWith('/login');
   });
 
