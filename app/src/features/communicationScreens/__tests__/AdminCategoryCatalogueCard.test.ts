@@ -1,4 +1,4 @@
-import { getMergeCandidates, normalizeShortName } from '../AdminCategoryCatalogueCard';
+import { getMergeCandidates, normalizeShortName } from '../adminCategoryCatalogueFields';
 import type { AdminCategory } from '../../../lib/adminApi';
 
 jest.mock('../../../lib/adminApi', () => ({ setCategoryCatalogueFields: jest.fn() }));

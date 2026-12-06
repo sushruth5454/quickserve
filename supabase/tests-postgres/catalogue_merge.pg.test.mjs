@@ -31,11 +31,11 @@ async function insertCategory(client, label, name, { shortName = null, mergedInt
     insert into categories (
       slug, name, pricing_mode, active, archetype, intake_schema, config_version,
       max_lead_days, min_lead_hours, requires_docs, deliverable_acceptance_hours,
-      short_name, merged_into_id
+      short_name, merged_into_id, vertical
     ) values (
       $1::text, $2::text, 'quote', true, 'inspect_quote',
       '{}'::jsonb, 1::int, 365::int, 1::int, '{}'::text[], 72::int,
-      $3::text, $4::uuid
+      $3::text, $4::uuid, 'pg-merge-test'
     ) returning id, slug, short_name
   `, [label, name, shortName, mergedInto]);
 }
