@@ -3,7 +3,8 @@
 | Item | Value |
 |---|---|
 | Branch | `lane/ux-cx11` (only `e2e/cx-capture.mjs` and this file changed; no app code) |
-| Base (`main`) | `d505656d` |
+| Base (`main`) | `34497518` (includes the D-06 fix `0de65fdf` from `lane/ux-cx7-fix1`) |
+| e2e-local, batch 6 (D-06 re-check) | 47680953403 |
 | Capture head | `4a333259acaaee697e81e3213b2a21d75333c3f3` |
 | Lane CI (capture head) | 47674973342 (success) |
 | e2e-local, final | 47674974512 (success; pass-c manifest: 103 entries, all CAPTURED, 11/11 fixtures ok) |
@@ -15,11 +16,11 @@ Screenshot names refer to the `e2e-local-screenshots` artifact. `pass-c/` is the
 
 | Status | Count |
 |---|---|
-| VERIFIED-SCREENSHOT | 42 |
+| VERIFIED-SCREENSHOT | 43 |
 | VERIFIED-TEST | 17 |
 | DEFERRED | 2 |
 | UNCAPTURED | 1 |
-| FAIL | 1 |
+| FAIL | 0 |
 | UNVERIFIED-NATIVE | 1 |
 
 ## Findings
@@ -53,7 +54,7 @@ Screenshot names refer to the `e2e-local-screenshots` artifact. `pass-c/` is the
 | D-03 | CX7 | UNCAPTURED | Footer unit test exists (PriceFooter test) but no valid capture: R2 `pass-c/28-sports-venue-slots-320` renders "Something went wrong" (slots route not reached with the fixture), and `30-recurring-plan-320` shows the plan detail, not the request footer. Needs a venue/resource id that the local slots route accepts |
 | D-04 | CX7 | VERIFIED-SCREENSHOT | R2 `pass-c/59-sports-owner-booking-detail-393`, `60-...-320`: "Needs your response" |
 | D-05 | CX7 | VERIFIED-SCREENSHOT | R2 `pass-c/57-sports-owner-list-393` (inline Accept/Decline); `60` (detail) |
-| D-06 | CX7 | FAIL | R2 `pass-c/57-sports-owner-list-393`: order is venue chips, "Create another venue", "Manage business staff", then "Booking requests" and "Current bookings". Requests are not first, although `managementState.test.ts` asserts the order. Suspected: `SportsVenueManagementScreen.tsx` `renderOwnerManagementSections` places the selector block before the booking sections. Fix: render the booking sections (needs-response first) above the selector when `cx` is on, keeping the venue chips directly below |
+| D-06 | CX7 | VERIFIED-SCREENSHOT | Run 47680953403 `pass-c/57-sports-owner-list-393` (fix commit `0de65fdf`): venue chips, then "1 request needs a response" / "Booking requests" with inline Accept and Decline, then "Current bookings". The create-venue, staff and editor sections are below the captured viewport, so their relative order is covered by `managementState.test.ts` rather than the screenshot. Earlier run 47674974512 showed the old order (selector and staff first) |
 | D-07 | CX7 | VERIFIED-SCREENSHOT | R2 `pass-c/62-venue-owner-hours-320`: "6:00 AM" / "10:00 PM" on one line |
 | D-08 | CX7 | VERIFIED-TEST | `sports/__tests__/sportsBookingsEmptyState.test.tsx` |
 | D-09 | CX7 | VERIFIED-TEST | `sports/__tests__/sportsBookingDecideScreen.test.tsx` |
@@ -97,7 +98,7 @@ Screenshot names refer to the `e2e-local-screenshots` artifact. `pass-c/` is the
 |---|---|---|
 | T1 Brand lockup | Resolved | A-01, A-02, A-03, A-07 tests |
 | T2 Narrow width and truncation | Resolved except D-03 | C-02, D-07 screenshots; D-03 UNCAPTURED |
-| T3 Queue-first hierarchy | Mostly resolved; D-06 FAIL | E-03, E-04, D-10 resolved; `/sports/manage` order still puts venue and staff first |
+| T3 Queue-first hierarchy | Resolved | E-03, E-04, D-06, D-10 |
 | T4 Viewer-specific status copy | Resolved | D-04 and C-03 screenshots |
 | T5 Empty/failure states with no action | Resolved | C-01, D-08 tests; E-06 screenshot; F-02 test |
 | T6 Progress contradicts blockers | Resolved | B-01, B-02, G-03 screenshots |
@@ -111,7 +112,7 @@ All captured at 393 px and 320 px unless noted: receipts (failed, created, paid)
 
 ## Open items
 
-1. D-06 FAIL: reorder the sports management sections (fix above).
+1. None failing. D-06 is fixed and verified (run 47680953403); a below-the-fold capture of the create-venue and staff sections would complete the visual check.
 2. D-03: capture the sports slots/request footer at 320 px with a valid venue/resource id.
 3. B-09 (service/provider lines, return action) and F-04 (per-proposal delivery terms) need backend/API work.
 4. H-06 and all dark-mode, text-scale and back behaviour need native device checks.
