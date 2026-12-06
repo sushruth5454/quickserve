@@ -40,7 +40,7 @@ jest.doMock('../../../branding/FeatureFlagsProvider', () => ({
 }));
 jest.doMock('../../../lib/api', () => ({ isDemoMode: false, sendOtp: jest.fn() }));
 jest.doMock('../../../lib/authErrors', () => ({ authErrorMessage: () => '' }));
-jest.doMock('../../../i18n', () => ({ useT: () => ({ t: (key: string) => key, tr: (key: string) => key }) }));
+jest.doMock('../../../i18n', () => ({ useT: () => (key: string) => key }));
 jest.doMock('../../../lib/authGate', () => ({
   safeReturnTo: (value: string | undefined) => (value && value.startsWith('/') ? value : null),
 }));

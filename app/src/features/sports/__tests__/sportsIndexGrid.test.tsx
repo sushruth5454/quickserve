@@ -134,7 +134,7 @@ describe('SportsIndexScreen activity grid (WP-CX7 D-02)', () => {
     expect(container.querySelector('[data-testid="legacy-tile-grid"]')).toBeNull();
     const tiles = Array.from(container.querySelectorAll('[data-testid="tile"]'));
     expect(tiles.map((tile) => tile.textContent)).toEqual(['Badminton', 'Cricket turf']);
-    expect(tiles[0].getAttribute('data-image')).toBe('https://cdn.test/sports/badminton.jpg');
+    expect(tiles[0]?.getAttribute('data-image')).toBe('https://cdn.test/sports/badminton.jpg');
   });
 
   it('oorva_cx_sports OFF: keeps the legacy TileGrid', async () => {
@@ -144,10 +144,11 @@ describe('SportsIndexScreen activity grid (WP-CX7 D-02)', () => {
     expect(container.querySelector('[data-testid="legacy-tile-grid"]')).not.toBeNull();
   });
 
-  it('oorva_brand OFF: keeps the legacy TileGrid', async () => {
+  it('oorva_brand OFF: renders the legacy composition without the gated grid', async () => {
     setFlags({ oorva_brand: false, oorva_cx_sports: true, oorva_sports_ux: true, category_images: true, sports: true });
     await mount();
 
-    expect(container.querySelector('[data-testid="legacy-tile-grid"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="sports-home-legacy"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="legacy-tile-grid"]')).toBeNull();
   });
 });
