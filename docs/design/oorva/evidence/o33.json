@@ -1,0 +1,142 @@
+{
+  "stage": "O33",
+  "title": "Isolated, compatible native identity candidate",
+  "implementationBaseSha": "99d3905a",
+  "codeSha": "7d1a5286890e122daa42d4231eee0836f3bbcb37",
+  "note": "codeSha is the exact commit that was tested and built on EAS (build run 47609265314). Later commits only change docs/evidence and the wording of one run-summary line in build-oorva-candidate.yml (device check text, owner waiver); no app, config, asset or eas.json change, so the EAS build below is unchanged by them.",
+  "approvals": {
+    "D07a-platform": "APPROVED by owner 2026-12-06: EAS cloud, existing EXPO_TOKEN, EAS-managed Android signing, Android APK only, hosted DEMO Supabase with synthetic actors, iOS NOT VERIFIED",
+    "STACK-O34": "approved by owner (O34 stacks on the green SHA)",
+    "D07b": "NOT granted. Production native identity is not changed in this stage."
+  },
+  "approach": {
+    "appConfigTs": "not used. A dynamic config would change how `eas init` and the production build read app.json. Instead a pure transform (app/native-identity.js) is applied to a CI-time copy of app.json, only inside build-oorva-candidate.yml.",
+    "singleSourceOfIdentity": "app/native-release.json",
+    "launchGeometry": "app/assets/brand/launch-geometry.json (sha256 31778A1F262C0E1531974EBB1AD873656EE3AA2D11B0E1425EDD4886E0946F4E, copied verbatim from the brand kit)",
+    "signing": "EAS-managed Android keystore (generated non-interactively by EAS)"
+  },
+  "productionUnchanged": {
+    "baseline": "origin/main",
+    "gitBlobsIdenticalOnMainAndHead": {
+      "app/app.json": "8af6d8a971564347c98a2e5ec60651ff4b608bfb",
+      "app/assets/icon.png": "7165a53c7475d846df195bc570482459d61bad67",
+      "app/package.json": "d33e3d951ecec6e900f497081199fc462c2253e5",
+      ".github/workflows/build-apk.yml": "a6ceb92e821a1aba5021533c04042dd05537b4e8",
+      ".github/workflows/publish-app.yml": "3b201d7c9e0f300c76722ab1ca4b94b5c1f24928"
+    },
+    "productionIdentity": {
+      "name": "QuickServe",
+      "androidPackage": "com.quickserve.app",
+      "iosBundleIdentifier": "com.quickserve.app",
+      "scheme": "quickserve",
+      "runtimeVersion": "apk-1 (set by the production workflows, not in app.json)",
+      "channels": ["apk", "preview"],
+      "appConfigFile": "none (no app.config.*)"
+    },
+    "eas.json": "existing profiles unchanged; only oorva-candidate and oorva-review-android added",
+    "unitTest": "app/src/branding/__tests__/nativeIdentity.test.ts"
+  },
+  "candidateIdentity": {
+    "name": "Oorva",
+    "androidPackage": "com.quickserve.app.oorva",
+    "iosBundleIdentifier": "com.quickserve.app.oorva (config only, iOS NOT VERIFIED)",
+    "scheme": "oorva-candidate",
+    "runtimeVersion": "oorva-candidate-1",
+    "updateChannel": "oorva-candidate",
+    "updateBranch": "oorva-candidate",
+    "easProfile": "oorva-candidate (internal distribution, android apk)",
+    "icon": "./assets/brand/native/icon.png",
+    "adaptiveIcon": {
+      "foreground": "./assets/brand/native/android-icon-foreground.png",
+      "background": "./assets/brand/native/android-icon-background.png",
+      "monochrome": "./assets/brand/native/android-icon-monochrome.png",
+      "backgroundColor": "#006D77"
+    },
+    "splash": {
+      "plugin": "expo-splash-screen",
+      "light": { "backgroundColor": "#FFFFFF", "image": "./assets/brand/native/splash-icon.png", "imageWidth": 160 },
+      "dark": { "backgroundColor": "#0C1B21", "image": "./assets/brand/native/splash-icon-dark.png" }
+    },
+    "notification": { "icon": "./assets/brand/native/notification-icon.png", "color": "#006D77" },
+    "favicon": "./assets/brand/native/favicon.png"
+  },
+  "configDiffProductionVsCandidate": [
+    { "path": "name", "production": "QuickServe", "candidate": "Oorva" },
+    { "path": "icon", "production": "./assets/icon.png", "candidate": "./assets/brand/native/icon.png" },
+    { "path": "scheme", "production": "quickserve", "candidate": "oorva-candidate" },
+    { "path": "ios.bundleIdentifier", "production": "com.quickserve.app", "candidate": "com.quickserve.app.oorva" },
+    { "path": "ios.infoPlist.*UsageDescription (3 strings)", "production": "QuickServe ...", "candidate": "Oorva ..." },
+    { "path": "android.package", "production": "com.quickserve.app", "candidate": "com.quickserve.app.oorva" },
+    { "path": "android.adaptiveIcon.backgroundColor", "production": "#E6F4FE", "candidate": "#006D77" },
+    { "path": "android.adaptiveIcon.foregroundImage", "production": "./assets/android-icon-foreground.png", "candidate": "./assets/brand/native/android-icon-foreground.png" },
+    { "path": "android.adaptiveIcon.backgroundImage", "production": "./assets/android-icon-background.png", "candidate": "./assets/brand/native/android-icon-background.png" },
+    { "path": "android.adaptiveIcon.monochromeImage", "production": "./assets/android-icon-monochrome.png", "candidate": "./assets/brand/native/android-icon-monochrome.png" },
+    { "path": "web.favicon", "production": "./assets/favicon.png", "candidate": "./assets/brand/native/favicon.png" },
+    { "path": "plugins", "production": "location/image-picker/audio permission strings say QuickServe; expo-notifications without icon", "candidate": "permission strings say Oorva; expo-splash-screen (light/dark) added; expo-notifications with approved icon + #006D77" },
+    { "path": "extra.appVariant", "production": null, "candidate": "oorva-candidate" },
+    { "path": "extra.nativeRelease", "production": null, "candidate": { "variant": "oorva-candidate", "runtimeVersion": "oorva-candidate-1", "channel": "oorva-candidate" } },
+    { "path": "runtimeVersion", "production": null, "candidate": "oorva-candidate-1" },
+    { "path": "updates.url", "production": null, "candidate": "https://u.expo.dev/<EAS project id>" }
+  ],
+  "assetChecks": {
+    "source": "node app/native-identity.js verify-assets, run in CI (artifact oorva-candidate-evidence/native-assets-report.json, run 47609265314). Compares sha256, canvas size and PNG colour type to app/assets/brand/manifest.json.",
+    "allOk": true,
+    "files": {
+      "icon.png": { "w": 1024, "h": 1024, "type": "rgb opaque", "sha256": "bf8070e8aeaf2b3f475902b93ac37659c99c434458dcc1d75fbd99ccc9c9d0b1" },
+      "android-icon-foreground.png": { "w": 1024, "h": 1024, "type": "rgba", "sha256": "16b7d239649ba56b40da5490586bdff8299c0ad6a31feb3655547423e442456a" },
+      "android-icon-background.png": { "w": 1024, "h": 1024, "type": "rgb opaque", "sha256": "f276d7904f444ad140d735f87b064622f4a3b308435ac151a9ddb7a4d3478882" },
+      "android-icon-monochrome.png": { "w": 1024, "h": 1024, "type": "rgba", "sha256": "16b7d239649ba56b40da5490586bdff8299c0ad6a31feb3655547423e442456a" },
+      "splash-icon.png": { "w": 1024, "h": 1024, "type": "rgba", "sha256": "03def74a548b6382a963aace7668af7070b007596c1d31a56a746d9b5bdb65ea" },
+      "splash-icon-dark.png": { "w": 1024, "h": 1024, "type": "rgba", "sha256": "5da340bbcec70de784230e03bf7dc62fc1f9ed2abc868201681a2c2963444636" },
+      "notification-icon.png": { "w": 96, "h": 96, "type": "rgba", "sha256": "a67a9eaf9378a8c72a5e32c1b8bf564959b7c3d0fd11fd931cf3ddb5e5194a8e" },
+      "favicon.png": { "w": 48, "h": 48, "type": "rgba", "sha256": "d1211584c40b5bfe2c13253311f3d3cf375239bcad0582e616e62f3cfef4fe6d" }
+    },
+    "limit": "Alpha and safe-zone are proven by the sha256 match to the approved manifest, not re-measured."
+  },
+  "ci": {
+    "onCodeSha": {
+      "laneCiLane": { "runId": 47609260888, "branch": "lane/oorva-o33", "result": "success" },
+      "laneCiIntegrate": { "runId": 47609262887, "branch": "integrate/oorva-o33-check", "result": "success" },
+      "e2eLocal": { "runId": 47609262950, "branch": "integrate/oorva-o33-check", "result": "success" },
+      "candidateBuild": { "runId": 47609265314, "branch": "candidate/oorva-o33", "result": "success" }
+    },
+    "history": [
+      { "runId": 47606956071, "result": "failure", "cause": "expo install in CI rewrote app.json, so the production-identity test saw extra plugins. Fixed by running the jest step against the checked-out app.json." },
+      { "runId": 47607172022, "sha": "a147ec08", "result": "success", "easBuildId": "d0c24369-b56a-4410-8b42-bec415d38b55", "note": "valid build, superseded because its run summary printed undefined fields" },
+      { "runId": 47611381638, "sha": "5cce8844", "result": "failure", "cause": "E2E web local, redesigned smoke pass: proposal-flow-customer-sends-brief waitForURL timeout. That commit differed from the passing code SHA only in docs/evidence; the same pass succeeded on 7d1a5286 (run 47609262950). Re-run via a new integrate branch; CI run ids for the final SHA are in the stage report." }
+    ]
+  },
+  "easBuild": {
+    "id": "7f19abfc-de53-4d6a-a49e-95bde7b7d2ed",
+    "status": "FINISHED",
+    "page": "https://expo.dev/accounts/sushruth5454s-team/projects/quickserve/builds/7f19abfc-de53-4d6a-a49e-95bde7b7d2ed",
+    "apk": "https://expo.dev/artifacts/eas/mwVgICk8hsMr-g4mSqwRE6DEzMOxVZ6aE4qpQuPb5ZU.apk",
+    "appIdentifier": "com.quickserve.app.oorva",
+    "runtimeVersion": "oorva-candidate-1",
+    "updateChannel": "oorva-candidate",
+    "buildProfile": "oorva-candidate",
+    "fingerprint": "8d117784772ab01de17e6aa2d809b41b419533ff",
+    "artifactExpires": "2026-12-20",
+    "backend": "hosted DEMO Supabase via EXPO_PUBLIC_SUPABASE_* secrets, synthetic actors only"
+  },
+  "deviations": [
+    "The stage text says workflow_dispatch only. GitHub cannot dispatch a workflow that is not on the default branch (HTTP 404), so build-oorva-candidate.yml also has a push trigger limited to branch candidate/oorva-o33, plus a guard that refuses to run from main. After merge it is dispatch-only in practice; drop the push trigger then if the owner wants strict dispatch-only.",
+    "The channel is the fixed name oorva-candidate (owner instruction), not the per-SHA channel suggested in A.4.5.",
+    "No app.config.ts (see approach).",
+    "The scheme is oorva-candidate so the candidate cannot take over quickserve:// links. Some app code still builds quickserve:// share links, which open the production app; accepted for a candidate."
+  ],
+  "deviceVerification": {
+    "android": "owner-waived 2026-12-06 — NOT VERIFIED on a physical device",
+    "ios": "NOT VERIFIED (no Apple developer account)",
+    "note": "No device install, launcher/icon/splash/notification check, cold-start check or update-channel check was performed. Only CI, config tests, asset hash checks and the EAS build are evidenced.",
+    "unverifiedItems": [
+      "side-by-side install with production QuickServe",
+      "launcher name Oorva and teal icon, themed monochrome icon",
+      "splash light/dark",
+      "notification small icon",
+      "three cold starts",
+      "no production-channel updates received (runtime oorva-candidate-1, channel oorva-candidate)"
+    ]
+  },
+  "recommendation": "Code-level gates are green on codeSha. O34 may stack on this SHA as approved. Native behaviour is NOT VERIFIED on a device (owner waived the check 2026-12-06)."
+}

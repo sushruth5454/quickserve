@@ -14,6 +14,16 @@
       "android": { "buildType": "apk" },
       "environment": "preview"
     },
+    "oorva-candidate": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "environment": "preview",
+      "channel": "oorva-candidate",
+      "env": { "APP_VARIANT": "oorva-candidate" }
+    },
+    "oorva-review-android": {
+      "extends": "oorva-candidate"
+    },
     "production": {
       "autoIncrement": true,
       "android": { "buildType": "app-bundle" },
