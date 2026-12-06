@@ -4101,12 +4101,12 @@ if (BOOKING_SCHEDULE_UX) {
 await step('switch-to-provider', async () => {
   await page.getByText('Switch to provider mode', { exact: true }).click();
   await page.waitForURL(/\/dashboard$/);
-  await page.getByText(/^You're (?:marked )?(online|offline)$/).first().waitFor();
+  await page.getByText(/^You're (?:marked )?(online|offline)$/).filter({ visible: true }).first().waitFor();
   await assertBrandAppearance('provider');
 });
 await step('dashboard-next-job', async () => {
   await visible('Next job');
-  await page.getByText(/^You're (?:marked )?(online|offline)$/).first().waitFor();
+  await page.getByText(/^You're (?:marked )?(online|offline)$/).filter({ visible: true }).first().waitFor();
 });
 await optional('dashboard-scrolled', () => snapScrolled('dashboard-scrolled', 700));
 await step('earnings', async () => {
@@ -4624,7 +4624,7 @@ for (const [name, path, wait] of [
   await step(name, async () => {
     await go(path);
     if (wait) await visible(wait);
-    else await page.getByText(/^QS-[0-9A-F]{8} · |New requests|Active jobs/).first().waitFor();
+    else await page.getByText(/^QS-[0-9A-F]{8} · |New requests|Active jobs|^You're (?:marked )?(?:online|offline)$/).filter({ visible: true }).first().waitFor();
   });
 }
 await page.emulateMedia({ colorScheme: 'light' });
