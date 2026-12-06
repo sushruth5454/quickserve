@@ -45,6 +45,7 @@ async function createFixture(client) {
   const city = `Merge PG ${tag}`;
   const customer = randomUUID();
   const provider = randomUUID();
+  const control = randomUUID();
   await client.query(`
     update app_config
        set value = coalesce(value, '{}'::jsonb) || '{"inspect_quote":true}'::jsonb
@@ -52,20 +53,22 @@ async function createFixture(client) {
   `);
   await client.query(`
     insert into auth.users (id, phone, raw_user_meta_data)
-    values ($1::uuid, $2::text, '{}'::jsonb), ($3::uuid, $4::text, '{}'::jsonb)
+    values ($1::uuid, $2::text, '{}'::jsonb), ($3::uuid, $4::text, '{}'::jsonb), ($5::uuid, $6::text, '{}'::jsonb)
   `, [
     customer, `+1557${tag.replace(/\D/g, '').slice(0, 10).padEnd(10, '1')}`,
     provider, `+1558${tag.replace(/\D/g, '').slice(0, 10).padEnd(10, '2')}`,
+    control, `+1559${tag.replace(/\D/g, '').slice(0, 10).padEnd(10, '3')}`,
   ]);
   await client.query(`
     insert into providers (
       id, city, base_location, kyc_status, submitted_at, admin_review_status,
       is_online, paused, suspended
-    ) values (
-      $1::uuid, $2::text, extensions.st_setsrid(extensions.st_makepoint(80.60, 16.50), 4326),
-      'verified', now(), 'approved', true, false, false
-    )
-  `, [provider, city]);
+    ) values
+      ($1::uuid, $2::text, extensions.st_setsrid(extensions.st_makepoint(80.60, 16.50), 4326),
+       'verified', now(), 'approved', true, false, false),
+      ($3::uuid, $2::text, extensions.st_setsrid(extensions.st_makepoint(80.60, 16.50), 4326),
+       'verified', now(), 'approved', true, false, false)
+  `, [provider, city, control]);
 
   const canonical = await insertCategory(client, `merge-canon-${tag}`, `Canon ${tag}`);
   const child = await insertCategory(client, `merge-child-${tag}`, `Child ${tag}`, {
@@ -83,8 +86,23 @@ async function createFixture(client) {
     insert into provider_services (provider_id, category_id, visit_fee, labour_rate, active)
     values ($1::uuid, $2::uuid, 0::int, 1000::int, true)
   `, [provider, child.id]);
+  // Positive control: offers the canonical category directly, so base search must find it.
+  await client.query(`
+    insert into provider_services (provider_id, category_id, visit_fee, labour_rate, active)
+    values ($1::uuid, $2::uuid, 0::int, 1000::int, true)
+  `, [control, canonical.id]);
 
-  return { tag, city, customer, provider, canonical, child };
+  return { tag, city, customer, provider, control, canonical, child };
+}
+
+async function bookingPredicates(client, providerId, categoryId, city) {
+  const [row] = (await client.query(`
+    select public._provider_is_live($1::uuid) as live,
+           public._category_docs_ok($1::uuid, $2::uuid) as docs,
+           public._is_bookable(c.id, $1::uuid, $3::text, c.archetype, null) as bookable
+      from categories c where c.id = $2::uuid
+  `, [providerId, categoryId, city])).rows;
+  return row;
 }
 
 async function providerIdsFor(client, uid, slug, provider) {
@@ -97,6 +115,33 @@ async function providerIdsFor(client, uid, slug, provider) {
   return {
     search: rows.some((r) => r.provider_id === provider),
     match: matchRows.some((r) => r.provider_id === provider),
+  };
+}
+
+async function searchDiagnostics(client, { city, provider, control, canonical, child }) {
+  const family = await one(client, 'select public._category_slugs_for_search($1::text) as slugs', [child.slug]);
+  const rawChild = await client.query(`
+    select provider_id from public._search_providers_phase0(
+      $1::text, 16.50::double precision, 80.60::double precision, 'recommended', null, null, null, false, 50
+    )
+  `, [child.slug]);
+  const rawCanonical = await client.query(`
+    select provider_id from public._search_providers_phase0(
+      $1::text, 16.50::double precision, 80.60::double precision, 'recommended', null, null, null, false, 50
+    )
+  `, [canonical.slug]);
+  const profile = await one(client, 'select count(*)::int as n from public.profiles where id = $1::uuid', [provider]);
+  const flags = await one(client, `select value from public.app_config where key = 'archetype_flags'`);
+  return {
+    family: family.slugs,
+    rawChildHitIds: rawChild.rows.map((r) => r.provider_id),
+    rawCanonicalHitIds: rawCanonical.rows.map((r) => r.provider_id),
+    providerId: provider,
+    controlId: control,
+    profileRows: profile.n,
+    archetypeFlags: flags?.value,
+    providerPredicates: await bookingPredicates(client, provider, canonical.id, city),
+    controlPredicates: await bookingPredicates(client, control, canonical.id, city),
   };
 }
 
@@ -151,6 +196,10 @@ export async function run(context) {
       assert.equal(byId[0]?.slug, canonical.slug, 'switch ON: merged id deep link resolves to canonical');
 
       const onSearch = await providerIdsFor(client, customer, child.slug, provider);
+      if (!onSearch.search) {
+        const diag = await searchDiagnostics(client, { city, provider, control: fx.control, canonical, child });
+        assert.fail(`switch ON: searching by merged slug returns canonical providers. diag=${JSON.stringify(diag)}`);
+      }
       assert.equal(onSearch.search, true, 'switch ON: searching by merged slug returns canonical providers');
       const onCanon = await providerIdsFor(client, customer, canonical.slug, provider);
       assert.equal(onCanon.search, true, 'switch ON: canonical search includes merged-child provider');
