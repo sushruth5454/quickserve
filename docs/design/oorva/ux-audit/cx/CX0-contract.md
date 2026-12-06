@@ -4,7 +4,9 @@ Branch `lane/ux-cx0`. Findings: T2 base for A-05, A-06, C-02, D-03, D-07, G-01 (
 
 ## Rule
 
-Every new prop is **opt-in and defaults to today's behaviour**. A screen passes `cx` only when `oorva_brand` AND `oorva_cx_foundations` are ON:
+**Default ON (Oorva is final).** `oorva_cx_foundations` and the nine other `oorva_cx_*` switches (migration `0157_cx_switches.sql`) are registered with `enabled = true` and parent `oorva_brand`, so the effective value is ON whenever `oorva_brand` is ON, and OFF when `oorva_brand` is OFF. **Kill switch:** an admin turns a switch OFF (`admin_set_feature('<key>', false)`) to restore the previous layout for that package; the components below then render exactly as before.
+
+Every new prop is **opt-in at the component level and defaults to today's behaviour**. A screen passes `cx` only when `oorva_brand` AND `oorva_cx_foundations` are ON:
 
 ```tsx
 const branded = useFeature('oorva_brand');
