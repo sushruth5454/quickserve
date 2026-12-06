@@ -69,7 +69,9 @@ async function go(page, path, name, { ms = 1500, note = '' } = {}) {
   });
 }
 
-async function signIn(context, role) {
+// Each role gets its own browser context so a previous session's localStorage cannot redirect /login away.
+async function signIn(browser, role) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   const wait = lastOtpSendAt + OTP_COOLDOWN_MS - Date.now();
   if (wait > 0) await page.waitForTimeout(wait);
@@ -81,7 +83,7 @@ async function signIn(context, role) {
   await page.getByLabel('6-digit verification code').fill(OTP);
   await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 });
   await settle(page, 1000);
-  return page;
+  return { context, page };
 }
 
 // Reads rows through PostgREST as the signed-in user (session token from localStorage).
@@ -113,7 +115,8 @@ try {
   await guest.close();
 
   // Customer: notifications states, search states, support, chat, receipts, sports, shop.
-  const customer = await signIn(context, 'customer');
+  const customerSession = await signIn(browser, 'customer');
+  const customer = customerSession.page;
   await go(customer, '/notifications', 'notifications-populated', { note: 'customer notifications as stored' });
 
   await step(customer, 'notifications-empty', async () => {
@@ -183,10 +186,11 @@ try {
     await settle(customer, 2000);
     await shot(customer, 'shop-product-search', 'shop index with query "a"');
   });
-  await customer.close();
+  await customerSession.context.close();
 
   // Provider: dashboard, jobs, earnings, reviews, merchant workspace, sports manage, create venue.
-  const provider = await signIn(context, 'provider');
+  const providerSession = await signIn(browser, 'provider');
+  const provider = providerSession.page;
   await go(provider, '/dashboard', 'provider-dashboard', { note: 'provider dashboard' });
   await go(provider, '/jobs', 'provider-jobs', { note: 'provider jobs' });
   await go(provider, '/earnings', 'provider-earnings', { note: 'provider earnings' });
@@ -208,10 +212,11 @@ try {
     if (!booking) throw new Error('no sports_bookings row visible to owner');
     await go(provider, `/sports-booking/${booking.id}`, 'sports-owner-booking-detail', { note: `owner view ${booking.id}` });
   });
-  await provider.close();
+  await providerSession.context.close();
 
   // Admin screens.
-  const admin = await signIn(context, 'admin');
+  const adminSession = await signIn(browser, 'admin');
+  const admin = adminSession.page;
   const adminPaths = [
     ['/admin', 'admin-index'],
     ['/admin/payouts', 'admin-payouts'],
@@ -233,7 +238,7 @@ try {
     if (!booking) throw new Error('no bookings row visible to admin');
     await go(admin, `/admin/booking/${booking.id}`, 'admin-booking-detail', { note: `booking ${booking.id}` });
   });
-  await admin.close();
+  await adminSession.context.close();
 } finally {
   await writeFile(join(SHOTS, 'manifest.json'), JSON.stringify(manifest, null, 2));
   await browser.close();
