@@ -34,7 +34,9 @@ type IconName = keyof typeof Ionicons.glyphMap;
 export default function LocationScreen() {
   const controller = useLocationController();
   const identity = useBrandIdentity('auth');
-  const authUx = useFeature('oorva_auth_ux');
+  const authUxFlag = useFeature('oorva_auth_ux');
+  const cxAuth = useFeature('oorva_cx_auth') && identity.source === 'bundled';
+  const authUx = authUxFlag && !cxAuth;
   const {
     t,
     tr,

@@ -1,7 +1,7 @@
 import type React from 'react';
 
 const mockRuntime: { hookIndex: number; states: unknown[] } = { hookIndex: 0, states: [] };
-const mockFeatureFlags = { oorva_brand: false, oorva_auth_ux: false };
+const mockFeatureFlags = { oorva_brand: false, oorva_auth_ux: false, oorva_cx_auth: false };
 const mockIdentityContexts: string[] = [];
 const mockParams: Record<string, string | undefined> = {
   inviteToken: 'invite-123',
@@ -119,9 +119,7 @@ jest.mock('../../../components/ui', () => ({
   useToast: () => jest.fn(),
 }));
 jest.mock('../../../branding/FeatureFlagsProvider', () => ({
-  useFeature: (key: string) => key === 'oorva_auth_ux'
-    && mockFeatureFlags.oorva_brand
-    && mockFeatureFlags.oorva_auth_ux,
+  useFeature: (key: string) => mockFeatureFlags.oorva_brand && (\n    (key === 'oorva_auth_ux' && mockFeatureFlags.oorva_auth_ux)\n    || (key === 'oorva_cx_auth' && mockFeatureFlags.oorva_cx_auth)\n  ),
 }));
 jest.mock('../../../branding/useBrandIdentity', () => ({
   useBrandIdentity: (context: string) => {
@@ -246,6 +244,7 @@ function resetRuntime() {
   mockIdentityContexts.length = 0;
   mockFeatureFlags.oorva_brand = false;
   mockFeatureFlags.oorva_auth_ux = false;
+  mockFeatureFlags.oorva_cx_auth = false;
   mockUserId = null;
   mockParams.inviteToken = 'invite-123';
   mockParams.returnTo = '/';
@@ -477,5 +476,78 @@ describe('O13C flagged auth/location/protected-invite composition', () => {
     expect(sheet).toBeDefined();
     const save = elements(sheet?.props.footer, 'Button').find((button) => button.props.title === 'Save address');
     expect(save?.props.fullWidth).toBe(true);
+  });
+});
+
+function anyByTestId(node: unknown, testID: string): Array<React.ReactElement<Record<string, unknown>>> {
+  if (Array.isArray(node)) return node.flatMap((child) => anyByTestId(child, testID));
+  if (!ReactRuntime.isValidElement(node)) return [];
+  const element = node as React.ReactElement<Record<string, unknown>>;
+  return [
+    ...(element.props.testID === testID ? [element] : []),
+    ...anyByTestId(element.props.children, testID),
+    ...anyByTestId(element.props.header, testID),
+  ];
+}
+
+describe('CX1 oorva_cx_auth lockup', () => {
+  beforeEach(resetRuntime);
+
+  const on = () => {
+    mockFeatureFlags.oorva_brand = true;
+    mockFeatureFlags.oorva_auth_ux = true;
+    mockFeatureFlags.oorva_cx_auth = true;
+  };
+
+  it('uses the trimmed lockup on login and role only when the switch is on', () => {
+    for (const [id, host] of [
+      ['oorva-brand-login', () => LoginScreen()],
+      ['oorva-brand-welcome', () => RoleScreen()],
+    ] as Array<[string, () => React.ReactElement]>) {
+      resetRuntime();
+      mockFeatureFlags.oorva_brand = true;
+      mockFeatureFlags.oorva_auth_ux = true;
+      expect(anyByTestId(render(host), id)[0]!.props.trimmed).toBe(false);
+      resetRuntime();
+      on();
+      expect(anyByTestId(render(host), id)[0]!.props.trimmed).toBe(true);
+    }
+  });
+
+  it('shows the brand once on /role and drops the OORVA overline', () => {
+    const overlines = (tree: unknown) => elements(tree, 'Text').filter((text) => text.props.variant === 'overline');
+    mockFeatureFlags.oorva_brand = true;
+    mockFeatureFlags.oorva_auth_ux = true;
+    expect(overlines(render(() => RoleScreen()))).toHaveLength(1);
+    resetRuntime();
+    on();
+    expect(overlines(render(() => RoleScreen()))).toHaveLength(0);
+  });
+
+  it('puts one back control inside the /verify band and drops the detached header', () => {
+    mockFeatureFlags.oorva_brand = true;
+    mockFeatureFlags.oorva_auth_ux = true;
+    const legacy = render(() => VerifyScreen()) as React.ReactElement<Record<string, unknown>>;
+    expect((legacy.props.header as React.ReactElement).type).toBe('Header');
+
+    resetRuntime();
+    on();
+    const cx = render(() => VerifyScreen()) as React.ReactElement<Record<string, unknown>>;
+    expect((cx.props.header as React.ReactElement).type).toBe('LinearGradient');
+    expect(elements(cx.props.header, 'IconButton')).toHaveLength(1);
+    expect(elements(cx.props.children, 'LinearGradient')).toHaveLength(0);
+    expect(elements(cx.props.children, 'OTPInput')).toHaveLength(1);
+    mockRouter.canGoBack.mockReturnValue(false);
+    (elements(cx.props.header, 'IconButton')[0]!.props.onPress as () => void)();
+    expect(mockRouter.replace).toHaveBeenCalledWith('/login');
+  });
+
+  it('removes the duplicate brand block on /location only when the switch is on', () => {
+    mockFeatureFlags.oorva_brand = true;
+    mockFeatureFlags.oorva_auth_ux = true;
+    expect(byTestId(render(() => LocationScreen()), 'o13c-auth-ux')).toBeDefined();
+    resetRuntime();
+    on();
+    expect(byTestId(render(() => LocationScreen()), 'o13c-auth-ux')).toBeUndefined();
   });
 });
