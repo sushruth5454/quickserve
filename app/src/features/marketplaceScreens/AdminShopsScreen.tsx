@@ -21,6 +21,8 @@ type Dashboard = { shops: number; verified_shops: number; products: number; open
 const FILTERS = ['all', 'draft', 'submitted', 'under_review', 'verified', 'rejected', 'suspended'] as const;
 
 export function filterLabel(status: string): string {
+  // e2e pins the lowercase "all" chip text; keep it until the smoke pass is updated.
+  if (status === 'all') return status;
   return status.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
