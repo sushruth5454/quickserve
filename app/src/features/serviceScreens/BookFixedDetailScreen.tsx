@@ -18,6 +18,8 @@ import { onboardingApi, type ProviderSchedule } from '../../lib/onboarding';
 import { dayLabel, firstAvailableDay, nextDays, windowAvailable, windowLabel, windowStart, WINDOW_START_HOURS } from '../../lib/schedule';
 import { useTheme } from '../../theme';
 import { getBookingStepKeys } from '../booking/book/model';
+import { BookingChecklist, type BookingRequirement } from '../booking/book/BookingChecklist';
+import { useFieldScroll } from '../booking/book/useFieldScroll';
 import { hasSupportedRecurringFrequency } from '../booking/packages/packageModel';
 import { getFixedBookingModeOptions } from '../recurring/customerPresentation';
 
@@ -48,10 +50,22 @@ export function BookFixedDetailScreen() {
     );
   }
 
+  const fixedRequirements: BookingRequirement[] = state.cx && state.familyEnabled
+    ? [
+        ...(!state.selected ? [{ key: 'package', label: 'Choose a package' }] : []),
+        ...(!state.timeReady ? [{ key: 'time', label: 'Pick a day and time slot' }] : []),
+        ...(!state.addressReady ? [{ key: 'address', label: 'Choose a saved address' }] : []),
+      ].map((item) => ({ ...item, onPress: () => state.fieldScroll.goTo(item.key) }))
+    : [];
+  const checklist = fixedRequirements.length ? <BookingChecklist items={fixedRequirements} /> : null;
+  const section = (key: string, node: ReactNode) => state.cx ? (
+    <View ref={state.fieldScroll.nodeFor(key)} onLayout={state.fieldScroll.layoutFor(key)}>{node}</View>
+  ) : node;
   const footer = (
     <PriceFooter
       caption="To pay now"
       amountLabel={formatINR(state.checkoutTotal, { alwaysShowPaise: true })}
+      above={checklist}
       cta={{
         title: 'Pay & book',
         onPress: () => void state.submit(),
@@ -59,10 +73,12 @@ export function BookFixedDetailScreen() {
         disabled: !!state.blocker,
         leftIcon: 'lock-closed',
         accessibilityHint: state.blocker ?? undefined,
+        ...(state.cx ? { cx: true } : {}),
       }}
-      note={state.blocker ? { text: state.blocker, tone: 'warningText' } : null}
+      note={state.blocker && !checklist ? { text: state.blocker, tone: 'warningText' } : null}
     />
   );
+
   const progressIndicator = state.bookingProgress ? (
     <View
       testID="booking-progress"
@@ -304,17 +320,28 @@ export function BookFixedDetailScreen() {
           accessibilityLabel="Booking frequency"
         />
       ) : null}
-      {packageChoices}
+      {state.cx ? (
+        <View
+          testID="booking-pay-now-summary"
+          accessible
+          accessibilityLabel={`To pay now ${formatINR(state.checkoutTotal, { alwaysShowPaise: true })}`}
+          style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: t.spacing.md, padding: t.spacing.md, borderRadius: t.radii.md, backgroundColor: t.colors.primarySoft }}
+        >
+          <Text variant="calloutStrong">To pay now</Text>
+          <Text variant="title2" color="primaryText" tabular>{formatINR(state.checkoutTotal, { alwaysShowPaise: true })}</Text>
+        </View>
+      ) : null}
+      {section('package', packageChoices)}
       {quantity}
       {!state.bookingUxEnabled ? review : null}
-      {schedule}
-      {address}
+      {section('time', schedule)}
+      {section('address', address)}
       {state.bookingUxEnabled ? review : null}
       {state.error ? <InlineAlert tone="danger" title="Could not book" message={state.error} /> : null}
     </>
   );
   const screen = (
-    <Screen header={<Header title="Book a package" />} gap={t.spacing.lg} footer={footer}>
+    <Screen header={<Header title="Book a package" />} gap={t.spacing.lg} footer={footer} scrollRef={state.cx ? state.fieldScroll.scrollRef : undefined}>
       {content}
     </Screen>
   );
@@ -358,6 +385,8 @@ function useBookFixedDetailController() {
   const recurringEnabled = useFeature('recurring_bookings');
   const featureFlags = useAppFeatureFlags();
   const bookingUxEnabled = featureFlags.isOn('oorva_booking_ux');
+  const cx = featureFlags.isOn('oorva_brand') && featureFlags.isOn('oorva_cx_booking');
+  const fieldScroll = useFieldScroll();
   const bookingStepKeys = getBookingStepKeys(featureFlags.isOn('booking_steps'), recurringEnabled);
   const { providerServiceId } = useLocalSearchParams<{ providerServiceId: string }>();
   const { location, setLocation } = useSelectedLocation();
@@ -447,24 +476,7 @@ function useBookFixedDetailController() {
     recurringEnabled && featureFlags.archetypes?.fixed === true,
     !!recurrenceCategory?.recurrence_allowed && hasSupportedRecurringFrequency(recurrenceCategory.allowed_frequencies),
   );
-  const bookingStepReadiness = bookingStepKeys?.map((key) => {
-    switch (key) {
-      case 'booking.step.type':
-        return true;
-      case 'booking.step.time':
-        return selectedSlotAvailable;
-      case 'booking.step.address':
-        return addressReady;
-      case 'booking.step.review':
-        return !!selected && platformFee !== null;
-    }
-  });
-  const bookingProgress = bookingStepKeys
-    ? {
-        completed: bookingStepReadiness?.filter(Boolean).length ?? 0,
-        total: bookingStepKeys.length,
-      }
-    : null;
+  const timeReady = selectedSlotAvailable && !!start && !!end;
   const blocker = !familyEnabled
     ? 'Fixed-price bookings are not currently available'
     : !selected
@@ -476,6 +488,24 @@ function useBookFixedDetailController() {
           : !addressReady
             ? 'Choose a saved address to continue'
             : null;
+  const bookingStepReadiness = bookingStepKeys?.map((key) => {
+    switch (key) {
+      case 'booking.step.type':
+        return cx ? !!selected : true;
+      case 'booking.step.time':
+        return selectedSlotAvailable;
+      case 'booking.step.address':
+        return addressReady;
+      case 'booking.step.review':
+        return !!selected && platformFee !== null && !(cx && blocker);
+    }
+  });
+  const bookingProgress = bookingStepKeys
+    ? {
+        completed: bookingStepReadiness?.filter(Boolean).length ?? 0,
+        total: bookingStepKeys.length,
+      }
+    : null;
 
   const selectPackage = (next: ServicePackage) => {
     const bounds = quantityBounds(next);
@@ -571,6 +601,9 @@ function useBookFixedDetailController() {
     bookingModeOptions,
     familyEnabled,
     bookingUxEnabled,
+    cx,
+    fieldScroll,
+    timeReady,
     bookingProgress,
     busy,
     blocker,

@@ -137,7 +137,9 @@ const CREATOR_FILTERS: SearchFilters = { sort: 'recommended', minRating: null, s
 
 function ProposalCategory({ category }: { category: Category }) {
   const t = useTheme();
-  const catalogueUx = useAppFeatureFlags().isOn('oorva_catalogue_ux');
+  const flags = useAppFeatureFlags();
+  const catalogueUx = flags.isOn('oorva_catalogue_ux');
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_discovery');
   const { coords, location } = useSelectedLocation();
   const city = location.city;
   const scope = JSON.stringify([category.slug, city, coords.lat, coords.lng]);
@@ -203,14 +205,20 @@ function ProposalCategory({ category }: { category: Category }) {
             <Text variant="footnote" color="muted">Describe it once and compare fixed proposals from up to 8 pros. Pay nothing until you choose one.</Text>
           </View>
         </View>
-        <Button title="Get proposals from several pros" variant="outline" leftIcon="people-outline" onPress={() => requestFrom()} fullWidth />
+        <Button
+          title={cx ? 'Compare proposals' : 'Get proposals from several pros'}
+          variant={cx ? 'primary' : 'outline'}
+          leftIcon="people-outline"
+          onPress={() => requestFrom()}
+          fullWidth
+        />
       </Card>
 
       {packageError ? (
         <InlineAlert message={packageError} actionLabel="Retry" onAction={() => void refresh()} />
       ) : null}
       {packages?.length ? (
-        <Section title="Creator packages" subtitle="Choose a package to include its terms in your request.">
+        <Section title={cx ? 'Choose a package' : 'Creator packages'} subtitle="Choose a package to include its terms in your request.">
           {packages.map((item) => {
             const action = cataloguePackageAction(category, item, 'proposal');
             const route = action.route;
@@ -279,9 +287,11 @@ function CataloguePackageCard({
   onPress?: () => void;
 }) {
   const t = useTheme();
+  const flags = useAppFeatureFlags();
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_discovery');
   const servicePackage = item.package;
   const availability = item.providerPaused ? 'On holiday' : item.providerOnline ? 'Online' : 'Offline';
-  const price = cataloguePackagePriceLabel(servicePackage);
+  const price = cataloguePackagePriceLabel(servicePackage, cx);
 
   return (
     <Card variant="elevated" gap={t.spacing.md}>
@@ -316,11 +326,13 @@ function CataloguePackageCard({
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xs }}>
         {servicePackage.duration_min != null ? <Badge label={`${servicePackage.duration_min} min`} tone="neutral" /> : null}
-        {servicePackage.turnaround_days != null ? <Badge label={`${servicePackage.turnaround_days} day delivery`} tone="neutral" /> : null}
-        <Badge
-          label={`${servicePackage.revisions_included ?? 0} revision${servicePackage.revisions_included === 1 ? '' : 's'}`}
-          tone="neutral"
-        />
+        {servicePackage.turnaround_days != null && (!cx || servicePackage.turnaround_days > 0) ? <Badge label={`${servicePackage.turnaround_days} day delivery`} tone="neutral" /> : null}
+        {!cx || (servicePackage.revisions_included ?? 0) > 0 ? (
+          <Badge
+            label={`${servicePackage.revisions_included ?? 0} revision${servicePackage.revisions_included === 1 ? '' : 's'}`}
+            tone="neutral"
+          />
+        ) : null}
         {servicePackage.usage_rights?.paid_ads_days ? <Badge label={`${servicePackage.usage_rights.paid_ads_days} days paid-ad use`} tone="neutral" /> : null}
         {servicePackage.travel_included_km > 0 ? <Badge label={`${servicePackage.travel_included_km} km travel included`} tone="neutral" /> : null}
       </View>
@@ -336,7 +348,8 @@ function CataloguePackageCard({
   );
 }
 
-function cataloguePackagePriceLabel(servicePackage: CataloguePackage['package']): string {
+function cataloguePackagePriceLabel(servicePackage: CataloguePackage['package'], cx: boolean): string {
+  if (cx && servicePackage.price_type === 'quote') return 'Price on request';
   const hasPrice = servicePackage.price_type === 'fixed'
     ? servicePackage.price != null && servicePackage.price > 0
     : servicePackage.price_type === 'range'

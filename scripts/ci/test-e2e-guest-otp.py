@@ -21,6 +21,8 @@ def load_helper(state_path):
         "PROJECT_REF": "local",
         "GUEST_E2E_PHONE": "9000000999",
         "GUEST_OTP_STATE": str(state_path),
+        "GUEST_OTP_READBACK_ATTEMPTS": "3",
+        "GUEST_OTP_READBACK_DELAY_SECONDS": "0",
     })
     spec = importlib.util.spec_from_file_location("guest_otp_helper", HELPER)
     if spec is None or spec.loader is None:
@@ -70,7 +72,89 @@ def test_prepare_accepts_normalized_expiry_readback():
         }, sort_keys=True)
 
 
+def guest_mapping_in(helper, config):
+    return any(
+        helper.normalized_role_phone(entry.partition("=")[0]) == "919000000999"
+        and entry.partition("=")[2].strip() == helper.TEST_OTP
+        for entry in config["sms_test_otp"].split(",") if entry.strip()
+    )
+
+
+def test_prepare_waits_for_delayed_auth_readback():
+    """Auth applies PATCHes asynchronously: the first GETs may still return the old settings."""
+    with tempfile.TemporaryDirectory() as temp_dir:
+        helper = load_helper(Path(temp_dir) / "snapshot.json")
+        applied = ORIGINAL_CONFIG.copy()
+        stale_reads = {"left": 0}
+        calls = []
+
+        def request_json(method, path, body=None):
+            calls.append(method)
+            if method == "GET":
+                if stale_reads["left"] > 0:
+                    stale_reads["left"] -= 1
+                    return ORIGINAL_CONFIG.copy()
+                return applied.copy()
+            applied.update(body)
+            stale_reads["left"] = 2
+            return {}
+
+        helper.request_json = request_json
+        helper.reset_test_user = lambda: None
+        helper.prepare()
+        assert guest_mapping_in(helper, applied)
+        assert calls.count("PATCH") == 1, calls
+
+
+def test_prepare_fails_and_restores_when_auth_never_applies():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        helper = load_helper(Path(temp_dir) / "snapshot.json")
+        patches = []
+
+        def request_json(method, path, body=None):
+            if method == "GET":
+                return ORIGINAL_CONFIG.copy()
+            patches.append(dict(body))
+            return {}
+
+        helper.request_json = request_json
+        helper.reset_test_user = lambda: None
+        try:
+            helper.prepare()
+        except SystemExit as error:
+            assert "was not persisted" in str(error), error
+        else:
+            raise AssertionError("prepare must fail when the temporary OTP never appears")
+        # Two sends of the temporary mapping, then the original settings are put back.
+        assert len(patches) == 3, patches
+        assert patches[-1] == ORIGINAL_CONFIG, patches[-1]
+
+
+def test_verify_waits_for_delayed_restore_readback():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        state_path = Path(temp_dir) / "snapshot.json"
+        helper = load_helper(state_path)
+        state_path.write_text(json.dumps(ORIGINAL_CONFIG), encoding="utf-8")
+        temporary = {
+            "sms_test_otp": "919999999999=123456,919000000999=123456",
+            "sms_test_otp_valid_until": "2030-01-01T00:00:00Z",
+        }
+        reads = {"count": 0}
+
+        def request_json(method, path, body=None):
+            assert method == "GET"
+            reads["count"] += 1
+            return temporary.copy() if reads["count"] < 3 else ORIGINAL_CONFIG.copy()
+
+        helper.request_json = request_json
+        helper.verify()
+        assert reads["count"] == 3, reads
+
+
 if __name__ == "__main__":
     test_expiry_parser_normalizes_equivalent_timestamps()
     test_prepare_accepts_normalized_expiry_readback()
-    print("guest-otp: expiry normalization tests passed")
+    test_prepare_waits_for_delayed_auth_readback()
+    test_prepare_fails_and_restores_when_auth_never_applies()
+    test_verify_waits_for_delayed_restore_readback()
+    print("guest-otp: expiry normalization and read-back tests passed")
