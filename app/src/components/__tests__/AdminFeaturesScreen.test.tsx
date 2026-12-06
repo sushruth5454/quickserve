@@ -49,6 +49,7 @@ jest.mock('../../components/ui', () => ({
   Screen: 'Screen',
   Skeleton: 'Skeleton',
   Text: 'Text',
+  useConfirm: () => jest.fn().mockResolvedValue(true),
   useToast: () => mockToast,
 }));
 jest.mock('../../branding/FeatureFlagsProvider', () => ({
@@ -67,9 +68,21 @@ jest.mock('../../theme', () => ({
 }));
 
 const ReactRuntime = require('react') as typeof import('react');
-const { default: AdminFeaturesScreen } = require('../../features/communicationScreens/AdminFeaturesScreen') as {
+const { default: AdminFeaturesScreen, isHighImpactFeatureKey } = require('../../features/communicationScreens/AdminFeaturesScreen') as {
   default: () => unknown;
+  isHighImpactFeatureKey: (key: string) => boolean;
 };
+
+describe('CX10A high-impact feature switches', () => {
+  it('confirms money, booking, brand and archetype switches but not cosmetic ones', () => {
+    for (const key of ['platform_fee_settings', 'coins_earning', 'oorva_brand', 'oorva_cx_admin', 'archetype:remote']) {
+      expect(isHighImpactFeatureKey(key)).toBe(true);
+    }
+    for (const key of ['sports', 'oorva_catalogue_grid']) {
+      expect(isHighImpactFeatureKey(key)).toBe(false);
+    }
+  });
+});
 
 const featureRows: AdminFeature[] = [
   {

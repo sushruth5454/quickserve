@@ -139,6 +139,7 @@ jest.doMock('../../../components/ui', () => ({
     return mockReact.createElement('label', null, label,
       mockReact.createElement('textarea', { 'aria-label': label, value, disabled: !editable }));
   },
+  useConfirm: () => jest.fn().mockResolvedValue(true),
   useToast: () => mockToast,
 }));
 

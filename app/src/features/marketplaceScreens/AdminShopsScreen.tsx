@@ -1,7 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Button, Card, Chip, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
+import { useAppFeatureFlags } from '../../lib/featureFlags';
 import {
   adminListProductCategories,
   adminListShops,
@@ -19,9 +20,15 @@ type Dashboard = { shops: number; verified_shops: number; products: number; open
 
 const FILTERS = ['all', 'draft', 'submitted', 'under_review', 'verified', 'rejected', 'suspended'] as const;
 
+export function filterLabel(status: string): string {
+  return status.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
 export default function AdminShopsScreen() {
   const t = useTheme();
   const toast = useToast();
+  const flags = useAppFeatureFlags();
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('submitted');
   const [shops, setShops] = useState<AdminShop[]>([]);
   const [categories, setCategories] = useState<CategoryRow[]>([]);
@@ -84,13 +91,21 @@ export default function AdminShopsScreen() {
     }
   };
 
-  const toggleCategory = async (category: CategoryRow) => {
+  const toggleCategory = async (category: CategoryRow, offerUndo = cx): Promise<void> => {
     if (!readsCurrent) return;
     setBusy(category.id);
     setActionError(null);
     try {
       await adminSetProductCategoryActive(category.id, !category.active);
       await load();
+      if (offerUndo) {
+        toast({
+          message: `${category.name} ${category.active ? 'disabled' : 'enabled'}`,
+          tone: 'success',
+          actionLabel: 'Undo',
+          onAction: () => void toggleCategory({ ...category, active: !category.active }, false),
+        });
+      }
     } catch (e) {
       setActionError((e as Error).message);
     } finally {
@@ -115,9 +130,15 @@ export default function AdminShopsScreen() {
 
       <Card>
         <Text variant="title3">Shop verification</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
-          {FILTERS.map((status) => <Chip key={status} label={status.replaceAll('_', ' ')} selected={filter === status} onPress={() => setFilter(status)} />)}
-        </View>
+        {cx ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.spacing.sm }}>
+            {FILTERS.map((status) => <Chip key={status} label={filterLabel(status)} selected={filter === status} onPress={() => setFilter(status)} />)}
+          </ScrollView>
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
+            {FILTERS.map((status) => <Chip key={status} label={status.replaceAll('_', ' ')} selected={filter === status} onPress={() => setFilter(status)} />)}
+          </View>
+        )}
       </Card>
       {loading && !shops.length && !readsCurrent ? <Skeleton height={150} radius={t.radii.lg} /> : shops.length ? shops.map((shop) => (
         <Card key={shop.id}>

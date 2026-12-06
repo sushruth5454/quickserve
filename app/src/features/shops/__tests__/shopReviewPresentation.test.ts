@@ -55,6 +55,9 @@ jest.doMock('../../../components/ui', () => {
     useToast: () => mockToast,
   };
 });
+jest.doMock('../../../lib/featureFlags', () => ({
+  useAppFeatureFlags: () => ({ isOn: () => false }),
+}));
 jest.doMock('../api', () => ({
   adminListProductCategories: (...args: unknown[]) => mockApi.adminListProductCategories(...args),
   adminListShops: (...args: unknown[]) => mockApi.adminListShops(...args),

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, EmptyState, Header, InlineAlert, Input, Screen, Skeleton, Text, useToast } from '../../components/ui';
+import { Button, Card, EmptyState, Header, InlineAlert, Input, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { getPlatformFees, setPlatformFees, type AdminPlatformFees } from '../../lib/adminApi';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { useAuth } from '../../lib/auth';
@@ -20,9 +20,11 @@ import { useMoneyReadback } from '../money/useMoneyReadback';
 export default function AdminFeesScreen() {
   const t = useTheme();
   const toast = useToast();
+  const confirm = useConfirm();
   const featureFlags = useAppFeatureFlags();
   const feeSettingsEnabled = featureFlags.isOn('platform_fee_settings');
   const moneyLayoutEnabled = featureFlags.isOn('oorva_admin_money_ux');
+  const cx = featureFlags.isOn('oorva_brand') && featureFlags.isOn('oorva_cx_admin');
   const { userId, activeRole } = useAuth();
   const [config, setConfig] = useState<AdminPlatformFees | null>(null);
   const [draft, setDraft] = useState<ReturnType<typeof feesConfigToDraft> | null>(null);
@@ -84,6 +86,20 @@ export default function AdminFeesScreen() {
     } catch (error) {
       setFormError((error as Error).message);
       return;
+    }
+    if (cx) {
+      const changes = config ? diffAdminMoneyConfig(config, next) : [];
+      const summary = changes.length > 0
+        ? changes.map((item) => `${item.label}: ${item.current} → ${item.draft}`).join('\n')
+        : 'No field differs from the last values read from the server.';
+      const approved = await confirm({
+        title: 'Save platform fees?',
+        message: `${summary}\n\nApplies to new bookings only; existing bookings keep their saved fee.`,
+        confirmLabel: 'Save fees',
+        cancelLabel: 'Cancel',
+        destructive: true,
+      });
+      if (!approved) return;
     }
     setSaving(true);
     let saved: AdminPlatformFees;

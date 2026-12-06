@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -5,7 +6,7 @@ import { Badge, Card, EmptyState, Header, ListItem, Screen, Skeleton, Text } fro
 import { getDashboard, type AdminDashboard } from '../../lib/adminApi';
 import { isAdminRulesEditorEnabled } from '../../lib/adminFeaturePresentation';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
-import { dismissToOr } from '../../lib/backNavigation';
+import { dismissToOr, goBackOr } from '../../lib/backNavigation';
 import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
 import { BrandLogo } from '../../branding/BrandLogo';
@@ -21,7 +22,9 @@ export default function AdminIndexScreen() {
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { data, error, load } = useAdminIndexController();
   const operationsFirst = features.isOn('oorva_admin_ops_ux');
-  const backToProfile = () => dismissToOr(router, (returnTo === 'pro-account' ? '/pro-account' : '/account') as Href);
+  const cx = features.isOn('oorva_brand') && features.isOn('oorva_cx_admin');
+  const profileTarget = (returnTo === 'pro-account' ? '/pro-account' : '/account') as Href;
+  const backToProfile = () => (cx ? goBackOr(router, profileTarget) : dismissToOr(router, profileTarget));
 
   return (
     <Screen
@@ -71,7 +74,7 @@ export default function AdminIndexScreen() {
             <Metric label="Bookings" value={compact(data.totals.bookings_active)} note={`${data.totals.bookings} total`} />
             <Metric label="Users" value={compact(data.totals.users)} note={`${data.totals.customers} customers`} />
             <Metric label="KYC verified" value={String(data.totals.providers_verified)} note={`${data.totals.providers_pending} admin reviews pending`} />
-            <Metric label="Creators" value={String(data.totals.creators)} note={`${data.totals.providers_online} online now`} />
+            <Metric label="Creators" value={String(data.totals.creators)} note={cx ? undefined : `${data.totals.providers_online} online now`} />
             <Metric label="Open support" value={String(data.totals.support_open)} note={`${data.totals.support_unread} unread`} />
             <Metric label="Open disputes" value={String(data.totals.disputes_open)} />
           </View>
@@ -112,7 +115,7 @@ export default function AdminIndexScreen() {
           <Card padding={0} gap={0}>
             <ListItem title="Top service categories" subtitle="Bookings in this period" icon="analytics-outline" chevron={false} />
             {data.top_categories.map((c, i) => (
-              <ListItem key={`${c.name}-${i}`} title={`${i + 1}. ${c.name}`} subtitle={c.archetype.replace('_', ' ')} value={`${c.bookings}`} />
+              <ListItem key={`${c.name}-${i}`} title={`${i + 1}. ${c.name}`} subtitle={(c.archetype ?? '').replace('_', ' ')} value={`${c.bookings}`} />
             ))}
           </Card>
         </>
@@ -143,13 +146,17 @@ function Metric({ label, value, note, wide = false }: { label: string; value: st
 }
 
 function Action({ label, icon, badge, onPress, minWidth = 150 }: { label: string; icon: any; badge?: number; onPress: () => void; minWidth?: number }) {
+  const t = useTheme();
+  const flags = useAppFeatureFlags();
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
   return (
     <Card onPress={onPress} style={{ width: '48%', minWidth }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {cx ? <Ionicons name={icon} size={20} color={t.colors.textSecondary} /> : null}
         <Text variant="title3" style={{ flex: 1 }}>{label}</Text>
         {badge ? <Badge label={String(badge)} tone="danger" /> : null}
       </View>
-      <Text variant="caption" color="muted">{icon.replace('-outline', '')}</Text>
+      {cx ? null : <Text variant="caption" color="muted">{icon.replace('-outline', '')}</Text>}
     </Card>
   );
 }
