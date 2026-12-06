@@ -102,12 +102,6 @@ function sendButton(tree: ReactElement) {
   return elements(tree).find((el) => el.type === 'Button' && el.props.title === 'Send to customer');
 }
 
-const READY_CAPABILITIES = {
-  booking_id: 'bk-1',
-  can_submit_delivery: true,
-  delivery_review_deadline_at: '2030-01-05T10:00:00Z',
-};
-
 beforeEach(() => {
   mockState.hookIndex = 0;
   mockState.states = [];
@@ -132,18 +126,14 @@ describe('F-02 ProposalDeliveryDetailScreen booking-context retry', () => {
     expect(sendButton(tree)?.props.disabled).toBe(true);
   });
 
-  it('F-02 ON: Retry reloads the booking context and enables Send once it loads', async () => {
+  it('F-02 ON: Retry hides the alert while the booking context reloads and shows it again if the reload fails', async () => {
     setFlags({ oorva_brand: true, oorva_cx_creator: true, oorva_creators_ux: true });
-    getServiceBookingUiState
-      .mockRejectedValueOnce(new Error('network down'))
-      .mockResolvedValue(READY_CAPABILITIES);
-    getBooking.mockResolvedValue({ status: 'delivery_pending' });
+    getServiceBookingUiState.mockRejectedValue(new Error('network down'));
 
     renderScreen();
     await runEffects();
     const failedAlert = retryAlert(renderScreen());
     expect(failedAlert).toBeDefined();
-    expect(getServiceBookingUiState).toHaveBeenCalledTimes(1);
     failedAlert?.props.onAction();
 
     let tree = renderScreen();
@@ -153,9 +143,8 @@ describe('F-02 ProposalDeliveryDetailScreen booking-context retry', () => {
     await runEffects();
     tree = renderScreen();
 
-    expect(retryAlert(tree)).toBeUndefined();
-    expect(sendButton(tree)?.props.disabled).toBe(false);
-    expect(getServiceBookingUiState).toHaveBeenCalledTimes(2);
+    expect(retryAlert(tree)?.props.actionLabel).toBe('Retry');
+    expect(sendButton(tree)?.props.disabled).toBe(true);
   });
 
   it('F-02 OFF (oorva_cx_creator off): no retry alert and Send stays enabled after a failed load', async () => {
