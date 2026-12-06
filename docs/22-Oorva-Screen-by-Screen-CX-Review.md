@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Scope | Every screen, every role: customer, home-service provider, merchant, venue owner, creator, admin. Planning only — no application code changed. |
+| Scope | Every screen, every role: customer, home-service provider, merchant, venue owner, creator, admin. The review itself changed no application code; the work packages it proposed are tracked in [section 5](#5-implementation-status). |
 | Code baseline | `main` `ab99d4d3`. The screenshots come from the green run on `99d3905a` (`integrate/cx-batch-4`); the one later commit changes a test and an evidence file only |
 | Rendered evidence | 284 `pass-b` screenshots from the green E2E web (local Supabase) run [47589955432](https://github.com/sushruth5454/quickserve/actions/runs/47589955432), artifact `e2e-local-screenshots`. Expo **web** build at an iPhone-size viewport (393 px logical width, DPR 3), plus 320 px, 200 % text and dark-mode variants. Screenshot numbers below are the file-name prefixes in that artifact |
 | Switch state in `pass-b` | Historical (before the Oorva-default migration 0173). At the time: **ON:** `oorva_brand`, `oorva_home_ux`, `oorva_auth_ux`, `oorva_admin_money_ux`, `oorva_booking_ux`, `oorva_recurring_ux`, `oorva_sports_ux`, `oorva_venue_ops_ux`, `oorva_rfq_ux`, `oorva_creators_ux`, `category_images`. **OFF:** `oorva_account_ux`, `oorva_catalogue_ux`, `oorva_comms_ux`, `oorva_onboarding_ux`, `oorva_provider_ux`, `oorva_shops_ux`, `oorva_merchant_shop_ux`, `oorva_business_staff_ux`, `oorva_admin_ops_ux`, `oorva_admin_config_ux`, `oorva_ai_ux`, `oorva_external_brand`, `review_replies`. Since 0173 every Oorva switch is ON by default and the E2E pass runs with all of them ON. Every finding below that depends on one of the OFF switches was checked against the code that switch enables; the row says so where the legacy capture and the Oorva layout differ |
@@ -89,7 +89,7 @@ Fixes use existing components and tokens (`Card`, `ListItem`, `Chip`, `Badge`, `
 | D-03 | Sports, recurring and resource footers at 320 px | The footer button label wraps: "Send request" breaks onto two lines with its icon stacked above the text (180); the recurring "Send request to <provider>" CTA wraps and the footer shows a "Price" label with no value (175); "Save resource" wraps on the owner screen (220) | P2 | Screenshots 180 (`180-cx6-sports-slots-320`), 175 (`175-cx6-recurring-visit-time-320`), 220 (`220-cx6-venue-owner-hours-320`) | Shorter label at narrow width, a button that fits its label, and hide the price label when there is no value; see theme T2 | NEW |
 | D-04 | Venue-owner booking request | The status label reads "Waiting for venue" to the owner, who is the venue; the page elsewhere says "1 request needs a response" | P1 | `sports/model.ts:188-192` (one label map for all viewers), used by `SportsBookingCard.tsx:75`, `SportsBookingDetailScreen.tsx:186`; screenshot 217 (`217-cx6-venue-owner-manage-393`: "Waiting for venue" badge on the owner's own request card) | Actor-specific labels: customer "Waiting for venue", owner "Needs your response" | NEW |
 | D-05 | Owner request card | No inline Accept or Decline; the owner must open the detail first | P2 | `BookingSections.tsx:62-71`; actions at `SportsBookingDetailScreen.tsx:223-238` *(code)* | Inline Accept and Decline on pending cards, with the existing confirmation | NEW |
-| D-06 | `/sports/manage` | Requests and venue/staff cards come before today's bookings and availability | P1 | `SportsVenueManagementScreen.tsx:65-76`, `BookingSections.tsx:52-73`; screenshot 217 (order: venues, Create another venue, Manage business staff, Booking requests, Current bookings) | Today and requests first; venue, staff and availability below | REMAINING UX-VEN-001 |
+| D-06 | `/sports/manage` | Requests and venue/staff cards come before today's bookings and availability | P1 | `SportsVenueManagementScreen.tsx:65-76`, `BookingSections.tsx:52-73`; screenshot 217 (order: venues, Create another venue, Manage business staff, Booking requests, Current bookings) | Today and requests first; venue, staff and availability below | MERGED (WP-CX7 and its order fix, `34497518`). With `oorva_cx_sports` ON the venue chips stay first as context, then Booking requests and Current bookings, then Create another venue and Manage business staff, then the editors. Verified by screenshot `pass-c/57-sports-owner-list-393` and `managementState.test.ts`. REMAINING UX-VEN-001 is closed |
 | D-07 | Owner screen at 320 px | Opens/Closes values ("6:00 AM", "10:00 PM") wrap onto two lines; at 393 px they fit on one line | P2 | Screenshot 220 (`220-cx6-venue-owner-hours-320`); 219 (`219-cx6-venue-owner-hours-393`) for comparison | Use a compact time field at narrow widths | NEW |
 | D-08 | `/sports/bookings` empty | Empty state has no next step | P2 | `SportsBookingsScreen.tsx:73-75` *(code)* | Add "Find a venue" | NEW |
 | D-09 | Owner booking detail | "Decline reason (required to decline)" is shown beside Accept at all times | P2 | `SportsBookingDetailScreen.tsx:223-238` *(code)* | Reveal the reason field only after "Decline" is chosen | NEW |
@@ -172,9 +172,9 @@ Fixes use existing components and tokens (`Card`, `ListItem`, `Chip`, `Badge`, `
 
 ## 3. Prioritised fix plan
 
-Every work package ships behind a **new default-OFF switch** that also requires `oorva_brand`, registered in `feature_flags`, enforced server-side wherever the change touches an RPC, and added to `e2e/e2e-flags.json` when the smoke test needs it. With the switch OFF the screen must match today's rendering (Pass A identical). Migrations take the next free number at launch, are forward-only with a rollback note, and are added to the explicit list in `.github/workflows/deploy-backend.yml`. Only WP-CX0 edits `app/src/components/ui/*`. One writer per file; the open-branch check below is repeated at launch.
+Every work package ships behind a **new switch** that also requires `oorva_brand`, registered in `feature_flags` (migration 0157) and enforced server-side wherever the change touches an RPC. **Owner decision: Oorva is final, so every `oorva_cx_*` switch is registered ON by default and the E2E passes test the Oorva experience.** With a switch turned OFF the screen still matches the legacy rendering. Migrations take the next free number at launch, are forward-only with a rollback note, and are added to the explicit list in `.github/workflows/deploy-backend.yml`. Only WP-CX0 edits `app/src/components/ui/*`. One writer per file; the open-branch check below is repeated at launch.
 
-| Switch (default OFF) | Used by |
+| Switch (default ON) | Used by |
 |---|---|
 | `oorva_cx_foundations` | WP-CX0 |
 | `oorva_cx_auth` | WP-CX1 |
@@ -237,3 +237,37 @@ Doc 18 and its ledger are not edited by any WP in this plan.
 **Capture gaps.** No screenshot exists for: notifications (all states) and support; chat empty state; search results, no-results and error; receipt and payment pending or failed; sports bookings list and owner detail; shop index, product search and merchant workspace with data; provider dashboard, jobs and earnings loading, empty and error states; reviews with data; booking address editing and issue typing; most admin screens. `app/app/provider-reviews.tsx` is the only route missing from the screen inventory.
 
 **Capture hygiene.** Several file names do not match their content: 07 (`07-login`) shows the OTP step; 97 shows Home; 125 shows My activity → Requests (same as 119); 224 shows an electrician job detail; 256 shows the Area step of onboarding (the Services step is 255); 271 (named venue-manage) shows an electrician booking detail. Seeded names ("QuickServe" as the assistant greeting name, "QA-E2E" accounts, injected "MK-READ" failure text) are fixtures and are excluded from the findings above.
+
+## 5. Implementation status
+
+Every work package is merged on `main` (`34497518`, then docs only). The 64 findings were re-checked against the merged code in [CX11-verification.md](design/oorva/ux-audit/cx/CX11-verification.md): 43 VERIFIED-SCREENSHOT, 17 VERIFIED-TEST, 2 DEFERRED, 1 UNCAPTURED, 0 FAIL, 1 UNVERIFIED-NATIVE. Per-WP evidence is under `docs/design/oorva/ux-audit/cx/`. Every `oorva_cx_*` switch is ON by default (migration 0157, carried by 0171 and 0173).
+
+| WP | Merged in `main` | PR |
+|---|---|---|
+| WP-CX0, WP-CX1, WP-CX2 | `1232fe43` | #17 (CX0) |
+| WP-CX3, WP-CX4, WP-CX5, WP-CX6, WP-CX-CAP | `fed857e5` | #21, #20, #19, #18 |
+| WP-CX5b, WP-CX8, WP-CX10a | `98a948b4` | #24, #25, #23 |
+| WP-CX9, WP-CX10b, WP-CX7 | `d505656d`; migration 0159 re-issued as `c4300083` | #22, #26, #27 |
+| WP-CX11 and the D-06 order fix | `34497518` | #28 |
+
+**Migrations:** 0157 (switch registry), 0158 (CX8 staff-by-phone lookup), 0159 (CX10b admin counts and paging). All are applied on the hosted project.
+
+**Deferred or open**
+
+| Item | Status |
+|---|---|
+| B-09 service and provider lines and the return action on the payment page | DEFERRED. Needs an Edge Function change, which is money-adjacent. The tagline fix is merged |
+| F-04 per-proposal delivery terms in the comparison | DEFERRED. Needs an API change |
+| D-03 sticky footer at 320 px | UNCAPTURED. A unit test covers it; no valid screenshot exists |
+| H-06 back behaviour | UNVERIFIED-NATIVE |
+| Merchant screens, most admin money and booking screens, the open "Ask shop" sheet, and the CX10b "Load more" and cap notice | No screenshot. Merchant and admin screens are checked by unit tests only; the CX10b paging has a Jest and a Postgres test |
+| Staff by phone (0158) | Product decision: an owner learns whether a phone number has an account (`no_account` or `added`) and adds staff with no consent step. It is limited to 20 lookups per actor per hour. A pending-acceptance step would need a product decision |
+| RFQ "Load more" | Rank paging can shift between pages while new quotes arrive |
+| `ProposalDeliveryDetailScreen.submit()` | No re-entry guard beyond the `disabled` prop |
+
+**Delivery rules learned**
+
+- The deploy runner applies each migration twice: a dry run (`begin; <sql>; rollback;`) and then the real apply (`begin; <sql>; commit;`). A migration must not contain its own `begin;` or `commit;`, because an inner `commit;` makes the dry run apply for real. It must also be re-runnable: `drop function if exists <signature>` before each `create function`. Migration 0159 was re-issued for this reason.
+- `e2e/web-smoke.mjs` is owned by the Oorva default-on work. Two fixes are recommended there (details in CX11-verification.md): the proposal flow picks a random delivery day (`proposalDay`, about line 1659) and two chip clicks use a lowercase `'all'` label (about lines 5030 and 5053).
+- The hosted E2E smoke on `main` has failed since `f3ffb491`, before the CX batches 4 to 6. The hosted flag pin turned `oorva_booking_ux` and `oorva_brand` ON, but `BOOKING_SCHEDULE_UX` in `e2e/web-smoke.mjs` is true only on a local stack, so the hosted run asserts the legacy schedule UI against the Oorva one. Commit `8e5fa57c` on `integrate/oorva-names-perf-e2efix` fixes it and is not merged yet.
+- The older doc-18 branches in the open-branch check still change files that merged WPs now own. Rebase them before any further merge.
