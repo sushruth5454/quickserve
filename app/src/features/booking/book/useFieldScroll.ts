@@ -1,22 +1,23 @@
-import { useRef } from 'react';
+import { useRef, type ComponentRef } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, type LayoutChangeEvent, type ScrollView, type View } from 'react-native';
 
 type FocusTarget = { focus?: () => void; setAttribute?: (name: string, value: string) => void };
+type ViewNode = ComponentRef<typeof View>;
 
 /**
  * `oorva_cx_booking`: lets a checklist item scroll the booking form to a section and move focus there.
  * Pass `scrollRef` to `Screen`, wrap each section in a View with `layoutFor(key)` / `nodeFor(key)`.
  */
 export function useFieldScroll() {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const positions = useRef<Record<string, number>>({});
-  const nodes = useRef<Record<string, View | null>>({});
+  const nodes = useRef<Record<string, ViewNode | null>>({});
   const focusers = useRef<Record<string, () => void>>({});
 
   const layoutFor = (key: string) => (event: LayoutChangeEvent) => {
     positions.current[key] = event.nativeEvent.layout.y;
   };
-  const nodeFor = (key: string) => (node: View | null) => {
+  const nodeFor = (key: string) => (node: ViewNode | null) => {
     nodes.current[key] = node;
   };
   // A field with its own focus (a text input) registers it; other sections receive accessibility focus.
@@ -41,7 +42,7 @@ export function useFieldScroll() {
       element.focus?.();
       return;
     }
-    const handle = findNodeHandle(node);
+    const handle = findNodeHandle(node as unknown as Parameters<typeof findNodeHandle>[0]);
     if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
   };
 

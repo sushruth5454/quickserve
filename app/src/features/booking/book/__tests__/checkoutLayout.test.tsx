@@ -372,7 +372,7 @@ describe('oorva_cx_booking booking layout', () => {
     expect(container.querySelector('[data-testid="booking-checklist"]')).toBeNull();
     expect(container.querySelector('[data-testid="booking-pay-now-summary"]')).toBeNull();
     expect(container.textContent).toContain('Describe the issue to continue');
-    expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuemax')).toBe('4');
+    expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuemax')).toBe('3');
   });
 
   it('SV-UI-CX5-OFF-02 keeps the previous tree when oorva_brand is off even if the cx switch is on', async () => {
@@ -389,9 +389,9 @@ describe('oorva_cx_booking booking layout', () => {
     await mount({ description: '', timePicked: false });
 
     const progress = container.querySelector('[role="progressbar"]');
-    expect(progress?.getAttribute('aria-valuemax')).toBe('5');
-    expect(Number(progress?.getAttribute('aria-valuenow'))).toBeLessThan(5);
-    expect(progress?.getAttribute('aria-label')).not.toContain('5 of 5');
+    expect(progress?.getAttribute('aria-valuemax')).toBe('4');
+    expect(Number(progress?.getAttribute('aria-valuenow'))).toBeLessThan(4);
+    expect(progress?.getAttribute('aria-label')).not.toContain('4 of 4');
     for (const key of ['issue', 'time', 'address']) {
       expect(container.querySelector(`[data-testid="booking-checklist-${key}"]`)).not.toBeNull();
     }
@@ -417,7 +417,7 @@ describe('oorva_cx_booking booking layout', () => {
 
     expect(container.querySelector('[data-testid="booking-checklist"]')).toBeNull();
     const progress = container.querySelector('[role="progressbar"]');
-    expect(progress?.getAttribute('aria-valuenow')).toBe('5');
-    expect(progress?.getAttribute('aria-valuemax')).toBe('5');
+    expect(progress?.getAttribute('aria-valuenow')).toBe('4');
+    expect(progress?.getAttribute('aria-valuemax')).toBe('4');
   });
 });

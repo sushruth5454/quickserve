@@ -103,6 +103,7 @@ jest.doMock('expo-router', () => ({
   router: mockRouter,
   useLocalSearchParams: () => ({ providerServiceId: 'service-1' }),
 }));
+jest.doMock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.doMock('react-native', () => {
   const ReactModule = require('react') as typeof React;
   return {
