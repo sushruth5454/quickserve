@@ -85,10 +85,14 @@ jobs:
       - name: Verify approved native assets against manifest.json
         run: node native-identity.js verify-assets | tee native-assets-report.json
 
+      # expo install rewrites app.json (adds config plugins); the identity test needs the committed one.
       - name: Typecheck and native identity tests
         run: |
           npx tsc --noEmit
+          cp app.json app.json.installed
+          git checkout -- app.json
           npx jest --watchAll=false src/branding/__tests__/nativeIdentity.test.ts
+          mv app.json.installed app.json
 
       - name: Link EAS project
         run: eas init --non-interactive --force
