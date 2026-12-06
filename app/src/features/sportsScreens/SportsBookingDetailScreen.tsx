@@ -6,9 +6,11 @@ import { cancelSportsBooking, decideSportsBooking, getCustomerSportsBooking, pre
 import {
   getSportsBookingActions,
   getSportsBookingStatusLabel,
+  getSportsBookingStatusLabelForViewer,
   getSportsCancellationConfirmationMessage,
   getSportsPaymentSummary,
 } from '../sports/model';
+import { useFeature } from '../../branding/FeatureFlagsProvider';
 import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { useAuth } from '../../lib/auth';
 import { formatINR } from '../../lib/money';
@@ -155,6 +157,10 @@ function useSportsBookingDetailController() {
 export default function SportsBookingDetailScreen() {
   const t = useTheme();
   const homeIdentity = useBrandIdentity('home');
+  const cxBrand = useFeature('oorva_brand');
+  const cxSportsOn = useFeature('oorva_cx_sports');
+  const cx = cxBrand && cxSportsOn;
+  const [declineOpen, setDeclineOpen] = useState(false);
   const {
     actions,
     act,
@@ -183,7 +189,9 @@ export default function SportsBookingDetailScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
               <Text variant="title3" style={{ flex: 1 }}>{booking.venue_name}</Text>
               <Text variant="captionStrong" color={booking.status === 'accepted' ? 'successText' : 'muted'}>
-                {getSportsBookingStatusLabel(booking.status)}
+                {cx
+                  ? getSportsBookingStatusLabelForViewer(booking.status, isOwner ? 'owner' : 'customer')
+                  : getSportsBookingStatusLabel(booking.status)}
               </Text>
             </View>
             <Text variant="callout">{booking.activity_name} · {booking.resource_name}</Text>
@@ -223,22 +231,52 @@ export default function SportsBookingDetailScreen() {
           {actions.canDecide ? (
             <Card gap={t.spacing.sm}>
               <Text variant="subheadStrong">Respond to request</Text>
-              <Input label="Decline reason (required to decline)" value={reason} onChangeText={setReason} maxLength={500} />
-              <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
-                <Button
-                  title="Accept"
-                  onPress={() => void act(() => decideSportsBooking(booking.id, true), 'Request accepted')}
-                  loading={busy}
-                  style={{ flex: 1 }}
-                />
-                <Button
-                  title="Decline"
-                  variant="outline"
-                  onPress={() => void act(() => decideSportsBooking(booking.id, false, reason.trim()), 'Request declined')}
-                  disabled={busy || reason.trim().length < 3}
-                  style={{ flex: 1 }}
-                />
-              </View>
+              {cx && !declineOpen ? (
+                <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+                  <Button
+                    title="Accept"
+                    onPress={() => void act(() => decideSportsBooking(booking.id, true), 'Request accepted')}
+                    loading={busy}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title="Decline"
+                    variant="outline"
+                    onPress={() => setDeclineOpen(true)}
+                    disabled={busy}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              ) : (
+                <>
+                  <Input label="Decline reason (required to decline)" value={reason} onChangeText={setReason} maxLength={500} />
+                  <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+                    {cx ? (
+                      <Button
+                        title="Back"
+                        variant="ghost"
+                        onPress={() => setDeclineOpen(false)}
+                        disabled={busy}
+                        style={{ flex: 1 }}
+                      />
+                    ) : (
+                      <Button
+                        title="Accept"
+                        onPress={() => void act(() => decideSportsBooking(booking.id, true), 'Request accepted')}
+                        loading={busy}
+                        style={{ flex: 1 }}
+                      />
+                    )}
+                    <Button
+                      title="Decline"
+                      variant="outline"
+                      onPress={() => void act(() => decideSportsBooking(booking.id, false, reason.trim()), 'Request declined')}
+                      disabled={busy || reason.trim().length < 3}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </>
+              )}
             </Card>
           ) : null}
           {actions.canCancel ? (

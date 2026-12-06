@@ -70,10 +70,18 @@ export default function AuthLoginScreen() {
   const { t, tr, insets, digits, setDigits, setTouched, busy, error, setError, e164, fieldError, submit } =
     useAuthLoginController();
   const identity = useBrandIdentity('auth');
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const authUxFlag = useFeature('oorva_auth_ux');
   const branded = identity.source === 'bundled';
   const authUx = branded && authUxFlag;
   const cxAuth = useFeature('oorva_cx_auth') && branded;
+  const brandOn = useFeature('oorva_brand');
+  const sportsOn = useFeature('oorva_cx_sports');
+  const cxSports = brandOn && sportsOn;
+  const sportsReturn = Boolean(safeReturnTo(returnTo) && returnTo.startsWith('/sports'));
+  const benefitKeys = cxSports && sportsReturn
+    ? (['login.sports.benefit.confirmedSlot', 'login.sports.benefit.verifiedVenue', 'login.sports.benefit.payAfterConfirm'] as const)
+    : (['login.benefit.verifiedPros', 'login.benefit.itemisedQuote', 'login.benefit.heldPayments'] as const);
   const brandHeader = branded ? (
     <BrandLogo
       context="auth"
@@ -200,9 +208,9 @@ export default function AuthLoginScreen() {
         <View style={{ gap: t.spacing.sm, paddingTop: t.spacing.xs }}>
           {(
             [
-              ['shield-checkmark-outline', tr('login.benefit.verifiedPros')],
-              ['document-text-outline', tr('login.benefit.itemisedQuote')],
-              ['lock-closed-outline', tr('login.benefit.heldPayments')],
+              ['shield-checkmark-outline', tr(benefitKeys[0])],
+              ['document-text-outline', tr(benefitKeys[1])],
+              ['lock-closed-outline', tr(benefitKeys[2])],
             ] as const
           ).map(([icon, x]) => (
             <View key={x} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>

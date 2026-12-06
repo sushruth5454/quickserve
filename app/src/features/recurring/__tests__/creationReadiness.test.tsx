@@ -64,6 +64,7 @@ jest.mock('react-native', () => ({
   Pressable: 'Pressable',
   TextInput: 'TextInput',
   View: 'View',
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
 jest.mock('expo-router', () => ({
   router: {

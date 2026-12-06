@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View, useWindowDimensions } from 'react-native';
 import { BookingStepLayout } from '../../components/market/BookingStepLayout';
 import { PriceFooter } from '../../components/market/PriceFooter';
 import { DateField, ScheduleSummary, SlotPicker } from '../../components/schedule';
@@ -133,6 +133,8 @@ function useRecurringNewDetailController() {
   const recurringEnabled = useFeature('recurring_bookings');
   const featureFlags = useAppFeatureFlags();
   const layoutEnabled = featureFlags.isOn('oorva_recurring_ux');
+  const cxRecurringFooter = featureFlags.isOn('oorva_brand') && featureFlags.isOn('oorva_cx_sports');
+  const { width: windowWidth } = useWindowDimensions();
   const stepKeys = getBookingStepKeys(featureFlags.isOn('booking_steps'), recurringEnabled);
   const steps = stepKeys?.map((key) => translate(key)) ?? null;
   const { location } = useSelectedLocation();
@@ -569,11 +571,14 @@ function useRecurringNewDetailController() {
       )}
     </View>
   );
+  const cxSendRequest = cxRecurringFooter;
+  const narrowFooter = cxSendRequest && windowWidth < 360;
   const requestAction = {
-    title: `Send request to ${providerName}`,
+    title: narrowFooter ? 'Send request' : `Send request to ${providerName}`,
     onPress: () => void submit(),
     loading: busy,
     disabled: requestDisabled,
+    cx: cxSendRequest,
   };
   const footer = steps ? (
     <PriceFooter

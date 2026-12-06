@@ -1,10 +1,12 @@
 import { View } from 'react-native';
-import { Badge, Card, Text, type Tone } from '../../components/ui';
+import { Badge, Button, Card, Text, type Tone } from '../../components/ui';
 import { formatINR } from '../../lib/money';
 import {
   getSportsBookingDeadline,
   getSportsBookingStatusLabel,
+  getSportsBookingStatusLabelForViewer,
   getSportsPaymentSummary,
+  type SportsBookingViewer,
 } from './model';
 
 export interface SportsBookingCardBooking {
@@ -64,6 +66,7 @@ function formatBookingTime(value: string): string | null {
 
 export function getSportsBookingCardPresentation(
   booking: SportsBookingCardBooking,
+  options: { viewer?: SportsBookingViewer } = {},
 ): SportsBookingCardPresentation {
   const start = formatBookingTime(booking.starts_at);
   const end = formatBookingTime(booking.ends_at);
@@ -72,7 +75,9 @@ export function getSportsBookingCardPresentation(
   const participants = booking.participants;
 
   return {
-    statusLabel: getSportsBookingStatusLabel(booking.status),
+    statusLabel: options.viewer
+      ? getSportsBookingStatusLabelForViewer(booking.status, options.viewer)
+      : getSportsBookingStatusLabel(booking.status),
     statusTone: SPORTS_BOOKING_STATUS_TONES[booking.status] ?? 'neutral',
     timeRange: start && end ? `${start} – ${end}` : start ?? 'Time unavailable',
     amountLabel: formatINR(booking.total_paise ?? booking.price_paise),
@@ -93,12 +98,19 @@ export function SportsBookingCard({
   booking,
   onPress,
   showCustomer = false,
+  viewer,
+  onAccept,
+  onDecline,
 }: {
   booking: SportsBookingCardBooking;
   onPress?: () => void;
   showCustomer?: boolean;
+  viewer?: SportsBookingViewer;
+  onAccept?: () => void;
+  onDecline?: () => void;
 }) {
-  const presentation = getSportsBookingCardPresentation(booking);
+  const presentation = getSportsBookingCardPresentation(booking, { viewer });
+  const needsResponse = viewer === 'owner' && booking.status === 'requested' && Boolean(onAccept);
 
   return (
     <Card
@@ -124,6 +136,18 @@ export function SportsBookingCard({
       ) : null}
       {presentation.deadlineLabel ? (
         <Text variant="caption" color="muted">{presentation.deadlineLabel}</Text>
+      ) : null}
+      {needsResponse && onAccept ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button title="Accept" size="sm" onPress={onAccept} style={{ flex: 1 }} />
+          <Button
+            title="Decline"
+            size="sm"
+            variant="outline"
+            onPress={() => (onDecline ?? onPress)?.()}
+            style={{ flex: 1 }}
+          />
+        </View>
       ) : null}
     </Card>
   );

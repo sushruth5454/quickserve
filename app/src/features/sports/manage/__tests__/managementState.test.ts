@@ -23,6 +23,7 @@ import {
 } from '../BookingSections';
 import { useAdminSportsController } from '../../../sportsScreens/AdminSportsScreen';
 import { getSportsBookingStatusLabel, getVenueBookingSections } from '../../model';
+import { SportsBookingCard } from '../../SportsBookingCard';
 import type { ManagementVenue, Resource, SportsBookingRow } from '../types';
 
 jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useFocusEffect: jest.fn() }));
@@ -423,6 +424,12 @@ function collectText(value: unknown): string[] {
   return collectText(value.props.children);
 }
 
+function collectElements(value: unknown): React.ReactElement<{ children?: unknown; viewer?: string; onAccept?: () => void }>[] {
+  if (Array.isArray(value)) return value.flatMap(collectElements);
+  if (typeof value !== 'object' || value === null || !React.isValidElement<{ children?: unknown }>(value)) return [];
+  return [value as React.ReactElement<{ children?: unknown; viewer?: string; onAccept?: () => void }>, ...collectElements(value.props.children)];
+}
+
 function collectBookingIds(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(collectBookingIds);
   if (typeof value !== 'object' || value === null
@@ -463,6 +470,22 @@ describe('SP-T15 owner booking presentation', () => {
     expect(modernText.indexOf('Booking requests')).toBeLessThan(modernText.indexOf('Venue details and configuration'));
     expect(legacyText.indexOf('Venue selector and status')).toBeLessThan(legacyText.indexOf('Venue details and configuration'));
     expect(legacyText.indexOf('Venue details and configuration')).toBeLessThan(legacyText.indexOf('Booking requests'));
+  });
+
+  it('D-05 offers inline Accept on owner request cards only when cx is on and calls the handler with that booking', () => {
+    const request = booking('request', 'requested', '2026-11-25T10:00:00.000Z', '2026-11-25T11:00:00.000Z');
+    const groups = getVenueBookingSections([request], new Date('2026-11-24T10:00:00.000Z'));
+    const onAccept = jest.fn();
+
+    const cardsOf = (tree: unknown) => collectElements(tree).filter((el) => el.type === SportsBookingCard);
+    const cxCard = cardsOf(renderVenueBookingLists(groups, 8, false, true, onAccept))[0];
+    const legacyCard = cardsOf(renderVenueBookingLists(groups, 8, false, false, onAccept))[0];
+
+    expect(cxCard?.props.viewer).toBe('owner');
+    cxCard?.props.onAccept?.();
+    expect(onAccept).toHaveBeenCalledWith(expect.objectContaining({ id: 'request' }));
+    expect(legacyCard?.props.onAccept).toBeUndefined();
+    expect(legacyCard?.props.viewer).toBeUndefined();
   });
 
   it('SP-CURRENT-AND-HISTORY-ALL-STATUSES retains started accepted and every returned terminal row', () => {

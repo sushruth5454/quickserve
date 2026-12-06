@@ -67,6 +67,18 @@ describe('PriceFooter', () => {
     expect(amount?.props.tabular).toBeUndefined();
   });
 
+  it('hides the empty price caption only when the cx CTA is opted in', () => {
+    const cxFooter = collectStrings(
+      PriceFooter({ caption: 'Price', amountLabel: '', cta: { title: 'Send request', onPress: jest.fn(), cx: true } }),
+    );
+    const legacyFooter = collectStrings(
+      PriceFooter({ caption: 'Price', amountLabel: '', cta: { title: 'Send request', onPress: jest.fn() } }),
+    );
+
+    expect(cxFooter).not.toContain('Price');
+    expect(legacyFooter).toContain('Price');
+  });
+
   it('renders optional content above the row and a toned note below it', () => {
     const footer = PriceFooter({
       caption: 'To pay now',

@@ -53,6 +53,8 @@ export function renderVenueBookingLists(
   bookings: SportsVenueBookingSections<SportsBookingRow>,
   gap: number,
   showActionSummary = false,
+  cx = false,
+  onAccept?: (booking: SportsBookingRow) => void,
 ) {
   return (
     <View style={{ gap }}>
@@ -67,6 +69,8 @@ export function renderVenueBookingLists(
           key={booking.id}
           booking={booking}
           showCustomer
+          viewer={cx ? 'owner' : undefined}
+          onAccept={cx && onAccept ? () => onAccept(booking) : undefined}
           onPress={() => router.push(`/sports-booking/${booking.id}` as Href)}
         />
       ))}

@@ -46,19 +46,21 @@ export function PriceFooter({
           gap: t.spacing.lg,
         }}
       >
-        <View style={{ flexShrink: 1 }}>
-          <Text variant="caption" color="muted" numberOfLines={isOorva ? undefined : 1}>
-            {caption}
-          </Text>
-          {amountVariant === 'text' ? (
-            <Text variant="calloutStrong">{amountLabel}</Text>
-          ) : (
-            <Text variant="title2" tabular>
-              {amountLabel}
+        {amountLabel || !cta.cx ? (
+          <View style={{ flexShrink: 1 }}>
+            <Text variant="caption" color="muted" numberOfLines={isOorva ? undefined : 1}>
+              {caption}
             </Text>
-          )}
-        </View>
-        <Button {...cta} size="lg" style={isOorva ? { alignSelf: 'stretch' } : { flex: 1 }} />
+            {amountVariant === 'text' ? (
+              <Text variant="calloutStrong">{amountLabel}</Text>
+            ) : (
+              <Text variant="title2" tabular>
+                {amountLabel}
+              </Text>
+            )}
+          </View>
+        ) : null}
+        <Button {...cta} size="lg" style={isOorva || (cta.cx && !amountLabel) ? { alignSelf: 'stretch' } : { flex: 1 }} />
       </View>
       {note ? (
         <Text variant="caption" color={note.tone ?? 'muted'} align="center">
