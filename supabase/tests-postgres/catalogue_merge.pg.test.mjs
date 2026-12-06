@@ -137,6 +137,22 @@ async function searchDiagnostics(client, { city, provider, control, canonical, c
       $1::text, 16.50::double precision, 80.60::double precision, 'recommended', null, null, null, false, 50
     )
   `, [canonical.slug]);
+  const wrapperSteps = (await client.query(`
+    select r.provider_id,
+           r.provider_service_id is not null as has_ps,
+           r.city as phase0_city,
+           ps.category_id as ps_category,
+           public._catalogue_canonical_id(ps.category_id) as canonical_id,
+           public._is_bookable(public._catalogue_canonical_id(ps.category_id), r.provider_id, r.city,
+             (select cc.archetype from public.categories cc where cc.id = public._catalogue_canonical_id(ps.category_id)), null) as bookable_phase0_city,
+           public._is_bookable(public._catalogue_canonical_id(ps.category_id), r.provider_id, $2::text,
+             (select cc.archetype from public.categories cc where cc.id = public._catalogue_canonical_id(ps.category_id)), null) as bookable_fixture_city
+      from public._search_providers_phase0(
+        $1::text, 16.50::double precision, 80.60::double precision, 'recommended', null, null, null, false, 50
+      ) r
+      left join public.provider_services ps on ps.id = r.provider_service_id
+     where r.provider_id = $3::uuid
+  `, [child.slug, city, provider])).rows;
   const profile = await one(client, 'select count(*)::int as n from public.profiles where id = $1::uuid', [provider]);
   const flags = await one(client, `select value from public.app_config where key = 'archetype_flags'`);
   return {
@@ -148,6 +164,7 @@ async function searchDiagnostics(client, { city, provider, control, canonical, c
     controlId: control,
     profileRows: profile.n,
     archetypeFlags: flags?.value,
+    wrapperSteps,
     providerPredicates: await bookingPredicates(client, provider, canonical.id, city),
     controlPredicates: await bookingPredicates(client, control, canonical.id, city),
   };
