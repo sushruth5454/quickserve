@@ -24,6 +24,8 @@ export interface SlotPickerProps {
   nextAvailableLabel?: string;
   /** Called when a tap is refused (a gap, or past `maxContiguous`) so the screen can explain it. */
   onReject?: (reason: NonNullable<SlotToggleResult['rejected']>) => void;
+  /** Horizontal space taken by padding around the picker (px), so a nested picker drops to 2 columns when 3 would be too narrow. */
+  inset?: number;
   testID?: string;
 }
 
@@ -41,11 +43,12 @@ export function SlotPicker({
   onNextAvailable,
   nextAvailableLabel = 'Next available',
   onReject,
+  inset = 0,
   testID,
 }: SlotPickerProps) {
   const t = useTheme();
   const { width, fontScale } = useWindowDimensions();
-  const columns = resolveSlotColumns(width, fontScale);
+  const columns = resolveSlotColumns(width - inset, fontScale);
   const groups = useMemo(() => groupSlotsByDayPart(slots), [slots]);
   const hasAvailable = slots.some((s) => s.state === 'available');
 
