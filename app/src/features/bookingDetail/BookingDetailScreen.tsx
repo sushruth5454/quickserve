@@ -98,7 +98,7 @@ export function bookingTermsPlacement(layoutEnabled: boolean): 'before-history' 
   return layoutEnabled ? 'before-history' : 'after-history';
 }
 
-function useBookingLayoutFlags(): { bookingLayoutEnabled: boolean; creatorLayoutEnabled: boolean; scheduleUx: boolean } {
+function useBookingLayoutFlags(): { bookingLayoutEnabled: boolean; creatorLayoutEnabled: boolean; scheduleUx: boolean; activityLayout: boolean } {
   try {
     const { useAppFeatureFlags } = require('../../lib/featureFlags') as typeof import('../../lib/featureFlags');
     const flags = useAppFeatureFlags();
@@ -106,9 +106,10 @@ function useBookingLayoutFlags(): { bookingLayoutEnabled: boolean; creatorLayout
       bookingLayoutEnabled: flags.isOn('oorva_booking_ux'),
       creatorLayoutEnabled: flags.isOn('oorva_creators_ux'),
       scheduleUx: scheduleUxEnabled(flags),
+      activityLayout: flags.isOn('oorva_brand') && flags.isOn('oorva_cx_activity'),
     };
   } catch {
-    return { bookingLayoutEnabled: false, creatorLayoutEnabled: false, scheduleUx: false };
+    return { bookingLayoutEnabled: false, creatorLayoutEnabled: false, scheduleUx: false, activityLayout: false };
   }
 }
 
@@ -228,7 +229,7 @@ export default function BookingDetailScreen() {
   const brandIdentity = useBrandIdentity('account');
   const toast = useToast();
   const confirm = useConfirm();
-  const { bookingLayoutEnabled, creatorLayoutEnabled, scheduleUx } = useBookingLayoutFlags();
+  const { bookingLayoutEnabled, creatorLayoutEnabled, scheduleUx, activityLayout } = useBookingLayoutFlags();
   const sectionOrder = bookingDetailSectionOrder(bookingLayoutEnabled, creatorLayoutEnabled);
   const startPayment = usePayment();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -1175,7 +1176,7 @@ export default function BookingDetailScreen() {
   const readback = (
     <>
       {currentError ? <ErrorState message={currentError} onRetry={() => void refresh()} /> : null}
-      {currentLastRead != null ? (
+      {currentLastRead != null && !activityLayout ? (
         <Card gap={t.spacing.xs}>
           <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(currentLastRead)}</Text>
         </Card>
@@ -1213,9 +1214,15 @@ export default function BookingDetailScreen() {
       paying={busy}
     />
   );
+  const statusWithFreshness = activityLayout && currentLastRead != null ? (
+    <>
+      {status}
+      <Text variant="caption" color="muted">Last updated {formatMoneyReadAt(currentLastRead)}</Text>
+    </>
+  ) : status;
   const sectionContent: Partial<Record<BookingDetailSection, ReactNode>> = {
     readback,
-    status,
+    status: statusWithFreshness,
     currentDelivery,
     currentCode,
     revisionAction,
