@@ -32,11 +32,16 @@ export default function MerchantWorkQueues({
     if (!refreshKey) return;
     let active = true;
     // Counts are a convenience: a failed read leaves the queue row without a number.
+    // The api modules load lazily so the workspace screen keeps its existing module graph.
     const enquiryRead = enquiriesEnabled
-      ? import('../shops/api').then((api) => api.listShopProductEnquiries()).catch(() => null)
+      ? Promise.resolve()
+          .then(() => (require('../shops/api') as typeof import('../shops/api')).listShopProductEnquiries())
+          .catch(() => null)
       : Promise.resolve(null);
     const rfqRead = rfqEnabled
-      ? import('../rfq/api').then((api) => api.listMySupplierRfqs()).catch(() => null)
+      ? Promise.resolve()
+          .then(() => (require('../rfq/api') as typeof import('../rfq/api')).listMySupplierRfqs())
+          .catch(() => null)
       : Promise.resolve(null);
     void Promise.all([enquiryRead, rfqRead]).then(([enquiries, rfqs]) => {
       if (active) setCounts(merchantShopWorkCounts(enquiries, rfqs, shopId, Date.now()));

@@ -60,8 +60,8 @@ jest.doMock('../../../components/ui', () => {
     Badge: ({ label }: { label: string }) => h('span', { 'data-testid': 'badge' }, label),
     BottomSheet: ({ visible, title, children, footer }: { visible: boolean; title: string; children: React.ReactNode; footer?: React.ReactNode }) =>
       visible ? h('div', { role: 'dialog', 'aria-label': title }, children, footer) : null,
-    Button: ({ title, onPress, disabled, loading }: { title: string; onPress?: () => void; disabled?: boolean; loading?: boolean }) =>
-      h('button', { type: 'button', 'aria-label': title, disabled: !!disabled || !!loading, onClick: onPress }, title),
+    Button: ({ title, onPress, disabled, loading, testID }: { title: string; onPress?: () => void; disabled?: boolean; loading?: boolean; testID?: string }) =>
+      h('button', { type: 'button', 'aria-label': title, 'data-testid': testID, disabled: !!disabled || !!loading, onClick: onPress }, title),
     Card: ({ children }: { children: React.ReactNode }) => h('section', null, children),
     Chip: ({ label }: { label: string }) => h('button', { type: 'button' }, label),
     EmptyState: ({ title }: { title: string }) => h('section', null, title),

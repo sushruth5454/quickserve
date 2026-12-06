@@ -27,7 +27,7 @@ export async function addBusinessMemberByPhone(
 ): Promise<StaffPhoneStatus> {
   const normalized = normalizeIndianPhone(phone);
   if (!normalized) throw new Error(STAFF_PHONE_INVALID_MESSAGE);
-  const { supabase } = await import('../../lib/supabase');
+  const { supabase } = require('../../lib/supabase') as typeof import('../../lib/supabase');
   const { data, error } = await supabase.rpc('add_business_member_by_phone', {
     p_owner_id: ownerId,
     p_phone: normalized,
