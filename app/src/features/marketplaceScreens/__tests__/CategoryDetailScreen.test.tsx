@@ -1,10 +1,14 @@
 import type React from 'react';
 
-const mockRuntime = jest.hoisted(() => ({
-  hookIndex: 0,
-  states: [] as unknown[],
-  flagsOn: [] as string[],
-}));
+const mockRuntime: {
+  hookIndex: number;
+  states: unknown[];
+  flagsOn: string[];
+} = { hookIndex: 0, states: [], flagsOn: [] };
+
+const mockApplyUpdate = (next: unknown, current: unknown): unknown => (
+  typeof next === 'function' ? (next as (value: unknown) => unknown)(current) : next
+);
 
 jest.mock('react', () => {
   const actual = jest.requireActual<typeof import('react')>('react');
@@ -30,9 +34,7 @@ jest.mock('react', () => {
       return [
         mockRuntime.states[index],
         (next: unknown) => {
-          mockRuntime.states[index] = typeof next === 'function'
-            ? (next as (previous: unknown) => unknown)(mockRuntime.states[index])
-            : next;
+          mockRuntime.states[index] = mockApplyUpdate(next, mockRuntime.states[index]);
         },
       ];
     },
