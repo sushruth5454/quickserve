@@ -15,10 +15,12 @@ export interface FieldRowProps {
   onPress: () => void;
   accessibilityHint?: string;
   testID?: string;
+  /** Half-width rows: drops the trailing "Change ›" and tightens padding so the value is not squeezed. */
+  compact?: boolean;
 }
 
 /** The 56 pt tappable row shared by `DateField` and `TimeField`: icon, label over value, trailing "Change ›". */
-export function FieldRow({ icon, label, valueText, placeholder, error, disabled, onPress, accessibilityHint, testID }: FieldRowProps) {
+export function FieldRow({ icon, label, valueText, placeholder, error, disabled, onPress, accessibilityHint, testID, compact }: FieldRowProps) {
   const t = useTheme();
   const hasValue = valueText.length > 0;
   return (
@@ -34,9 +36,9 @@ export function FieldRow({ icon, label, valueText, placeholder, error, disabled,
         style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
-          gap: t.spacing.md,
+          gap: compact ? t.spacing.sm : t.spacing.md,
           minHeight: 56,
-          paddingHorizontal: t.spacing.lg,
+          paddingHorizontal: compact ? t.spacing.md : t.spacing.lg,
           paddingVertical: t.spacing.sm,
           borderRadius: t.radii.md,
           borderWidth: 1,
@@ -54,9 +56,11 @@ export function FieldRow({ icon, label, valueText, placeholder, error, disabled,
             {hasValue ? valueText : placeholder}
           </Text>
         </View>
-        <Text variant="subheadStrong" color="primaryText">
-          {hasValue ? 'Change ›' : 'Select ›'}
-        </Text>
+        {compact ? null : (
+          <Text variant="subheadStrong" color="primaryText">
+            {hasValue ? 'Change ›' : 'Select ›'}
+          </Text>
+        )}
       </Pressable>
       {error ? (
         <Text variant="footnote" color="dangerText" accessibilityLiveRegion="polite" style={{ marginTop: t.spacing.xs, marginHorizontal: t.spacing.xs }}>

@@ -3909,10 +3909,12 @@ await step('me-customer-again', async () => {
 async function cx6At320(fn, pg = page) {
   const original = pg.viewportSize() ?? { width: 393, height: 852 };
   await pg.setViewportSize({ width: 320, height: 844 });
+  await pg.waitForTimeout(700);
   try {
     await fn();
   } finally {
     await pg.setViewportSize(original);
+    await pg.waitForTimeout(500);
   }
 }
 // Opens a DateField, proves the CalendarSheet appeared, audits and captures it at 393 and 320 px, then picks a day.
