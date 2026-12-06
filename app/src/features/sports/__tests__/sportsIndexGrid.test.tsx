@@ -151,3 +151,5 @@ describe('SportsIndexScreen activity grid (WP-CX7 D-02)', () => {
     expect(container.querySelector('[data-testid="legacy-tile-grid"]')).toBeNull();
     expect(container.querySelector('[data-testid="tile"]')).toBeNull();
     expect(container.textContent).toContain('Badminton');
+  });
+});
