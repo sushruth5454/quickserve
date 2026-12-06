@@ -25,3 +25,12 @@ Shared gate hook: `app/src/features/serviceScreens/creatorCx.ts`, with `__tests_
 - UNCAPTURED: no CX captures for these screens were found in `e2e/` in this worktree (`CX-CAP-captures.md` is not present on this branch). Screens to be confirmed against the e2e-local artifact: RecurringProviderDetail, ProposalDelivery, RequestDetail comparison, ProposalDetail acceptance, ProposalCompose.
 - UNVERIFIED-NATIVE: all layout checks are web-only; native rendering is unverified.
 - Type-check and tests: not run locally (no npm on this machine). CI is the only verification.
+
+## Run log
+- Lane CI 47627073229: FAIL (requestReadback.test.tsx, top-level useFeature import). Fixed in 59422a37 via lazy require.
+- Lane CI 47628373400 on 59422a37: PASS.
+- e2e-local 47628408185 on 59422a37: FAIL in Pass B proposal flow (customer brief submit on /request/new did not navigate). Pass A passed. Not yet proven as branch-caused; main baseline not run.
+- Draft PR: https://github.com/sushruth5454/quickserve/pull/22
+- Screenshots: after = e2e-local-screenshots of 47628408185 (session files/cx-screens/CX9/after). UNCAPTURED: before baseline.
+- DEFERRED: F-03 (HomeV2.tsx, CX6).
+- F-04 partial: lowest-price highlight and per-proposal delivery terms not shown under cx.
