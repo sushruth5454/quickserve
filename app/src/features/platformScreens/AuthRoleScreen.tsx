@@ -113,6 +113,7 @@ export default function AuthRoleScreen() {
   const authUxFlag = useFeature('oorva_auth_ux');
   const authUx = identity.source === 'bundled' && authUxFlag;
   const showLogo = identity.source === 'bundled';
+  const cxAuth = useFeature('oorva_cx_auth') && showLogo;
 
   return (
     <Screen
@@ -137,11 +138,16 @@ export default function AuthRoleScreen() {
             context="auth"
             variant="full"
             colorScheme={t.dark ? 'dark' : 'light'}
+            trimmed={cxAuth}
             testID="oorva-brand-welcome"
           />
         ) : null}
 
-        {authUx ? (
+        {cxAuth ? (
+          identity.tagline ? (
+            <Text testID={authUx ? 'o13c-auth-ux' : undefined} variant="footnote" color="muted">{identity.tagline}</Text>
+          ) : null
+        ) : authUx ? (
           <View testID="o13c-auth-ux" style={{ gap: t.spacing.xs }}>
             <Text variant="overline">{identity.displayName}</Text>
             {identity.tagline ? <Text variant="footnote" color="muted">{identity.tagline}</Text> : null}

@@ -19,6 +19,7 @@ const mockUnread = {
   refresh: jest.fn<Promise<void>, []>(),
 };
 let mockUserId: string | null = 'customer-1';
+let mockFlags: Record<string, boolean> = {};
 interface NotificationScreenRoot {
   render(children: React.ReactNode): void;
   unmount(): void;
@@ -89,10 +90,11 @@ jest.doMock('../ui', () => {
       disabled,
       'aria-busy': loading,
     }, title),
-    EmptyState: ({ title, message }: { title: string; message: string }) =>
+    EmptyState: ({ title, message, actionLabel, onAction }: { title: string; message: string; actionLabel?: string; onAction?: () => void }) =>
       ReactModule.createElement('section', null,
         ReactModule.createElement('h2', null, title),
-        ReactModule.createElement('p', null, message)),
+        ReactModule.createElement('p', null, message),
+        actionLabel ? ReactModule.createElement('button', { type: 'button', onClick: onAction }, actionLabel) : null),
     ErrorState: ({ message, onRetry }: { message?: string | null; onRetry?: () => void }) =>
       ReactModule.createElement('section', { role: 'alert' },
         ReactModule.createElement('p', null, message),
@@ -132,6 +134,9 @@ jest.doMock('../../lib/api', () => ({
   listNotifications: (...args: [number?]) => mockApi.listNotifications(...args),
   markNotificationsRead: (...args: [string[] | null]) => mockApi.markNotificationsRead(...args),
   getChatHeading: (...args: [string]) => mockApi.getChatHeading(...args),
+}));
+jest.doMock('../../lib/featureFlags', () => ({
+  useFeature: (key: string) => mockFlags[key] === true,
 }));
 jest.doMock('../../lib/auth', () => ({
   useAuth: () => ({ userId: mockUserId }),
@@ -203,6 +208,7 @@ async function click(element: Element) {
 }
 
 beforeEach(() => {
+  mockFlags = {};
   mockUserId = 'customer-1';
   mockUnread.map = {};
   mockUnread.refresh.mockReset().mockResolvedValue(undefined);
@@ -543,5 +549,80 @@ describe('NotificationsScreen', () => {
     })).toBe(JSON.stringify({
       actual: { currentHeading: true, currentContext: true, staleHeadingDiscarded: true },
     }));
+  });
+});
+
+describe('NotificationsScreen oorva_cx_activity', () => {
+  const on = () => { mockFlags = { oorva_brand: true, oorva_cx_activity: true }; };
+
+  it('signed-out with the switch ON explains and offers sign in', async () => {
+    on();
+    mockUserId = null;
+    const view = await renderScreen();
+    const signIn = Array.from(view.querySelectorAll('button')).find((b) => b.textContent === 'Sign in');
+    expect(JSON.stringify({ text: view.textContent, hasSignIn: !!signIn })).toContain('"hasSignIn":true');
+    expect(view.textContent).toContain('Sign in to see your notifications');
+    await click(signIn!);
+    expect(mockRouter.push).toHaveBeenCalledWith('/login');
+  });
+
+  it('signed-out with the switch OFF keeps the legacy empty state without an action', async () => {
+    mockUserId = null;
+    const view = await renderScreen();
+    expect(view.textContent).toContain('No notifications yet');
+    expect(Array.from(view.querySelectorAll('button')).some((b) => b.textContent === 'Sign in')).toBe(false);
+  });
+
+  it('empty with the switch ON offers a next step; OFF has none', async () => {
+    mockApi.listNotifications.mockResolvedValue([]);
+    const off = await renderScreen();
+    expect(Array.from(off.querySelectorAll('button')).some((b) => b.textContent === 'Browse services')).toBe(false);
+    await act(async () => root?.unmount());
+    host?.remove();
+    on();
+    const view = await renderScreen();
+    const browse = Array.from(view.querySelectorAll('button')).find((b) => b.textContent === 'Browse services');
+    expect(!!browse).toBe(true);
+    await click(browse!);
+    expect(mockRouter.push).toHaveBeenCalledWith('/');
+  });
+
+  it('a request that never settles ends in an error with retry; OFF keeps skeletons', async () => {
+    jest.useFakeTimers();
+    try {
+      mockApi.listNotifications.mockImplementation(() => new Promise(() => undefined));
+      on();
+      const view = await renderScreen();
+      expect(view.querySelectorAll('[data-testid="skeleton"]').length).toBe(4);
+      await act(async () => { jest.advanceTimersByTime(12_001); });
+      const retry = Array.from(view.querySelectorAll('button')).find((b) => b.textContent === 'Try again');
+      expect(JSON.stringify({ text: view.textContent, retry: !!retry })).toContain('"retry":true');
+      const callsBefore = mockApi.listNotifications.mock.calls.length;
+      await click(retry!);
+      expect(mockApi.listNotifications.mock.calls.length).toBe(callsBefore + 1);
+      expect(view.querySelectorAll('[data-testid="skeleton"]').length).toBe(4);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('OFF never times out into an error', async () => {
+    jest.useFakeTimers();
+    try {
+      mockApi.listNotifications.mockImplementation(() => new Promise(() => undefined));
+      const view = await renderScreen();
+      await act(async () => { jest.advanceTimersByTime(60_000); });
+      expect(view.querySelectorAll('[data-testid="skeleton"]').length).toBe(4);
+      expect(view.querySelector('[role="alert"]')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('populated list is unchanged with the switch ON', async () => {
+    on();
+    const view = await renderScreen();
+    expect(view.querySelector('button[aria-label^="Unread."]')).not.toBeNull();
+    expect(view.textContent).not.toContain('Browse services');
   });
 });

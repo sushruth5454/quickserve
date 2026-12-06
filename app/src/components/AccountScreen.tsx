@@ -44,6 +44,7 @@ export function AccountScreen({ mode }: { mode: 'customer' | 'provider' }) {
   const flags = useAppFeatureFlags();
   const identity = useBrandIdentity('account');
   const compositionEnabled = flags.isOn('oorva_brand') && flags.isOn('oorva_account_ux');
+  const tabRootTitle = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_activity');
   const toast = useToast();
   const confirm = useConfirm();
   const { session, setActiveRole } = useAuth();
@@ -511,7 +512,9 @@ export function AccountScreen({ mode }: { mode: 'customer' | 'provider' }) {
   );
 
   return (
-    <Screen inTabs header={<Header title={tr('account.header')} large back={false} />} gap={t.spacing.section}>
+    <Screen inTabs header={tabRootTitle
+      ? <View style={{ paddingLeft: t.spacing.md }}><Header title={tr('account.header')} back={false} /></View>
+      : <Header title={tr('account.header')} large back={false} />} gap={t.spacing.section}>
       <Card padding={0} gap={0}>
         <Pressable
           accessibilityRole="button"
