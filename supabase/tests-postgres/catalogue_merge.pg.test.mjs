@@ -271,13 +271,15 @@ export async function run(context) {
       { message: 'admin only' },
     );
 
-    const before = await snapshotCategories(client);
     const migrationSql = await readFile(MIGRATION, 'utf8');
     const dataSql = migrationSql.slice(migrationSql.indexOf(DATA_SECTION_MARKER));
     assert.ok(dataSql.length > DATA_SECTION_MARKER.length, 'data section located in migration');
 
     await client.query('begin');
     try {
+      // Seeded categories may load after migrations, so the first application is not always a no-op.
+      await client.query(dataSql);
+      const before = await snapshotCategories(client);
       await client.query(dataSql);
       const after = await snapshotCategories(client);
       assert.deepEqual(after, before, 'migration data section re-run is a no-op');
