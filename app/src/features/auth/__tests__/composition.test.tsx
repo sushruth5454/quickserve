@@ -119,7 +119,10 @@ jest.mock('../../../components/ui', () => ({
   useToast: () => jest.fn(),
 }));
 jest.mock('../../../branding/FeatureFlagsProvider', () => ({
-  useFeature: (key: string) => mockFeatureFlags.oorva_brand && (\n    (key === 'oorva_auth_ux' && mockFeatureFlags.oorva_auth_ux)\n    || (key === 'oorva_cx_auth' && mockFeatureFlags.oorva_cx_auth)\n  ),
+  useFeature: (key: string) => mockFeatureFlags.oorva_brand && (
+    (key === 'oorva_auth_ux' && mockFeatureFlags.oorva_auth_ux)
+    || (key === 'oorva_cx_auth' && mockFeatureFlags.oorva_cx_auth)
+  ),
 }));
 jest.mock('../../../branding/useBrandIdentity', () => ({
   useBrandIdentity: (context: string) => {
