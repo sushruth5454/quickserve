@@ -148,7 +148,6 @@ describe('SportsIndexScreen activity grid (WP-CX7 D-02)', () => {
     setFlags({ oorva_brand: false, oorva_cx_sports: true, oorva_sports_ux: true, category_images: true, sports: true });
     await mount();
 
-    expect(container.querySelector('[data-testid="sports-home-legacy"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="legacy-tile-grid"]')).toBeNull();
-  });
-});
+    expect(container.querySelector('[data-testid="tile"]')).toBeNull();
+    expect(container.textContent).toContain('Badminton');
