@@ -436,7 +436,7 @@ as $$
        public._catalogue_canonical_id(c.id),
        h.provider_id,
        h.city,
-       c.archetype,
+       (select cc.archetype from public.categories as cc where cc.id = public._catalogue_canonical_id(c.id)),
        case when p_scheduled_at is null then null
             else tstzrange(p_scheduled_at, p_scheduled_at + interval '2 hours', '[)') end
      )
