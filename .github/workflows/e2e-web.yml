@@ -175,7 +175,7 @@ jobs:
           print(json.dumps(state, indent=2, sort_keys=True, ensure_ascii=False))
           PY
 
-      - name: Pin the feature switches the smoke test expects (restored afterwards)
+      - name: Pin the Oorva feature switches ON (restored afterwards)
         id: pin_flags
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -183,77 +183,9 @@ jobs:
           E2E_FLAGS_STATE: flags-snapshot.json
         run: python3 scripts/ci/e2e-flags.py pin
 
-      - name: Set legacy feature switches OFF
-        id: legacy_flags
-        if: ${{ steps.pin_flags.outcome == 'success' }}
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-        run: python3 scripts/ci/e2e-flags.py legacy-off
-
-      - name: Run legacy smoke test (redesign switches OFF)
-        id: pass_a
-        if: ${{ steps.legacy_flags.outcome == 'success' }}
-        continue-on-error: true
-        working-directory: e2e
-        env:
-          BASE_URL: http://localhost:8081
-          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
-          SHOTS_DIR: ${{ github.workspace }}/e2e-shots
-          DEMO_PROJECT: ${{ vars.DEMO_PROJECT }}
-          ADMIN_E2E_PHONE: ${{ secrets.ADMIN_E2E_PHONE }}
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-          NEW_PRO_PHONE: '9000000301'
-          QA_MARKER: 'QA-E2E web-smoke ${{ github.run_id }}-${{ github.run_attempt }}'
-        run: node web-smoke.mjs
-
-      - name: Archive legacy smoke artifacts (preserve OTP cooldown state)
-        if: always() && steps.pass_a.outcome != 'skipped'
-        run: |
-          mkdir -p e2e-shots/pass-a
-          find e2e-shots -maxdepth 1 -type f ! -name 'otp-cooldowns.json' -exec mv {} e2e-shots/pass-a/ \;
-
-      - name: Remove Pass A QA data
-        id: cleanup_pass_a
-        if: always() && steps.pass_a.outcome != 'skipped'
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-          DEMO_PROJECT: ${{ vars.DEMO_PROJECT }}
-          QA_MARKER: 'QA-E2E web-smoke ${{ github.run_id }}-${{ github.run_attempt }}'
-        run: python3 scripts/ci/e2e-demo-state.py cleanup-qa
-
-      - name: Reset demo fixtures for Pass B
-        id: reset_pass_b_demo
-        if: always() && steps.cleanup_pass_a.outcome == 'success'
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-          DEMO_PROJECT: ${{ vars.DEMO_PROJECT }}
-        run: python3 scripts/ci/e2e-demo-state.py reset
-
-      - name: Reset fresh-provider test user for Pass B
-        id: reset_new_pro_pass_b
-        if: always() && steps.reset_pass_b_demo.outcome == 'success'
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-          DEMO_PROJECT: ${{ vars.DEMO_PROJECT }}
-        run: python3 scripts/ci/e2e-demo-state.py reset-fresh-provider
-
-      - name: Set redesign feature switches ON
-        id: redesign_flags
-        if: ${{ always() && steps.reset_new_pro_pass_b.outcome == 'success' }}
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-        run: python3 scripts/ci/e2e-flags.py redesign-on
-
       - name: Prepare fresh guest OTP test account
         id: prepare_guest_otp
-        if: ${{ always() && steps.redesign_flags.outcome == 'success' }}
+        if: ${{ steps.pin_flags.outcome == 'success' }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
@@ -265,8 +197,8 @@ jobs:
           GUEST_OTP_STATE: ${{ runner.temp }}/guest-otp-snapshot.json
         run: python3 scripts/ci/e2e-guest-otp.py prepare
 
-      - name: Run redesigned smoke test (redesign switches ON)
-        id: pass_b
+      - name: Run Oorva smoke test (Oorva switches ON)
+        id: oorva_pass
         if: ${{ always() && steps.prepare_guest_otp.outcome == 'success' }}
         continue-on-error: true
         working-directory: e2e
@@ -283,13 +215,14 @@ jobs:
           GUEST_E2E_PHONE: ${{ secrets.GUEST_E2E_PHONE }}
           QA_MARKER: 'QA-E2E web-smoke ${{ github.run_id }}-${{ github.run_attempt }}'
           E2E_FLAGS: 'on'
+          E2E_OORVA_BRAND: 'on'
         run: node web-smoke.mjs
 
-      - name: Archive redesigned smoke artifacts
-        if: always() && steps.pass_b.outcome != 'skipped'
+      - name: Archive Oorva smoke artifacts (preserve OTP cooldown state)
+        if: always() && steps.oorva_pass.outcome != 'skipped'
         run: |
-          mkdir -p e2e-shots/pass-b
-          find e2e-shots -maxdepth 1 -type f ! -name 'otp-cooldowns.json' -exec mv {} e2e-shots/pass-b/ \;
+          mkdir -p e2e-shots/oorva
+          find e2e-shots -maxdepth 1 -type f ! -name 'otp-cooldowns.json' -exec mv {} e2e-shots/oorva/ \;
 
       - name: Restore guest OTP test settings
         id: restore_guest_otp
@@ -347,7 +280,7 @@ jobs:
           E2E_FLAGS_STATE: flags-snapshot.json
         run: python3 scripts/ci/e2e-flags.py verify
 
-      - name: Remove Pass B QA data
+      - name: Remove Oorva smoke QA data
         id: cleanup_final
         if: always()
         continue-on-error: true
@@ -364,14 +297,8 @@ jobs:
           RESET_NEW_PRO_OUTCOME: ${{ steps.reset_new_pro.outcome }}
           RESET_DEMO_OUTCOME: ${{ steps.reset_demo.outcome }}
           PIN_FLAGS_OUTCOME: ${{ steps.pin_flags.outcome }}
-          LEGACY_FLAGS_OUTCOME: ${{ steps.legacy_flags.outcome }}
-          PASS_A_OUTCOME: ${{ steps.pass_a.outcome }}
-          CLEANUP_PASS_A_OUTCOME: ${{ steps.cleanup_pass_a.outcome }}
-          RESET_PASS_B_DEMO_OUTCOME: ${{ steps.reset_pass_b_demo.outcome }}
-          RESET_NEW_PRO_PASS_B_OUTCOME: ${{ steps.reset_new_pro_pass_b.outcome }}
-          REDESIGN_FLAGS_OUTCOME: ${{ steps.redesign_flags.outcome }}
           PREPARE_GUEST_OTP_OUTCOME: ${{ steps.prepare_guest_otp.outcome }}
-          PASS_B_OUTCOME: ${{ steps.pass_b.outcome }}
+          OORVA_PASS_OUTCOME: ${{ steps.oorva_pass.outcome }}
           RESTORE_GUEST_OTP_OUTCOME: ${{ steps.restore_guest_otp.outcome }}
           VERIFY_GUEST_OTP_OUTCOME: ${{ steps.verify_guest_otp.outcome }}
           RESET_GUEST_USER_OUTCOME: ${{ steps.reset_guest_user.outcome }}
@@ -379,7 +306,7 @@ jobs:
           VERIFY_FLAGS_OUTCOME: ${{ steps.verify_flags.outcome }}
           CLEANUP_FINAL_OUTCOME: ${{ steps.cleanup_final.outcome }}
         run: |
-          for outcome in "$RESET_NEW_PRO_OUTCOME" "$RESET_DEMO_OUTCOME" "$PIN_FLAGS_OUTCOME" "$LEGACY_FLAGS_OUTCOME" "$PASS_A_OUTCOME" "$CLEANUP_PASS_A_OUTCOME" "$RESET_PASS_B_DEMO_OUTCOME" "$RESET_NEW_PRO_PASS_B_OUTCOME" "$REDESIGN_FLAGS_OUTCOME" "$PREPARE_GUEST_OTP_OUTCOME" "$PASS_B_OUTCOME" "$RESTORE_GUEST_OTP_OUTCOME" "$VERIFY_GUEST_OTP_OUTCOME" "$RESET_GUEST_USER_OUTCOME" "$RESTORE_FLAGS_OUTCOME" "$VERIFY_FLAGS_OUTCOME" "$CLEANUP_FINAL_OUTCOME"; do
+          for outcome in "$RESET_NEW_PRO_OUTCOME" "$RESET_DEMO_OUTCOME" "$PIN_FLAGS_OUTCOME" "$PREPARE_GUEST_OTP_OUTCOME" "$OORVA_PASS_OUTCOME" "$RESTORE_GUEST_OTP_OUTCOME" "$VERIFY_GUEST_OTP_OUTCOME" "$RESET_GUEST_USER_OUTCOME" "$RESTORE_FLAGS_OUTCOME" "$VERIFY_FLAGS_OUTCOME" "$CLEANUP_FINAL_OUTCOME"; do
             if [ "$outcome" != "success" ]; then
               echo "Hosted E2E gate failed; step outcome: $outcome"
               exit 1

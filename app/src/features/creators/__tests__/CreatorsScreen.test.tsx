@@ -3,6 +3,7 @@ import type { Catalogue, CatalogueCategory } from '../../catalogue/model';
 
 const mockRuntime = {
   enabled: true,
+  offFlags: new Set<string>(),
   city: 'Hyderabad',
   states: [] as unknown[],
   hookIndex: 0,
@@ -52,8 +53,9 @@ jest.mock('../../../components/ui', () => ({
   Text: 'Text',
 }));
 jest.mock('../../catalogue/api', () => ({ getCatalogue: jest.fn() }));
+jest.mock('../../catalogue/CatalogueSections', () => ({ CatalogueSections: 'CatalogueSections' }));
 jest.mock('../../../lib/featureFlags', () => ({
-  useAppFeatureFlags: () => ({ isOn: () => mockRuntime.enabled }),
+  useAppFeatureFlags: () => ({ isOn: (key: string) => mockRuntime.enabled && !mockRuntime.offFlags.has(key) }),
 }));
 jest.mock('../../../lib/locationContext', () => ({
   useSelectedLocation: () => ({ location: { city: mockRuntime.city } }),
@@ -118,6 +120,8 @@ async function loadAndSettle() {
 
 beforeEach(() => {
   mockRuntime.enabled = true;
+  // Row-layout tests run with the grid kill switch OFF; the grid has its own cases below.
+  mockRuntime.offFlags = new Set(['oorva_catalogue_grid_ux']);
   mockRuntime.city = 'Hyderabad';
   mockRuntime.states = [];
   mockRuntime.hookIndex = 0;
@@ -191,5 +195,33 @@ describe('CreatorsScreen', () => {
       pathname: '/category/[slug]',
       params: { slug: photography.slug, name: photography.name },
     });
+  });
+
+  it('MK-CREATORS-grid uses the shared 3-column catalogue grid for the creators and events family', async () => {
+    mockRuntime.offFlags = new Set();
+    const photography = category('photography', 'photo-video');
+    const decorator = category('decorator', 'weddings-events');
+    const data = catalogue([photography, decorator]);
+    getCatalogue.mockResolvedValue(data);
+    renderScreen();
+    await loadAndSettle();
+
+    const tree = renderScreen();
+    const sections = findElements(tree, 'CatalogueSections');
+    expect(sections).toHaveLength(1);
+    expect(sections[0]?.props).toMatchObject({ verticals: data.verticals, filter: '' });
+    expect(sections[0]?.props.verticalSlugs).toEqual(expect.arrayContaining(['photo-video', 'weddings-events']));
+    expect(findElements(tree, 'CategoryRow')).toHaveLength(0);
+    expect(findElements(tree, 'Button')).toHaveLength(0);
+  });
+
+  it('MK-CREATORS-grid-needs-brand keeps the earlier layout when oorva_brand is OFF', async () => {
+    mockRuntime.offFlags = new Set(['oorva_brand']);
+    getCatalogue.mockResolvedValue(catalogue([category('photography', 'photo-video')]));
+    renderScreen();
+    await loadAndSettle();
+
+    const tree = renderScreen();
+    expect(findElements(tree, 'CatalogueSections')).toHaveLength(0);
   });
 });

@@ -202,10 +202,7 @@ await h.scenario('SV-REQUEST-CARD-01 server deadline, family and owner action pr
   const ordinary = ownerRows.find((row) => row.booking_id === ordinaryId);
   const recurring = ownerRows.find((row) => row.booking_id === recurringId);
   const ordinaryExpected = ordinary && Date.parse(ordinary.request_expires_at) === Date.parse(ordinary.expected_deadline);
-  const flagOff = await one(`
-    select f.enabled from public.feature_flags as f where f.key = 'oorva_provider_ux'::text
-  `);
-  const actual = { ownerRows, managerRows, strangerRows, customerRows, flagOff };
+  const actual = { ownerRows, managerRows, strangerRows, customerRows };
   check(
     ownerRows.length === 2
       && ordinary?.status === 'requested'
@@ -224,8 +221,7 @@ await h.scenario('SV-REQUEST-CARD-01 server deadline, family and owner action pr
       && managerRows.length === 2
       && managerRows.every((row) => row.can_accept === false && row.can_decline === false && row.address_line === null)
       && strangerRows.length === 0
-      && customerRows.length === 0
-      && flagOff?.enabled === false,
+      && customerRows.length === 0,
     'safe response exposes current ordinary deadline and family while recurring requests have no false timer and only the owner gets actions',
     actual,
   );
