@@ -5,6 +5,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, Header, Input, Screen, Seg
 import { listProviders, setProviderReview, setProviderSuspended, type AdminProvider } from '../../lib/adminApi';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { providerReviewActions, type ProviderReviewAction } from '../adminPeople/model';
+import { ADMIN_PAGE_SIZE, adminAtCap, adminPeekPage, adminSlicePage } from '../../lib/adminPaging';
 import { formatPhone } from '../../lib/phone';
 import { useTheme } from '../../theme';
 
@@ -40,6 +41,7 @@ export default function AdminPeopleScreen() {
   const t = useTheme();
   const flags = useAppFeatureFlags();
   const queueFirstCompositionEnabled = flags.isOn('oorva_admin_ops_ux');
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
   const confirm = useConfirm();
   const toast = useToast();
   const [filter, setFilter] = useState('all');
@@ -52,15 +54,29 @@ export default function AdminPeopleScreen() {
   const operationLocks = useRef(new Set<string>());
   const searchState = useRef({ filter, q });
   searchState.current = { filter, q };
+  const shown = useRef(ADMIN_PAGE_SIZE);
+  const cxRef = useRef(cx);
+  cxRef.current = cx;
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (more = false) => {
     const request = ++requestSequence.current;
     const currentSearch = searchState.current;
     setError(null);
-    setRows(null);
+    if (!more) setRows(null);
     try {
-      const result = await listProviders(currentSearch.filter, currentSearch.q || null);
-      if (request !== requestSequence.current) return null;
+      let result: AdminProvider[];
+      if (cxRef.current) {
+        const page = await listProviders(currentSearch.filter, currentSearch.q || null, adminPeekPage(shown.current));
+        if (request !== requestSequence.current) return null;
+        const sliced = adminSlicePage(page, shown.current);
+        result = sliced.rows;
+        setHasMore(sliced.hasMore);
+      } else {
+        result = await listProviders(currentSearch.filter, currentSearch.q || null);
+        if (request !== requestSequence.current) return null;
+      }
       setRows(result);
       return null;
     } catch (e) {
@@ -68,10 +84,21 @@ export default function AdminPeopleScreen() {
       const message = e instanceof Error ? e.message : 'Provider list could not be loaded.';
       setError(message);
       return message;
+    } finally {
+      if (request === requestSequence.current) setLoadingMore(false);
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { void load(); }, [load, filter, q]));
+  useFocusEffect(useCallback(() => {
+    shown.current = ADMIN_PAGE_SIZE;
+    void load();
+  }, [load, filter, q]));
+
+  const loadMore = () => {
+    shown.current += ADMIN_PAGE_SIZE;
+    setLoadingMore(true);
+    void load(true);
+  };
 
   const run = async (provider: AdminProvider, action: ProviderReviewAction | 'suspend' | 'restore') => {
     if (operationLocks.current.has(provider.id)) return;
@@ -228,6 +255,13 @@ export default function AdminPeopleScreen() {
         );
       }) : rows?.length === 0 ? (
         <EmptyState title="No providers found" message="No providers match this search and filter." />
+      ) : null}
+      {cx && rows && hasMore ? (
+        adminAtCap(shown.current, hasMore) ? (
+          <Text variant="caption" color="muted">Showing the first {rows.length} providers. Narrow the search or filter to see others.</Text>
+        ) : (
+          <Button title="Load more" variant="outline" loading={loadingMore} disabled={loadingMore} onPress={loadMore} />
+        )
       ) : null}
       {queueFirstCompositionEnabled ? auditLogShortcut : null}
     </Screen>

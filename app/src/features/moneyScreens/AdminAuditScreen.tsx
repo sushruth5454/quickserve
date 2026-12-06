@@ -1,7 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text } from '../../components/ui';
 import { listAudit, type AdminAuditEntry } from '../../lib/adminApi';
+import { ADMIN_PAGE_SIZE, adminAtCap, adminPeekPage, adminSlicePage } from '../../lib/adminPaging';
 import { useAuth } from '../../lib/auth';
 import { useTheme } from '../../theme';
 import { formatMoneyReadAt } from '../money/moneyReadback';
@@ -13,11 +14,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export default function AdminAuditScreen() {
   const t = useTheme();
   const { userId, activeRole } = useAuth();
-  const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
+  const flags = useAppFeatureFlags();
+  const moneyLayoutEnabled = flags.isOn('oorva_admin_money_ux');
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
   const { target: routeTarget } = useLocalSearchParams<{ target?: string }>();
   const [targetInput, setTargetInput] = useState(routeTarget ?? '');
   const [target, setTarget] = useState(routeTarget ?? '');
   const [filterError, setFilterError] = useState<string | null>(null);
+  const [shown, setShown] = useState(ADMIN_PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const shownRef = useRef(ADMIN_PAGE_SIZE);
 
   useEffect(() => {
     const nextTarget = routeTarget ?? '';
@@ -26,19 +32,35 @@ export default function AdminAuditScreen() {
   }, [routeTarget]);
 
   const normalized = target.trim();
+  useEffect(() => {
+    shownRef.current = ADMIN_PAGE_SIZE;
+    setShown(ADMIN_PAGE_SIZE);
+  }, [normalized]);
   const read = useCallback(() => {
     if (normalized && !UUID.test(normalized)) {
       return Promise.reject(new Error('Enter a full target UUID or leave the filter blank.'));
     }
+    if (cx) return listAudit(normalized || null, adminPeekPage(shownRef.current).limit);
     return listAudit(normalized || null, 100);
-  }, [normalized]);
+  }, [normalized, cx]);
   const readback = useMoneyReadback({
     key: `admin-audit:${userId ?? 'signed-out'}:admin:${activeRole}:${normalized}`,
     enabled: Boolean(userId),
     read,
   });
-  const rows: AdminAuditEntry[] | null = readback.data ?? null;
+  const page = cx && readback.data ? adminSlicePage(readback.data, shown) : null;
+  const rows: AdminAuditEntry[] | null = page ? page.rows : readback.data ?? null;
   const load = readback.reload;
+  const loadMore = async () => {
+    shownRef.current += ADMIN_PAGE_SIZE;
+    setShown(shownRef.current);
+    setLoadingMore(true);
+    try {
+      await load();
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const applyFilter = () => {
     const normalized = targetInput.trim();
@@ -86,6 +108,16 @@ export default function AdminAuditScreen() {
           <Text variant="caption" color="muted">{JSON.stringify(row.details)}</Text>
         </Card>
       ))}
+      {cx && rows?.length ? (
+        <>
+          <Text variant="caption" color="muted">Showing latest {rows.length} entries{page?.hasMore ? '' : ' · end of the log'}</Text>
+          {page?.hasMore && adminAtCap(shown, page.hasMore) ? (
+            <Text variant="caption" color="muted">Older entries are not listed here. Filter by target ID to find them.</Text>
+          ) : page?.hasMore ? (
+            <Button title="Load more" variant="outline" loading={loadingMore} disabled={loadingMore} onPress={() => void loadMore()} />
+          ) : null}
+        </>
+      ) : null}
     </Screen>
   );
 }

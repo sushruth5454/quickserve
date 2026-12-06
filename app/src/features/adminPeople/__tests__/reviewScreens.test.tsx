@@ -13,6 +13,7 @@ const mockOpenUrl = jest.fn();
 const mockConfirm = jest.fn();
 const mockToast = jest.fn();
 const mockInputChanges = new Map<string, (value: string) => void>();
+const mockFlags: Record<string, boolean> = {};
 
 const mockDom = new (require('jsdom').JSDOM)('<!doctype html><html><body></body></html>');
 Object.defineProperty(globalThis, 'window', { configurable: true, value: mockDom.window });
@@ -98,7 +99,7 @@ jest.doMock('../../../lib/adminApi', () => ({
 }));
 jest.doMock('../../../lib/phone', () => ({ formatPhone: (phone: string) => phone }));
 jest.doMock('../../../lib/featureFlags', () => ({
-  useAppFeatureFlags: () => ({ isOn: () => false }),
+  useAppFeatureFlags: () => ({ isOn: (key: string) => Boolean(mockFlags[key]) }),
 }));
 jest.doMock('../../../theme', () => ({ useTheme: () => ({ spacing: { xs: 4, sm: 8, md: 12 }, radii: { lg: 12 } }) }));
 
@@ -199,6 +200,7 @@ function deferred<T>() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  for (const key of Object.keys(mockFlags)) delete mockFlags[key];
   mockInputChanges.clear();
   mockConfirm.mockResolvedValue(false);
   mockListProviders.mockResolvedValue([]);
@@ -357,5 +359,68 @@ describe('ID-T11 admin review screens', () => {
     expect(mockListDocumentQueue).toHaveBeenCalledTimes(2);
     expect(container.textContent).not.toContain('Document Provider');
     expect(container.querySelector('[data-testid="empty"]')?.textContent).toContain('No provider documents waiting for review');
+  });
+});
+
+describe('CX10B admin list paging', () => {
+  const manyProviders = (count: number) =>
+    Array.from({ length: count }, (_value, index) => provider('pending', { id: `provider-${index}`, full_name: `Paged Provider ${index}` }));
+  const manyDocuments = (count: number) =>
+    Array.from({ length: count }, (_value, index) => documentItem({ document_id: `document-${index}`, provider_name: `Paged Doc ${index}` }));
+  const countButtons = (label: string) =>
+    [...container.querySelectorAll('button')].filter((item) => item.getAttribute('aria-label') === label).length;
+
+  it('CX10B-PEOPLE-PAGE requests a bounded page, shows Load more and grows the page', async () => {
+    mockFlags.oorva_brand = true;
+    mockFlags.oorva_cx_admin = true;
+    mockListProviders.mockImplementation((_filter: string, _search: string | null, page: { limit: number }) =>
+      Promise.resolve(manyProviders(Math.min(page.limit, 80))));
+    await mount(AdminPeopleScreen);
+    expect(mockListProviders).toHaveBeenLastCalledWith('all', null, { limit: 26, offset: 0 });
+    expect(container.querySelectorAll('section').length).toBe(25);
+    await click(button('Load more'));
+    expect(mockListProviders).toHaveBeenLastCalledWith('all', null, { limit: 51, offset: 0 });
+    expect(container.querySelectorAll('section').length).toBe(50);
+  });
+
+  it('CX10B-PEOPLE-PAGE hides Load more when the page is the last one', async () => {
+    mockFlags.oorva_brand = true;
+    mockFlags.oorva_cx_admin = true;
+    mockListProviders.mockResolvedValue(manyProviders(3));
+    await mount(AdminPeopleScreen);
+    expect(container.querySelectorAll('section').length).toBe(3);
+    expect(countButtons('Load more')).toBe(0);
+  });
+
+  it('CX10B-DOCUMENTS-PAGE requests a bounded page, shows Load more and grows the page', async () => {
+    mockFlags.oorva_brand = true;
+    mockFlags.oorva_cx_admin = true;
+    mockListDocumentQueue.mockImplementation((page: { limit: number }) => Promise.resolve(manyDocuments(Math.min(page.limit, 80))));
+    await mount(AdminDocumentsScreen);
+    expect(mockListDocumentQueue).toHaveBeenLastCalledWith({ limit: 26, offset: 0 });
+    expect(container.querySelectorAll('section').length).toBe(25);
+    await click(button('Load more'));
+    expect(mockListDocumentQueue).toHaveBeenLastCalledWith({ limit: 51, offset: 0 });
+    expect(container.querySelectorAll('section').length).toBe(50);
+  });
+
+  it.each([
+    ['oorva_cx_admin off', { oorva_brand: true, oorva_cx_admin: false }],
+    ['oorva_brand off', { oorva_brand: false, oorva_cx_admin: true }],
+  ])('CX10B-PAGING-OFF sends legacy requests and renders every row with %s', async (_label, flags) => {
+    Object.assign(mockFlags, flags);
+    mockListProviders.mockResolvedValue(manyProviders(30));
+    await mount(AdminPeopleScreen);
+    expect(mockListProviders.mock.calls).toEqual([['all', null]]);
+    expect(container.querySelectorAll('section').length).toBe(30);
+    expect(countButtons('Load more')).toBe(0);
+    await testAct(() => root?.unmount());
+    container.remove();
+
+    mockListDocumentQueue.mockResolvedValue(manyDocuments(30));
+    await mount(AdminDocumentsScreen);
+    expect(mockListDocumentQueue.mock.calls).toEqual([[]]);
+    expect(container.querySelectorAll('section').length).toBe(30);
+    expect(countButtons('Load more')).toBe(0);
   });
 });
