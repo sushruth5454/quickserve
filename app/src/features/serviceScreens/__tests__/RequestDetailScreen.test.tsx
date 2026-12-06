@@ -20,7 +20,7 @@ jest.mock('react', () => {
         mockState.states[index],
         (next: unknown) => {
           mockState.states[index] = typeof next === 'function'
-            ? (next as (previous: unknown) => unknown)(mockState.states[index])
+            ? (next as (mockPrevious: unknown) => unknown)(mockState.states[index])
             : next;
         },
       ];
@@ -46,7 +46,6 @@ jest.mock('../../../components/ui', () => ({
   useConfirm: () => jest.fn(),
   useToast: () => jest.fn(),
 }));
-jest.mock('../../../components/ui/Badge', () => ({ Badge: 'Badge' }));
 jest.mock('../../../components/market/QuoteCompareTable', () => ({ QuoteCompareTable: 'QuoteCompareTable' }));
 jest.mock('../../../lib/api', () => ({
   getServiceRequest: jest.fn(),
@@ -56,7 +55,6 @@ jest.mock('../../../lib/api', () => ({
 jest.mock('../../../lib/auth', () => ({ useAuth: () => ({ userId: 'user-1' }) }));
 jest.mock('../../../lib/money', () => ({ formatINR: (paise: number) => `INR ${paise}` }));
 jest.mock('../../../lib/proposalStatus', () => ({ proposalStatus: () => ({ label: 'Sent' }) }));
-jest.mock('../../../i18n', () => ({ useT: () => (key: string) => key }));
 jest.mock('../../proposals/api', () => ({
   getProposalViewState: jest.fn(),
   isActiveProposalBookingStatus: () => false,
@@ -76,9 +74,9 @@ function setFlags(flags: Record<string, boolean>) {
   Object.assign(mockFlags, flags);
 }
 
-function renderScreen(): ReactElement {
+function renderScreen(): ReactElement<any> {
   mockState.hookIndex = 0;
-  return RequestDetailScreen() as ReactElement;
+  return RequestDetailScreen() as ReactElement<any>;
 }
 
 function elements(node: ReactNode, out: ReactElement<any>[] = []): ReactElement<any>[] {
@@ -93,16 +91,16 @@ function elements(node: ReactNode, out: ReactElement<any>[] = []): ReactElement<
   return out;
 }
 
-function textOf(node: ReactElement): string {
+function textOf(node: ReactElement<any>): string {
   const children = node.props.children;
   return Array.isArray(children) ? children.join('') : String(children ?? '');
 }
 
-function allTexts(tree: ReactElement): string[] {
+function allTexts(tree: ReactElement<any>): string[] {
   return elements(tree).filter((el) => el.type === 'Text').map(textOf);
 }
 
-function cardFor(tree: ReactElement, who: string) {
+function cardFor(tree: ReactElement<any>, who: string) {
   return elements(tree).find((el) =>
     el.type === 'Card' && elements(el).some((child) => child.type === 'Text' && textOf(child) === who),
   );
@@ -187,13 +185,12 @@ describe('F-04 RequestDetailScreen comparison tab', () => {
     expect(elements(tree).some((el) => el.type === 'QuoteCompareTable')).toBe(false);
   });
 
-  it('F-04 ON: compare.lowest badge sits on the cheapest row that is not excluded from lowest', () => {
+  it('F-04 ON: Lowest price marker sits on the cheapest row that is not excluded from lowest', () => {
     setFlags({ oorva_brand: true, oorva_cx_creator: true, oorva_creators_ux: true });
     seedStates();
 
     const tree = renderScreen();
-    const badgeIn = (who: string) => elements(cardFor(tree, who) as ReactElement)
-      .some((el) => el.type === 'Badge' && el.props.label === 'compare.lowest');
+    const badgeIn = (who: string) => allTexts(cardFor(tree, who) as ReactElement<any>).includes('Lowest price');
 
     expect(badgeIn('Ravi Films')).toBe(true);
     expect(badgeIn('Asha Studio')).toBe(false);
@@ -215,7 +212,7 @@ describe('F-04 RequestDetailScreen comparison tab', () => {
     expect(table?.props.excludeFromLowest('p-lowcost')).toBe(true);
     expect(table?.props.excludeFromLowest('p-ravi')).toBe(false);
     expect(allTexts(tree).some((text) => text.startsWith('Payments:'))).toBe(false);
-    expect(elements(tree).some((el) => el.type === 'Badge')).toBe(false);
+    expect(allTexts(tree)).not.toContain('Lowest price');
   });
 
   it('F-04 brand OFF (cx flag on): gated by brand, renders legacy QuoteCompareTable', () => {

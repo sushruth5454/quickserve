@@ -19,7 +19,7 @@ jest.mock('react', () => {
         mockState.states[index],
         (next: unknown) => {
           mockState.states[index] = typeof next === 'function'
-            ? (next as (previous: unknown) => unknown)(mockState.states[index])
+            ? (next as (mockPrevious: unknown) => unknown)(mockState.states[index])
             : next;
         },
       ];
@@ -104,9 +104,9 @@ function seedLoadedRequest() {
   ];
 }
 
-function renderScreen(): ReactElement {
+function renderScreen(): ReactElement<any> {
   mockState.hookIndex = 0;
-  return ProposalComposeDetailScreen() as ReactElement;
+  return ProposalComposeDetailScreen() as ReactElement<any>;
 }
 
 function elements(node: ReactNode, out: ReactElement<any>[] = []): ReactElement<any>[] {

@@ -20,7 +20,7 @@ jest.mock('react', () => {
         mockState.states[index],
         (next: unknown) => {
           mockState.states[index] = typeof next === 'function'
-            ? (next as (previous: unknown) => unknown)(mockState.states[index])
+            ? (next as (mockPrevious: unknown) => unknown)(mockState.states[index])
             : next;
         },
       ];
@@ -86,9 +86,9 @@ function setFlags(flags: Record<string, boolean>) {
   Object.assign(mockFlags, flags);
 }
 
-function renderScreen(): ReactElement {
+function renderScreen(): ReactElement<any> {
   mockState.hookIndex = 0;
-  return ProposalDetailScreen() as ReactElement;
+  return ProposalDetailScreen() as ReactElement<any>;
 }
 
 function elements(node: ReactNode, out: ReactElement<any>[] = []): ReactElement<any>[] {
@@ -103,7 +103,7 @@ function elements(node: ReactNode, out: ReactElement<any>[] = []): ReactElement<
   return out;
 }
 
-function textOf(node: ReactElement): string {
+function textOf(node: ReactElement<any>): string {
   const children = node.props.children;
   return Array.isArray(children) ? children.join('') : String(children ?? '');
 }
