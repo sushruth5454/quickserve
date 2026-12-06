@@ -11,7 +11,6 @@ const migration = fs.readFileSync(
 
 const db = new PGlite();
 await db.exec(`
-  create schema public;
   create table public.categories (id uuid primary key default gen_random_uuid(), slug text not null unique, name text not null);
   insert into public.categories (slug, name) values
     ('ac-repair', 'AC Repair'),

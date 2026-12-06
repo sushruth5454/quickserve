@@ -56,6 +56,7 @@ jest.mock('../../../components/ui', () => ({
   Text: 'Text',
 }));
 jest.mock('../../catalogue/api', () => ({ getCatalogue: jest.fn() }));
+jest.mock('../../catalogue/CatalogueSections', () => ({ CatalogueSections: 'CatalogueSections' }));
 jest.mock('../../../lib/featureFlags', () => {
   const { isFeatureOn } = jest.requireActual<typeof import('../../../lib/featureFlagModel')>(
     '../../../lib/featureFlagModel',
