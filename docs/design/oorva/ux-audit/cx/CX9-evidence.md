@@ -20,17 +20,16 @@ Shared gate hook: `app/src/features/serviceScreens/creatorCx.ts`, with `__tests_
 - Unit tests for the screen-level OFF/ON rendering are not written. The helper and gate hook are covered; screen changes are verified only through the e2e run.
 
 ## Verification
-- CI and e2e-local run IDs: pending (filled in after push).
-- Screenshots: `files\cx-screens\CX9\{before,after}`. Pass A (legacy) is unchanged by construction: every change is behind `cx`.
-- UNCAPTURED: no CX captures for these screens were found in `e2e/` in this worktree (`CX-CAP-captures.md` is not present on this branch). Screens to be confirmed against the e2e-local artifact: RecurringProviderDetail, ProposalDelivery, RequestDetail comparison, ProposalDetail acceptance, ProposalCompose.
-- UNVERIFIED-NATIVE: all layout checks are web-only; native rendering is unverified.
-- Type-check and tests: not run locally (no npm on this machine). CI is the only verification.
-
-## Run log
-- Lane CI 47627073229: FAIL (requestReadback.test.tsx, top-level useFeature import). Fixed in 59422a37 via lazy require.
-- Lane CI 47628373400 on 59422a37: PASS.
-- e2e-local 47628408185 on 59422a37: FAIL in Pass B proposal flow (customer brief submit on /request/new did not navigate). Pass A passed. Not yet proven as branch-caused; main baseline not run.
-- Draft PR: https://github.com/sushruth5454/quickserve/pull/22
-- Screenshots: after = e2e-local-screenshots of 47628408185 (session files/cx-screens/CX9/after). UNCAPTURED: before baseline.
+- Lane CI: 47627073229 FAIL (requestReadback.test.tsx, top-level useFeature import); fixed in 59422a37 with a lazy require; 47628373400 on 59422a37 PASS.
+- e2e-local 47628408185 on 59422a37: FAIL at Pass B `proposal-flow-customer-sends-brief` (Deliver-by empty; "Add a date" alert). Pass A PASS.
+  - Root-cause analysis: no changed file is in that path (RequestNewScreen, CalendarSheet, schedule lib, DateField are untouched). `proposalDay` in web-smoke.mjs is random (20 to 79 days ahead), so the day-cell lookup is date-dependent. Not proven to be branch-caused.
+- Rebased onto origin/main e2f737fa; head 8c490b9c.
+- e2e-local 47631477429 on 8c490b9c: conclusion SUCCESS (Pass A legacy 162 screens, 0 failed; Pass B redesigned smoke passed including proposal-flow steps).
+- Integrate run 47630413046 (`integrate/ux-cx-batch-2`, no CX9 code): SUCCESS, same e2e step passed.
+- Screenshots: before = e2e-local-screenshots of 47619527736 (`files\cx-screens\CX9\before`); after = 47631477429 (`files\cx-screens\CX9\after`).
+  - Touched proposal-flow steps, before to after: pro offers (97 to 121), customer sends brief (99 to 123), pro sends proposal (100 to 124), customer compares (101 to 125), accept and checkout (102 to 126).
+  - Recurring and creator screens (F-01, F-02, F-04, F-05, F-07): before and after captures are not step-matched in these artifacts; UNCAPTURED for side-by-side proof.
+- UNCAPTURED: RecurringProviderDetail, ProposalDelivery, ProposalCompose, and the F-04 and F-05 states, with no dedicated capture step.
+- UNVERIFIED-NATIVE: all layout checks are web-only.
 - DEFERRED: F-03 (HomeV2.tsx, CX6).
-- F-04 partial: lowest-price highlight and per-proposal delivery terms not shown under cx.
+- Type-check and tests: CI only (no npm on this machine).
