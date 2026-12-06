@@ -4,6 +4,7 @@ import { Button, Card, Header, InlineAlert, Input, Screen, Section, Skeleton, Te
 import * as api from '../../lib/api';
 import { formatINR, rupeesToPaise } from '../../lib/money';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { useCreatorCx } from './creatorCx';
 import { DateField } from '../../components/schedule';
 import { proposalDeliverByBounds } from '../../lib/schedule';
 import { useFeatureControlHydrationReady, useFeatureControlState, type FeatureControlFreshness } from '../../branding/FeatureFlagsProvider';
@@ -123,6 +124,7 @@ export default function ProposalComposeDetailScreen() {
   const proposalParentReady = proposalControlsReady && flags.archetypes?.proposal === true;
   const workflowLayoutEnabled = flags.isOn('oorva_creators_ux');
   const composeDateUx = workflowLayoutEnabled && flags.isOn('oorva_brand');
+  const composeCx = useCreatorCx();
   const deadlineEnabled = proposalParentReady && flags.isOn('creator_delivery_deadline');
   const canSend = isProposalComposeReady({
     controlsHydrated,
@@ -354,7 +356,7 @@ export default function ProposalComposeDetailScreen() {
                 error={fieldErrors.total}
               />
             ) : null}
-            <TextArea label="Terms" value={note} onChangeText={setNote} />
+            <TextArea label={composeCx ? 'Terms (optional)' : 'Terms'} value={note} onChangeText={setNote} />
             {deadlineEnabled ? (
               composeDateUx ? (
                 <DateField
