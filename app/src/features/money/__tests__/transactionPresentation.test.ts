@@ -53,6 +53,8 @@ describe('MN12 screen interaction regressions', () => {
     toast: jest.Mock;
     resolveDispute: jest.Mock;
     listAudit: jest.Mock;
+    listProblemPayouts: jest.Mock;
+    listStuckMoney: jest.Mock;
     statementRead: jest.Mock;
     rpc: jest.Mock;
     inputs: Record<string, string>;
@@ -67,6 +69,7 @@ describe('MN12 screen interaction regressions', () => {
     flags: {}, userId: 'user-a', activeRole: 'provider', data: null, readbackBySuffix: null, key: '',
     scroll: jest.fn(), reload: jest.fn(), retry: jest.fn(),
     route: jest.fn(), confirm: jest.fn(), toast: jest.fn(), resolveDispute: jest.fn(), listAudit: jest.fn(),
+    listProblemPayouts: jest.fn(), listStuckMoney: jest.fn(),
     statementRead: jest.fn(), rpc: jest.fn(),
     inputs: {}, params: {}, read: null, enabled: true, error: null, hasData: true, refreshing: false, renderActualCard: false,
   };
@@ -179,10 +182,11 @@ describe('MN12 screen interaction regressions', () => {
       getProviderStatement: (...args: unknown[]) => ui.statementRead(...args),
     }));
     jest.doMock('../../../lib/adminApi', () => ({
-      listBookings: jest.fn(), listProblemPayouts: jest.fn(), retryPayout: (...args: unknown[]) => ui.retry(...args),
+      listBookings: jest.fn(), listProblemPayouts: (...args: unknown[]) => ui.listProblemPayouts(...args),
+      retryPayout: (...args: unknown[]) => ui.retry(...args),
       listAudit: (...args: unknown[]) => ui.listAudit(...args),
       getBooking: jest.fn(), resolveDispute: (...args: unknown[]) => ui.resolveDispute(...args),
-      listStuckMoney: jest.fn(),
+      listStuckMoney: (...args: unknown[]) => ui.listStuckMoney(...args),
       getPlatformFees: jest.fn(), setPlatformFees: jest.fn(),
     }));
     jest.doMock('../../../lib/coinsConfigApi', () => ({
@@ -258,6 +262,8 @@ describe('MN12 screen interaction regressions', () => {
     ui.toast.mockReset();
     ui.resolveDispute.mockReset().mockResolvedValue(undefined);
     ui.listAudit.mockReset().mockResolvedValue([]);
+    ui.listProblemPayouts.mockReset().mockResolvedValue({ payouts: [] });
+    ui.listStuckMoney.mockReset().mockResolvedValue({ refunds: [], transfers: [] });
     ui.statementRead.mockReset().mockResolvedValue([]);
     ui.rpc.mockReset().mockResolvedValue({ data: null, error: null });
     ui.inputs = {};
@@ -289,6 +295,10 @@ describe('MN12 screen interaction regressions', () => {
 
   function buttonNamed(label: string, parent: ParentNode = container): Element | undefined {
     return [...parent.querySelectorAll('button')].find((button) => button.textContent === label);
+  }
+
+  function occurrences(pattern: string): number {
+    return (container.textContent ?? '').match(new RegExp(pattern, 'g'))?.length ?? 0;
   }
 
   it('MN12-COIN-EXPIRY-PLACEMENT retains the months field and draft review in grouped and legacy layouts', async () => {
@@ -1184,6 +1194,95 @@ describe('MN12 screen interaction regressions', () => {
     await render(PayoutsScreen);
     expect(container.textContent).toContain('Last updated');
     expect(container.textContent).toContain('No payout problems');
+  });
+
+  it('CX10B-AUDIT-PAGE bounds the audit read, announces the cap and keeps the legacy 100 read when off', async () => {
+    const entries = (count: number) => Array.from({ length: count }, (_value, index) => ({
+      id: `audit-${index}`, action: 'admin_note', admin_name: 'Support', admin_id: 'admin-1',
+      target_id: null, created_at: '2026-03-04T05:06:07Z', details: {},
+    }));
+    ui.flags = { oorva_brand: true, oorva_cx_admin: true };
+    ui.data = entries(26);
+    await render(AuditScreen);
+    await ui.read!();
+    expect(ui.listAudit).toHaveBeenLastCalledWith(null, 26);
+    expect(occurrences('admin note')).toBe(25);
+    expect(container.textContent).toContain('Showing latest 25 entries');
+    expect(container.textContent).not.toContain('end of the log');
+    await click(buttonNamed('Load more'));
+    expect(ui.reload).toHaveBeenCalledTimes(1);
+    ui.data = entries(5);
+    await render(AuditScreen);
+    expect(container.textContent).toContain('Showing latest 5 entries · end of the log');
+    expect(buttonNamed('Load more')).toBeUndefined();
+    for (const flags of [{ oorva_brand: true, oorva_cx_admin: false }, { oorva_brand: false, oorva_cx_admin: true }]) {
+      ui.flags = flags;
+      ui.data = entries(26);
+      ui.listAudit.mockClear();
+      await render(AuditScreen);
+      await ui.read!();
+      expect(ui.listAudit).toHaveBeenCalledWith(null, 100);
+      expect(occurrences('admin note')).toBe(26);
+      expect(container.textContent).not.toContain('Showing latest');
+      expect(buttonNamed('Load more')).toBeUndefined();
+    }
+  });
+
+  it('CX10B-PAYOUTS-PAGE requests a bounded page with Load more and calls without a page when off', async () => {
+    const payout = (id: string) => ({
+      id, status: 'failed', provider_name: id, booking_id: `booking-${id}`, sports_booking_id: null,
+      amount: 9000, gross: 10000, commission: 1000, transfers: [],
+    });
+    const payouts = (count: number) => Array.from({ length: count }, (_value, index) => payout(`p${index}`));
+    ui.flags = { oorva_brand: true, oorva_cx_admin: true };
+    ui.data = payouts(26);
+    await render(PayoutsScreen);
+    await ui.read!();
+    expect(ui.listProblemPayouts).toHaveBeenLastCalledWith({ limit: 26, offset: 0 });
+    expect(occurrences('Payout p\\d+ ·')).toBe(25);
+    expect(buttonNamed('Load more')).toBeTruthy();
+    for (const flags of [{ oorva_brand: true, oorva_cx_admin: false }, { oorva_brand: false, oorva_cx_admin: true }]) {
+      ui.flags = flags;
+      ui.data = payouts(26);
+      ui.listProblemPayouts.mockClear();
+      await render(PayoutsScreen);
+      await ui.read!();
+      expect(ui.listProblemPayouts.mock.calls).toEqual([[]]);
+      expect(occurrences('Payout p\\d+ ·')).toBe(26);
+      expect(buttonNamed('Load more')).toBeUndefined();
+    }
+  });
+
+  it('CX10B-REFUNDS-PAGE pages refunds and transfers separately and calls without a page when off', async () => {
+    const refunds = (count: number) => Array.from({ length: count }, (_value, index) => ({
+      refund_id: `r${index}`, payment_id: `pay-r${index}`, booking_id: 'booking-1', sports_booking_id: null,
+      pack_purchase_id: null, amount: 1250, status: 'failed', attempts: 1, last_error: null,
+      created_at: '2026-01-01T00:00:00Z', processing_started_at: null,
+    }));
+    const transfers = (count: number) => Array.from({ length: count }, (_value, index) => ({
+      transfer_id: `t${index}`, payout_id: `payout-${index}`, booking_id: 'booking-1', sports_booking_id: null,
+      pack_purchase_id: null, amount: 500, status: 'failed', attempts: 1, last_error: null,
+      created_at: '2026-01-01T00:00:00Z', processing_started_at: null, rail: 'route', gateway_status: 'failed',
+    }));
+    ui.flags = { oorva_brand: true, oorva_cx_admin: true };
+    ui.data = { money: { refunds: refunds(26), transfers: transfers(3) }, rules: { max_days_after_close: 30 } };
+    await render(RefundScreen);
+    await ui.read!();
+    expect(ui.listStuckMoney).toHaveBeenLastCalledWith({ limit: 26, offset: 0 });
+    expect(container.textContent).toContain('Refund r24 ·');
+    expect(container.textContent).not.toContain('Refund r25 ·');
+    expect(buttonNamed('Load more refunds')).toBeTruthy();
+    expect(buttonNamed('Load more transfers')).toBeUndefined();
+    for (const flags of [{ oorva_brand: true, oorva_cx_admin: false }, { oorva_brand: false, oorva_cx_admin: true }]) {
+      ui.flags = flags;
+      ui.data = { money: { refunds: refunds(26), transfers: transfers(3) }, rules: { max_days_after_close: 30 } };
+      ui.listStuckMoney.mockClear();
+      await render(RefundScreen);
+      await ui.read!();
+      expect(ui.listStuckMoney.mock.calls).toEqual([[]]);
+      expect(container.textContent).toContain('Refund r25 ·');
+      expect(buttonNamed('Load more refunds')).toBeUndefined();
+    }
   });
 
   it('MN-REFUND-QUEUE-PLACEMENT keeps problems first, processing refresh-only and supported parents', async () => {

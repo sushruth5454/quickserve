@@ -286,6 +286,54 @@ describe('AdminIndexScreen', () => {
     expectWithEvidence(error?.props.message === 'dashboard service unavailable', { error: error?.props, visible: renderedText(tree) });
   });
 
+  it('CX10B_ADMIN_QUEUE_COUNTS shows pending Documents and Shop approvals cards and groups the grid when oorva_cx_admin is on', async () => {
+    mockGetDashboard.mockResolvedValue({
+      ...dashboard,
+      totals: { ...dashboard.totals, documents_pending: 14, shop_approvals_pending: 9 },
+    });
+    mockRuntime.featureStates = { oorva_brand: true, oorva_cx_admin: true };
+    renderScreen();
+    runFocusedLoad();
+    await drainMicrotasks();
+
+    const tree = renderScreen();
+    const visible = renderedText(tree);
+    const badges = renderedElementsOfType(tree, 'Badge').map((badge) => badge.props.label);
+    expectWithEvidence(badges.includes('14') && badges.includes('9'), { badges });
+    for (const heading of ['Operational queues', 'Marketplace', 'Money', 'Configuration', 'Reporting', 'Shop approvals', 'Documents']) {
+      expectWithEvidence(visible.includes(heading), { heading, visible });
+    }
+    expectWithEvidence(visible.indexOf('Operational queues') < visible.indexOf('Bookings trend'), { visible });
+    expectWithEvidence(visible.filter((item) => item === 'Documents').length === 1, { visible });
+    const queueCards = renderedElementsOfType(tree, 'Card').slice(0, 5);
+    expectWithEvidence(
+      queueCards.every((card) => (card.props.style as { minWidth?: number }).minWidth === 280),
+      { widths: queueCards.map((card) => card.props.style) },
+    );
+  });
+
+  it.each([
+    ['oorva_cx_admin off', { oorva_brand: true, oorva_cx_admin: false }],
+    ['oorva_brand off', { oorva_brand: false, oorva_cx_admin: true }],
+  ])('CX10B_ADMIN_QUEUE_COUNTS keeps the legacy dashboard tree with %s', async (_label, featureStates) => {
+    mockGetDashboard.mockResolvedValue({
+      ...dashboard,
+      totals: { ...dashboard.totals, documents_pending: 14, shop_approvals_pending: 9 },
+    });
+    mockRuntime.featureStates = featureStates;
+    renderScreen();
+    runFocusedLoad();
+    await drainMicrotasks();
+
+    const tree = renderScreen();
+    const visible = renderedText(tree);
+    expect(mockGetDashboard).toHaveBeenCalledWith(30);
+    for (const heading of ['Shop approvals', 'Marketplace', 'Configuration', 'Reporting', 'Operational queues']) {
+      expectWithEvidence(!visible.includes(heading), { heading, visible });
+    }
+    expectWithEvidence(!renderedElementsOfType(tree, 'Badge').some((badge) => badge.props.label === '14'), { visible });
+  });
+
   it('CM_ADMIN_SETTINGS_LINK uses the implemented settings destination and preserves the return target', async () => {
     mockRuntime.returnTo = 'pro-account';
     renderScreen();

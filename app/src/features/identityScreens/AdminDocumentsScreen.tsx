@@ -11,6 +11,7 @@ import {
   type AdminDocumentType,
 } from '../../lib/adminApi';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { ADMIN_PAGE_SIZE, adminAtCap, adminPeekPage, adminSlicePage } from '../../lib/adminPaging';
 import { useTheme } from '../../theme';
 
 function errorMessage(error: unknown): string {
@@ -26,6 +27,12 @@ export default function AdminDocumentsScreen() {
   const t = useTheme();
   const flags = useAppFeatureFlags();
   const contextualQueueEnabled = flags.isOn('oorva_admin_ops_ux');
+  const cx = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_admin');
+  const cxRef = useRef(cx);
+  cxRef.current = cx;
+  const shown = useRef(ADMIN_PAGE_SIZE);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const confirm = useConfirm();
   const toast = useToast();
   const [documents, setDocuments] = useState<AdminDocumentQueueItem[] | null>(null);
@@ -58,8 +65,19 @@ export default function AdminDocumentsScreen() {
     setError(null);
     setLoading(true);
     try {
-      const [queue, types] = await Promise.all([listDocumentQueue(), listDocumentTypes()]);
-      if (request !== requestSequence.current) return null;
+      let queue: AdminDocumentQueueItem[];
+      let types: AdminDocumentType[];
+      if (cxRef.current) {
+        const [page, loadedTypes] = await Promise.all([listDocumentQueue(adminPeekPage(shown.current)), listDocumentTypes()]);
+        if (request !== requestSequence.current) return null;
+        const sliced = adminSlicePage(page, shown.current);
+        queue = sliced.rows;
+        types = loadedTypes;
+        setHasMore(sliced.hasMore);
+      } else {
+        [queue, types] = await Promise.all([listDocumentQueue(), listDocumentTypes()]);
+        if (request !== requestSequence.current) return null;
+      }
       setDocuments(queue);
       setDocumentTypes(types);
       return null;
@@ -69,11 +87,20 @@ export default function AdminDocumentsScreen() {
       setError(message);
       return message;
     } finally {
-      if (request === requestSequence.current) setLoading(false);
+      if (request === requestSequence.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   }, []);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  const loadMore = () => {
+    shown.current += ADMIN_PAGE_SIZE;
+    setLoadingMore(true);
+    void load();
+  };
 
   const openDocument = async (document: AdminDocumentQueueItem) => {
     const key = `${document.document_id}:view`;
@@ -231,6 +258,13 @@ export default function AdminDocumentsScreen() {
         );
       }) : documents?.length === 0 && !error ? (
         <EmptyState title="No provider documents waiting for review" message="New submissions will appear here." />
+      ) : null}
+      {cx && documents && hasMore ? (
+        adminAtCap(shown.current, hasMore) ? (
+          <Text variant="caption" color="muted">Showing the oldest {documents.length} pending documents. Review some to see the rest.</Text>
+        ) : (
+          <Button title="Load more" variant="outline" loading={loadingMore} disabled={loadingMore} onPress={loadMore} />
+        )
       ) : null}
     </Screen>
   );
