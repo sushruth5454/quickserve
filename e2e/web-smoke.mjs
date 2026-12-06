@@ -1301,6 +1301,18 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
         await snap(`img-sports-grid-${width}`);
       }
 
+      // Grid with photos (category_images ON): the layout customers see; the icon fallback is checked below.
+      await applyFlags({ oorva_catalogue_grid_ux: true });
+      await page.setViewportSize({ width: 393, height: 844 });
+      await go('/');
+      await page.getByText('Home services', { exact: true }).first().click();
+      await visible('Choose a service');
+      await page.locator('[data-testid^="catalogue-grid-"]').first().waitFor({ state: 'visible' });
+      const gridPhotos = await imagesLoaded('[data-testid^="catalogue-grid-"]');
+      if (gridPhotos.loaded < 3) throw new Error(`home-services grid@393: expected category photos, got ${JSON.stringify(gridPhotos)}`);
+      await snap('catg-home-services-grid-photos-393');
+      await applyFlags({ oorva_catalogue_grid_ux: false });
+
       await applyFlags({ category_images: false });
       await page.setViewportSize({ width: 393, height: 844 });
       await go('/');
