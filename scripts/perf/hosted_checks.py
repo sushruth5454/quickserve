@@ -89,6 +89,22 @@ def _find_slot(url, anon, jwt, resource_id, run, exclude, label):
     raise SystemExit("no bookable slot found")
 
 
+def _delete_probe(booking_id):
+    """Remove the probe's own QA booking so the slot is empty and the customer's hold count stays low."""
+    _sql_rows(
+        f"with d as (delete from public.sports_bookings where id = '{booking_id}' "
+        f"and note like '{QA_NOTE}%' returning 1) select count(*)::int as n from d"
+    )
+
+
+def _delete_slot_qa_rows(resource_id, starts_at):
+    _sql_rows(
+        f"with d as (delete from public.sports_bookings where resource_id = '{resource_id}' "
+        f"and starts_at = '{starts_at}' and note like '{QA_NOTE}%' returning 1) "
+        "select count(*)::int as n from d"
+    )
+
+
 def _summarise(results):
     ok = [r for r in results if r["status"] == 200 and isinstance(r["payload"], dict) and r["payload"].get("booking_id")]
     errors = Counter()
@@ -112,7 +128,8 @@ def cmd_booking_race():
     run = datetime.now(timezone.utc).strftime("%H%M%S")
     summary = {"resource_capacity": capacity}
 
-    slot_a, _, probes_a = _find_slot(url, anon, jwt, rid, run, set(), "a")
+    slot_a, probe_a, probes_a = _find_slot(url, anon, jwt, rid, run, set(), "a")
+    _delete_probe(probe_a)
     rows_before = _slot_rows(rid, slot_a)
     with ThreadPoolExecutor(max_workers=RACE_PARALLEL) as pool:
         race = list(pool.map(lambda i: _book(url, anon, jwt, rid, slot_a, f"{QA_NOTE}-{run}-race-{i}"),
@@ -132,7 +149,9 @@ def cmd_booking_race():
         "probes": probes_a,
     }
 
-    slot_b, _, _ = _find_slot(url, anon, jwt, rid, run, {slot_a}, "b")
+    _delete_slot_qa_rows(rid, slot_a)
+    slot_b, probe_b, _ = _find_slot(url, anon, jwt, rid, run, {slot_a}, "b")
+    _delete_probe(probe_b)
     key = f"{QA_NOTE}-{run}-idem"
     with ThreadPoolExecutor(max_workers=IDEMPOTENCY_PARALLEL) as pool:
         idem = list(pool.map(lambda _: _book(url, anon, jwt, rid, slot_b, key), range(IDEMPOTENCY_PARALLEL)))
