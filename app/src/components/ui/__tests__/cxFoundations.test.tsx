@@ -36,6 +36,7 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   default: { View: 'AnimatedView' },
+  Easing: { bezier: jest.fn(() => ({})) },
   useAnimatedStyle: (factory: () => unknown) => factory(),
   useReducedMotion: () => true,
   useSharedValue: (value: unknown) => ({ value }),
