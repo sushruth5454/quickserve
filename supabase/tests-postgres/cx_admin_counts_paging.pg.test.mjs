@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 // WP-CX10b / migration 0159: admin pending counts and bounded list paging.
+
+const MIGRATION = new URL('../migrations/0159_cx_admin_counts_paging.sql', import.meta.url);
 
 const iso = (month, day) => `2099-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T00:00:00Z`;
 
@@ -315,6 +318,38 @@ export async function run({ withClient }) {
       `)).rows;
       assert.equal(overloads.length, 6);
       assert.ok(overloads.every((row) => row.n === 1), `each paged RPC must have one signature; actual=${JSON.stringify(overloads)}`);
+
+      // --- the migration runner owns the transaction and may apply the file more than once ---------
+      const migrationSql = await readFile(MIGRATION, 'utf8');
+      const statements = migrationSql.replace(/--.*$/gm, '').replace(/\$\$[\s\S]*?\$\$/g, '$$$$');
+      assert.ok(!/^\s*(begin|commit|rollback|start\s+transaction|end)\s*;/gim.test(statements),
+        'migration 0159 must not contain transaction-control statements');
+      const runnerApply = async (ending) => {
+        try {
+          await client.query(`begin;\n${migrationSql}\n${ending};`);
+        } catch (error) {
+          await client.query('rollback').catch(() => undefined);
+          throw error;
+        }
+      };
+      await runnerApply('rollback');
+      await runnerApply('commit');
+      await runnerApply('commit');
+      const reapplied = (await client.query(`
+        select p.proname, count(*)::int as n, bool_or(has_function_privilege('authenticated', p.oid, 'execute')) as authed,
+               bool_or(has_function_privilege('anon', p.oid, 'execute')) as anon
+          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+         where n.nspname = 'public'
+           and p.proname in ('admin_list_providers', 'admin_list_document_queue', 'admin_list_audit',
+                             'admin_list_stuck_money', 'admin_list_problem_payouts', 'admin_rfq_dashboard')
+         group by p.proname
+      `)).rows;
+      assert.equal(reapplied.length, 6);
+      assert.ok(reapplied.every((row) => row.n === 1 && row.authed && !row.anon),
+        `re-applied migration keeps one signature and the same grants; actual=${JSON.stringify(reapplied)}`);
+      assert.equal((await people(2, 0)).length, 2, 'paged people RPC callable after re-apply');
+      assert.equal(typeof (await value(client, adminId, `select public.admin_dashboard(30) as value`)).totals.documents_pending, 'number');
+      await denied(client, otherId, `select * from public.admin_list_providers('all', null, 5, 0)`, [], 'admin_list_providers after re-apply');
     } finally {
       await client.query('reset role').catch(() => undefined);
       await replica(client, async () => {

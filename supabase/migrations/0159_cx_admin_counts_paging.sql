@@ -19,7 +19,9 @@
 -- 0139_o32_mn08_oorva.sql, admin_list_audit from 0086_o3_admin_money_visibility.sql and admin_rfq_dashboard from
 -- 0130_o19_mk06_oorva.sql, each with its own revoke/grant lines. The new JSON keys are ignored by old clients.
 
-begin;
+-- No transaction-control statements: the migration runner owns the transaction. Every changed function drops its
+-- new signature before creating it, so the file can be applied again (dry run then real apply, or an already-applied
+-- database) without "function already exists" errors.
 
 create or replace function public.admin_dashboard(p_days int default 30)
 returns jsonb
@@ -92,6 +94,7 @@ end;
 $$;
 
 drop function if exists public.admin_list_providers(text, text);
+drop function if exists public.admin_list_providers(text, text, int, int);
 
 create function public.admin_list_providers(
   p_filter text default 'all', p_search text default null, p_limit int default null, p_offset int default 0
@@ -146,6 +149,7 @@ revoke execute on function public.admin_list_providers(text, text, int, int) fro
 grant execute on function public.admin_list_providers(text, text, int, int) to authenticated;
 
 drop function if exists public.admin_list_document_queue(int);
+drop function if exists public.admin_list_document_queue(int, int);
 
 create function public.admin_list_document_queue(p_limit int default 100, p_offset int default 0)
 returns table (
@@ -177,6 +181,7 @@ revoke execute on function public.admin_list_document_queue(int, int) from publi
 grant execute on function public.admin_list_document_queue(int, int) to authenticated;
 
 drop function if exists public.admin_list_stuck_money();
+drop function if exists public.admin_list_stuck_money(int, int);
 
 create function public.admin_list_stuck_money(p_limit int default null, p_offset int default 0)
 returns jsonb
@@ -238,6 +243,7 @@ end;
 $$;
 
 drop function if exists public.admin_list_problem_payouts();
+drop function if exists public.admin_list_problem_payouts(int, int);
 
 create function public.admin_list_problem_payouts(p_limit int default null, p_offset int default 0)
 returns jsonb
@@ -322,6 +328,7 @@ grant execute on function public.admin_list_stuck_money(int, int), public.admin_
 to authenticated;
 
 drop function if exists public.admin_list_audit(uuid, int);
+drop function if exists public.admin_list_audit(uuid, int, int);
 
 create function public.admin_list_audit(p_target uuid default null, p_limit int default 100, p_offset int default 0)
 returns jsonb
@@ -366,6 +373,7 @@ revoke all on function public.admin_list_audit(uuid, int, int) from public, anon
 grant execute on function public.admin_list_audit(uuid, int, int) to authenticated;
 
 drop function if exists public.admin_rfq_dashboard();
+drop function if exists public.admin_rfq_dashboard(int, int);
 
 create function public.admin_rfq_dashboard(p_limit int default null, p_offset int default 0)
 returns jsonb
@@ -418,5 +426,3 @@ $$;
 
 revoke all on function public.admin_rfq_dashboard(int, int) from public, anon;
 grant execute on function public.admin_rfq_dashboard(int, int) to authenticated;
-
-commit;
