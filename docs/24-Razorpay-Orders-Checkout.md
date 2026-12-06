@@ -28,7 +28,7 @@ The brief's OFF state ("today's payment-link flow byte-for-byte") does not exist
 
 ## 4. Money-safety review of the attach race (non-sports)
 
-In `create-payment/index.ts`, if the attach `update ... eq("status","created")` matches no row (a concurrent checkout retired this attempt), the losing order id is written to the failed row with `cancel_link_pending = true` and the client gets 409. No losing `short_url` is returned, so the customer cannot pay that order. `cancelRetiredLinks` (`_shared/razorpay.ts:108`) skips `order_` and `plink_demo_` ids and calls `/payment_links/{id}/cancel` only for other ids (legacy links), so the stale order is not cancelled and expires unpaid. Residual risk: a leaked order URL could still be paid; the webhook would then settle against a `failed` row. Not changed here; it is a follow-up to review in `record_payment_paid` (unknown or failed payment reference handling).
+In `create-payment/index.ts`, if the attach `update ... eq("status","created")` matches no row (a concurrent checkout retired this attempt), the losing order id is written to the failed row with `cancel_link_pending = true` and the client gets 409. No losing `short_url` is returned, so the customer cannot pay that order. `cancelRetiredLinks` (`_shared/razorpay.ts:108`) skips `order_` and `plink_demo_` ids and calls `/payment_links/{id}/cancel` only for other ids (legacy links), so the stale order is not cancelled and expires unpaid. Residual risk, corrected after reading the SQL: if a leaked losing-order URL is paid, `record_payment_paid` (latest definition `supabase/migrations/0146_o16_cap_oorva.sql:617`) does not settle the failed row. The row is not `created`, so the code takes the "duplicate capture" branch (about line 676): it inserts a separate `paid` row with `extra-capture:` and calls `_queue_refund`, so the customer is refunded. The customer is not charged for a stale order, but a refund takes time and the event is logged.
 
 ## 5. Sequence (current, unchanged)
 
@@ -49,5 +49,5 @@ In `create-payment/index.ts`, if the attach `update ... eq("status","created")` 
 ## 7. Risks and open items
 
 - Live rollout is unchanged; no migration was added.
-- The non-sports losing-attempt order (section 4) is unresolved and needs a review of `record_payment_paid` for failed-row references.
+- A paid losing-attempt order (section 4) is auto-refunded by the duplicate-capture branch, not kept. Sports paths were not reviewed in this lane.
 - CI has not been run for this lane. Tests run only in GitHub Actions; no local npm/Deno here.
