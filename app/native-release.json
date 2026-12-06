@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "stageId": "O33",
+  "note": "Single source for reviewed native runtime/channel identities. Only build-oorva-candidate.yml consumes the candidate entry. The production entry documents the literals still owned by build-apk.yml and publish-app.yml; it is not consumed and changes only at D07b.",
+  "production": {
+    "androidPackage": "com.quickserve.app",
+    "androidRuntimeVersion": "apk-1",
+    "androidChannel": "apk",
+    "expoGoUpdateBranch": "preview"
+  },
+  "candidate": {
+    "variant": "oorva-candidate",
+    "name": "Oorva",
+    "androidPackage": "com.quickserve.app.oorva",
+    "iosBundleIdentifier": "com.quickserve.app.oorva",
+    "scheme": "oorva-candidate",
+    "runtimeVersion": "oorva-candidate-1",
+    "channel": "oorva-candidate",
+    "updateBranch": "oorva-candidate",
+    "easBuildProfile": "oorva-candidate",
+    "platforms": ["android"],
+    "iosStatus": "NOT VERIFIED: no Apple developer account, signing or device; no iOS candidate profile exists",
+    "nativeCapabilities": ["expo-splash-screen", "expo-notifications-icon"],
+    "reservedChannelPrefixes": ["oorva-candidate", "oorva-review-"],
+    "backend": "hosted DEMO Supabase project via EXPO_PUBLIC_SUPABASE_* secrets with synthetic actors",
+    "signing": "EAS-managed Android keystore"
+  }
+}
