@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { adminPageArgs, type AdminPageRequest } from './adminPaging';
 import type { CommissionTier, TimeBasedCommissionRates } from './apiTypes';
 import type { GoLive } from './onboarding/types';
 
@@ -61,6 +62,8 @@ export interface AdminDashboard {
     requests_open: number;
     support_open: number;
     support_unread: number;
+    documents_pending?: number;
+    shop_approvals_pending?: number;
   };
   daily: { day: string; signups: number; bookings: number; requests: number; paid_paise: number }[];
   top_categories: { name: string; archetype: string; bookings: number }[];
@@ -399,6 +402,8 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
   return data as T;
 }
 
+const pageArgs = adminPageArgs;
+
 export const amIAdmin = () => rpc<boolean>('am_i_admin');
 export const getAppFeatures = () => rpc<AdminFeatures>('get_app_features');
 export const listFeatures = () => rpc<AdminFeature[]>('admin_list_features');
@@ -424,13 +429,14 @@ export const setCategoryActive = (id: string, active: boolean) =>
   rpc<void>('admin_set_category_active', { p_category_id: id, p_active: active });
 export const setCategoryCity = (id: string, city: string, live: boolean) =>
   rpc<void>('admin_set_category_city', { p_category_id: id, p_city: city, p_live: live });
-export const listProviders = (filter = 'all', search: string | null = null) =>
-  rpc<AdminProvider[]>('admin_list_providers', { p_filter: filter, p_search: search });
+export const listProviders = (filter = 'all', search: string | null = null, page?: AdminPageRequest) =>
+  rpc<AdminProvider[]>('admin_list_providers', { p_filter: filter, p_search: search, ...pageArgs(page) });
 export const setProviderSuspended = (id: string, suspended: boolean, reason: string) =>
   rpc<void>('set_provider_suspended', { p_provider_id: id, p_suspended: suspended, p_reason: reason });
 export const setProviderReview = (id: string, status: Exclude<ProviderReviewStatus, 'pending'>, reason: string | null = null) =>
   rpc<void>('admin_set_provider_review', { p_provider_id: id, p_status: status, p_reason: reason });
-export const listDocumentQueue = () => rpc<AdminDocumentQueueItem[]>('admin_list_document_queue');
+export const listDocumentQueue = (page?: AdminPageRequest) =>
+  rpc<AdminDocumentQueueItem[]>('admin_list_document_queue', pageArgs(page));
 export const reviewDocument = (id: string, approve: boolean, reason: string | null = null, expiresOn: string | null = null) =>
   rpc<void>('admin_review_document', {
     p_document_id: id,
@@ -454,19 +460,23 @@ export async function createProviderDocumentSignedUrl(filePath: string): Promise
 }
 export const listBookings = (status: string | null = 'all', search: string | null = null) =>
   rpc<AdminBooking[]>('admin_list_bookings', { p_status: status, p_search: search });
-export const listStuckMoney = () => rpc<AdminStuckMoney>('admin_list_stuck_money');
+export const listStuckMoney = (page?: AdminPageRequest) => rpc<AdminStuckMoney>('admin_list_stuck_money', pageArgs(page));
 export const getBooking = (id: string) => rpc<AdminBookingDetail>('admin_get_booking', { p_booking_id: id });
 export const resolveDispute = (id: string, outcome: 'denied' | 'partial_refund' | 'full_refund', amount: number | null, note: string) =>
   rpc<void>('resolve_dispute', { p_booking_id: id, p_outcome: outcome, p_refund_amount: amount, p_note: note });
-export const listProblemPayouts = () =>
-  rpc<{ payouts: AdminProblemPayout[] }>('admin_list_problem_payouts');
+export const listProblemPayouts = (page?: AdminPageRequest) =>
+  rpc<{ payouts: AdminProblemPayout[] }>('admin_list_problem_payouts', pageArgs(page));
 export const retryPayout = (id: string, note: string) =>
   rpc<{ payout_id: string; status: string; transfer_ids: string[] }>(
     'admin_retry_payout',
     { p_payout_id: id, p_note: note },
   );
-export const listAudit = (target: string | null = null, limit = 100) =>
-  rpc<AdminAuditEntry[]>('admin_list_audit', { p_target: target, p_limit: limit });
+export const listAudit = (target: string | null = null, limit = 100, offset?: number) =>
+  rpc<AdminAuditEntry[]>('admin_list_audit', {
+    p_target: target,
+    p_limit: limit,
+    ...(offset === undefined ? {} : { p_offset: offset }),
+  });
 export const listAdminSupport = (status = 'open') =>
   rpc<AdminSupportThread[]>('admin_list_support_threads', { p_status: status });
 
