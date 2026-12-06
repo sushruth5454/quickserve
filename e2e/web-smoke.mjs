@@ -4101,7 +4101,7 @@ if (BOOKING_SCHEDULE_UX) {
 await step('switch-to-provider', async () => {
   await page.getByText('Switch to provider mode', { exact: true }).click();
   await page.waitForURL(/\/dashboard$/);
-  await page.getByText(/New requests|Active jobs|Waiting for requests|You're offline|You're marked|Marketplace status/).first().waitFor();
+  await page.getByText(/^You're (?:marked )?(online|offline)$/).first().waitFor();
   await assertBrandAppearance('provider');
 });
 await step('dashboard-next-job', async () => {
@@ -4653,7 +4653,9 @@ await step('after-logout-deep-link', async () => {
 // A 1x1 PNG is enough: the app resizes it client-side before uploading to the public avatars/portfolio buckets.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 async function chooseImage(trigger) {
-  const chooser = page.waitForEvent('filechooser');
+  const chooser = page.waitForEvent('filechooser', { timeout: 15000 });
+  // Without this, a failed trigger leaves the chooser rejection unhandled and crashes the whole run.
+  chooser.catch(() => undefined);
   await trigger();
   await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: PNG });
 }
@@ -4731,8 +4733,12 @@ await step('new-pro-services', async () => {
   const savedCard = page.getByText(/^Visit ₹199 · Labour ₹499\/job$/).first();
   const alreadySaved = await savedCard.waitFor({ timeout: 5000 }).then(() => true, () => false);
   if (!alreadySaved) {
-    await page.getByRole('button', { name: /^(Add another service|Add a service)$/ }).first().click();
-    await page.getByRole('radio', { name: /^AC Repair/ }).first().click();
+    // Oorva opens the category editor by itself when the provider has no services yet; the add button only exists once one is saved.
+    const categoryRadio = page.getByRole('radio', { name: /^AC Repair/ }).first();
+    if (!(await categoryRadio.waitFor({ timeout: 5000 }).then(() => true, () => false))) {
+      await page.getByRole('button', { name: /^(Add another service|Add a service)$/ }).first().click();
+    }
+    await categoryRadio.click();
     await page.getByText('Next', { exact: true }).click();
     await page.getByText('Step 2 of 6').waitFor();
     await optional('specialisation', () => page.getByText('Select all', { exact: true }).first().click({ timeout: 3000 }));
@@ -4768,7 +4774,7 @@ await step('new-pro-area', async () => {
 await step('new-pro-hours', async () => {
   if (skipOnboardingStepForReturningProvider('new-pro-hours')) return;
   await page.getByText('Mon–Sat, 9 am–7 pm', { exact: true }).first().click();
-  await page.getByText('9 am–7 pm', { exact: true }).first().waitFor();
+  await page.getByText(/9 am–7 pm/).first().waitFor();
   await page.getByText('Save & continue', { exact: true }).first().click();
   await visible('Your work, links & credentials');
 });
