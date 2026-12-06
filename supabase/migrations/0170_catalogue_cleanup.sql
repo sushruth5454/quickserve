@@ -43,8 +43,8 @@ begin
   if v_target.merged_into_id is not null then
     raise exception 'merge target is itself merged; merge chains are not allowed' using errcode = 'check_violation';
   end if;
-  if v_target.archetype is distinct from new.archetype or v_target.vertical is distinct from new.vertical then
-    raise exception 'merge target must share archetype and vertical' using errcode = 'check_violation';
+  if v_target.archetype is distinct from new.archetype then
+    raise exception 'merge target must share archetype' using errcode = 'check_violation';
   end if;
   if exists (select 1 from public.categories x where x.merged_into_id = new.id) then
     raise exception 'category has merged children and cannot itself be merged' using errcode = 'check_violation';
@@ -64,8 +64,8 @@ values (
   true,
   'Merge duplicate categories',
   'Customers see one category per service family. Merged categories are hidden from browse, search and the provider service picker; old links and searches resolve to the main category. Off: every category is listed as before.',
-  'Customer experience',
-  67
+  'Oorva experience',
+  236
 )
 on conflict (key) do nothing;
 
@@ -358,7 +358,7 @@ as $$
       join public.provider_services as ps on ps.id = h.provider_service_id
       join public.categories as c on c.id = ps.category_id
      where public._guest_browse_enabled()
-       and public._is_bookable(c.id, h.provider_id, h.city, c.archetype, null)
+       and public._is_bookable(public._catalogue_canonical_id(c.id), h.provider_id, h.city, c.archetype, null)
   )
   select b.provider_id, b.provider_service_id, b.full_name, b.avatar_url, b.city, b.skill_level,
          b.visit_fee, b.labour_rate, b.rate_unit, b.rating_avg, b.rating_count, b.jobs_completed,
@@ -432,7 +432,7 @@ as $$
       join public.provider_services as ps on ps.id = h.provider_service_id
       join public.categories as c on c.id = ps.category_id
      where public._is_bookable(
-       c.id,
+       public._catalogue_canonical_id(c.id),
        h.provider_id,
        h.city,
        c.archetype,
