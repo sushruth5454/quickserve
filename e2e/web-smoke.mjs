@@ -223,6 +223,13 @@ async function assertBrandAppearance(screen, target = page) {
     return;
   }
 
+  // With oorva_provider_ux ON the dashboard uses the composition header (identity caption "Oorva", no logo).
+  if (screen === 'provider' && (await publicAppFeatures()).oorva_provider_ux) {
+    if (count) throw new Error('provider mounted the Oorva logo while oorva_provider_ux is ON (composition header replaces it)');
+    await target.getByText('Oorva', { exact: true }).locator('visible=true').first().waitFor({ state: 'visible' });
+    return;
+  }
+
   await logo.waitFor({ state: 'visible' });
   const image = await logo.evaluate((element) => {
     const imageElement = element.tagName.toLowerCase() === 'img' ? element : element.querySelector('img');
