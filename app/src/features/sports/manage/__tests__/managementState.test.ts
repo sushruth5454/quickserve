@@ -456,17 +456,20 @@ describe('SP-T15 owner booking presentation', () => {
     booking('ended-accepted', 'accepted', '2026-11-23T13:00:00.000Z', '2026-11-23T14:00:00.000Z'),
   ];
 
-  it('SP-REQUEST-FIRST places actionable requests before owner configuration only when family UX is on', () => {
+  it('SP-REQUEST-FIRST places chips, then requests, then venue actions, then editors only when cx is on', () => {
     const groups = getVenueBookingSections([allStatuses[0]!], now);
     const bookingSections = renderVenueBookingLists(groups, 8);
     const selectorStatus = React.createElement('header', null, 'Venue selector and status');
+    const venueActions = React.createElement('footer', null, 'Venue actions');
     const editors = React.createElement('section', null, 'Venue details and configuration');
 
+    const cxText = collectText(renderOwnerManagementSections(selectorStatus, bookingSections, editors, true, true, venueActions)).join(' ');
     const modernText = collectText(renderOwnerManagementSections(selectorStatus, bookingSections, editors, true)).join(' ');
     const legacyText = collectText(renderOwnerManagementSections(selectorStatus, bookingSections, editors, false)).join(' ');
 
-    expect(modernText.indexOf('Venue selector and status')).toBeLessThan(modernText.indexOf('Booking requests'));
-    expect(modernText.indexOf('Booking requests')).toBeGreaterThanOrEqual(0);
+    expect(cxText.indexOf('Venue selector and status')).toBeLessThan(cxText.indexOf('Booking requests'));
+    expect(cxText.indexOf('Booking requests')).toBeLessThan(cxText.indexOf('Venue actions'));
+    expect(cxText.indexOf('Venue actions')).toBeLessThan(cxText.indexOf('Venue details and configuration'));
     expect(modernText.indexOf('Booking requests')).toBeLessThan(modernText.indexOf('Venue details and configuration'));
     expect(legacyText.indexOf('Venue selector and status')).toBeLessThan(legacyText.indexOf('Venue details and configuration'));
     expect(legacyText.indexOf('Venue details and configuration')).toBeLessThan(legacyText.indexOf('Booking requests'));

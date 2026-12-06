@@ -119,7 +119,10 @@ export function renderOwnerManagementSections(
   bookingSections: ReactNode,
   editorSections: ReactNode,
   familyPresentationEnabled: boolean,
+  cx = false,
+  venueActions: ReactNode = null,
 ) {
+  if (cx) return <>{selectorStatus}{bookingSections}{venueActions}{editorSections}</>;
   return familyPresentationEnabled
     ? <>{selectorStatus}{bookingSections}{editorSections}</>
     : <>{selectorStatus}{editorSections}{bookingSections}</>;
