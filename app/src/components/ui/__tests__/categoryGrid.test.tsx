@@ -16,6 +16,8 @@ jest.mock('../../CategoryIcon', () => ({ categoryVisual: () => ({ icon: 'broom',
 jest.mock('../../../lib/haptics', () => ({ haptics: { select: jest.fn() } }));
 jest.mock('../Text', () => ({ Text: 'Text' }));
 jest.mock('../../../theme', () => ({
+  maxFontScale: { subheadStrong: 2 },
+  typography: { subheadStrong: { lineHeight: 20 } },
   useTheme: () => ({
     dark: false,
     colors: { primarySoft: 'primarySoftColor' },

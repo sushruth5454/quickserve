@@ -129,8 +129,8 @@ await scenario('O03-registry-snapshot-private-surface', async () => {
   ]);
   check(
     JSON.stringify(actualMetadata) === JSON.stringify(expected)
-      && rows.rows.every((row) => row.enabled === false),
-    'all 26 Oorva registry entries match the OFF contract and exact sort order',
+      && rows.rows.every((row) => row.enabled === (row.key === 'oorva_catalogue_grid_ux')),
+    'all 26 Oorva registry entries match the default contract (catalogue grid ON, others OFF) and exact sort order',
     { actualMetadata, enabled: rows.rows.map((row) => [row.key, row.enabled]), expected },
   );
 
