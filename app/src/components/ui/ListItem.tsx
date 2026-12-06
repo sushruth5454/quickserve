@@ -21,12 +21,23 @@ interface Props {
   chevron?: boolean;
   destructive?: boolean;
   onPress?: () => void;
+  /**
+   * `oorva_cx_foundations` opt-in (docs/design/oorva/ux-audit/cx/CX0-contract.md). When true, `titleLines` and
+   * `subtitleLines` apply; omitted or false keeps the legacy two-line clamp.
+   */
+  cx?: boolean;
+  /** Title line limit when `cx` is true (default 2; 0 = no limit). */
+  titleLines?: number;
+  /** Subtitle line limit when `cx` is true (default 2; 0 = no limit). */
+  subtitleLines?: number;
   accessibilityHint?: string;
   testID?: string;
 }
 
-export function ListItem({ title, subtitle, icon, left, right, value, chevron, destructive, onPress, accessibilityHint, testID }: Props) {
+export function ListItem({ title, subtitle, icon, left, right, value, chevron, destructive, onPress, cx, titleLines, subtitleLines, accessibilityHint, testID }: Props) {
   const t = useTheme();
+  const titleMax = cx ? (titleLines ?? 2) : 2;
+  const subtitleMax = cx ? (subtitleLines ?? 2) : 2;
   const content = (
     <>
       {left ??
@@ -45,11 +56,11 @@ export function ListItem({ title, subtitle, icon, left, right, value, chevron, d
           </View>
         ) : null)}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="body" color={destructive ? 'dangerText' : 'text'} numberOfLines={2}>
+        <Text variant="body" color={destructive ? 'dangerText' : 'text'} numberOfLines={titleMax}>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="footnote" color="muted" numberOfLines={2}>
+          <Text variant="footnote" color="muted" numberOfLines={subtitleMax}>
             {subtitle}
           </Text>
         ) : null}

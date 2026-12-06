@@ -20,13 +20,15 @@ export interface FooterActionsProps {
   tertiary?: FooterAction;
   /** Optional message above the buttons (status, read notice). */
   notice?: ReactNode;
+  /** `oorva_cx_foundations` opt-in: forwarded to every Button so labels fit narrow footers (CX0-contract.md). */
+  cx?: boolean;
 }
 
 /**
  * Standard content for `Screen footer` / `StickyFooter` (UX-SYS-005). Every footer uses the same 48 pt `md`
  * buttons, 12 pt gap and 2:1 primary-to-secondary split, so footers no longer differ in height or style.
  */
-export function FooterActions({ primary, secondary, tertiary, notice }: FooterActionsProps) {
+export function FooterActions({ primary, secondary, tertiary, notice, cx }: FooterActionsProps) {
   const t = useTheme();
   return (
     <View style={{ gap: t.spacing.sm }}>
@@ -41,6 +43,7 @@ export function FooterActions({ primary, secondary, tertiary, notice }: FooterAc
             loading={secondary.loading}
             disabled={secondary.disabled}
             accessibilityLabel={secondary.accessibilityLabel}
+            cx={cx}
             style={{ flex: 1 }}
           />
         ) : null}
@@ -52,6 +55,7 @@ export function FooterActions({ primary, secondary, tertiary, notice }: FooterAc
           loading={primary.loading}
           disabled={primary.disabled}
           accessibilityLabel={primary.accessibilityLabel}
+          cx={cx}
           style={{ flex: secondary ? 2 : 1 }}
         />
       </View>
@@ -64,6 +68,7 @@ export function FooterActions({ primary, secondary, tertiary, notice }: FooterAc
           loading={tertiary.loading}
           disabled={tertiary.disabled}
           accessibilityLabel={tertiary.accessibilityLabel}
+          cx={cx}
         />
       ) : null}
     </View>
