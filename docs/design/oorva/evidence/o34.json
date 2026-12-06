@@ -14,7 +14,7 @@
     "gate": "app/src/branding/LaunchExperience.tsx renders LaunchGate around the app. The app is always mounted underneath, so every outcome hands off. Flags wait at most 800 ms, then commit OFF. Cold start is claimed once through a module-scope latch.",
     "overlay": "Opaque overlay using the geometry backgroundColor, the symbol, the wordmark and the tagline. Uses the native driver and is time-boxed to duration + 200 ms. A render error inside the overlay releases the splash and removes the overlay.",
     "duration": "1800 ms from app/assets/brand/launch-geometry.json motionReference.durationMs, clamped to 0..1800. Zero duration or reduce motion gives a static frame with a 120 ms fade.",
-    "wiring": "app/app/_layout.tsx wraps the existing ternary (ThemedApp or FullScreenLoader) in LaunchGate inside FeatureFlagsProvider and ThemeProvider. RouteErrorBoundary releases the splash on render error."
+    "wiring": "app/app/_layout.tsx wraps the existing ternary (ThemedApp or FullScreenLoader) in LaunchGate inside FeatureFlagsProvider and ThemeProvider. A route crash is covered by the 2500 ms watchdog, not by RouteErrorBoundary."
   },
   "productionUnchanged": {
     "baseline": "origin/main",
@@ -33,7 +33,6 @@
     "app/src/branding/LaunchExperience.tsx",
     "app/src/branding/__tests__/launchModel.test.ts",
     "app/app/_layout.tsx",
-    "app/src/components/RouteErrorBoundary.tsx",
     "app/assets/brand/launch-geometry.json",
     "docs/design/oorva/evidence/o34.json"
   ],
@@ -57,6 +56,7 @@
     "The native splash module is read from globalThis.expo.modules.ExpoSplashScreen, not imported. SDK 57 runtime behaviour of this access is NOT VERIFIED.",
     "Candidate detection uses expo.extra.appVariant === 'oorva-candidate' (set by native-identity.js). Its presence in the embedded manifest is NOT VERIFIED on a device.",
     "launch-geometry.json nativeImage paths were checked as repo-root-relative and both exist (light: app/assets/splash-icon.png, dark: app/assets/brand/native/splash-icon-dark.png). The dark entry was corrected in this stage; the field is metadata only and no code reads it.",
+    "RouteErrorBoundary was not changed. An early attempt to release the splash on render error imported launchBootstrap (and expo-constants) into that file; this broke layoutSafety.test.tsx, which requires the crash fallback to stay dependency-free. Reverted; the 2500 ms watchdog covers route crashes.",
     "Default-ON of oorva_launch_animation is not set here (see approvals)."
   ],
   "deviceVerification": {
