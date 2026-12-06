@@ -22,6 +22,11 @@ export interface ButtonProps {
   leftIcon?: IconName;
   rightIcon?: IconName;
   fullWidth?: boolean;
+  /**
+   * `oorva_cx_foundations` opt-in (docs/design/oorva/ux-audit/cx/CX0-contract.md). When true the label wraps beside its
+   * icon and is never clipped on narrow buttons. Pass `branded && flags.isOn('oorva_cx_foundations')`; omitted or false is unchanged.
+   */
+  cx?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -30,6 +35,8 @@ export interface ButtonProps {
 
 const HEIGHT: Record<ButtonSize, number> = { sm: 40, md: 48, lg: 52 };
 const PAD_X: Record<ButtonSize, number> = { sm: 12, md: 20, lg: 24 };
+const FIT_PAD_X = 12;
+const FIT_PAD_Y = 8;
 
 export function Button({
   title,
@@ -42,6 +49,7 @@ export function Button({
   leftIcon,
   rightIcon,
   fullWidth,
+  cx,
   style,
   accessibilityLabel,
   accessibilityHint,
@@ -96,10 +104,11 @@ export function Button({
           styles.base,
           {
             minHeight: HEIGHT[size],
-            paddingHorizontal: PAD_X[size],
+            paddingHorizontal: cx ? Math.min(PAD_X[size], FIT_PAD_X) : PAD_X[size],
             borderRadius: t.radii.md,
             backgroundColor: pressed ? p.bgPressed : p.bg,
             borderColor: p.border,
+            ...(cx ? { paddingVertical: FIT_PAD_Y } : null),
           },
           { flexGrow: 1 },
         ]}
@@ -107,11 +116,15 @@ export function Button({
         {loading ? (
           <ActivityIndicator color={p.fg} />
         ) : (
-          <View style={styles.row}>
+          <View style={cx ? styles.rowFit : styles.row}>
             {leftIcon ? <Ionicons name={leftIcon} size={iconSize} color={p.fg} /> : null}
             <Text
               variant={size === 'sm' ? 'subheadStrong' : 'button'}
-              style={{ color: p.fg, flexShrink: 1, maxWidth: '100%' }}
+              style={
+                cx
+                  ? { color: p.fg, flexShrink: 1, maxWidth: '100%', textAlign: 'center' }
+                  : { color: p.fg, flexShrink: 1, maxWidth: '100%' }
+              }
               critical
             >
               {title}
@@ -129,6 +142,16 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    maxWidth: '100%',
+    minWidth: 0,
+  },
+  // Fit mode: the icon stays beside the label (no wrapping onto its own line); the label itself wraps instead.
+  rowFit: {
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,

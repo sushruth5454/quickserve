@@ -34,6 +34,20 @@ const useRuntimeFeature: (key: string) => boolean = (() => {
   }
 })();
 
+// Registry key (lib/featureFlagModel).
+const ACTIVITY_SWITCH = 'oorva_cx_activity';
+const LOAD_TIMEOUT_MS = 12_000;
+
+function useActivityExperience(): boolean {
+  try {
+    const branded = useRuntimeFeature('oorva_brand');
+    const activity = useRuntimeFeature(ACTIVITY_SWITCH);
+    return branded && activity;
+  } catch {
+    return false;
+  }
+}
+
 const ICON: Record<string, IconName> = {
   chat_message: 'chatbubble-ellipses',
   request_message: 'chatbubble-ellipses',
@@ -289,6 +303,7 @@ function useNotificationsController() {
 
   return {
     rows,
+    signedOut: !userId,
     loadError,
     acknowledgementError,
     reconciliationError,
@@ -309,6 +324,22 @@ function useNotificationsController() {
 export default function NotificationsScreen() {
   const t = useTheme();
   const controller = useNotificationsController();
+  const activityExperience = useActivityExperience();
+  const waiting = activityExperience && !controller.signedOut && !controller.loadError && controller.items == null;
+  const [loadTimedOut, setLoadTimedOut] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
+  useEffect(() => {
+    setLoadTimedOut(false);
+    if (!waiting) return;
+    const timer = setTimeout(() => setLoadTimedOut(true), LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, loadAttempt]);
+
+  const retryLoad = () => {
+    setLoadAttempt((attempt) => attempt + 1);
+    void controller.load();
+  };
 
   return (
     <Screen
@@ -320,8 +351,18 @@ export default function NotificationsScreen() {
       <InlineAlert message={controller.acknowledgementError} tone="danger" />
       <InlineAlert message={controller.reconciliationError} tone="warning" />
       <InlineAlert message={controller.navigationError} tone="danger" />
-      {controller.loadError ? (
+      {activityExperience && controller.signedOut ? (
+        <EmptyState
+          icon="person-circle-outline"
+          title="Sign in to see your notifications"
+          message="Booking updates and messages from your pros appear here once you are signed in."
+          actionLabel="Sign in"
+          onAction={() => router.push('/login' as Href)}
+        />
+      ) : controller.loadError ? (
         <ErrorState message={controller.loadError} onRetry={() => void controller.load()} />
+      ) : activityExperience && waiting && loadTimedOut ? (
+        <ErrorState message="Notifications are taking longer than expected to load. Check your connection and try again." onRetry={retryLoad} />
       ) : controller.items == null || controller.groups == null ? (
         [0, 1, 2, 3].map((index) => <Skeleton key={index} height={72} />)
       ) : !controller.items.length ? (
@@ -329,6 +370,8 @@ export default function NotificationsScreen() {
           icon="notifications-outline"
           title="No notifications yet"
           message="Messages from your pros and booking updates will show up here."
+          actionLabel={activityExperience ? 'Browse services' : undefined}
+          onAction={activityExperience ? () => router.push('/' as Href) : undefined}
         />
       ) : (
         <>

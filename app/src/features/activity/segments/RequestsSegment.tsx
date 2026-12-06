@@ -8,6 +8,7 @@ import { useAuth } from '../../../lib/auth';
 import type { ServiceRequest } from '../../../lib/types';
 import { useTheme } from '../../../theme';
 import { useFocusedServiceRefresh } from '../../serviceLifecycle/useFocusedServiceRefresh';
+import { ActivityStatusBadge } from '../ActivityStatusBadge';
 import type { MarkRead, RegisterRefresh } from './types';
 
 export function requestRefreshErrorState(
@@ -38,10 +39,12 @@ export function RequestsSegment({
   registerRefresh,
   markRead,
   compact = false,
+  experience = false,
 }: {
   registerRefresh: RegisterRefresh;
   markRead: MarkRead;
   compact?: boolean;
+  experience?: boolean;
 }) {
   const t = useTheme();
   const { userId } = useAuth();
@@ -104,9 +107,11 @@ export function RequestsSegment({
                       {request.area || request.city} · Event {new Date(request.event_start).toLocaleDateString('en-IN')}
                     </Text>
                   </View>
+                  {experience ? <ActivityStatusBadge status={request.status} /> : (
                   <Text variant="captionStrong" color={request.status === 'open' ? 'primaryText' : 'muted'}>
                     {request.status.replace(/_/g, ' ')}
                   </Text>
+                  )}
                 </View>
                 <Text variant="footnoteStrong" color="textSecondary">{summary}</Text>
                 {brief ? <Text variant="footnote" color="textSecondary" numberOfLines={2}>{brief}</Text> : null}
@@ -124,9 +129,11 @@ export function RequestsSegment({
                       {request.area || request.city} · {new Date(request.event_start).toLocaleDateString('en-IN')}
                     </Text>
                   </View>
+                  {experience ? <ActivityStatusBadge status={request.status} /> : (
                   <Text variant="captionStrong" color={request.status === 'open' ? 'primaryText' : 'muted'}>
                     {request.status === 'open' ? 'Proposals arriving' : request.status}
                   </Text>
+                  )}
                 </View>
                 <Text variant="caption" color="muted">Expires {new Date(request.expires_at).toLocaleDateString('en-IN')}</Text>
               </>

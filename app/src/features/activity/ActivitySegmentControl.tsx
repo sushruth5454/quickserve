@@ -13,10 +13,12 @@ export function ActivitySegmentControl({
   options,
   value,
   onChange,
+  emphasis = false,
 }: {
   options: ActivitySegmentOption[];
   value: ActivitySegment;
   onChange: (segment: ActivitySegment) => void;
+  emphasis?: boolean;
 }) {
   const t = useTheme();
 
@@ -47,10 +49,11 @@ export function ActivitySegmentControl({
               minHeight: 40,
               paddingHorizontal: t.spacing.md,
               borderRadius: t.radii.md,
-              backgroundColor: selected ? t.colors.segmentThumb : t.colors.surfaceAlt,
+              ...(emphasis ? { borderWidth: 1, borderColor: selected ? t.colors.primary : 'transparent' } : null),
+              backgroundColor: emphasis ? (selected ? t.colors.primarySoft : 'transparent') : selected ? t.colors.segmentThumb : t.colors.surfaceAlt,
             }}
           >
-            <Text variant={selected ? 'subheadStrong' : 'subhead'} color={selected ? 'text' : 'muted'} numberOfLines={1}>
+            <Text variant={selected ? 'subheadStrong' : 'subhead'} color={emphasis && selected ? 'primaryText' : selected ? 'text' : 'muted'} numberOfLines={1}>
               {option.label}
             </Text>
             {option.badge ? (

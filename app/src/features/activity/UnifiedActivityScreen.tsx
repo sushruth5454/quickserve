@@ -47,6 +47,7 @@ export default function UnifiedActivityScreen() {
   const productsEnabled = flags.isOn('products');
   const sportsEnabled = flags.isOn('sports');
   const bookingUxEnabled = flags.isOn('oorva_booking_ux');
+  const activityExperience = flags.isOn('oorva_brand') && flags.isOn('oorva_cx_activity');
   const { userId } = useAuth();
   const activityUnread = useActivityUnread();
   const chatUnread = useUnread();
@@ -162,11 +163,22 @@ export default function UnifiedActivityScreen() {
     <Screen
       inTabs
       header={
+        activityExperience ? (
+          <View>
+            <View style={{ paddingLeft: t.spacing.md }}>
+              <Header title="My activity" back={false} />
+            </View>
+            <View style={{ paddingBottom: t.spacing.xs }}>
+              <ActivitySegmentControl options={options} value={activeSegment} onChange={setSegment} emphasis />
+            </View>
+          </View>
+        ) : (
         <Header title="My activity" large={!bookingUxEnabled} back={false}>
           <View style={{ paddingBottom: bookingUxEnabled ? t.spacing.xs : t.spacing.md }}>
             <ActivitySegmentControl options={options} value={activeSegment} onChange={setSegment} />
           </View>
         </Header>
+        )
       }
       refreshing={refreshing}
       onRefresh={() => void refreshAll()}
@@ -176,13 +188,14 @@ export default function UnifiedActivityScreen() {
         {activeSegment === 'services' ? (
           <ServicesSegment registerRefresh={registerRefresh} markRead={activityUnread.markRead} bookingUxEnabled={bookingUxEnabled} />
         ) : activeSegment === 'requests' ? (
-          <RequestsSegment registerRefresh={registerRefresh} markRead={activityUnread.markRead} compact={bookingUxEnabled} />
+          <RequestsSegment registerRefresh={registerRefresh} markRead={activityUnread.markRead} compact={bookingUxEnabled} experience={activityExperience} />
         ) : activeSegment === 'shop' ? (
           <ShopSegment
             enquiriesEnabled={productsEnabled && flags.isOn('product_enquiries')}
             rfqEnabled={productsEnabled && flags.isOn('product_rfq')}
             registerRefresh={registerRefresh}
             markRead={markActivityRead}
+            experience={activityExperience}
           />
         ) : (
           <SportsSegment registerRefresh={registerRefresh} markRead={activityUnread.markRead} />
