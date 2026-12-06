@@ -1945,13 +1945,13 @@ await step('assistant-draft-or-busy-fallback', async () => {
     ]);
     if (outcome !== 'http-429') {
       outcome = await Promise.race([
-        page.waitForFunction(() => {
+        page.waitForFunction((busyText) => {
           const body = document.body?.innerText ?? '';
           return body.includes('Review & pay')
-            || body.includes('QuickServe AI is busy right now')
+            || body.includes(busyText)
             || body.includes("You've used today's")
             || body.includes("You're sending messages very quickly");
-        }, undefined, { timeout: 150000 }).then(() => 'message'),
+        }, `${ASSISTANT_NAME.replace(' AI', '')} AI is busy right now`, { timeout: 150000 }).then(() => 'message'),
         rateLimitResponse.then(() => 'http-429'),
       ]);
     }
@@ -1970,7 +1970,7 @@ await step('assistant-draft-or-busy-fallback', async () => {
   // Live progress from real server work, then either a draft or an explicit busy fallback.
   assistantDraftReady = await page.getByText('Review & pay', { exact: true }).last().isVisible().catch(() => false);
   if (!assistantDraftReady) {
-    await page.getByText(/QuickServe AI is busy right now/).last().waitFor({ state: 'visible' });
+    await page.getByText(new RegExp(`${ASSISTANT_NAME.replace(' AI', '')} AI is busy right now`)).last().waitFor({ state: 'visible' });
     await page.getByText('Try again', { exact: true }).last().waitFor({ state: 'visible' });
     const warning = 'AI assistant returned a generic unavailable response; the draft/review path was not validated and the cause may be transient or permanent.';
     softFailures.push(warning);
@@ -2001,7 +2001,7 @@ await step('assistant-review-prefills-book', async () => {
   }
   await page.waitForLoadState('networkidle').catch(() => undefined);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await page.getByText(/^Pre-filled by QuickServe AI/).first().waitFor();
+  await page.getByText(new RegExp(`^Pre-filled by ${ASSISTANT_NAME.replace(' AI', '')} AI`)).first().waitFor();
   const desc = await page.getByLabel('Describe the problem').first().inputValue();
   if (!/cool|AC/i.test(desc)) throw new Error(`description not pre-filled: "${desc}"`);
   // Job brief for the pro, not the customer's raw last message; time preferences live in the slot, not the text.
