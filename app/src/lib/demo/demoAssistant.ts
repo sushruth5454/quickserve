@@ -18,7 +18,7 @@ interface Rule {
 const RULES: Rule[] = [
   {
     slug: 'ac-repair',
-    name: 'AC Repair',
+    name: 'AC repair',
     re: /\b(ac|a\.c\.?|aircon|air ?condition\w*)\b|cooling|एसी|ఏసీ/i,
     chips: [
       [/cool|ठंड|చల్ల/i, 'Not cooling'],
@@ -50,14 +50,14 @@ const RULES: Rule[] = [
       [/burst/i, 'Pipe burst'],
     ],
   },
-  { slug: 'appliance-repair', name: 'Appliance Repair', re: /washing|fridge|refrigerator|microwave|appliance|फ्रिज|ఫ్రిజ్/i, chips: [] },
-  { slug: 'house-cleaning', name: 'House Cleaning', re: /clean|सफाई|శుభ్ర/i, chips: [] },
-  { slug: 'pest-control', name: 'Pest Control', re: /cockroach|termite|pest|bed ?bug|mosquito|कीड़े|పురుగ/i, chips: [] },
+  { slug: 'appliance-repair', name: 'Appliance repair', re: /washing|fridge|refrigerator|microwave|appliance|फ्रिज|ఫ్రిజ్/i, chips: [] },
+  { slug: 'house-cleaning', name: 'Home cleaning', re: /clean|सफाई|శుభ్ర/i, chips: [] },
+  { slug: 'pest-control', name: 'Pest control', re: /cockroach|termite|pest|bed ?bug|mosquito|कीड़े|పురుగ/i, chips: [] },
   { slug: 'carpenter', name: 'Carpenter', re: /door|carpent|furniture|wood|hinge/i, chips: [] },
   { slug: 'painter', name: 'Painter', re: /paint/i, chips: [] },
-  { slug: 'water-tank-cleaning', name: 'Water Tank Cleaning', re: /\btank\b|sump/i, chips: [] },
-  { slug: 'car-mechanic', name: 'Car Mechanic', re: /\bcar\b/i, chips: [] },
-  { slug: 'bike-mechanic', name: 'Bike Mechanic', re: /bike|scooter|scooty/i, chips: [] },
+  { slug: 'water-tank-cleaning', name: 'Water tank cleaning', re: /\btank\b|sump/i, chips: [] },
+  { slug: 'car-mechanic', name: 'Car mechanic', re: /\bcar\b/i, chips: [] },
+  { slug: 'bike-mechanic', name: 'Bike mechanic', re: /bike|scooter|scooty/i, chips: [] },
 ];
 
 const EMERGENCY = /spark|gas smell|gas leak|smoke|burning|fire|स्पार्क|धुआं|गैस|స్పార్క్|పొగ|గ్యాస్/i;
