@@ -16,7 +16,7 @@ Scope follows doc 17 row X2 and doc 15 decision D5. The Supabase test-only `sms_
 
 - Read by `supabase/functions/_shared/feature-switch.ts`. **Fail-safe:** a missing row or read error counts as OFF. `push_delivery` and `payouts_automatic` are seeded `true` by migration `0184_integration_switches.sql`, so hosted behaviour is preserved.
 - Toggle: `update public.feature_flags set enabled = true where key = 'sms_provider_hook';`
-- E2E: `e2e/e2e-flags.json` sets all three to `false`. E2E must never send real SMS, push or payouts.
+- E2E does **not** pin these three switches. `e2e-web` pins flags on the shared DEMO project for the whole run, so pinning them would pause real push delivery and payout releases for DEMO users. E2E does not depend on them, and `e2e/e2e-flags.json` is not required to list every key (keys it omits keep their current value). Behaviour during E2E therefore equals the pre-lane behaviour.
 - The client `DEFAULT_FEATURES` (`app/src/branding/FeatureFlagsProvider.tsx`) is not changed. The client never reads these server switches.
 
 ---
@@ -82,7 +82,7 @@ These are wired in `deploy-backend.yml` (job env and secrets loop). `send-sms-ho
 **Architecture.** `release-payouts` (cron) claims due `payout_transfers` (`release_after` = 24 h hold). `_shared/payout-rail.ts` runs the RazorpayX flow: contact → fund account (bank or UPI) → validation → payout with `X-Payout-Idempotency`. `razorpay-webhook` verifies signatures and routes `payout.processed`, `payout.reversed`, `payout.failed` to `record_payout_gateway_event`.
 
 **Readiness fixes in this lane:**
-- **Unconfigured rail is held, not failed.** Without `RAZORPAYX_ACCOUNT_NUMBER`, rows are returned to `pending` with a 15 min retry. Before this change, `fail_transfer` failed them after about 5 attempts. `route` rows still release, because they need only the key pair. `configuredRailNames` in `payout-beneficiary.ts` decides this.
+- **Unconfigured rail is held, not failed.** Rail rule (`configuredRailNames` in `payout-beneficiary.ts`): no `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` → no rail is usable, so every due row is held. Key pair set → `route` releases. Key pair + `RAZORPAYX_ACCOUNT_NUMBER` → `payouts` releases too. Held rows return to `pending` with a 15 min retry. Before this change, `fail_transfer` failed them after about 5 attempts, and a missing key pair would have burned attempts.
 - **`payouts_automatic` gate** in `release-payouts`. Reversals, reconciliation and resume keep running when OFF.
 - **`release-payouts` tests** cover the plan split (`planDueTransfers`) and the rail list.
 
@@ -91,13 +91,13 @@ These are wired in `deploy-backend.yml` (job env and secrets loop). `send-sms-ho
 | Name | Kind | Purpose |
 |---|---|---|
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | secret | Basic auth (test keys `rzp_test_…` for test mode) |
-| `RAZORPAYX_ACCOUNT_NUMBER` | secret | RazorpayX current account number. Its presence enables the payouts rail. |
+| `RAZORPAYX_ACCOUNT_NUMBER` | secret | RazorpayX current account number. Required together with the key pair for the payouts rail. |
 | `RAZORPAYX_WEBHOOK_SECRET` | secret | Payout webhook signature (optional; `RAZORPAY_WEBHOOK_SECRET` also accepted) |
 
 **Owner steps:**
 1. Open a RazorpayX test account and get the current account number. Set `RAZORPAYX_ACCOUNT_NUMBER`.
 2. Create a webhook for the **payouts** events on `https://<project>.supabase.co/functions/v1/razorpay-webhook` with events `payout.processed`, `payout.reversed`, `payout.failed` (and the account-validation events). Set `RAZORPAYX_WEBHOOK_SECRET` to the webhook secret.
-3. Run the read-only diagnostic: **Actions → "RazorpayX payouts check" → Run workflow**. It calls only `GET /v1/banking_balances`, prints the key mode, status, masked account match, and never moves money. Needs the secrets `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAYX_ACCOUNT_NUMBER`.
+3. Run the read-only diagnostic: **Actions → "RazorpayX payouts check" → Run workflow**. It calls only `GET /v1/banking_balances`, prints the key mode, set/unset flags, HTTP status and aggregate match counts, and never moves money. Needs the secrets `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAYX_ACCOUNT_NUMBER`. Workflow permissions are `contents: read`.
 4. Onboard each provider's bank or UPI account: `payees`/`payee_id` are created by the rail on the first release. A provider without a linked payout account stays held.
 5. Keep `payouts_automatic` ON only after the test-mode checks pass.
 
@@ -113,7 +113,7 @@ These are wired in `deploy-backend.yml` (job env and secrets loop). `send-sms-ho
 
 - Deno tests and type checks: `send-sms-hook/logic_test.ts` (mocked MSG91), `release-payouts/logic_test.ts`, and existing tests. `scripts/ci/deno-checks.sh` finds every `*_test.ts` and type-checks every function `index.ts` automatically. It runs in the "Deno tests and type checks" step of `lane-ci.yml` and `deploy-backend.yml`.
 - SQL: migration 0184 is registered in `deploy-backend.yml` (numeric order) and in the `supabase/tests/package.json` pretest chain.
-- E2E (`E2E web (local Supabase)`, `e2e-local.yml`): flags in `e2e/e2e-flags.json` set to `false`.
+- E2E (`E2E web (local Supabase)`, `e2e-local.yml`) and hosted `e2e-web.yml` do not pin `push_delivery`, `payouts_automatic` or `sms_provider_hook` (see §0).
 - No real MSG91, Expo or RazorpayX call happens in CI.
 
 ## 5. Owner checklist (summary)

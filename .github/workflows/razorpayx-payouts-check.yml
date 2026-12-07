@@ -6,6 +6,9 @@ name: RazorpayX payouts check
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -22,8 +25,9 @@ jobs:
           secret = os.environ.get("RAZORPAY_KEY_SECRET", "")
           account = os.environ.get("RAZORPAYX_ACCOUNT_NUMBER", "").strip()
           mode = "live" if key_id.startswith("rzp_live_") else "test" if key_id.startswith("rzp_test_") else "unknown-prefix"
-          print(f"key mode: {mode}; key id length {len(key_id)}; secret length {len(secret)}")
-          print(f"RAZORPAYX_ACCOUNT_NUMBER set: {bool(account)}; length {len(account)}")
+          print(f"key mode: {mode}")
+          print(f"RAZORPAY_KEY_ID set: {bool(key_id)}; RAZORPAY_KEY_SECRET set: {bool(secret)}")
+          print(f"RAZORPAYX_ACCOUNT_NUMBER set: {bool(account)}")
           if mode != "test":
               print("Expected a test-mode key (rzp_test_...). Stopping before any call.")
               raise SystemExit(1)

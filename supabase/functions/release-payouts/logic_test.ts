@@ -30,10 +30,14 @@ Deno.test("due transfers on an unconfigured rail are held, not released", () => 
   assertEquals(plan.hold.map((t) => t.transfer_id), ["payouts"]);
 });
 
-Deno.test("the payouts rail is configured only when RAZORPAYX_ACCOUNT_NUMBER is set", () => {
+Deno.test("rails need the key pair; payouts also needs RAZORPAYX_ACCOUNT_NUMBER", () => {
   const env = (vars: Record<string, string>) => ({ get: (k: string) => vars[k] });
-  assertEquals([...configuredRailNames(env({}))].sort(), ["route"]);
-  assertEquals([...configuredRailNames(env({ RAZORPAYX_ACCOUNT_NUMBER: "2323230000000000" }))].sort(), ["payouts", "route"]);
+  const keys = { RAZORPAY_KEY_ID: "rzp_test_x", RAZORPAY_KEY_SECRET: "s" };
+  assertEquals([...configuredRailNames(env({}))], []);
+  assertEquals([...configuredRailNames(env({ RAZORPAYX_ACCOUNT_NUMBER: "2323230000000000" }))], []);
+  assertEquals([...configuredRailNames(env({ RAZORPAY_KEY_ID: "rzp_test_x" }))], []);
+  assertEquals([...configuredRailNames(env(keys))].sort(), ["route"]);
+  assertEquals([...configuredRailNames(env({ ...keys, RAZORPAYX_ACCOUNT_NUMBER: "2323230000000000" }))].sort(), ["payouts", "route"]);
 });
 
 Deno.test("sports transfer release forwards the claim RPC's venue account and sports booking reference", () => {
