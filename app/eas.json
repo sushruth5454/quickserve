@@ -27,7 +27,9 @@
     "production": {
       "autoIncrement": true,
       "android": { "buildType": "app-bundle" },
-      "environment": "production"
+      "environment": "production",
+      "channel": "production",
+      "env": { "APP_VARIANT": "production" }
     }
   },
   "submit": {
