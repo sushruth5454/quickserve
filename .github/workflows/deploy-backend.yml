@@ -481,6 +481,7 @@ jobs:
              ("0171", "0171_catalogue_grid_switch.sql"),
              ("0173", "0173_oorva_defaults_on.sql"),
              ("0175", "0175_drop_duplicate_create_session_booking.sql"),
+             ("0178", "0178_perf_client_efficiency.sql"),
           ]:
               if applied(version):
                   print(f"{version} already applied; skipped.")

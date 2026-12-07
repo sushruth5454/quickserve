@@ -5,11 +5,13 @@ jest.mock('../../../lib/config', () => ({
 }));
 jest.mock('../../../lib/demo/demoApi', () => ({ demoApi: {} }));
 jest.mock('../../../lib/supabase', () => ({
-  supabase: { from: jest.fn() },
+  supabase: { from: jest.fn(), rpc: jest.fn() },
 }));
 
 import { supabase } from '../../../lib/supabase';
-import { listCataloguePackages } from '../api';
+import { getCatalogueCategory, listCataloguePackages } from '../api';
+import { clearCatalogueCache } from '../catalogueCache';
+import { setPerfClientEfficiencyEnabledForTests } from '../../../lib/perfClientEfficiency';
 
 const fromMock = supabase.from as jest.Mock;
 
@@ -134,3 +136,43 @@ describe('catalogue package API', () => {
     ]);
   });
 });
+
+describe('getCatalogueCategory request reuse', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    clearCatalogueCache();
+    setPerfClientEfficiencyEnabledForTests(true);
+  });
+
+  afterAll(() => setPerfClientEfficiencyEnabledForTests(true));
+
+  it('loads the catalogue once for several category lookups in the same city', async () => {
+    (supabase.rpc as jest.Mock).mockResolvedValue({ data: [], error: null });
+    await Promise.all([
+      getCatalogueCategory('cleaning', 'Vijayawada'),
+      getCatalogueCategory('plumbing', 'Vijayawada'),
+      getCatalogueCategory('electrical', 'Vijayawada'),
+    ]);
+    expect(supabase.rpc).toHaveBeenCalledTimes(1);
+    expect(supabase.rpc).toHaveBeenCalledWith('get_catalog', { p_city: 'Vijayawada' });
+  });
+
+  it('loads the catalogue for every category lookup when the switch is OFF', async () => {
+    setPerfClientEfficiencyEnabledForTests(false);
+    (supabase.rpc as jest.Mock).mockResolvedValue({ data: [], error: null });
+    await getCatalogueCategory('cleaning', 'Vijayawada');
+    await getCatalogueCategory('plumbing', 'Vijayawada');
+    await getCatalogueCategory('electrical', 'Vijayawada');
+    expect(supabase.rpc).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not reuse a failed catalogue load', async () => {
+    (supabase.rpc as jest.Mock)
+      .mockResolvedValueOnce({ data: null, error: { message: 'timeout' } })
+      .mockResolvedValueOnce({ data: [], error: null });
+    await expect(getCatalogueCategory('cleaning', 'Vijayawada')).rejects.toThrow('timeout');
+    await expect(getCatalogueCategory('cleaning', 'Vijayawada')).resolves.toBeNull();
+    expect(supabase.rpc).toHaveBeenCalledTimes(2);
+  });
+});
+

@@ -3,6 +3,8 @@ import type {
   AuthSession,
   AccountDeletionOptions,
   AccountDeletionOutcome,
+  BookingPage,
+  BookingPageOptions,
   CancellationPreview,
   ChatReadState,
   PushPlatform,
@@ -512,12 +514,29 @@ export async function createPayment(bookingId: string): Promise<PaymentLinkRespo
 
 const BOOKING_SELECT =
   '*, travel_requests(distance_km, quoted_fee, status, expires_at), categories(name, slug, review_tags), providers(city, rating_avg, rating_count, profiles(full_name))';
+export const BOOKING_PAGE_SIZE = 20;
 
 export async function listMyBookings(): Promise<Booking[]> {
   const uid = await requireUserId();
   return unwrap(
     await supabase.from('bookings').select(BOOKING_SELECT).eq('customer_id', uid).order('created_at', { ascending: false }),
   );
+}
+
+export async function listMyBookingsPage(options: BookingPageOptions = {}): Promise<BookingPage> {
+  const limit = options.limit ?? BOOKING_PAGE_SIZE;
+  await requireUserId();
+  const rows = unwrap(
+    await supabase
+      .rpc('list_my_bookings_page', {
+        p_active_only: options.activeOnly ?? false,
+        p_before_created_at: options.before?.createdAt ?? null,
+        p_before_id: options.before?.id ?? null,
+        p_limit: limit + 1,
+      })
+      .select(BOOKING_SELECT),
+  ) as Booking[];
+  return { bookings: rows.slice(0, limit), hasMore: rows.length > limit };
 }
 
 export async function getBooking(id: string): Promise<Booking> {

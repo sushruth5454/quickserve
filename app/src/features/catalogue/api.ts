@@ -6,6 +6,7 @@ import { istDateKey } from '../../lib/schedule';
 import type { PaymentLinkResponse } from '../../lib/apiTypes';
 import type { Category, ServicePackage } from '../../lib/types';
 import { normaliseCatalogue, type Catalogue } from './model';
+import { loadCatalogueCached } from './catalogueCache';
 
 type SupabaseResult<T> = { data?: T | null; error: { message: string } | null };
 const unwrap = <T,>(result: SupabaseResult<T>): T => {
@@ -78,7 +79,9 @@ export async function getCatalogue(city: string): Promise<Catalogue> {
     const categories = await demoApi.listCategories();
     return normaliseCatalogue(categories);
   }
-  return normaliseCatalogue(unwrap(await supabase.rpc('get_catalog', { p_city: city })));
+  return loadCatalogueCached(city, async () =>
+    normaliseCatalogue(unwrap(await supabase.rpc('get_catalog', { p_city: city }))),
+  );
 }
 
 export async function getCatalogueCategory(slug: string, city: string): Promise<Category | null> {

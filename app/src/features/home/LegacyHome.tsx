@@ -8,10 +8,10 @@ import { useBrandIdentity } from '../../branding/useBrandIdentity';
 import { CategoryIcon, iconForCategory } from '../../components/CategoryIcon';
 import { NotServedCard } from '../../components/NotServedCard';
 import { TopRatedCard, TopRatedCardSkeleton } from '../../components/TopRatedCard';
-import { StatusPill, activeStatuses, nextStepCopy } from '../../components/status';
+import { StatusPill, nextStepCopy } from '../../components/status';
 import { ProgressBar } from '../../components/StatusTimeline';
 import { Card, EmptyState, ErrorState, IconButton, InlineAlert, Screen, Section, Skeleton, Text } from '../../components/ui';
-import { getMyProfile, listMyBookings, listTopRated, type TopRatedProvider } from '../../lib/api';
+import { getMyProfile, listTopRated, type TopRatedProvider } from '../../lib/api';
 import { aiAssistantEnabled } from '../../lib/config';
 import { useSelectedLocation } from '../../lib/locationContext';
 import { needsLocationPrompt } from '../../lib/locationModel';
@@ -21,9 +21,11 @@ import type { Booking, Category } from '../../lib/types';
 import { useTheme } from '../../theme';
 import { useT } from '../../i18n';
 import { getCatalogue } from '../catalogue/api';
+import { clearCatalogueCache } from '../catalogue/catalogueCache';
 import { CatalogueSections } from '../catalogue/CatalogueSections';
 import { groupCatalogueFamilies, type Catalogue } from '../catalogue/model';
 import type { HomeFlagReader } from './homeModel';
+import { loadActiveBooking } from './loadActiveBooking';
 
 function OorvaHomeBrandLogo({ dark }: { dark: boolean }) {
   const { BrandLogo } = require('../../branding/BrandLogo') as typeof import('../../branding/BrandLogo');
@@ -87,13 +89,10 @@ export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
         .catch((error: Error) => {
           if (guard.isCurrent()) setTopRatedFailure({ scope, message: error.message });
         }),
-      listMyBookings()
-        .then((bookings) => {
+      loadActiveBooking()
+        .then((value) => {
           if (guard.isCurrent()) {
-            setActiveResult({
-              scope: 'active-work',
-              value: bookings.find((booking) => activeStatuses.includes(booking.status) && booking.status !== 'pending_payment') ?? null,
-            });
+            setActiveResult({ scope: 'active-work', value });
           }
         })
         .catch((error: Error) => {
@@ -166,7 +165,7 @@ export function LegacyHome({ flags }: { flags: HomeFlagReader }) {
   const searchInputTypography: TextStyle = { ...t.typography.body, lineHeight: undefined };
 
   return (
-    <Screen inTabs padded={false} refreshing={refreshing} onRefresh={() => void refresh()} gap={t.spacing.section}>
+    <Screen inTabs padded={false} refreshing={refreshing} onRefresh={() => { clearCatalogueCache(); void refresh(); }} gap={t.spacing.section}>
       <View style={[gutter, { paddingTop: insets.top + t.spacing.sm, gap: t.spacing.xl }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
           <Pressable

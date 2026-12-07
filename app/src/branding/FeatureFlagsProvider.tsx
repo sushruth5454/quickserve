@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import { getAppFeatures, type AdminFeatures } from '../lib/adminApi';
 import { isFeatureOn } from '../lib/featureFlagModel';
+import { setPerfClientEfficiencyFromFeatures } from '../lib/perfClientEfficiency';
 
 export type AppFeatures = AdminFeatures;
 export type FeatureControlFreshness = 'cache' | 'live' | 'fallback' | 'error';
@@ -50,6 +51,7 @@ export const DEFAULT_FEATURES: AppFeatures = {
   creators_landing: true,
   booking_steps: true,
   book_again: true,
+  perf_client_efficiency: true,
   archetypes: {
     inspect_quote: true,
     fixed: true,
@@ -354,6 +356,10 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
       subscription.remove();
     };
   }, [refresh]);
+
+  useEffect(() => {
+    setPerfClientEfficiencyFromFeatures(snapshot.features);
+  }, [snapshot.features]);
 
   const contextValue = useMemo<FeatureControlSnapshot>(
     () => ({ ...snapshot, refresh, hydrationReady }),

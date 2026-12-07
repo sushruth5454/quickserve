@@ -114,6 +114,7 @@ jest.mock('../../../components/ui', () => ({
 jest.mock('../../../i18n', () => ({ useT: () => (key: string) => key }));
 jest.mock('../../../lib/api', () => ({
   listMyBookings: jest.fn(),
+  listMyBookingsPage: jest.fn(),
   listTopRated: jest.fn(),
 }));
 jest.mock('../../../lib/config', () => ({
@@ -151,11 +152,21 @@ jest.mock('../../../lib/useEntityRefresh', () => ({
 }));
 
 const ReactRuntime = require('react') as typeof import('react');
-const { listMyBookings, listTopRated } = require('../../../lib/api') as {
+const { listMyBookings, listMyBookingsPage, listTopRated } = require('../../../lib/api') as {
   listMyBookings: jest.Mock;
+  listMyBookingsPage: jest.Mock;
   listTopRated: jest.Mock;
 };
 const { getCatalogue } = require('../../catalogue/api') as { getCatalogue: jest.Mock };
+const { activeStatuses } = require('../../../components/status') as { activeStatuses: string[] };
+// Mirrors the server RPC: active-only filter, newest first, then the page limit.
+listMyBookingsPage.mockImplementation(async ({ activeOnly, limit }: { activeOnly?: boolean; limit: number }) => {
+  const rows = (await listMyBookings()) as Array<{ status: string }>;
+  const filtered = activeOnly
+    ? rows.filter((row) => activeStatuses.includes(row.status) && row.status !== 'pending_payment')
+    : rows;
+  return { bookings: filtered.slice(0, limit), hasMore: filtered.length > limit };
+});
 const { HomeV2 } = require('../HomeV2') as typeof import('../HomeV2');
 
 function catalogue(slug: string): Catalogue {

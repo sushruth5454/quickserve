@@ -42,6 +42,17 @@ import type {
 import type { AppNotification, UnreadCount } from './unread';
 import type { CoinLedgerEntry, CoinRedemptionPreview } from './coins';
 
+export interface BookingPageOptions {
+  activeOnly?: boolean;
+  before?: { createdAt: string; id: string };
+  limit?: number;
+}
+
+export interface BookingPage {
+  bookings: Booking[];
+  hasMore: boolean;
+}
+
 export interface Coords {
   lat: number;
   lng: number;
@@ -318,6 +329,7 @@ export interface Api {
   approveFixedChangeOrder(bookingId: string, quoteId: string): Promise<{ amount_due: number; refund: number; quote_id: string }>;
   createPayment(bookingId: string): Promise<PaymentLinkResponse>;
   listMyBookings(): Promise<Booking[]>;
+  listMyBookingsPage(options?: BookingPageOptions): Promise<BookingPage>;
   getBooking(id: string): Promise<Booking>;
   getBookingCommissionRate(bookingId: string): Promise<number>;
   getQuotes(bookingId: string): Promise<Quote[]>;

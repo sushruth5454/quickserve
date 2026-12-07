@@ -1,14 +1,15 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { activeStatuses } from '../../../components/status';
-import { Card, Chip, EmptyState, ErrorState, InlineAlert, SegmentedControl, SkeletonBookingCard, Skeleton, Text, useToast } from '../../../components/ui';
-import { getPayments, getProviderService, getReviewForBooking, listMyBookings } from '../../../lib/api';
+import { Button, Card, Chip, EmptyState, ErrorState, InlineAlert, SegmentedControl, SkeletonBookingCard, Skeleton, Text, useToast } from '../../../components/ui';
+import { getPayments, getProviderService, getReviewForBooking, listMyBookings, listMyBookingsPage } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { isDemoMode } from '../../../lib/config';
 import { useT } from '../../../i18n';
 import { useAppFeatureFlags } from '../../../lib/featureFlags';
+import { isPerfClientEfficiencyEnabled } from '../../../lib/perfClientEfficiency';
 import type { Booking } from '../../../lib/types';
 import { useUnread } from '../../../lib/unreadContext';
 import { useTheme } from '../../../theme';
@@ -36,6 +37,41 @@ function serviceBookingContextSummary(booking: Booking, capabilities: BookingUiC
   if (capabilities.status === 'completed' || capabilities.status === 'closed') return 'Review booking history';
   return 'Open booking details';
 }
+
+const BOOKING_PAGE_SIZE = 20;
+
+async function resolveBookingUi(rows: Booking[], userId: string | null) {
+  const entries = await Promise.all(
+    rows.map(async (booking) => {
+      if (!userId || (!activeStatuses.includes(booking.status) && booking.status !== 'completed' && booking.status !== 'closed')) return [booking.id, null] as const;
+      try {
+        const capabilities = isDemoMode
+          ? demoBookingUiCapabilities(booking, userId, null)
+          : await getServiceBookingUiState(booking.id);
+        const done = capabilities.status === 'completed' || capabilities.status === 'closed';
+        const review = isDemoMode && done && capabilities.viewer_role === 'customer'
+          ? await getReviewForBooking(booking.id).catch(() => null)
+          : null;
+        const reviewAction = done ? reviewActionFor({
+          ...capabilities,
+          review_id: review?.id ?? capabilities.review_id,
+        }) : null;
+        return [booking.id, { capabilities, reviewAction }] as const;
+      } catch {
+        return [booking.id, null] as const;
+      }
+    }),
+  );
+  const states: Record<string, BookingUiCapabilities> = {};
+  const reviews: Record<string, ReviewAction> = {};
+  for (const [bookingId, entry] of entries) {
+    if (!entry) continue;
+    states[bookingId] = entry.capabilities;
+    if (entry.reviewAction) reviews[bookingId] = entry.reviewAction;
+  }
+  return { states, reviews };
+}
+
 export function ServicesSegment({ registerRefresh, markRead, bookingUxEnabled = false }: { registerRefresh: RegisterRefresh; markRead: MarkRead; bookingUxEnabled?: boolean }) {
   const t = useTheme();
   const { userId } = useAuth();
@@ -54,51 +90,37 @@ export function ServicesSegment({ registerRefresh, markRead, bookingUxEnabled = 
   const [error, setError] = useState<string | null>(null);
   const [plansError, setPlansError] = useState<string | null>(null);
   const [plansLoading, setPlansLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const loadGeneration = useRef(0);
 
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     setPlansLoading(true);
     setPlansError(null);
     try {
+      const fetchFirstPage = async (): Promise<{ rows: Booking[]; more: boolean }> => {
+        if (!isPerfClientEfficiencyEnabled()) return { rows: await listMyBookings(), more: false };
+        const page = await listMyBookingsPage({ limit: BOOKING_PAGE_SIZE });
+        return { rows: page.bookings, more: page.hasMore };
+      };
       const [bookingResult, planResult] = await Promise.allSettled([
-        listMyBookings(),
+        fetchFirstPage(),
         listMyRecurringPlans(),
       ]);
       if (bookingResult.status === 'fulfilled') {
-        const bookingRows = bookingResult.value;
+        const { rows: bookingRows, more } = bookingResult.value;
         setBookings(bookingRows);
+        setHasMore(more);
+        setLoadMoreError(null);
         setReviewActions({});
         setBookingUiStates({});
         setError(null);
-        const capabilityEntries = await Promise.all(
-          bookingRows.map(async (booking) => {
-            if (!userId || (!activeStatuses.includes(booking.status) && booking.status !== 'completed' && booking.status !== 'closed')) return [booking.id, null] as const;
-            try {
-              const capabilities = isDemoMode
-                ? demoBookingUiCapabilities(booking, userId, null)
-                : await getServiceBookingUiState(booking.id);
-              const done = capabilities.status === 'completed' || capabilities.status === 'closed';
-              const review = isDemoMode && done && capabilities.viewer_role === 'customer'
-                ? await getReviewForBooking(booking.id).catch(() => null)
-                : null;
-              const reviewAction = done ? reviewActionFor({
-                ...capabilities,
-                review_id: review?.id ?? capabilities.review_id,
-              }) : null;
-              return [booking.id, { capabilities, reviewAction }] as const;
-            } catch {
-              return [booking.id, null] as const;
-            }
-          }),
-        );
-        const nextBookingUiStates: Record<string, BookingUiCapabilities> = {};
-        const nextReviewActions: Record<string, ReviewAction> = {};
-        for (const [bookingId, entry] of capabilityEntries) {
-          if (!entry) continue;
-          nextBookingUiStates[bookingId] = entry.capabilities;
-          if (entry.reviewAction) nextReviewActions[bookingId] = entry.reviewAction;
-        }
-        setBookingUiStates(nextBookingUiStates);
-        setReviewActions(nextReviewActions);
+        const { states, reviews } = await resolveBookingUi(bookingRows, userId);
+        if (generation !== loadGeneration.current) return;
+        setBookingUiStates(states);
+        setReviewActions(reviews);
       } else {
         setError((bookingResult.reason as Error).message);
       }
@@ -111,6 +133,30 @@ export function ServicesSegment({ registerRefresh, markRead, bookingUxEnabled = 
       setPlansLoading(false);
     }
   }, [userId]);
+
+  const loadMore = async () => {
+    const last = bookings?.[bookings.length - 1];
+    if (!last || loadingMore || !hasMore) return;
+    const generation = loadGeneration.current;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+    try {
+      const page = await listMyBookingsPage({
+        limit: BOOKING_PAGE_SIZE,
+        before: { createdAt: last.created_at, id: last.id },
+      });
+      const { states, reviews } = await resolveBookingUi(page.bookings, userId);
+      if (generation !== loadGeneration.current) return;
+      setBookings((prev) => [...(prev ?? []), ...page.bookings]);
+      setBookingUiStates((prev) => ({ ...prev, ...states }));
+      setReviewActions((prev) => ({ ...prev, ...reviews }));
+      setHasMore(page.hasMore);
+    } catch (err) {
+      setLoadMoreError((err as Error).message);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   useEffect(() => registerRefresh(load), [load, registerRefresh]);
@@ -180,6 +226,15 @@ export function ServicesSegment({ registerRefresh, markRead, bookingUxEnabled = 
           onAction={() => void load()}
         />
       ) : null}
+      {tab !== 'plans' && loadMoreError ? (
+        <InlineAlert
+          tone="danger"
+          title="Could not load more bookings"
+          message={loadMoreError}
+          actionLabel="Retry"
+          onAction={() => void loadMore()}
+        />
+      ) : null}
       {tab === 'plans' && plansError && !!plans?.length ? (
         <InlineAlert
           tone="danger"
@@ -220,7 +275,7 @@ export function ServicesSegment({ registerRefresh, markRead, bookingUxEnabled = 
         <ErrorState message={error} onRetry={() => void load()} />
       ) : !bookings ? (
         Array.from({ length: 4 }).map((_, index) => <SkeletonBookingCard key={index} />)
-      ) : list.length === 0 ? (
+      ) : list.length === 0 && !hasMore ? (
         <EmptyState
           icon={tab === 'active' ? 'calendar-outline' : 'time-outline'}
           title={tab === 'active' ? 'No active bookings' : 'No past bookings yet'}
@@ -229,35 +284,47 @@ export function ServicesSegment({ registerRefresh, markRead, bookingUxEnabled = 
           onAction={() => router.navigate('/')}
         />
       ) : (
-        list.map((booking, index) => {
-          const viewState = bookingUiStates[booking.id];
-          const status = viewState?.status ?? booking.status;
-          const done = status === 'completed' || status === 'closed';
-          return (
-            <Animated.View key={booking.id} entering={FadeInDown.delay(Math.min(index, 6) * 30).duration(240)}>
-              <ServiceBookingCard
-                booking={booking}
-                viewState={{
-                  actor: 'customer',
-                  family: booking.archetype ?? null,
-                  status,
-                  contextSummary: serviceBookingContextSummary(booking, viewState),
-                }}
-                layout={bookingUxEnabled ? 'compact' : 'legacy'}
-                active={tab === 'active'}
-                unreadCount={unread.countFor(booking.id)}
-                reviewAction={reviewActions[booking.id] ?? null}
-                showBookAgain={shouldShowBookAgain(booking, bookAgainEnabled)}
-                receiptsEnabled={receiptsEnabled}
-                bookAgainLabel={translate('booking.bookAgain')}
-                onOpen={() => open(booking)}
-                onReview={() => open(booking)}
-                onReceipt={() => done && receiptsEnabled ? void openReceipt(booking) : open(booking)}
-                onBookAgain={() => void openBookAgain(booking)}
-              />
-            </Animated.View>
-          );
-        })
+        <>
+          {list.map((booking, index) => {
+            const viewState = bookingUiStates[booking.id];
+            const status = viewState?.status ?? booking.status;
+            const done = status === 'completed' || status === 'closed';
+            return (
+              <Animated.View key={booking.id} entering={FadeInDown.delay(Math.min(index, 6) * 30).duration(240)}>
+                <ServiceBookingCard
+                  booking={booking}
+                  viewState={{
+                    actor: 'customer',
+                    family: booking.archetype ?? null,
+                    status,
+                    contextSummary: serviceBookingContextSummary(booking, viewState),
+                  }}
+                  layout={bookingUxEnabled ? 'compact' : 'legacy'}
+                  active={tab === 'active'}
+                  unreadCount={unread.countFor(booking.id)}
+                  reviewAction={reviewActions[booking.id] ?? null}
+                  showBookAgain={shouldShowBookAgain(booking, bookAgainEnabled)}
+                  receiptsEnabled={receiptsEnabled}
+                  bookAgainLabel={translate('booking.bookAgain')}
+                  onOpen={() => open(booking)}
+                  onReview={() => open(booking)}
+                  onReceipt={() => done && receiptsEnabled ? void openReceipt(booking) : open(booking)}
+                  onBookAgain={() => void openBookAgain(booking)}
+                />
+              </Animated.View>
+            );
+          })}
+          {hasMore ? (
+            <Button
+              title="Load more"
+              variant="secondary"
+              loading={loadingMore}
+              onPress={() => void loadMore()}
+              fullWidth
+              accessibilityLabel="Load more bookings"
+            />
+          ) : null}
+        </>
       )}
     </>
   );
