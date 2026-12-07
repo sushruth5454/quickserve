@@ -42,9 +42,22 @@ language sql immutable as $$
     from (select md5('quickserve-demo-all-services:' || p_key) as h) x
 $$;
 
--- A seeded booking is frozen once real money or a real coin credit touches it. Frozen rows are
--- never reset or re-seeded, so an owner's progressed booking survives every demo re-seed.
--- Demo-only gateway ids (pay_demo_* / plink_demo_*) do not freeze a booking.
+-- The status each seeded booking is seeded in. Null means the row is not a seeded fixture.
+create or replace function pg_temp.demo_seeded_status(p_booking uuid, p_description text) returns text
+language sql immutable as $$
+  select case
+    when p_booking = pg_temp.demo_sid('booking:inspect-quote') then 'quote_sent'
+    when p_booking = pg_temp.demo_sid('booking:fixed-package') then 'pending_payment'
+    when p_booking = pg_temp.demo_sid('booking:proposal-milestones') then 'accepted'
+    when p_booking = pg_temp.demo_sid('booking:time-session') then 'requested'
+    when p_description like '[DEMO ONLY]%' then 'closed'
+  end
+$$;
+
+-- A seeded booking is frozen once real money, a real coin credit, or a status change by a user
+-- touches it. Frozen rows are never reset or re-seeded, so an owner's progressed booking survives
+-- every demo re-seed. Demo-only gateway ids (pay_demo_* / plink_demo_*) do not freeze a booking.
+-- Status progression freezes too: a booking moved past its seeded status is not a fixture any more.
 create or replace function pg_temp.demo_frozen(p_booking uuid) returns boolean
 language sql stable as $$
   select p_booking is not null and (
@@ -57,6 +70,12 @@ language sql stable as $$
     or exists (
       select 1 from public.coin_ledger c
        where c.ref = 'earn:' || p_booking::text
+    )
+    or exists (
+      select 1 from public.bookings b
+       where b.id = p_booking
+         and pg_temp.demo_seeded_status(b.id, b.description) is not null
+         and b.status::text <> pg_temp.demo_seeded_status(b.id, b.description)
     )
   )
 $$;
@@ -467,22 +486,15 @@ select
   now() - interval '180 days', 'Asia/Kolkata', 'Benz Circle', 6, false, 7,
   now() - interval '170 days', 'demo-only-v1', now() - interval '170 days', now() - interval '170 days'
 from demo_specs s
+-- Review, suspension, online/paused, KYC and platform-maintained counters are state:
+-- set on first insert only, so a re-seed never reverts an owner or platform change.
 on conflict (id) do update
 set bio = excluded.bio,
     city = excluded.city,
     service_radius_km = excluded.service_radius_km,
     base_location = excluded.base_location,
-    kyc_status = excluded.kyc_status,
-    admin_review_status = 'approved',
-    suspended = false,
-    is_online = true,
-    rating_avg = excluded.rating_avg,
-    rating_count = excluded.rating_count,
-    jobs_completed = excluded.jobs_completed,
     razorpay_account_id = excluded.razorpay_account_id,
-    paused = false,
     submitted_at = excluded.submitted_at,
-    onboarding_step = 7,
     terms_version = excluded.terms_version,
     terms_accepted_at = excluded.terms_accepted_at;
 
@@ -518,7 +530,6 @@ set id = excluded.id,
     skill_level = excluded.skill_level,
     visit_fee = excluded.visit_fee,
     labour_rate = excluded.labour_rate,
-    active = true,
     attributes = excluded.attributes,
     max_travel_km = excluded.max_travel_km,
     travel_fee_mode = excluded.travel_fee_mode,
@@ -543,8 +554,7 @@ select
 from demo_specs s
 join public.categories c on c.slug = s.slug
 cross join lateral unnest(c.requires_docs) d(doc_type)
-on conflict (id) do update
-set status = excluded.status, expires_on = excluded.expires_on, reviewed_at = excluded.reviewed_at;
+on conflict (id) do nothing;
 
 insert into public.provider_payout_accounts (
   provider_id, rail, razorpay_account_id, beneficiary_name, bank_last4, ifsc, email,
@@ -563,10 +573,7 @@ select
   now() - interval '170 days', now()
 from demo_specs s
 on conflict (provider_id) do update
-set activation_status = 'active',
-    requirements = '[]'::jsonb,
-    razorpay_account_id = excluded.razorpay_account_id,
-    updated_at = now();
+set razorpay_account_id = excluded.razorpay_account_id;
 
 insert into public.provider_links (
   id, provider_id, kind, url, handle, verified_method, stats, stats_synced_at, status, reviewed_at, created_at
@@ -1090,9 +1097,8 @@ select
   now() - interval '170 days', 'demo-only-v1', now() - interval '170 days', now() - interval '170 days'
 from demo_match_extras e
 on conflict (id) do update
-set bio = excluded.bio, city = excluded.city, base_location = excluded.base_location, kyc_status = excluded.kyc_status,
-    admin_review_status = 'approved',
-    suspended = false, is_online = true, paused = false, submitted_at = excluded.submitted_at, onboarding_step = 7;
+set bio = excluded.bio, city = excluded.city, base_location = excluded.base_location,
+    submitted_at = excluded.submitted_at;
 
 -- Same service shape as the category's primary demo provider; only attributes and visit fee differ.
 insert into public.provider_services (
@@ -1105,12 +1111,12 @@ select pg_temp.demo_sid('service:' || e.key), pg_temp.demo_sid('provider:' || e.
   from demo_match_extras e
   join public.provider_services ps on ps.id = pg_temp.demo_sid('service:' || e.slug)
 on conflict (provider_id, category_id) do update
-set id = excluded.id, visit_fee = excluded.visit_fee, active = true, attributes = excluded.attributes;
+set id = excluded.id, visit_fee = excluded.visit_fee, attributes = excluded.attributes;
 
 insert into public.provider_availability (id, provider_id, weekday, start_time, end_time)
 select pg_temp.demo_sid('availability:' || e.key || ':' || d), pg_temp.demo_sid('provider:' || e.key), d, time '08:00', time '20:00'
   from demo_match_extras e cross join generate_series(1, 6) d
-on conflict (id) do update set start_time = excluded.start_time, end_time = excluded.end_time;
+on conflict (id) do nothing;
 
 insert into public.provider_documents (id, provider_id, doc_type, category_id, status, expires_on, file_path, reviewed_at, created_at)
 select pg_temp.demo_sid('document:' || e.key || ':' || d.doc_type), pg_temp.demo_sid('provider:' || e.key),
@@ -1119,7 +1125,7 @@ select pg_temp.demo_sid('document:' || e.key || ':' || d.doc_type), pg_temp.demo
   from demo_match_extras e
   join public.categories c on c.slug = e.slug
   cross join lateral unnest(c.requires_docs) d(doc_type)
-on conflict (id) do update set status = excluded.status, expires_on = excluded.expires_on, reviewed_at = excluded.reviewed_at;
+on conflict (id) do nothing;
 
 insert into public.provider_payout_accounts (
   provider_id, rail, razorpay_account_id, beneficiary_name, bank_last4, ifsc, email,
@@ -1128,7 +1134,7 @@ insert into public.provider_payout_accounts (
 select pg_temp.demo_sid('provider:' || e.key), 'route', 'acc_demo_only_' || substr(md5(e.key), 1, 12), e.provider_name,
        '4242', 'HDFC0001234', replace(e.key, '-', '.') || '@demo.example', 'active', '[]'::jsonb, now() - interval '170 days', now()
   from demo_match_extras e
-on conflict (provider_id) do update set activation_status = 'active', requirements = '[]'::jsonb, updated_at = now();
+on conflict (provider_id) do update set razorpay_account_id = excluded.razorpay_account_id;
 
 -- provider key (primary demo provider = category slug), review #, rating, comment, extracted insights.
 create temp table demo_match_reviews (provider_key text, n int, rating int, comment text, insights jsonb) on commit drop;

@@ -6,12 +6,15 @@
 -- which is what the customer paid (single ₹1,879 balance). The customer was NOT
 -- overcharged; the seed literal was wrong. Seed fix is in seed-all-services.sql.
 --
--- Secondary risk (not the cause of this receipt; production occurrence UNVERIFIED):
--- the receipt trigger is AFTER UPDATE OF status on payments (0088b:7-16). In
--- record_payment_paid the status update (0146:831) runs before _activate_quote
--- (0146:845), the writer of bookings.total_amount (0001:618-619). A balance that
--- activates a quote therefore gets a receipt built from the pre-activation total.
--- This 0181 gross (quote-derived) removes that dependency for quote-backed bookings.
+-- Production ordering risk (mechanism verified in code; hosted occurrence not probed):
+-- the receipt trigger is AFTER UPDATE OF status on payments (0088b:7-16), so it runs at
+-- the end of the status update in record_payment_paid (0146:831). _activate_quote, the
+-- only writer of bookings.total_amount after creation (0001:618-619), runs later
+-- (0146:845). 0084 used coalesce(bookings.total_amount, quote-derived) and so read a
+-- stale total whenever total_amount was already set. That happens on a change order:
+-- approve_quote with a balance due (0001:1162-1169) leaves the previous total in place
+-- until the balance payment activates the new quote. 0181 derives gross from the quote
+-- and does not depend on that ordering.
 --
 -- Fix: when an approved quote exists, gross = _required_total(quote.total, visit_fee,
 -- platform_fee), the same formula _activate_quote uses. total = gross - coins. If the

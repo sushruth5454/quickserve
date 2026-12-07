@@ -87,12 +87,12 @@ async function createBooking(client, bookingTotal = STALE_TOTAL) {
 
 // Mirrors record_payment_paid: the status change to 'paid' fires the receipt trigger in origin mode.
 // The commission trigger needs commission fixtures this test does not model, so it is disabled for the rolled-back transaction.
-async function payCustomer(client, fixture, amount, purpose = 'balance') {
+async function payCustomer(client, fixture, amount, purpose = 'balance', quoteId = fixture.quote) {
   const paymentId = randomUUID();
   await client.query(`
     insert into public.payments (id, booking_id, quote_id, purpose, amount, status, funding_source)
     values ($1::uuid, $2::uuid, $3::uuid, $4::public.payment_purpose, $5::int, 'created'::public.payment_status, 'customer')
-  `, [paymentId, fixture.booking, fixture.quote, purpose, amount]);
+  `, [paymentId, fixture.booking, quoteId, purpose, amount]);
   await client.query('alter table public.payments disable trigger payments_snapshot_booking_commission');
   await client.query('set local session_replication_role = origin');
   await client.query(`
@@ -172,6 +172,33 @@ async function overCollectionScenario(client) {
   });
 }
 
+// Change order: quote B replaces quote A after A was paid. bookings.total_amount stays stale
+// (approve_quote does not rewrite it), so the balance receipt must follow quote B, not the stale total.
+async function changeOrderScenario(client) {
+  const CHANGE_TOTAL = 190000;
+  const fixture = await createBooking(client);
+  const firstPayment = await payCustomer(client, fixture, GROSS_TOTAL);
+  const quoteB = (await client.query(`
+    insert into public.quotes (booking_id, version, status, subtotal_labour, subtotal_parts, subtotal_other, total)
+    values ($1::uuid, 2, 'approved'::public.quote_status, 0, 0, 0, $2::int)
+    returning id
+  `, [fixture.booking, CHANGE_TOTAL])).rows[0].id;
+  await client.query(
+    'update public.bookings set approved_quote_id = $2::uuid where id = $1::uuid',
+    [fixture.booking, quoteB],
+  );
+  const balance = await payCustomer(client, fixture, 192900 - GROSS_TOTAL, 'balance', quoteB);
+  const { snapshot } = await receiptFor(client, balance);
+  assert.equal(snapshot.subtotal, CHANGE_TOTAL);
+  assert.equal(snapshot.total, 192900, 'balance receipt follows the approved change-order quote');
+  assert.notEqual(snapshot.total, STALE_TOTAL);
+  assert.equal(snapshot.total_adjustment, 0);
+  assert.equal(snapshot.prior_payments.length, 1);
+  assert.equal(snapshot.balance_due, 0);
+  assert.equal(await exceptionFor(client, balance), null);
+  assert.equal((await receiptFor(client, firstPayment)).snapshot.total, GROSS_TOTAL);
+}
+
 async function correctionScenario(client) {
   const fixture = await createBooking(client);
   const paymentId = await payCustomer(client, fixture, GROSS_TOTAL);
@@ -237,6 +264,7 @@ export async function run({ withClient }) {
   await withClient(async (client) => {
     await inTransaction(client, () => quoteDerivedTotalScenario(client));
     await inTransaction(client, () => overCollectionScenario(client));
+    await inTransaction(client, () => changeOrderScenario(client));
     await inTransaction(client, () => correctionScenario(client));
   });
 }

@@ -38,7 +38,9 @@ language sql immutable as $$
     from (select md5('quickserve-demo-sangareddy:' || p_key) as h) x
 $$;
 
--- Same freeze rule as seed-all-services.sql: real money or a real coin credit protects a booking.
+-- Same freeze rule as seed-all-services.sql: real money, a real coin credit, or a status moved past the
+-- pre-service states (requested / pending_payment / quote_sent) protects a booking. Sangareddy seeds no
+-- bookings, so any booking here was created or progressed after seeding.
 create or replace function pg_temp.sg_booking_frozen(p_booking uuid) returns boolean
 language sql stable as $$
   select p_booking is not null and (
@@ -51,6 +53,10 @@ language sql stable as $$
     or exists (
       select 1 from public.coin_ledger c
        where c.ref = 'earn:' || p_booking::text
+    )
+    or exists (
+      select 1 from public.bookings b
+       where b.id = p_booking and b.status::text not in ('requested', 'pending_payment', 'quote_sent')
     )
   )
 $$;
@@ -138,11 +144,18 @@ insert into sg_specs values
 create temp table sg_ids on commit drop as
 select id from auth.users where coalesce(raw_user_meta_data ->> 'demo_city', '') = 'Sangareddy';
 
--- Providers with a frozen booking (real payment or coin credit) are kept as they are: no delete, no rebuild.
+-- Providers with a frozen booking (real payment, coin credit, progressed booking) or an owner-changed
+-- state (suspended, paused, offline, not approved) are kept as they are: no delete, no rebuild.
 create temp table sg_kept_providers on commit drop as
 select distinct b.provider_id as id
   from public.bookings b
- where b.provider_id in (select id from sg_ids) and pg_temp.sg_booking_frozen(b.id);
+ where b.provider_id in (select id from sg_ids) and pg_temp.sg_booking_frozen(b.id)
+union
+select p.id
+  from public.providers p
+ where p.id in (select id from sg_ids)
+   and (p.suspended or p.paused or not p.is_online
+        or p.admin_review_status <> 'approved' or p.kyc_status <> 'verified');
 
 delete from sg_specs where pg_temp.sg_sid('provider:' || key) in (select id from sg_kept_providers);
 
@@ -206,10 +219,7 @@ s.years, array['Telugu','Hindi','English'], 'verified'::public.kyc_status, 'appr
        now() - interval '140 days', 'demo-only-v1', now() - interval '140 days', now() - interval '140 days'
   from sg_specs s
 on conflict (id) do update
-set bio = excluded.bio, city = excluded.city, base_location = excluded.base_location, base_area = excluded.base_area,
-    kyc_status = excluded.kyc_status, admin_review_status = 'approved',
-    suspended = false, is_online = true, paused = false,
-    rating_avg = excluded.rating_avg, rating_count = excluded.rating_count, jobs_completed = excluded.jobs_completed;
+set bio = excluded.bio, city = excluded.city, base_location = excluded.base_location, base_area = excluded.base_area;
 
 insert into public.category_cities (category_id, city, live, launched_at)
 select c.id, x.city, true, now()
