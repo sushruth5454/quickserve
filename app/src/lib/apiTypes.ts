@@ -230,6 +230,15 @@ export interface PaymentReceiptSnapshot {
   tax_invoice_url: string | null;
 }
 
+export interface PaymentReceiptCorrection {
+  receipt_no: string;
+  original_total: number;
+  corrected_total: number;
+  delta: number;
+  reason: string;
+  created_at: string;
+}
+
 export interface PaymentReceipt {
   id: string;
   receipt_no: string;
@@ -241,6 +250,7 @@ export interface PaymentReceipt {
   current_refunds: PaymentReceiptRefund[];
   current_payment_is_demo: boolean;
   read_at: string;
+  correction?: PaymentReceiptCorrection | null;
 }
 
 export interface ProviderProfileInput {

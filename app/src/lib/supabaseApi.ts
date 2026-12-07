@@ -13,6 +13,7 @@ import type {
   CreateBookingInput,
   PaymentLinkResponse,
   PaymentReceipt,
+  PaymentReceiptCorrection,
   ProviderDetail,
   ProviderProfileInput,
   ProviderServiceWithProvider,
@@ -577,10 +578,14 @@ export async function getReceipt(paymentId: string): Promise<PaymentReceipt | nu
   ) as PaymentReceipt[];
   const receipt = rows[0];
   if (!receipt) return null;
+  const correctionRows = unwrap(
+    await supabase.rpc('get_receipt_correction', { p_payment_id: paymentId }),
+  ) as PaymentReceiptCorrection[];
   return {
     ...receipt,
     current_refunds: Array.isArray(receipt.current_refunds) ? receipt.current_refunds : [],
     current_payment_is_demo: receipt.current_payment_is_demo === true,
+    correction: correctionRows[0] ?? null,
   };
 }
 

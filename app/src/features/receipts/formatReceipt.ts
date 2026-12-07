@@ -95,6 +95,15 @@ export function formatReceipt(
       ? `${snapshot.total_adjustment < 0 ? '−' : ''}${formatINR(Math.abs(snapshot.total_adjustment))}`
       : null,
     total: formatINR(snapshot.total),
+    correction: receipt.correction
+      ? {
+          originalTotal: formatINR(receipt.correction.original_total),
+          correctedTotal: formatINR(receipt.correction.corrected_total),
+          delta: `${receipt.correction.delta < 0 ? '−' : '+'}${formatINR(Math.abs(receipt.correction.delta))}`,
+          reason: receipt.correction.reason,
+          recordedAt: formatReceiptDate(receipt.correction.created_at) ?? 'Date unavailable',
+        }
+      : null,
     priorPayments: snapshot.prior_payments.map((payment) => ({
       label: paymentLabel(payment.purpose),
       amount: formatINR(payment.amount),

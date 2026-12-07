@@ -10,7 +10,10 @@
 -- remaining difference between the total and the line items is written as an
 -- explicit, labelled `total_adjustment` so the receipt always adds up.
 -- Redefines 0084 `_issue_payment_receipt` (latest definition on main); the trigger
--- and privileges are unchanged. Existing receipts are NOT rewritten here.
+-- and privileges are unchanged. Issued receipts are immutable and are NOT rewritten.
+-- Already-issued receipts with a wrong total are corrected by an append-only row in
+-- `payment_receipt_corrections` (admin-only recorder below), shown next to the
+-- untouched original receipt.
 
 create or replace function public._issue_payment_receipt()
 returns trigger
@@ -197,3 +200,129 @@ end;
 $$;
 
 revoke all on function public._issue_payment_receipt() from public, anon, authenticated;
+
+-- Corrections for receipts issued before this migration. One row per receipt, never
+-- updated or deleted. The corrected total must equal the server's reconciled amount
+-- (line items + platform fee - coins) AND the customer payments actually collected,
+-- otherwise the recorder refuses to write.
+create table if not exists public.payment_receipt_corrections (
+  id uuid primary key default gen_random_uuid(),
+  receipt_id uuid not null unique references public.payment_receipts (id),
+  receipt_no text not null,
+  booking_id uuid not null references public.bookings (id),
+  original_total int not null,
+  corrected_total int not null,
+  delta int not null,
+  reason text not null,
+  recorded_by uuid not null default auth.uid(),
+  created_at timestamptz not null default now(),
+  check (corrected_total - original_total = delta)
+);
+
+alter table public.payment_receipt_corrections enable row level security;
+revoke all on public.payment_receipt_corrections from anon, authenticated;
+grant select on public.payment_receipt_corrections to authenticated;
+
+create policy payment_receipt_corrections_participants_read
+  on public.payment_receipt_corrections
+  for select to authenticated
+  using (
+    exists (
+      select 1
+        from public.bookings b
+       where b.id = payment_receipt_corrections.booking_id
+         and (b.customer_id = auth.uid() or b.provider_id = auth.uid() or public._is_admin())
+    )
+  );
+
+create or replace function public.admin_record_receipt_correction(
+  p_receipt_no text,
+  p_reason text
+)
+returns public.payment_receipt_corrections
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_receipt public.payment_receipts;
+  v_booking public.bookings;
+  v_reconciled int;
+  v_collected int;
+  v_original int;
+  v_row public.payment_receipt_corrections;
+begin
+  if not public._is_admin() then
+    raise exception 'admin only' using errcode = '42501';
+  end if;
+  if p_reason is null or btrim(p_reason) = '' then
+    raise exception 'reason is required';
+  end if;
+
+  select r.* into v_receipt
+    from public.payment_receipts r
+   where r.receipt_no = p_receipt_no;
+  if not found then
+    raise exception 'receipt % not found', p_receipt_no;
+  end if;
+
+  select b.* into v_booking
+    from public.bookings b
+   where b.id = v_receipt.booking_id;
+
+  v_reconciled := (v_receipt.snapshot->>'subtotal')::int
+    + (v_receipt.snapshot->>'platform_fee')::int
+    - (v_receipt.snapshot->>'coins_discount')::int;
+
+  select coalesce(sum(p.amount), 0)::int into v_collected
+    from public.payments p
+   where p.booking_id = v_booking.id
+     and p.status = 'paid'
+     and p.funding_source = 'customer';
+
+  if v_reconciled <> v_collected then
+    raise exception 'refusing correction: reconciled total % does not equal collected % for receipt %',
+      v_reconciled, v_collected, p_receipt_no;
+  end if;
+
+  v_original := (v_receipt.snapshot->>'total')::int;
+
+  insert into public.payment_receipt_corrections (
+    receipt_id, receipt_no, booking_id, original_total, corrected_total, delta, reason
+  )
+  values (
+    v_receipt.id, v_receipt.receipt_no, v_booking.id,
+    v_original, v_reconciled, v_reconciled - v_original, btrim(p_reason)
+  )
+  returning * into v_row;
+
+  return v_row;
+end;
+$$;
+
+revoke all on function public.admin_record_receipt_correction(text, text) from public, anon, authenticated;
+grant execute on function public.admin_record_receipt_correction(text, text) to authenticated;
+
+create or replace function public.get_receipt_correction(p_payment_id uuid)
+returns setof public.payment_receipt_corrections
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select c.*
+    from public.payment_receipt_corrections c
+    join public.payment_receipts r on r.id = c.receipt_id
+    join public.bookings b on b.id = r.booking_id
+   where r.payment_id = p_payment_id
+     and public._feature_enabled('payment_receipts')
+     and (
+       b.customer_id = auth.uid()
+       or b.provider_id = auth.uid()
+       or public._is_admin()
+     )
+   limit 1;
+$$;
+
+revoke all on function public.get_receipt_correction(uuid) from public, anon, authenticated;
+grant execute on function public.get_receipt_correction(uuid) to authenticated;
