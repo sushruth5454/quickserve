@@ -349,6 +349,36 @@ export interface ProviderStatementRow {
   utr: string | null;
 }
 
+/** Server-derived money state of one payout (get_my_payout_statuses). The app never infers it. */
+export type PayoutDisplayState =
+  | 'demo'
+  | 'transferred'
+  | 'partially_transferred'
+  | 'reversed'
+  | 'partially_reversed'
+  | 'failed'
+  | 'dispute_hold'
+  | 'processing'
+  | 'rail_not_enabled'
+  | 'retrying'
+  | 'on_hold'
+  | 'needs_account'
+  | 'queued'
+  | 'unknown';
+
+export interface PayoutStatusRow {
+  payout_id: string;
+  payout_state: PayoutDisplayState;
+  /** When the state began (hold end, processing start, next retry, or transfer time), if applicable. */
+  state_at: string | null;
+  hold_until: string | null;
+  failed_attempts: number | null;
+  transferred_amount: number;
+  reversed_amount: number;
+  recovered_amount: number;
+  utr: string | null;
+}
+
 export interface Review {
   id: string;
   booking_id: string;

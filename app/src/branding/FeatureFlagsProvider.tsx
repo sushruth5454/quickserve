@@ -52,6 +52,7 @@ export const DEFAULT_FEATURES: AppFeatures = {
   booking_steps: true,
   book_again: true,
   perf_client_efficiency: true,
+  payout_status_clarity: true,
   archetypes: {
     inspect_quote: true,
     fixed: true,

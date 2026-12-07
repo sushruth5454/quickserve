@@ -1,4 +1,5 @@
 export const PERF_CLIENT_EFFICIENCY_FLAG = 'perf_client_efficiency';
+export const PAYOUT_STATUS_CLARITY_FLAG = 'payout_status_clarity';
 
 export const FEATURE_PARENTS: Readonly<Record<string, string>> = Object.freeze({
   recurring_skip_pause: 'recurring_bookings',

@@ -427,7 +427,7 @@ describe('MN12 screen interaction regressions', () => {
       expect(legacyRow?.textContent).toContain('transfer-full-id');
       expect(legacyRow?.textContent).toContain('utr-full-id');
     }
-    expect(providerEarningsSource.match(/const transaction = presentProviderPayout\(p\)/g)).toHaveLength(2);
+    expect(providerEarningsSource.match(/const transaction = presentProviderPayout\(p, serverStatus\)/g)).toHaveLength(2);
   });
 
   it('MN12-DEDUCTION-CARD renders payout and statement deductions with unchanged legacy amounts', async () => {

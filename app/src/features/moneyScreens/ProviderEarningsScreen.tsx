@@ -18,7 +18,7 @@ import {
   SkeletonCard,
   Text,
 } from '../../components/ui';
-import { getCommissionTerms, getMyProvider, listMyPayouts, type CommissionTerms } from '../../lib/api';
+import { getCommissionTerms, getMyPayoutStatuses, getMyProvider, listMyPayouts, type CommissionTerms } from '../../lib/api';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
 import { haptics } from '../../lib/haptics';
 import { formatINR } from '../../lib/money';
@@ -28,7 +28,7 @@ import {
   tierProgress,
 } from '../../lib/providerInsights';
 import { useAuth } from '../../lib/auth';
-import type { Payout, Provider } from '../../lib/types';
+import type { Payout, PayoutStatusRow, Provider } from '../../lib/types';
 import { bookingRef } from '../../lib/schedule';
 import { useTheme } from '../../theme';
 import { formatMoneyReadAt } from '../money/moneyReadback';
@@ -56,7 +56,7 @@ function dayLabel(d: Date) {
   return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
-function presentProviderPayout(p: Payout) {
+function presentProviderPayout(p: Payout, serverStatus?: PayoutStatusRow | null) {
   const parent = p.sports_booking_id
     ? { kind: 'sports' as const, id: p.sports_booking_id }
     : p.booking_id ? { kind: 'service' as const, id: p.booking_id } : null;
@@ -65,6 +65,7 @@ function presentProviderPayout(p: Payout) {
     status: p.status, gross: p.gross, commission: p.commission, gst: p.gst_on_commission,
     reversal: p.reversed_amount, createdAt: p.created_at, releaseAfter: p.release_after,
     transferredAt: p.transferred_at, transferRef: p.razorpay_transfer_id, utr: p.utr,
+    serverStatus,
   });
 }
 
@@ -85,8 +86,9 @@ export default function Earnings() {
     rows: Record<string, { group: string; y: number }>;
   }>({ historyY: null, groups: {}, rows: {} });
 
+  const statusClarityEnabled = flags.isOn('payout_status_clarity');
   const readback = useMoneyReadback({
-    key: `provider-earnings:${userId ?? 'signed-out'}:${activeRole}:${period}`,
+    key: `provider-earnings:${userId ?? 'signed-out'}:${activeRole}:${period}:${statusClarityEnabled}`,
     enabled: Boolean(userId),
     read: async () => {
       const [payouts, provider] = await Promise.all([listMyPayouts(), getMyProvider()]);
@@ -97,7 +99,10 @@ export default function Earnings() {
       } catch (e) {
         commissionError = (e as Error).message;
       }
-      return { payouts, provider, commissionTerms, commissionError };
+      const payoutStatuses = statusClarityEnabled && payouts.length > 0
+        ? await getMyPayoutStatuses(payouts.map((p) => p.id))
+        : [];
+      return { payouts, provider, commissionTerms, commissionError, payoutStatuses };
     },
   });
   const load = readback.reload;
@@ -109,6 +114,12 @@ export default function Earnings() {
   const error = readback.error;
   const refreshing = readback.refreshing;
   const verification = provider ? payoutVerificationCopy(provider.kyc_status) : null;
+  const serverStatusById = useMemo(() => {
+    const map = new Map<string, PayoutStatusRow>();
+    for (const row of readback.data?.payoutStatuses ?? []) map.set(row.payout_id, row);
+    return map;
+  }, [readback.data?.payoutStatuses]);
+  const openPayoutAccount = () => router.push({ pathname: '/provider-profile/[section]', params: { section: 'payouts', returnTo: 'hub' } });
 
   const summary = useMemo(() => {
     const list = payouts ?? [];
@@ -345,20 +356,25 @@ export default function Earnings() {
                 {g.label}
               </Text>
               {moneyLayoutEnabled ? g.items.map((p) => {
-                const transaction = presentProviderPayout(p);
+                const serverStatus = serverStatusById.get(p.id);
+                const transaction = presentProviderPayout(p, serverStatus);
                 return transaction ? (
-                  <View key={p.id} onLayout={(event) => {
+                  <View key={p.id} style={{ gap: t.spacing.xs }} onLayout={(event) => {
                     attentionLayout.current.rows[p.id] = { group: g.key, y: event.nativeEvent.layout.y };
                   }}>
                     <TransactionCard transaction={transaction} onOpen={(target) => {
                       if (target.kind === 'sports') router.push({ pathname: '/sports-booking/[id]', params: { id: target.id } });
                       else if (target.kind === 'service') router.push({ pathname: '/booking/[id]', params: { id: target.id } });
                     }} />
+                    {serverStatus?.payout_state === 'needs_account' ? (
+                      <Button title="Set up payout account" size="sm" variant="outline" onPress={openPayoutAccount} />
+                    ) : null}
                   </View>
                 ) : null;
               }) : <Card padding={0} gap={0} style={{ overflow: 'hidden' }}>
                 {g.items.map((p, i) => {
-                  const transaction = presentProviderPayout(p);
+                  const serverStatus = serverStatusById.get(p.id);
+                  const transaction = presentProviderPayout(p, serverStatus);
                   if (!transaction) return null;
                   const billed = transaction.breakdownRows.find((row) => row.label === 'Provider bill')?.value ?? formatINR(p.gross);
                   const commission = transaction.breakdownRows.find((row) => row.label === 'Commission')?.value ?? formatINR(-p.commission);
@@ -409,7 +425,7 @@ export default function Earnings() {
                         </Text>
                         {p.razorpay_transfer_id ? <Text variant="footnote" color="muted" critical>Transfer {p.razorpay_transfer_id}</Text> : null}
                         {p.utr ? <Text variant="footnote" color="muted" critical>UTR {p.utr}</Text> : null}
-                        {p.transferred_at ? (
+                        {serverStatus ? null : p.transferred_at ? (
                           <Text variant="footnote" color="muted" critical>
                             {payoutTransferTimestampLabel(p.status, p.transferred_at)} {fmtWhen(p.transferred_at)}
                           </Text>
@@ -423,6 +439,11 @@ export default function Earnings() {
                           </Text>
                         )}
                       </Pressable>
+                      {serverStatus?.payout_state === 'needs_account' ? (
+                        <View style={{ paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.md, alignItems: 'flex-start' }}>
+                          <Button title="Set up payout account" size="sm" variant="outline" onPress={openPayoutAccount} />
+                        </View>
+                      ) : null}
                     </Fragment>
                   );
                 })}
