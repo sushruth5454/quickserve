@@ -4,6 +4,7 @@ import {
   clampDurationMs,
   createColdStartLatch,
   isBinaryEligible,
+  isLaunchAppVariant,
   resolveLaunchPlan,
   taglineDelayMs,
   wordmarkWidth,
@@ -36,6 +37,16 @@ describe('binary eligibility', () => {
     expect(isBinaryEligible(nativeCandidate)).toBe(true);
     expect(isBinaryEligible({ ...nativeCandidate, hasCandidateCapability: false })).toBe(false);
     expect(isBinaryEligible({ ...nativeCandidate, hasSplashModule: false })).toBe(false);
+  });
+});
+
+describe('launch app variants', () => {
+  it('allows the candidate and the Play production variant only', () => {
+    expect(isLaunchAppVariant('oorva-candidate')).toBe(true);
+    expect(isLaunchAppVariant('production')).toBe(true);
+    expect(isLaunchAppVariant('development')).toBe(false);
+    expect(isLaunchAppVariant('preview')).toBe(false);
+    expect(isLaunchAppVariant(undefined)).toBe(false);
   });
 });
 

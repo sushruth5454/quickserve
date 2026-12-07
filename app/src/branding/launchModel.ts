@@ -37,6 +37,12 @@ export interface LaunchInputs {
   durationMs: number;
 }
 
+export const LAUNCH_APP_VARIANTS: readonly string[] = ['oorva-candidate', 'production'];
+
+export function isLaunchAppVariant(appVariant: unknown): boolean {
+  return typeof appVariant === 'string' && LAUNCH_APP_VARIANTS.includes(appVariant);
+}
+
 export function isBinaryEligible(env: LaunchEnvironment): boolean {
   return (
     (env.platform === 'ios' || env.platform === 'android') &&

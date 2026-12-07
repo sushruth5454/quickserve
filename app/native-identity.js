@@ -54,16 +54,15 @@ function splashPlugin(geometry) {
 
 // The candidate reads the approved bytes in assets/brand/native directly; it never overwrites the
 // production assets/icon.png, splash-icon.png, etc. (D07b copies them at cutover).
-function applyCandidateIdentity(appJson, release, geometry, options = {}) {
-  const candidate = release.candidate;
-  const name = candidate.name;
+function applyIdentity(appJson, identity, geometry, options = {}) {
+  const name = identity.name;
   const config = clone(appJson);
   const expo = config.expo;
 
   expo.name = name;
-  expo.scheme = candidate.scheme;
+  expo.scheme = identity.scheme;
   expo.icon = `${NATIVE_DIR}/icon.png`;
-  expo.runtimeVersion = candidate.runtimeVersion;
+  expo.runtimeVersion = identity.runtimeVersion;
 
   const projectId = expo.extra && expo.extra.eas && expo.extra.eas.projectId;
   if (projectId) expo.updates = { url: `https://u.expo.dev/${projectId}` };
@@ -71,13 +70,13 @@ function applyCandidateIdentity(appJson, release, geometry, options = {}) {
 
   expo.ios = {
     ...expo.ios,
-    bundleIdentifier: candidate.iosBundleIdentifier,
+    bundleIdentifier: identity.iosBundleIdentifier,
     infoPlist: rebrandObject((expo.ios && expo.ios.infoPlist) || {}, name),
   };
 
   expo.android = {
     ...expo.android,
-    package: candidate.androidPackage,
+    package: identity.androidPackage,
     adaptiveIcon: {
       backgroundColor: BRAND_BACKGROUND,
       foregroundImage: `${NATIVE_DIR}/android-icon-foreground.png`,
@@ -101,15 +100,23 @@ function applyCandidateIdentity(appJson, release, geometry, options = {}) {
 
   expo.extra = {
     ...expo.extra,
-    appVariant: candidate.variant,
+    appVariant: identity.variant,
     nativeRelease: {
-      variant: candidate.variant,
-      runtimeVersion: candidate.runtimeVersion,
-      channel: candidate.channel,
+      variant: identity.variant,
+      runtimeVersion: identity.runtimeVersion,
+      channel: identity.channel,
       sourceSha: options.sourceSha || null,
     },
   };
   return config;
+}
+
+function applyCandidateIdentity(appJson, release, geometry, options = {}) {
+  return applyIdentity(appJson, release.candidate, geometry, options);
+}
+
+function applyPlayProductionIdentity(appJson, release, geometry, options = {}) {
+  return applyIdentity(appJson, release.playProduction, geometry, options);
 }
 
 function sha256(file) {
@@ -161,11 +168,18 @@ function main(argv) {
     const target = rest[0];
     const shaIndex = rest.indexOf('--source-sha');
     const sourceSha = shaIndex >= 0 ? rest[shaIndex + 1] : process.env.GITHUB_SHA;
+    const variantIndex = rest.indexOf('--variant');
+    const variant = variantIndex >= 0 ? rest[variantIndex + 1] : 'candidate';
+    const apply = { candidate: applyCandidateIdentity, production: applyPlayProductionIdentity }[variant];
+    if (!apply) {
+      console.error(`unknown --variant ${variant}; expected candidate or production`);
+      return 2;
+    }
     const release = readJson(path.join(appDir, 'native-release.json'));
     const geometry = readJson(path.join(appDir, 'assets', 'brand', 'launch-geometry.json'));
-    const next = applyCandidateIdentity(readJson(target), release, geometry, { requireProjectId: true, sourceSha });
+    const next = apply(readJson(target), release, geometry, { requireProjectId: true, sourceSha });
     fs.writeFileSync(target, JSON.stringify(next, null, 2) + '\n');
-    console.log(`Applied ${release.candidate.variant} identity to ${target}`);
+    console.log(`Applied ${next.expo.extra.appVariant} identity to ${target}`);
     return 0;
   }
   if (command === 'verify-assets') {
@@ -173,10 +187,10 @@ function main(argv) {
     console.log(JSON.stringify(rows, null, 2));
     return rows.length === 8 && rows.every((row) => row.ok) ? 0 : 1;
   }
-  console.error('usage: native-identity.js apply <app.json> [--source-sha <sha>] | verify-assets');
+  console.error('usage: native-identity.js apply <app.json> [--variant candidate|production] [--source-sha <sha>] | verify-assets');
   return 2;
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
 
-module.exports = { applyCandidateIdentity, verifyNativeAssets };
+module.exports = { applyCandidateIdentity, applyPlayProductionIdentity, verifyNativeAssets };

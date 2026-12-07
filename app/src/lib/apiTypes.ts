@@ -10,6 +10,7 @@ import type {
   Payment,
   Payout,
   ProviderStatementRow,
+  PayoutStatusRow,
   Profile,
   Provider,
   ProviderJob,
@@ -377,6 +378,7 @@ export interface Api {
   getProviderJobs(): Promise<ProviderJob[]>;
   listMyPayouts(): Promise<Payout[]>;
   getProviderStatement(from: string, to: string): Promise<ProviderStatementRow[]>;
+  getMyPayoutStatuses(payoutIds: string[]): Promise<PayoutStatusRow[]>;
   // chat & realtime
   listMessages(bookingId: string): Promise<Message[]>;
   sendMessage(bookingId: string, body: string): Promise<void>;

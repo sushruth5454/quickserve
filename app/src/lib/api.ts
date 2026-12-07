@@ -94,6 +94,7 @@ export const {
   getProviderJobs,
   listMyPayouts,
   getProviderStatement,
+  getMyPayoutStatuses,
   listMessages,
   sendMessage,
   subscribeToMessages,

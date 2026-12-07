@@ -35,6 +35,7 @@ import type {
   Provider,
   ProviderJob,
   ProviderStatementRow,
+  PayoutStatusRow,
   ProviderSearchResult,
   ProviderService,
   Quote,
@@ -1871,6 +1872,40 @@ export const demoApi: Api = {
       || p.payee_id === me
       || db.bookings.some((b) => b.id === p.booking_id && b.provider_id === me),
     ).sort((a, b) => b.created_at.localeCompare(a.created_at)));
+  },
+
+  async getMyPayoutStatuses(payoutIds: string[]): Promise<PayoutStatusRow[]> {
+    await wait();
+    const me = uid();
+    const now = Date.now();
+    return clone(db.payouts
+      .filter((p) => payoutIds.includes(p.id) && (
+        p.provider_id === me
+        || p.payee_id === me
+        || db.bookings.some((b) => b.id === p.booking_id && b.provider_id === me)
+      ))
+      .map((p): PayoutStatusRow => {
+        const held = p.status === 'pending' && Date.parse(p.release_after) > now;
+        const payoutState: PayoutStatusRow['payout_state'] = p.status === 'demo' ? 'demo'
+          : p.status === 'transferred' ? 'transferred'
+          : p.status === 'reversed' ? 'reversed'
+          : p.status === 'partially_reversed' ? 'partially_reversed'
+          : p.status === 'failed' ? 'failed'
+          : p.status === 'frozen' ? 'dispute_hold'
+          : held ? 'on_hold'
+          : 'queued';
+        return {
+          payout_id: p.id,
+          payout_state: payoutState,
+          state_at: payoutState === 'on_hold' ? p.release_after : p.transferred_at,
+          hold_until: held ? p.release_after : null,
+          failed_attempts: null,
+          transferred_amount: payoutState === 'transferred' ? p.amount : 0,
+          reversed_amount: p.reversed_amount ?? 0,
+          recovered_amount: 0,
+          utr: p.utr ?? null,
+        };
+      }));
   },
 
   async getProviderStatement(from: string, to: string): Promise<ProviderStatementRow[]> {
