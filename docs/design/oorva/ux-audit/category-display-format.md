@@ -164,3 +164,4 @@ Applied only to rows that still equal their seeded values, so admin edits are ne
 | `ac-repair` renamed "AC repair" | Not merged (different archetype from `ac-servicing`) |
 | Creator and event names in sentence case, keeping acronyms and proper nouns | e.g. "Wedding photographer", "Reel maker / editor", "YouTube creator", "UGC creator", "DJ" |
 | `short_name` set where null for seeded names over 20 characters | e.g. "Fridge & washer repair", "Water purifier (RO)", "Maternity & newborn", "Maid & helper" |
+| Naming rule: category names use sentence case (only the first word capitalised), keeping acronyms and proper nouns (AC, RO, UGC, DJ, YouTube, Instagram); migration 0174 applies it to the seeded Title Case names, only where the value is unchanged | e.g. "AC repair", "Home cleaning", "Car mechanic", "Water tank cleaning" |

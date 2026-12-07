@@ -60,15 +60,15 @@ export interface DemoDb {
 }
 
 const CATEGORIES: [string, string, string][] = [
-  ['ac-repair', 'AC Repair', 'snowflake'],
+  ['ac-repair', 'AC repair', 'snowflake'],
   ['electrician', 'Electrician', 'zap'],
   ['plumber', 'Plumber', 'droplet'],
-  ['house-cleaning', 'House Cleaning', 'home'],
-  ['water-tank-cleaning', 'Water Tank Cleaning', 'database'],
-  ['car-mechanic', 'Car Mechanic', 'truck'],
-  ['bike-mechanic', 'Bike Mechanic', 'bike'],
-  ['appliance-repair', 'Appliance Repair', 'tv'],
-  ['pest-control', 'Pest Control', 'bug'],
+  ['house-cleaning', 'Home cleaning', 'home'],
+  ['water-tank-cleaning', 'Water tank cleaning', 'database'],
+  ['car-mechanic', 'Car mechanic', 'truck'],
+  ['bike-mechanic', 'Bike mechanic', 'bike'],
+  ['appliance-repair', 'Appliance repair', 'tv'],
+  ['pest-control', 'Pest control', 'bug'],
   ['carpenter', 'Carpenter', 'hammer'],
   ['painter', 'Painter', 'brush'],
 ];

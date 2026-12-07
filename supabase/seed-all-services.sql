@@ -936,7 +936,7 @@ on conflict (booking_id) do update
 set comment = excluded.comment, created_at = excluded.created_at;
 
 -- ---------------------------------------------------------------------------------------------
--- Review-aware matching demo (AI assistant + match_providers). AC Repair, Plumber and Bridal
+-- Review-aware matching demo (AI assistant + match_providers). AC repair, Plumber and Bridal
 -- Makeup each get competing providers whose reviews prove DIFFERENT strengths, so asking for
 -- e.g. "explains clearly" vs "quick diagnosis" vs "clean work" ranks a different pro first and
 -- shows that pro's review quotes. Reviews come from synthetic demo customers (not the founder),
