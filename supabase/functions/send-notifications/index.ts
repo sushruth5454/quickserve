@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { json, requireEnv, timingSafeEqual } from "../_shared/razorpay.ts";
+import { INTEGRATION_SWITCHES, integrationSwitchOn } from "../_shared/feature-switch.ts";
 import {
   buildMessages,
   chunk,
@@ -111,8 +112,10 @@ Deno.serve(async (req) => {
   });
 
   const totals = { claimed: 0, sent: 0, failed: 0 };
+  const delivery = await integrationSwitchOn(admin, INTEGRATION_SWITCHES.pushDelivery);
   try {
-    for (let round = 0; round < MAX_ROUNDS; round++) {
+    // OFF leaves queued outbox rows untouched (not claimed, not dropped); receipts below still resolve.
+    for (let round = 0; delivery && round < MAX_ROUNDS; round++) {
       const r = await sendRound(admin);
       totals.claimed += r.claimed;
       totals.sent += r.sent;
