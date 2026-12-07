@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact us | Oorva</title>
+<meta name="description" content="Contact Oorva for support, privacy requests and grievances.">
+<link rel="stylesheet" href="{{ROOT}}assets/site.css">
+<link rel="icon" href="{{ROOT}}assets/brand/oorva-symbol.svg" type="image/svg+xml">
+</head>
+<body>
+<!--@partial:header-->
+<main id="main" class="wrap">
+  <h1>Contact us</h1>
+  <p class="lead">We are here to help with bookings, payments, your account and your data.</p>
+
+  <h2>Business contact</h2>
+  <ul>
+    <li><strong>Legal name:</strong> {{SITE_LEGAL_NAME}}</li>
+    <li><strong>Address:</strong> {{SITE_ADDRESS}}</li>
+    <li><strong>Email:</strong> <a href="mailto:{{SITE_SUPPORT_EMAIL}}">{{SITE_SUPPORT_EMAIL}}</a></li>
+    <li><strong>Phone:</strong> <a href="tel:{{SITE_SUPPORT_PHONE}}">{{SITE_SUPPORT_PHONE}}</a></li>
+    <!--optional:SITE_GSTIN--><li><strong>GSTIN:</strong> {{SITE_GSTIN}}</li><!--/optional:SITE_GSTIN-->
+  </ul>
+
+  <h2>Grievance officer</h2>
+  <p>As required under the Information Technology Act, 2000 and the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, you can raise a complaint about content, data or platform conduct with our grievance officer:</p>
+  <p><strong>{{SITE_GRIEVANCE_OFFICER}}</strong></p>
+  <!-- LEGAL REVIEW: confirm the grievance acknowledgement and resolution timelines stated in the rules and the officer's contact channel before publishing. -->
+
+  <h2>Privacy and account requests</h2>
+  <p>To ask for a copy of your data or to delete your account, see <a href="{{ROOT}}account-deletion/">Delete your account</a> or email us at the address above.</p>
+
+  <p class="meta">Last updated: 7 December 2026</p>
+</main>
+<!--@partial:footer-->
+</body>
+</html>

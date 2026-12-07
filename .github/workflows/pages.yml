@@ -5,7 +5,7 @@ name: Deploy web pages (checkout)
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/pages.yml"]
+    paths: ["web/**", "scripts/ci/build-website.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -39,9 +39,19 @@ jobs:
           fs.writeFileSync('web/checkout/public-config.json',
             JSON.stringify(origin ? { supabaseOrigin: origin } : {}) + '\n');
           NODE
+      - name: Render website (fails closed on missing business details)
+        env:
+          SITE_LEGAL_NAME: ${{ vars.SITE_LEGAL_NAME }}
+          SITE_SUPPORT_EMAIL: ${{ vars.SITE_SUPPORT_EMAIL }}
+          SITE_SUPPORT_PHONE: ${{ vars.SITE_SUPPORT_PHONE }}
+          SITE_ADDRESS: ${{ vars.SITE_ADDRESS }}
+          SITE_GRIEVANCE_OFFICER: ${{ vars.SITE_GRIEVANCE_OFFICER }}
+          SITE_GSTIN: ${{ vars.SITE_GSTIN }}
+          SITE_CUSTOM_DOMAIN: ${{ vars.SITE_CUSTOM_DOMAIN }}
+        run: python3 scripts/ci/build-website.py --src web --out _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
