@@ -69,6 +69,26 @@ const ICON: Record<string, IconName> = {
 
 const LIST_LIMIT = 60;
 const NOTIFICATION_TIME_ZONE = 'Asia/Kolkata';
+const LOAD_TIMEOUT_MESSAGE = 'Notifications are taking longer than expected to load. Check your connection and try again.';
+
+// Every list request is bounded so a stalled network call ends in the error state instead of a pending skeleton.
+function listNotificationsWithTimeout(
+  ...args: Parameters<typeof listNotifications>
+): Promise<AppNotification[]> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(LOAD_TIMEOUT_MESSAGE)), LOAD_TIMEOUT_MS);
+    listNotifications(...args).then(
+      (rows) => {
+        clearTimeout(timer);
+        resolve(rows);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 interface RowsState {
   actorId: string | null;
@@ -149,7 +169,7 @@ function useNotificationsController() {
       return;
     }
     try {
-      const nextRows = await listNotifications(LIST_LIMIT);
+      const nextRows = await listNotificationsWithTimeout(LIST_LIMIT);
       if (actorRef.current !== actorId || listRequest.current !== request) return;
       setRowsState(firstPage(actorId, nextRows));
       void unreadRef.current.refresh();
@@ -173,7 +193,7 @@ function useNotificationsController() {
     setLoadingOlder(true);
     setOlderError(null);
     try {
-      const page = await listNotifications(LIST_LIMIT, { at: last.at, id: last.id });
+      const page = await listNotificationsWithTimeout(LIST_LIMIT, { at: last.at, id: last.id });
       if (actorRef.current !== actorId || actorGeneration.current !== operationGeneration) return;
       setRowsState((previous) => {
         if (previous?.actorId !== actorId) return previous;
@@ -255,7 +275,7 @@ function useNotificationsController() {
           setAcknowledgementError((error as Error).message || 'Could not mark notifications as read.');
           const request = ++listRequest.current;
           try {
-            const canonicalRows = await listNotifications(LIST_LIMIT);
+            const canonicalRows = await listNotificationsWithTimeout(LIST_LIMIT);
             if (
               actorRef.current === actorId
               && actorGeneration.current === operationGeneration
@@ -289,7 +309,7 @@ function useNotificationsController() {
 
       try {
         const request = ++listRequest.current;
-        const canonicalRows = await listNotifications(LIST_LIMIT);
+        const canonicalRows = await listNotificationsWithTimeout(LIST_LIMIT);
         if (
           actorRef.current === actorId
           && actorGeneration.current === operationGeneration
@@ -373,21 +393,6 @@ export default function NotificationsScreen() {
   const t = useTheme();
   const controller = useNotificationsController();
   const activityExperience = useActivityExperience();
-  const waiting = activityExperience && !controller.signedOut && !controller.loadError && controller.items == null;
-  const [loadTimedOut, setLoadTimedOut] = useState(false);
-  const [loadAttempt, setLoadAttempt] = useState(0);
-
-  useEffect(() => {
-    setLoadTimedOut(false);
-    if (!waiting) return;
-    const timer = setTimeout(() => setLoadTimedOut(true), LOAD_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [waiting, loadAttempt]);
-
-  const retryLoad = () => {
-    setLoadAttempt((attempt) => attempt + 1);
-    void controller.load();
-  };
 
   return (
     <Screen
@@ -409,10 +414,22 @@ export default function NotificationsScreen() {
         />
       ) : controller.loadError ? (
         <ErrorState message={controller.loadError} onRetry={() => void controller.load()} />
-      ) : activityExperience && waiting && loadTimedOut ? (
-        <ErrorState message="Notifications are taking longer than expected to load. Check your connection and try again." onRetry={retryLoad} />
       ) : controller.items == null || controller.groups == null ? (
-        [0, 1, 2, 3].map((index) => <Skeleton key={index} height={72} />)
+        <View
+          accessibilityRole="progressbar"
+          accessibilityLabel="Loading notifications"
+          style={{
+            gap: t.spacing.sm,
+            padding: t.spacing.md,
+            borderRadius: t.radii.lg,
+            borderWidth: 1,
+            borderColor: t.colors.border,
+            backgroundColor: t.colors.surface,
+          }}
+        >
+          <Text variant="caption" color="muted">Loading notifications…</Text>
+          {[0, 1, 2].map((index) => <Skeleton key={index} height={56} />)}
+        </View>
       ) : !controller.items.length ? (
         <EmptyState
           icon="notifications-outline"

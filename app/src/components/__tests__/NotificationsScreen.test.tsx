@@ -587,33 +587,60 @@ describe('NotificationsScreen oorva_cx_activity', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/');
   });
 
-  it('a request that never settles ends in an error with retry; OFF keeps skeletons', async () => {
+  it('a request that never settles shows a visible loading state, then an error with retry', async () => {
     jest.useFakeTimers();
     try {
       mockApi.listNotifications.mockImplementation(() => new Promise(() => undefined));
       on();
       const view = await renderScreen();
-      expect(view.querySelectorAll('[data-testid="skeleton"]').length).toBe(4);
+      expect(view.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Loading notifications');
+      expect(view.textContent).toContain('Loading notifications…');
+      expect(view.querySelectorAll('[data-testid="skeleton"]').length).toBe(3);
       await act(async () => { jest.advanceTimersByTime(12_001); });
       const retry = Array.from(view.querySelectorAll('button')).find((b) => b.textContent === 'Try again');
       expect(JSON.stringify({ text: view.textContent, retry: !!retry })).toContain('"retry":true');
+      expect(view.textContent).toContain('taking longer than expected');
       const callsBefore = mockApi.listNotifications.mock.calls.length;
       await click(retry!);
       expect(mockApi.listNotifications.mock.calls.length).toBe(callsBefore + 1);
-      expect(view.querySelectorAll('[data-testid="skeleton"]').length).toBe(4);
+      expect(view.querySelector('[role="progressbar"]')).not.toBeNull();
     } finally {
       jest.useRealTimers();
     }
   });
 
-  it('OFF never times out into an error', async () => {
+  it('a request that never settles also ends in an error with the switch OFF', async () => {
     jest.useFakeTimers();
     try {
       mockApi.listNotifications.mockImplementation(() => new Promise(() => undefined));
       const view = await renderScreen();
-      await act(async () => { jest.advanceTimersByTime(60_000); });
-      expect(view.querySelectorAll('[data-testid="skeleton"]').length).toBe(4);
-      expect(view.querySelector('[role="alert"]')).toBeNull();
+      expect(view.querySelector('[role="progressbar"]')).not.toBeNull();
+      await act(async () => { jest.advanceTimersByTime(12_001); });
+      expect(view.querySelector('[role="progressbar"]')).toBeNull();
+      expect(view.textContent).toContain('taking longer than expected');
+      expect(Array.from(view.querySelectorAll('button')).some((b) => b.textContent === 'Try again')).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a request that never settles on the "load older" path does not leave the button spinning', async () => {
+    jest.useFakeTimers();
+    try {
+      on();
+      mockApi.listNotifications.mockResolvedValueOnce(Array.from({ length: 60 }, (_, index) => ({
+        id: `older-${index}`,
+        kind: 'booking_accepted',
+        at: new Date(Date.UTC(2026, 11, 7, 12, 0, index)).toISOString(),
+        read: true,
+      })));
+      mockApi.listNotifications.mockImplementation(() => new Promise(() => undefined));
+      const view = await renderScreen();
+      const older = Array.from(view.querySelectorAll('button')).find((b) => b.textContent === 'Load older notifications');
+      expect(older).toBeDefined();
+      await click(older!);
+      await act(async () => { jest.advanceTimersByTime(12_001); });
+      expect(view.textContent).toContain('taking longer than expected');
     } finally {
       jest.useRealTimers();
     }
