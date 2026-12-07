@@ -55,14 +55,19 @@ async function createBooking(client, bookingTotal = STALE_TOTAL) {
     returning id
   `, [customer, city])).rows[0].id;
 
+  // Replica mode skips the BEFORE triggers that normally fill bookings.archetype, so set it explicitly.
   await client.query('set local session_replication_role = replica');
   const booking = (await client.query(`
     insert into public.bookings (
       customer_id, provider_id, category_id, provider_service_id, address_id,
-      description, status, visit_fee, platform_fee, total_amount, coin_discount
+      description, scheduled_at, service_window, status, visit_fee, platform_fee, total_amount,
+      coin_discount, archetype, booking_origin, delivery_status
     ) values (
       $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid,
-      'Receipt fixture', 'awaiting_payment'::public.booking_status, $6::int, $7::int, $8::int, 0
+      'Receipt fixture', '2027-04-15T04:30:00Z'::timestamptz,
+      tstzrange('2027-04-15T04:30:00Z'::timestamptz, '2027-04-15T06:30:00Z'::timestamptz, '[)'),
+      'awaiting_payment'::public.booking_status, $6::int, $7::int, $8::int,
+      0, 'inspect_quote', 'marketplace', 'not_applicable'
     )
     returning id
   `, [customer, provider, category, service, address, VISIT_FEE, PLATFORM_FEE, bookingTotal])).rows[0].id;
@@ -178,6 +183,7 @@ async function changeOrderScenario(client) {
   const CHANGE_TOTAL = 190000;
   const fixture = await createBooking(client);
   const firstPayment = await payCustomer(client, fixture, GROSS_TOTAL);
+  await client.query('set local session_replication_role = replica');
   const quoteB = (await client.query(`
     insert into public.quotes (booking_id, version, status, subtotal_labour, subtotal_parts, subtotal_other, total)
     values ($1::uuid, 2, 'approved'::public.quote_status, 0, 0, 0, $2::int)
