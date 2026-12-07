@@ -223,6 +223,8 @@ delete from public.provider_links
  where url like 'https://demo.example/%';
 delete from public.category_cities
  where city = 'Vijayawada Demo';
+-- Deleting an auth user cascades to its provider row, so a provider whose owner or platform changed
+-- its state (suspended, paused or offline) is kept: its auth user is not deleted or re-created.
 delete from auth.users u
  where (u.id = any(array[
    pg_temp.demo_sid('provider:demo-home-tutor'),
@@ -232,6 +234,11 @@ delete from auth.users u
    and not exists (
      select 1 from public.bookings b
       where (b.customer_id = u.id or b.provider_id = u.id) and pg_temp.demo_frozen(b.id)
+   )
+   and not exists (
+     select 1 from public.providers p
+      where p.id = u.id and (p.suspended or p.paused or not p.is_online
+        or p.admin_review_status <> 'approved' or p.kyc_status <> 'verified')
    );
 
 insert into public.categories (
