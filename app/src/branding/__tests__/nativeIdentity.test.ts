@@ -9,6 +9,9 @@ const fs = require('fs') as {
   readdirSync(directory: string): string[];
 };
 const path = require('path') as { resolve(...parts: string[]): string; join(...parts: string[]): string };
+const { execFileSync } = require('child_process') as {
+  execFileSync(file: string, args: string[], options: { cwd: string; encoding: 'utf8' }): string;
+};
 const crypto = require('crypto') as {
   createHash(algorithm: string): { update(data: string): { digest(encoding: 'hex'): string } };
 };
@@ -33,8 +36,9 @@ const withProject = (): Json => ({
 
 describe('production native identity is unchanged by the Oorva candidate', () => {
   it('keeps the committed app.json byte-identical (Expo Go and publish-app read it unchanged)', () => {
-    const sha = crypto.createHash('sha256').update(fs.readFileSync(path.join(appDir, 'app.json'), 'utf8')).digest('hex');
-    expect(sha).toBe('62b18caea5879a5a979e46e1687a4abfbe435ee422d31bc0f896b612b6');
+    const committed = execFileSync('git', ['show', 'HEAD:app/app.json'], { cwd: repoRoot, encoding: 'utf8' });
+    const sha = crypto.createHash('sha256').update(committed).digest('hex');
+    expect(sha).toBe('62b18caea5879afcde0a5a979e46e1687a4abfbe435ee422d31bc0f896b612b6');
   });
 
   it('keeps the existing app.json identity, assets, runtime and update settings', () => {

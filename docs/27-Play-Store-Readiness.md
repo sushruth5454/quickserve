@@ -26,8 +26,8 @@ Status: **DRAFT for owner review.** Nothing here is submitted or published. Ever
 | Tags | Home services, Bookings (owner picks from the Play list) |
 | Contact email | `<support@oorva.example>` placeholder; owner must set a real monitored address |
 | Website | Placeholder until the owner sets a domain |
-| Privacy policy URL | Required. Owner must publish the final policy. Placeholder page: `web/privacy/index.html` (marked not final). Source for the URL requirement: `docs/05-Store-Deployment-Costs-Feasibility.md:45-60` |
-| Account deletion URL | `web/account-deletion/index.html` (served by `pages.yml` GitHub Pages once deployed) |
+| Privacy policy URL | `https://sushruth5454.github.io/quickserve/privacy/` (page owned by lane `lane/oorva-website`; owner must publish the final policy text). Source for the URL requirement: `docs/05-Store-Deployment-Costs-Feasibility.md:45-60` |
+| Account deletion URL | `https://sushruth5454.github.io/quickserve/account-deletion/` (page owned by lane `lane/oorva-website`; move to a custom domain later) |
 
 ### 1.1 Full description (draft, approved copy only)
 
@@ -91,7 +91,7 @@ Each row cites where the data is collected. "Shared" means sent to a third party
 
 Answers to set in Play Console:
 - **Data encrypted in transit:** Yes (HTTPS to Supabase, Razorpay and Gemini). **UNVERIFIED** beyond HTTPS use in code.
-- **Users can request deletion:** Yes. See §6. Deletion is a **request** that an admin processes. `supabase/migrations/0067_u3_account_deletion.sql:31-47` inserts a `pending` row in `account_deletion_requests`. Do **not** state that data is erased automatically. Owner must confirm the processing SLA ("within 30 days", from approved copy `web/account-deletion/index.html`).
+- **Users can request deletion:** Yes. See §6. Deletion is a **request** that an admin processes. `supabase/migrations/0067_u3_account_deletion.sql:31-47` inserts a `pending` row in `account_deletion_requests`. Do **not** state that data is erased automatically. Owner must confirm the processing SLA ("within 30 days", from approved copy on the account-deletion page owned by `lane/oorva-website`).
 - **No data sold. No ads.** Source: `docs/05-Store-Deployment-Costs-Feasibility.md:45-60`.
 
 Owner-only answers (cannot be proven from code): Gemini data retention and training opt-out, Razorpay retention, whether device IDs or search history are collected, and retention of payment records. **UNVERIFIED.**
@@ -118,7 +118,7 @@ Owner must complete the IARC questionnaire in Play Console. The answers above ar
 ## 6. Account deletion
 
 - **In-app path:** Account → Privacy & data → Request account deletion. Source: `app/src/screens/InfoDetailScreen.tsx:14,80` (subject line), and the RPC `request_account_deletion` (`0067_u3_account_deletion.sql:31-47`). If the external flag is off, the fallback is an email whose subject is `Delete my QuickServe account` (`supabaseApi.ts:96-107`). **Known gap:** the Oorva subject is gated by the external flag, so the fallback subject can still say QuickServe. Track as a follow-up.
-- **Public web URL (required by Play for apps that create accounts):** `web/account-deletion/index.html`. It lists the in-app steps, the email fallback, and the approved copy "Deletion request recorded; processing is pending. We'll confirm within 30 days." It has a placeholder for the policy link. The page is served only after `pages.yml` deploys `web/` to GitHub Pages (`pages.yml:25-50`). Do not edit `pages.yml` here.
+- **Public web URL (required by Play for apps that create accounts):** `https://sushruth5454.github.io/quickserve/account-deletion/`. This page is owned by lane `lane/oorva-website`, which owns all public `web/` pages. This lane does not create it and does not edit `pages.yml`. Its approved copy should match the in-app copy: "Deletion request recorded; processing is pending. We'll confirm within 30 days."
 - Play Console "Delete account" form: paste the public URL. State that some data may be kept for legal and payment-record reasons. Owner must confirm that retention list.
 
 ## 7. Reviewer access (app access instructions)
@@ -199,7 +199,7 @@ Owner steps (secrets and settings):
 - The Expo scheme array (`["oorva","quickserve"]`): the first entry may be used by `Linking.createURL` (**UNVERIFIED**). Checkout uses HTTPS, so no payment flow depends on the custom scheme (`app/src/lib/providerBusiness.ts:87` and two screens only use `quickserve://` for share text).
 - About 41 "QuickServe" strings remain in `app/src`. Track separately.
 - Support domain is still `quickserve.app` (`app/src/lib/config.ts:34`).
-- The privacy policy page (`web/privacy/index.html`) is a placeholder. The owner must publish the final policy.
+- The privacy policy page (`https://sushruth5454.github.io/quickserve/privacy/`) is owned by `lane/oorva-website`. The owner  must publish the final policy.
 - Expo SDK pin mismatch (§2).
 - Expo Go and `publish-app` are unchanged. The default `app/app.json` is byte-identical (sha256 pin in `nativeIdentity.test.ts`).
 
