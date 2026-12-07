@@ -37,7 +37,7 @@ In `create-payment/index.ts`, if the attach `update ... eq("status","created")` 
 3. Edge function → Razorpay `POST /v1/orders`; attaches `razorpay_link_id = order_id`, `short_url`.
 4. App opens `short_url` (checkout page) → customer pays.
 5. Checkout callback → `verify-payment` (HMAC, fetch, capture, record).
-6. Razorpay webhook `order.paid` / `payment.captured` → `razorpay-webhook` (source of truth if the browser closed).
+6. Razorpay webhook `order.paid` → `razorpay-webhook` (source of truth if the browser closed).
 
 ## 6. Owner steps to verify one test-mode payment
 
@@ -46,8 +46,23 @@ In `create-payment/index.ts`, if the attach `update ... eq("status","created")` 
 3. Pay with a Razorpay test card. Confirm the `payments` row moves to `paid`, with `razorpay_link_id` set to an `order_` id.
 4. Check webhook delivery in the Razorpay dashboard; the `X-Razorpay-Event-Id` should show as processed once.
 
-## 7. Risks and open items
+## 7. Configuration (test now, production later)
+
+Payments run through the real Razorpay gateway in every environment. Moving from test to production changes credentials and configuration only, not code.
+
+| Setting | Where | Test (DEMO project, now) | Production (go-live) |
+|---|---|---|---|
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | GitHub repo secrets → `deploy-backend.yml` sets them as function secrets | `rzp_test_…` keys | `rzp_live_…` keys |
+| `RAZORPAY_WEBHOOK_SECRET` | GitHub repo secret → function secret | Secret of the test-mode webhook | Secret of the live-mode webhook |
+| Razorpay webhook | Razorpay dashboard (test / live mode separately) | URL `https://<project-ref>.supabase.co/functions/v1/razorpay-webhook`, events `order.paid`, `payment.failed`, `refund.processed`, `refund.failed`, `payment.dispute.created`, `payment.dispute.won`, `payment.dispute.lost` (the events `razorpay-webhook` handles) | Same URL on the production project, created in live mode |
+| `CHECKOUT_PAGE_URL` | GitHub repo **variable** → `deploy-backend.yml` sets it as a function secret on every deploy | `https://sushruth5454.github.io/quickserve/checkout/` (GitHub Pages, from `web/checkout/`) | A company-controlled HTTPS domain serving `web/checkout/` (audit WS6-13 / WS9-23) |
+| `RAZORPAYX_ACCOUNT_NUMBER`, `RAZORPAYX_WEBHOOK_SECRET` | GitHub repo secrets → function secrets | Needed only to test provider payouts | Live RazorpayX values |
+| `EXPO_PUBLIC_DEMO_PAYMENT` | GitHub repo variable → app build | **Unset** (real gateway) | Unset |
+
+`create-payment` fails closed with `503 Checkout is temporarily unavailable.` when `CHECKOUT_PAGE_URL` is missing; the deploy workflow now always sets it from the repo variable.
+
+## 8. Risks and open items
 
 - Live rollout is unchanged; no migration was added.
 - A paid losing-attempt order (section 4) is auto-refunded by the duplicate-capture branch, not kept. Sports paths were not reviewed in this lane.
-- CI has not been run for this lane. Tests run only in GitHub Actions; no local npm/Deno here.
+- CI for this lane: Lane CI 47668236705 and E2E web (local Supabase) 47668240376 green on `8f5891d0`. Tests run only in GitHub Actions.

@@ -24,6 +24,9 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
       EXPO_ACCESS_TOKEN: ${{ secrets.EXPO_PUSH_ACCESS_TOKEN }}
+      # Public HTTPS page that runs Razorpay Standard Checkout for create-payment (not a secret; repo variable).
+      # Go-live: point it at a company-controlled domain (audit WS6-13) alongside the live Razorpay keys.
+      CHECKOUT_PAGE_URL: ${{ vars.CHECKOUT_PAGE_URL }}
     steps:
       - name: Check required secrets
         run: |
@@ -589,7 +592,7 @@ jobs:
       - name: Set function secrets (only those provided)
         run: |
           args=()
-          for v in RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET RAZORPAYX_ACCOUNT_NUMBER RAZORPAYX_WEBHOOK_SECRET CRON_SECRET GEMINI_API_KEY EXPO_ACCESS_TOKEN GOOGLE_MAPS_API_KEY; do
+          for v in RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET RAZORPAYX_ACCOUNT_NUMBER RAZORPAYX_WEBHOOK_SECRET CRON_SECRET GEMINI_API_KEY EXPO_ACCESS_TOKEN GOOGLE_MAPS_API_KEY CHECKOUT_PAGE_URL; do
             [ -n "${!v}" ] && args+=("$v=${!v}")
           done
           if [ ${#args[@]} -gt 0 ]; then
