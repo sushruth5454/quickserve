@@ -1,4 +1,21 @@
 import { reviewActionFor, reviewReadOnlyExplanation } from '../capabilities';
+import { bookingDetailSectionOrder } from '../BookingDetailScreen';
+
+jest.mock('../../../components/schedule', () => ({ DateField: () => null, ScheduleSummary: () => null, SlotPicker: () => null }));
+
+describe('Leave review deep link ordering', () => {
+  it('moves the customer review form directly under the status when review=1', () => {
+    const order = bookingDetailSectionOrder(true, false, true);
+    expect(order.indexOf('customerReview')).toBeLessThan(order.indexOf('earnedCoins'));
+    expect(order.slice(0, 3)).toEqual(['readback', 'status', 'customerReview']);
+  });
+
+  it('keeps the default order when review is not requested', () => {
+    expect(bookingDetailSectionOrder(true, false, false)).toEqual(bookingDetailSectionOrder(true, false));
+    const order = bookingDetailSectionOrder(true, false);
+    expect(order.indexOf('customerReview')).toBeGreaterThan(order.indexOf('earnedCoins'));
+  });
+});
 
 describe('server-authoritative review eligibility', () => {
   it('closedEligible offers a review when the server allows it', () => {

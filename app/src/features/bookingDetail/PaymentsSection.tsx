@@ -25,10 +25,16 @@ export function PaymentsSection({
   payments,
   schedules,
   theme: t,
+  viewerIsCustomer,
+  paidInFull = false,
 }: {
   payments: Payment[];
   schedules: Pick<PaymentSchedule, 'payment_id' | 'label'>[];
   theme: Theme;
+  /** Receipts are the paying customer's documents; providers never see the receipt action. */
+  viewerIsCustomer: boolean;
+  /** Paid payments cover bookings.total_amount (server truth). */
+  paidInFull?: boolean;
 }) {
   const receiptsEnabled = useAppFeatureFlags().isOn('payment_receipts');
   const visiblePayments = payments.filter(shouldShowPaymentRow);
@@ -72,12 +78,13 @@ export function PaymentsSection({
                     <Badge label={label} tone={tone} />
                   </View>
                 </View>
-                {shouldShowPaymentReceipt(receiptsEnabled, p) ? (
+                {viewerIsCustomer && shouldShowPaymentReceipt(receiptsEnabled, p) ? (
                   <View style={{ alignItems: 'flex-end', paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.md }}>
                     <Button
                       title="View receipt"
                       size="sm"
                       variant="outline"
+                      hug
                       testID={`view-receipt-${p.id}`}
                       onPress={() => router.push({ pathname: '/receipt/[paymentId]', params: { paymentId: p.id } })}
                     />
@@ -87,6 +94,15 @@ export function PaymentsSection({
             );
           })
         )}
+        {paidInFull && visiblePayments.length > 0 ? (
+          <>
+            <Divider inset={LIST_INSET} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md }}>
+              <Ionicons name="checkmark-circle" size={18} color={t.colors.successText} />
+              <Text variant="calloutStrong" color="successText">Full payment done</Text>
+            </View>
+          </>
+        ) : null}
       </Card>
       <View style={{ flexDirection: 'row', gap: t.spacing.sm, alignItems: 'flex-start', paddingHorizontal: t.spacing.xs }}>
         <Ionicons name="shield-checkmark-outline" size={16} color={t.colors.successText} style={{ marginTop: 1 }} />

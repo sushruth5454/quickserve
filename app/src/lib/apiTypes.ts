@@ -220,6 +220,7 @@ export interface PaymentReceiptSnapshot {
   platform_fee: number;
   tax_lines: { label: string; amount: number }[];
   coins_discount: number;
+  total_adjustment?: number | null;
   total: number;
   prior_payments: PaymentReceiptPayment[];
   this_payment: PaymentReceiptPayment;

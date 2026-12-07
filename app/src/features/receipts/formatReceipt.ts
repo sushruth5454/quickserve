@@ -91,6 +91,9 @@ export function formatReceipt(
     coinsDiscount: snapshot.coins_discount > 0
       ? `−${formatINR(snapshot.coins_discount)}`
       : formatINR(0),
+    totalAdjustment: snapshot.total_adjustment
+      ? `${snapshot.total_adjustment < 0 ? '−' : ''}${formatINR(Math.abs(snapshot.total_adjustment))}`
+      : null,
     total: formatINR(snapshot.total),
     priorPayments: snapshot.prior_payments.map((payment) => ({
       label: paymentLabel(payment.purpose),

@@ -170,6 +170,9 @@ export default function ReceiptDetailScreen() {
                 value={formatted.coinsDiscount}
               />
             ) : null}
+            {formatted.totalAdjustment ? (
+              <ReceiptRow label="Booking total adjustment" value={formatted.totalAdjustment} />
+            ) : null}
             <ReceiptRow label="Total" value={formatted.total} strong />
           </View>
 

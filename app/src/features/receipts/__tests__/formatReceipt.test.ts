@@ -185,4 +185,26 @@ describe('customer non-tax payment receipt formatting', () => {
       { formatted, legacyFormatted },
     );
   });
+
+  it('shows a labelled adjustment only when the stored total differs from the receipt lines', () => {
+    const adjusted = formatReceipt({
+      ...receipt,
+      snapshot: { ...receipt.snapshot, total: 187900, total_adjustment: 3000 },
+    });
+    const reconciled = formatReceipt({
+      ...receipt,
+      snapshot: { ...receipt.snapshot, total: 187900, total_adjustment: 0 },
+    });
+
+    check(
+      adjusted.totalAdjustment === '₹30' && adjusted.total === '₹1,879',
+      'labels a non-zero total adjustment',
+      adjusted,
+    );
+    check(
+      reconciled.totalAdjustment === null,
+      'omits the adjustment row when the receipt already reconciles',
+      reconciled,
+    );
+  });
 });

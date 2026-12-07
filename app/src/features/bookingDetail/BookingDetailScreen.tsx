@@ -32,7 +32,7 @@ import { isDemoMode } from '../../lib/config';
 import { cancellationPreviewCopy } from '../../lib/cancellationCopy';
 import { approveFixedChangeOrder, canPayPendingQuoteWithoutSchedule, getQuoteApprovalMode, getQuoteEditorMode } from '../../lib/fixedBooking';
 import { haptics } from '../../lib/haptics';
-import { amountDue, customerDueNow, formatINR, requiredTotal } from '../../lib/money';
+import { amountDue, customerDueNow, formatINR, isPaidInFull, requiredTotal } from '../../lib/money';
 import {
   coinPaiseToCoins,
   coinRedemptionPreviewState,
@@ -196,9 +196,13 @@ const O16C_BOOKING_ORDER: BookingDetailSection[] = [
 export function bookingDetailSectionOrder(
   bookingLayoutEnabled: boolean,
   creatorLayoutEnabled: boolean,
+  reviewFirst = false,
 ): BookingDetailSection[] {
-  if (bookingLayoutEnabled) return O16C_BOOKING_ORDER;
-  return creatorLayoutEnabled ? LEGACY_CREATOR_BOOKING_ORDER : LEGACY_BOOKING_ORDER;
+  const order = bookingLayoutEnabled
+    ? O16C_BOOKING_ORDER
+    : creatorLayoutEnabled ? LEGACY_CREATOR_BOOKING_ORDER : LEGACY_BOOKING_ORDER;
+  if (!reviewFirst) return order;
+  return ['readback', 'status', 'customerReview', ...order.filter((s) => s !== 'readback' && s !== 'status' && s !== 'customerReview')];
 }
 
 export function BookingDetailSections({
@@ -230,9 +234,9 @@ export default function BookingDetailScreen() {
   const toast = useToast();
   const confirm = useConfirm();
   const { bookingLayoutEnabled, creatorLayoutEnabled, scheduleUx, activityLayout } = useBookingLayoutFlags();
-  const sectionOrder = bookingDetailSectionOrder(bookingLayoutEnabled, creatorLayoutEnabled);
   const startPayment = usePayment();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, review: reviewParam } = useLocalSearchParams<{ id: string; review?: string }>();
+  const sectionOrder = bookingDetailSectionOrder(bookingLayoutEnabled, creatorLayoutEnabled, reviewParam === '1');
   const { userId, activeRole } = useAuth();
   const unread = useUnread();
   const [data, setData] = useState<Data | null>(null);
@@ -258,16 +262,15 @@ export default function BookingDetailScreen() {
   const load = useCallback(async (guard: { isCurrent: () => boolean }) => {
     if (!id || !userId || !guard.isCurrent()) return;
     try {
-      let serverCapabilities: BookingUiCapabilities | null = null;
-      let capabilityReadAvailable = isDemoMode;
-      if (!isDemoMode) {
-        try {
-          serverCapabilities = await getServiceBookingUiState(id);
-          capabilityReadAvailable = true;
-        } catch {
-          capabilityReadAvailable = false;
-        }
-      }
+      const capabilityRead: Promise<{ value: BookingUiCapabilities | null; available: boolean }> = isDemoMode
+        ? Promise.resolve({ value: null, available: true })
+        : getServiceBookingUiState(id).then(
+            (value) => ({ value, available: true }),
+            () => ({ value: null, available: false }),
+          );
+      const bookingRead = api.getBooking(id);
+      bookingRead.catch(() => undefined);
+      const { value: serverCapabilities, available: capabilityReadAvailable } = await capabilityRead;
       if (!guard.isCurrent()) return;
       if (serverCapabilities?.viewer_role === 'admin') {
         setData(null);
@@ -277,7 +280,7 @@ export default function BookingDetailScreen() {
         return;
       }
       setAdminCapabilities(null);
-      const booking = await api.getBooking(id);
+      const booking = await bookingRead;
       if (!guard.isCurrent()) return;
       if (serverCapabilities && serverCapabilities.booking_id !== id) {
         throw new Error('The server returned capability data for a different booking.');
@@ -289,8 +292,26 @@ export default function BookingDetailScreen() {
       }
       const isCustomer = booking.customer_id === userId;
       const readOnlyStaff = serverCapabilities?.viewer_role === 'staff';
-      const [quotes, payments, events, otps, address, review, counterpart, photoUrls, scheduleResult, revisionsEnabled, businessContext] = await Promise.all([
-        readOnlyStaff ? Promise.resolve([] as Quote[]) : api.getQuotes(id),
+      const effectiveBooking: Booking = isDemoMode
+        ? { ...booking, booking_origin: booking.booking_origin ?? 'marketplace' }
+        : booking;
+      const quotesRead: Promise<Quote[]> = readOnlyStaff ? Promise.resolve([] as Quote[]) : api.getQuotes(id);
+      const coinPreviewRead: Promise<CoinRedemptionPreview | null> = isCustomer
+        ? quotesRead.then((rawQuotes) => {
+            const mapped = isDemoMode
+              ? rawQuotes.map((quote) => ({
+                  ...quote,
+                  quote_type: quote.quote_type ?? (effectiveBooking.archetype === 'fixed' ? 'package' : 'itemized'),
+                }))
+              : rawQuotes;
+            const sent = mapped.find((q) => q.status === 'sent') ?? null;
+            return sent && getQuoteApprovalMode(effectiveBooking, sent) === 'itemized'
+              ? api.getCoinRedemptionPreview(id, sent.id).catch(() => null)
+              : null;
+          })
+        : Promise.resolve(null);
+      const [quotes, payments, events, otps, address, review, counterpart, photoUrls, scheduleResult, revisionsEnabled, businessContext, coinPreview] = await Promise.all([
+        quotesRead,
         readOnlyStaff ? Promise.resolve([] as Payment[]) : api.getPayments(id),
         api.getEvents(id).catch(() => [] as BookingEvent[]),
         isCustomer ? api.getBookingOtps(id) : Promise.resolve(null),
@@ -306,11 +327,9 @@ export default function BookingDetailScreen() {
         isCustomer || !isDemoMode
           ? Promise.resolve(null)
           : getMyProviderBusinessContext(booking.provider_id).catch(() => null),
+        coinPreviewRead,
       ]);
       if (!guard.isCurrent()) return;
-      const effectiveBooking: Booking = isDemoMode
-        ? { ...booking, booking_origin: booking.booking_origin ?? 'marketplace' }
-        : booking;
       const businessRole = isCustomer
         ? null
         : isDemoMode
@@ -328,16 +347,13 @@ export default function BookingDetailScreen() {
         : quotes;
       const sentQuote = effectiveQuotes.find((q) => q.status === 'sent') ?? null;
       const capabilities = serverCapabilities
-          ?? (isDemoMode
-            ? demoBookingUiCapabilities(effectiveBooking, userId, businessRole)
-            : unavailableBookingUiCapabilities(
-                effectiveBooking,
-                userId,
-                !!sentQuote && getQuoteApprovalMode(effectiveBooking, sentQuote) !== null,
-              ));
-      const coinPreview = isCustomer && sentQuote && getQuoteApprovalMode(effectiveBooking, sentQuote) === 'itemized'
-        ? await api.getCoinRedemptionPreview(id, sentQuote.id).catch(() => null)
-        : null;
+        ?? (isDemoMode
+          ? demoBookingUiCapabilities(effectiveBooking, userId, businessRole)
+          : unavailableBookingUiCapabilities(
+              effectiveBooking,
+              userId,
+              !!sentQuote && getQuoteApprovalMode(effectiveBooking, sentQuote) !== null,
+            ));
       if (!guard.isCurrent()) return;
       setData({
         contextKey,
@@ -999,6 +1015,7 @@ export default function BookingDetailScreen() {
       counterpartName={visibleData.counterpart}
       coinPaid={coinPaid}
       paymentState={pendingQuotePayable ? 'payable' : 'historical'}
+      serverTotal={booking.total_amount}
     />
   ) : null;
   const customerReview = (
@@ -1081,6 +1098,7 @@ export default function BookingDetailScreen() {
       counterpartName={visibleData.counterpart}
       coinPaid={coinPaid}
       paymentState={pendingQuotePayable ? 'payable' : 'historical'}
+      serverTotal={booking.total_amount}
     />
   ) : null;
   const details = (
@@ -1161,7 +1179,7 @@ export default function BookingDetailScreen() {
   ) : null;
   const approvedScope = approvedQuote && !shownQuoteIds.has(approvedQuote.id) ? (
     <Section title="Approved scope">
-      <QuoteView quote={approvedQuote} visitFee={booking.visit_fee} platformFee={booking.platform_fee} alreadyPaid={paid} counterpartName={visibleData.counterpart} coinPaid={coinPaid} title="Quote" />
+      <QuoteView quote={approvedQuote} visitFee={booking.visit_fee} platformFee={booking.platform_fee} alreadyPaid={paid} counterpartName={visibleData.counterpart} coinPaid={coinPaid} title="Quote" serverTotal={booking.total_amount} />
     </Section>
   ) : null;
   const dispute = canReport && disputeOpen ? (
@@ -1238,7 +1256,7 @@ export default function BookingDetailScreen() {
     details,
     savedReview,
     approvedScope,
-    payments: <PaymentsSection payments={payments} schedules={visibleData.paymentSchedule ?? []} theme={t} />,
+    payments: <PaymentsSection payments={payments} schedules={visibleData.paymentSchedule ?? []} theme={t} viewerIsCustomer={isCustomer} paidInFull={isPaidInFull(paid, booking.total_amount)} />,
     dispute,
     help: cancelSection,
     revisionSheet: (

@@ -120,6 +120,11 @@ export function amountDue(params: {
   return Math.max(0, requiredTotal(params.quoteTotal, params.visitFee, params.platformFee) - params.alreadyPaid);
 }
 
+/** Server-stored booking total (bookings.total_amount) is the source of truth once it exists. */
+export function isPaidInFull(paidPaise: number, serverTotalPaise: number | null | undefined): boolean {
+  return serverTotalPaise != null && serverTotalPaise > 0 && paidPaise >= serverTotalPaise;
+}
+
 /** Customer due now in integer paise, including an optional coin-redemption preview. */
 export function customerDueNow(totalPaise: number, paidPaise: number, coinPreviewPaise = 0): number {
   return Math.max(0, totalPaise - paidPaise - coinPreviewPaise);
