@@ -2,7 +2,14 @@ jest.mock('../supabase', () => ({
   supabase: { from: jest.fn(), rpc: jest.fn(), auth: { getSession: jest.fn() } },
 }));
 
-import { deleteAddress, getProviderJobs, getProviderService, requestAccountDeletion } from '../supabaseApi';
+import {
+  BOOKING_PAGE_SIZE,
+  deleteAddress,
+  getProviderJobs,
+  getProviderService,
+  listMyBookingsPage,
+  requestAccountDeletion,
+} from '../supabaseApi';
 import { supabase } from '../supabase';
 import { Linking } from 'react-native';
 import { supportContact } from '../config';
@@ -41,6 +48,53 @@ describe('getProviderService', () => {
       expect.stringContaining('categories(name, slug, archetype, recurrence_allowed, allowed_frequencies)'),
     );
     expect(result.categories).toEqual(category);
+  });
+});
+
+describe('listMyBookingsPage', () => {
+  const booking = (n: number) => ({ id: `booking-${n}`, created_at: `2026-01-${String(n).padStart(2, '0')}T00:00:00.000Z` });
+
+  it('requests one extra row, forwards the keyset cursor, and reports hasMore', async () => {
+    const rows = Array.from({ length: BOOKING_PAGE_SIZE + 1 }, (_, i) => booking(i + 1));
+    const select = jest.fn().mockResolvedValue({ data: rows, error: null });
+    (supabase.rpc as jest.Mock).mockReturnValue({ select });
+
+    const page = await listMyBookingsPage({
+      activeOnly: true,
+      before: { createdAt: '2026-02-01T00:00:00.000Z', id: 'booking-9' },
+    });
+
+    expect(supabase.rpc).toHaveBeenCalledWith('list_my_bookings_page', {
+      p_active_only: true,
+      p_before_created_at: '2026-02-01T00:00:00.000Z',
+      p_before_id: 'booking-9',
+      p_limit: BOOKING_PAGE_SIZE + 1,
+    });
+    expect(page.bookings).toHaveLength(BOOKING_PAGE_SIZE);
+    expect(page.bookings[BOOKING_PAGE_SIZE - 1]).toEqual(rows[BOOKING_PAGE_SIZE - 1]);
+    expect(page.hasMore).toBe(true);
+  });
+
+  it('reports no further page when the server returns fewer rows than the limit', async () => {
+    const select = jest.fn().mockResolvedValue({ data: [booking(1), booking(2)], error: null });
+    (supabase.rpc as jest.Mock).mockReturnValue({ select });
+
+    const page = await listMyBookingsPage({ limit: 5 });
+
+    expect(supabase.rpc).toHaveBeenCalledWith('list_my_bookings_page', {
+      p_active_only: false,
+      p_before_created_at: null,
+      p_before_id: null,
+      p_limit: 6,
+    });
+    expect(page).toEqual({ bookings: [booking(1), booking(2)], hasMore: false });
+  });
+
+  it('surfaces RPC errors instead of returning an empty page', async () => {
+    const select = jest.fn().mockResolvedValue({ data: null, error: { message: 'permission denied' } });
+    (supabase.rpc as jest.Mock).mockReturnValue({ select });
+
+    await expect(listMyBookingsPage()).rejects.toThrow('permission denied');
   });
 });
 

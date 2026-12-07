@@ -1,3 +1,5 @@
+export const PERF_CLIENT_EFFICIENCY_FLAG = 'perf_client_efficiency';
+
 export const FEATURE_PARENTS: Readonly<Record<string, string>> = Object.freeze({
   recurring_skip_pause: 'recurring_bookings',
   recurring_reschedule: 'recurring_bookings',

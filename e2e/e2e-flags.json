@@ -61,6 +61,7 @@
   "oorva_sports_ux": true,
   "oorva_venue_ops_ux": true,
   "payment_receipts": false,
+  "perf_client_efficiency": true,
   "platform_fee_settings": true,
   "product_enquiries": true,
   "product_rfq": true,

@@ -1285,6 +1285,24 @@ export const demoApi: Api = {
       .map(publicBooking);
   },
 
+  async listMyBookingsPage(options = {}) {
+    await wait();
+    const me = uid();
+    const limit = options.limit ?? 20;
+    const activeStatuses: string[] = [
+      'confirmed', 'requested', 'accepted', 'en_route', 'inspecting', 'quote_sent',
+      'awaiting_payment', 'in_progress', 'delivery_pending', 'completion_requested', 'disputed',
+    ];
+    const cursor = options.before;
+    const rows = db.bookings
+      .filter((b) => b.customer_id === me)
+      .filter((b) => !options.activeOnly || activeStatuses.includes(b.status))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+      .filter((b) => !cursor || b.created_at < cursor.createdAt || (b.created_at === cursor.createdAt && b.id < cursor.id))
+      .map(publicBooking);
+    return { bookings: rows.slice(0, limit), hasMore: rows.length > limit };
+  },
+
   async getBooking(id) {
     await wait();
     const b = findBooking(id);

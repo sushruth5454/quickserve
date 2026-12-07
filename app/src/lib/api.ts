@@ -46,6 +46,7 @@ export const {
   approveFixedChangeOrder,
   createPayment,
   listMyBookings,
+  listMyBookingsPage,
   getBooking,
   getBookingCommissionRate,
   getQuotes,

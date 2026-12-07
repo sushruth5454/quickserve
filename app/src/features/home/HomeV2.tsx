@@ -13,11 +13,13 @@ import { TrustStrip } from '../../components/market/TrustStrip';
 import { visiblePillars, type Pillar } from '../../components/market/pillars';
 import { NotServedCard } from '../../components/NotServedCard';
 import { TopRatedCard } from '../../components/TopRatedCard';
-import { StatusPill, activeStatuses, nextStepCopy } from '../../components/status';
+import { StatusPill, nextStepCopy } from '../../components/status';
 import { ProgressBar } from '../../components/StatusTimeline';
 import { Card, CategoryTile, EmptyState, ErrorState, IconButton, InlineAlert, Screen, Section, Skeleton, Text, TileGrid } from '../../components/ui';
 import { useT } from '../../i18n';
-import { listMyBookings, listTopRated, type TopRatedProvider } from '../../lib/api';
+import { listTopRated, type TopRatedProvider } from '../../lib/api';
+import { clearCatalogueCache } from '../catalogue/catalogueCache';
+import { loadActiveBooking } from './loadActiveBooking';
 import { aiAssistantEnabled } from '../../lib/config';
 import { useSelectedLocation } from '../../lib/locationContext';
 import { needsLocationPrompt } from '../../lib/locationModel';
@@ -105,13 +107,10 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
         .catch((error: Error) => {
           if (guard.isCurrent()) setTopRatedFailure({ scope, message: error.message });
         }),
-      listMyBookings()
-        .then((bookings) => {
+      loadActiveBooking()
+        .then((value) => {
           if (guard.isCurrent()) {
-            setActiveResult({
-              scope: 'active-work',
-              value: bookings.find((booking) => activeStatuses.includes(booking.status) && booking.status !== 'pending_payment') ?? null,
-            });
+            setActiveResult({ scope: 'active-work', value });
           }
         })
         .catch((error: Error) => {
@@ -316,7 +315,7 @@ export function HomeV2({ flags }: { flags: HomeFlagReader }) {
   ) : null;
 
   return (
-    <Screen inTabs padded={false} refreshing={refreshing} onRefresh={() => void refresh()} gap={t.spacing.section}>
+    <Screen inTabs padded={false} refreshing={refreshing} onRefresh={() => { clearCatalogueCache(); void refresh(); }} gap={t.spacing.section}>
       <View style={[gutter, { paddingTop: insets.top + t.spacing.sm, gap: t.spacing.xl }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
           <Pressable
