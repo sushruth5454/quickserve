@@ -708,6 +708,10 @@ export const demoApi: Api = {
     return session ? { ...session } : null;
   },
 
+  async getAccessToken() {
+    return null;
+  },
+
   onAuthChange(cb) {
     authListeners.add(cb);
     return () => authListeners.delete(cb);

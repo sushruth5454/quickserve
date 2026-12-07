@@ -1,0 +1,118 @@
+:root {
+  --primary: #006d77;
+  --primary-dark: #004f57;
+  --ink: #0c1b21;
+  --muted: #4a5d64;
+  --line: #d6e2e5;
+  --surface: #f4f9fa;
+  --white: #ffffff;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--white);
+}
+
+img { max-width: 100%; height: auto; }
+
+a { color: var(--primary); text-underline-offset: 3px; }
+a:hover { color: var(--primary-dark); }
+
+:focus-visible { outline: 3px solid #ffb703; outline-offset: 2px; }
+
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 1.25rem; }
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  background: var(--ink);
+  color: var(--white);
+  padding: 0.5rem 1rem;
+  z-index: 10;
+}
+.skip-link:focus { left: 0.5rem; top: 0.5rem; }
+
+.site-header { border-bottom: 1px solid var(--line); background: var(--white); }
+.site-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding-top: 0.9rem; padding-bottom: 0.9rem; }
+.brand img { display: block; height: 30px; width: auto; }
+.nav-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1.1rem; }
+.nav-list a { text-decoration: none; font-weight: 600; }
+
+main { padding-top: 2rem; padding-bottom: 3rem; }
+
+h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 0.75rem; }
+h2 { font-size: 1.35rem; margin: 2rem 0 0.5rem; }
+h3 { font-size: 1.1rem; margin: 1.25rem 0 0.4rem; }
+p, ul, ol { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.25rem; }
+li + li { margin-top: 0.35rem; }
+
+.lead { font-size: 1.12rem; color: var(--muted); }
+.meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 1.5rem; }
+
+.hero { background: var(--surface); border-radius: var(--radius); padding: 2rem 1.5rem; margin-bottom: 2rem; }
+.hero h1 { font-size: 2.2rem; }
+.tagline { font-weight: 600; color: var(--primary); }
+
+.cards { display: grid; gap: 1rem; grid-template-columns: 1fr; padding: 0; list-style: none; }
+.cards li { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; background: var(--white); }
+.cards h3 { margin-top: 0; }
+
+.steps { counter-reset: step; list-style: none; padding: 0; }
+.steps li { counter-increment: step; position: relative; padding-left: 2.6rem; margin: 0 0 1rem; }
+.steps li::before {
+  content: counter(step);
+  position: absolute; left: 0; top: 0;
+  width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  background: var(--primary); color: var(--white);
+  display: grid; place-items: center; font-weight: 700;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px dashed var(--primary);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.table-wrap { overflow-x: auto; margin: 0 0 1rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.7rem; border-bottom: 1px solid var(--line); }
+th { background: var(--surface); }
+
+.notice { background: var(--surface); border-left: 4px solid var(--primary); padding: 0.9rem 1rem; border-radius: 0 var(--radius) var(--radius) 0; margin: 0 0 1.25rem; }
+
+.site-footer { background: var(--ink); color: #d9e7ea; padding: 2.25rem 0 1rem; font-size: 0.95rem; }
+.site-footer a { color: var(--white); }
+.site-footer h2 { color: var(--white); font-size: 1rem; margin: 0 0 0.6rem; }
+.site-footer img { display: block; height: 30px; width: auto; margin-bottom: 0.75rem; }
+.site-footer ul { list-style: none; padding: 0; margin: 0; }
+.site-footer li + li { margin-top: 0.4rem; }
+.footer-grid { display: grid; gap: 1.75rem; grid-template-columns: 1fr; }
+.copyright { margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid #2a3c43; font-size: 0.85rem; color: #9fb4ba; }
+
+@media (min-width: 700px) {
+  h1 { font-size: 2.4rem; }
+  .hero h1 { font-size: 2.8rem; }
+  .cards { grid-template-columns: repeat(2, 1fr); }
+  .footer-grid { grid-template-columns: 2fr 1fr 1fr; }
+}
+@media (min-width: 1000px) {
+  .cards { grid-template-columns: repeat(3, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

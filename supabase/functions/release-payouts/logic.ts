@@ -45,6 +45,20 @@ export interface DueTransfer {
   idempotency_key: string;
 }
 
+// Claimed transfers whose rail is not configured in this environment go back to 'pending' instead of being
+// released; without this, each cron run would burn an attempt and fail the transfer after five runs.
+export function planDueTransfers(
+  due: DueTransfer[],
+  configuredRails: ReadonlySet<RailName>,
+): { release: DueTransfer[]; hold: DueTransfer[] } {
+  const release: DueTransfer[] = [];
+  const hold: DueTransfer[] = [];
+  for (const t of due) {
+    (configuredRails.has(t.rail) ? release : hold).push(t);
+  }
+  return { release, hold };
+}
+
 export function toReleaseRequest(t: DueTransfer) {
   return {
     transferId: t.transfer_id,

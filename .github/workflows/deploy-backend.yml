@@ -24,6 +24,12 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
       EXPO_ACCESS_TOKEN: ${{ secrets.EXPO_PUSH_ACCESS_TOKEN }}
+      # SMS OTP via MSG91 (send-sms-hook). Inert unless SMS_PROVIDER=msg91 and the sms_provider_hook switch is on; see docs/29.
+      SMS_PROVIDER: ${{ vars.SMS_PROVIDER }}
+      MSG91_AUTH_KEY: ${{ secrets.MSG91_AUTH_KEY }}
+      MSG91_TEMPLATE_ID: ${{ vars.MSG91_TEMPLATE_ID }}
+      MSG91_SENDER_ID: ${{ vars.MSG91_SENDER_ID }}
+      SEND_SMS_HOOK_SECRET: ${{ secrets.SEND_SMS_HOOK_SECRET }}
       # Public HTTPS page that runs Razorpay Standard Checkout for create-payment (not a secret; repo variable).
       # Go-live: point it at a company-controlled domain (audit WS6-13) alongside the live Razorpay keys.
       CHECKOUT_PAGE_URL: ${{ vars.CHECKOUT_PAGE_URL }}
@@ -490,6 +496,9 @@ jobs:
              ("0179", "0179_rate_limiting.sql"),
              ("0180", "0180_coins_earn_on_completed.sql"),
              ("0182", "0182_payout_status_clarity.sql"),
+             ("0183", "0183_client_error_reporting.sql"),
+             ("0184", "0184_integration_switches.sql"),
+             ("0187", "0187_notifications_keyset_paging.sql"),
           ]:
               if applied(version):
                   print(f"{version} already applied; skipped.")
@@ -596,7 +605,7 @@ jobs:
       - name: Set function secrets (only those provided)
         run: |
           args=()
-          for v in RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET RAZORPAYX_ACCOUNT_NUMBER RAZORPAYX_WEBHOOK_SECRET CRON_SECRET GEMINI_API_KEY EXPO_ACCESS_TOKEN GOOGLE_MAPS_API_KEY CHECKOUT_PAGE_URL; do
+          for v in RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET RAZORPAYX_ACCOUNT_NUMBER RAZORPAYX_WEBHOOK_SECRET CRON_SECRET GEMINI_API_KEY EXPO_ACCESS_TOKEN GOOGLE_MAPS_API_KEY CHECKOUT_PAGE_URL SMS_PROVIDER MSG91_AUTH_KEY MSG91_TEMPLATE_ID MSG91_SENDER_ID SEND_SMS_HOOK_SECRET; do
             [ -n "${!v}" ] && args+=("$v=${!v}")
           done
           if [ ${#args[@]} -gt 0 ]; then
@@ -611,7 +620,7 @@ jobs:
           for f in create-payment ai-assistant provider-payout-account provider-service places; do
             supabase functions deploy "$f" --project-ref "$PROJECT_REF" --yes
           done
-          for f in razorpay-webhook release-payouts process-refunds reconcile-payments send-notifications review-insights verify-payment branding-assets; do
+          for f in razorpay-webhook release-payouts process-refunds reconcile-payments send-notifications review-insights verify-payment branding-assets client-errors send-sms-hook; do
             supabase functions deploy "$f" --no-verify-jwt --project-ref "$PROJECT_REF" --yes
           done
 

@@ -137,6 +137,43 @@ def payments_check(stuck, cfg):
     )
 
 
+def client_errors_check(metrics, cfg):
+    window = cfg["window_minutes"]
+    events = int(metrics["events"])
+    new_fingerprints = int(metrics["new_fingerprints"])
+    return check(
+        "client_errors",
+        f"App client errors in last {window} min (events / new fingerprints)",
+        f"{events} events, {new_fingerprints} new fingerprints",
+        f"<= {cfg['events_max']} events and <= {cfg['new_fingerprints_max']} new fingerprints",
+        events > cfg["events_max"] or new_fingerprints > cfg["new_fingerprints_max"],
+    )
+
+
+def db_client_errors_sql(cfg):
+    window = int(cfg["window_minutes"])
+    return f"""select json_build_object(
+  'events', (select count(*) from public.client_error_events where created_at > now() - interval '{window} minutes'),
+  'new_fingerprints', (select count(*) from (select fingerprint from public.client_error_events group by fingerprint having min(created_at) > now() - interval '{window} minutes') f)
+) as m"""
+
+
+def run_client_errors(env, cfg):
+    rows = http_json(
+        "POST",
+        f"{MGMT_BASE}/v1/projects/{env['ref']}/database/query",
+        mgmt_headers(env["mgmt_token"]),
+        json.dumps({"query": db_client_errors_sql(cfg)}).encode(),
+    )
+    row = rows[0] if isinstance(rows, list) and rows else None
+    metrics = row.get("m") if isinstance(row, dict) else None
+    if isinstance(metrics, str):
+        metrics = json.loads(metrics)
+    if not isinstance(metrics, dict):
+        raise ValueError("unexpected client errors query shape")
+    return client_errors_check(metrics, cfg)
+
+
 def logs_check(name, label, count, window_minutes, cfg, reason=""):
     if count is None:
         return unavailable_check(name, label, f"logs unavailable ({reason})")
@@ -322,6 +359,10 @@ def collect_checks(env, cfg, state):
     except Exception as err:
         checks.append(unavailable_check("database", "Database metrics (Management API)", describe_error(err)))
     checks += run_logs(env, cfg["logs"])
+    try:
+        checks.append(run_client_errors(env, cfg["client_errors"]))
+    except Exception as err:
+        checks.append(unavailable_check("client_errors", "App client errors (client_error_events)", describe_error(err)))
     return checks, new_state
 
 

@@ -11,6 +11,7 @@ import { useAuth } from '../../lib/auth';
 import { authErrorMessage, formatOtpCountdown } from '../../lib/authErrors';
 import { goBackOr } from '../../lib/backNavigation';
 import { haptics } from '../../lib/haptics';
+import { reportError } from '../../lib/clientErrors/reporter';
 import { formatPhone } from '../../lib/phone';
 import { hasCompletedOnboarding, isSafeAuthReturnTo, resolveAuthDestination, returningUserRole } from '../../lib/returningUser';
 import { useTheme } from '../../theme';
@@ -102,6 +103,7 @@ function useAuthVerifyController() {
         setChoosingRole(false);
         haptics.error();
         setError(authErrorMessage(e as Error));
+        reportError(e, { source: 'manual' });
       } else {
         setError(
           lookup === 'provider'

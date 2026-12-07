@@ -1,0 +1,59 @@
+name: RazorpayX payouts check
+
+# Manual, read-only diagnostic for the RazorpayX payout rail (test mode).
+# Calls GET /v1/banking_balances only. It never creates contacts, fund accounts or payouts, and never moves money.
+# Prints key mode, HTTP status, Razorpay error code and aggregate match counts only. Never prints keys, account numbers, balances or descriptions.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+      RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+      RAZORPAYX_ACCOUNT_NUMBER: ${{ secrets.RAZORPAYX_ACCOUNT_NUMBER }}
+    steps:
+      - name: Read RazorpayX balances (read-only)
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, urllib.error, urllib.request
+          key_id = os.environ.get("RAZORPAY_KEY_ID", "")
+          secret = os.environ.get("RAZORPAY_KEY_SECRET", "")
+          account = os.environ.get("RAZORPAYX_ACCOUNT_NUMBER", "").strip()
+          mode = "live" if key_id.startswith("rzp_live_") else "test" if key_id.startswith("rzp_test_") else "unknown-prefix"
+          print(f"key mode: {mode}")
+          print(f"RAZORPAY_KEY_ID set: {bool(key_id)}; RAZORPAY_KEY_SECRET set: {bool(secret)}")
+          print(f"RAZORPAYX_ACCOUNT_NUMBER set: {bool(account)}")
+          if mode != "test":
+              print("Expected a test-mode key (rzp_test_...). Stopping before any call.")
+              raise SystemExit(1)
+          auth = base64.b64encode(f"{key_id}:{secret}".encode()).decode()
+          req = urllib.request.Request(
+              "https://api.razorpay.com/v1/banking_balances",
+              headers={"Authorization": f"Basic {auth}"},
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as res:
+                  body = json.loads(res.read().decode() or "{}")
+                  print(f"banking_balances status: {res.status} (RazorpayX access accepted)")
+          except urllib.error.HTTPError as e:
+              try:
+                  detail = json.loads(e.read().decode()).get("error", {})
+              except Exception:
+                  detail = {}
+              print(f"banking_balances status: {e.code}; error code={detail.get('code')}")
+              print("RazorpayX may not be enabled for this key, or the key lacks X access.")
+              raise SystemExit(1)
+          items = body.get("items", body if isinstance(body, list) else [])
+          print(f"balance accounts returned: {len(items)}")
+          # Log only aggregates: no account numbers, balances or currencies (the repo is public).
+          print(f"balance accounts with a match to RAZORPAYX_ACCOUNT_NUMBER: "
+                f"{sum(1 for i in items if account and str(i.get('account_number', '')) == account)}")
+          if account and not any(str(i.get("account_number", "")) == account for i in items):
+              print("RAZORPAYX_ACCOUNT_NUMBER does not match any balance account on this key. Payouts will be held.")
+              raise SystemExit(1)
+          PY

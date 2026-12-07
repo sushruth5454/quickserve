@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
+import { setClientErrorReportingFromFeatures } from '../lib/clientErrors/reporter';
 import { getAppFeatures, type AdminFeatures } from '../lib/adminApi';
 import { isFeatureOn } from '../lib/featureFlagModel';
 import { setPerfClientEfficiencyFromFeatures } from '../lib/perfClientEfficiency';
@@ -53,6 +54,7 @@ export const DEFAULT_FEATURES: AppFeatures = {
   book_again: true,
   perf_client_efficiency: true,
   payout_status_clarity: true,
+  client_error_reporting: true,
   archetypes: {
     inspect_quote: true,
     fixed: true,
@@ -360,6 +362,7 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setPerfClientEfficiencyFromFeatures(snapshot.features);
+    setClientErrorReportingFromFeatures(snapshot.features);
   }, [snapshot.features]);
 
   const contextValue = useMemo<FeatureControlSnapshot>(

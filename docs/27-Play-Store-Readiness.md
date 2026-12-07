@@ -85,7 +85,7 @@ Each row cites where the data is collected. "Shared" means sent to a third party
 | Messages (chat) | Yes | Supabase (first-party) | Booking chat | Optional | `0001_init.sql:266-300`; later migrations 0004, 0006 |
 | Reviews and ratings | Yes | Supabase (first-party) | Provider reviews | Optional | `0001_init.sql:266-300`; migrations 0004, 0006 |
 | Device or push token | Yes, when notifications are allowed | Expo push service | Booking notifications | Optional | `app/src/lib/push.ts:77-84` (`getExpoPushTokenAsync`); `push_devices` table in migration 0007 (lines 136-180) |
-| Crash and error logs | **UNVERIFIED**: no third-party crash SDK found in `app/package.json` or the analytics module | Supabase (first-party) if any | Diagnostics | Owner to confirm | `app/src/lib/analytics.ts:1-27` (first-party only). No Sentry, Crashlytics, Bugsnag, Firebase, PostHog, Mixpanel or Amplitude match in `app/package.json` |
+| Crash logs and diagnostics | Yes, when the app hits an error and the `client_error_reporting` switch is on. Personal data is scrubbed on the device and again on the server | No third party (first-party Supabase only) | App diagnostics | Required while the switch is on | `docs/28-Oorva-Client-Error-Reporting.md` (Play Data safety section): linked to the signed-in user (verified) or an anonymous install id, not shared, deleted after 30 days. No third-party crash SDK (Sentry, Crashlytics, Bugsnag, Firebase) in `app/package.json`. Native crashes and ANRs: Play Console Android vitals |
 | App activity / analytics | Yes, first-party events | First-party only | Product analytics | Owner to confirm opt-out | `app/src/lib/analytics.ts:1-27` |
 | GSTIN and payout (providers) | Yes, providers only | Supabase; payouts via existing payout flow | Provider payouts | Required for providers | `PayoutSection.tsx`; migration 0009 |
 
@@ -214,6 +214,6 @@ Owner steps (secrets and settings):
 3. Play Billing exemption for real-world services.
 4. Expo SDK 57 CNG default targetSdk (35 vs 36). Decided by the CI gate.
 5. Retention for Gemini, Razorpay, device IDs, search history and payment records.
-6. Crash and error logs: no third-party crash SDK found, but a client crash reporter was not ruled out.
+6. Crash and error logs: first-party reporter only (docs/28). Confirm the switch state in the production build before submitting.
 7. Whether the Expo `scheme` array's first entry drives `Linking.createURL`.
 8. iOS: not verified, not in scope.

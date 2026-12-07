@@ -3,11 +3,43 @@ import {
   alertOnStuckMoneyOps,
   findExistingTransfer,
   payoutRailStatusValue,
+  planDueTransfers,
   reconcileStaleTransfer,
   toReleaseRequest,
   type DueTransfer,
   type StaleProcessingTransfer,
 } from "./logic.ts";
+import { configuredRailNames } from "../_shared/payout-beneficiary.ts";
+
+Deno.test("due transfers on an unconfigured rail are held, not released", () => {
+  const base: Omit<DueTransfer, "transfer_id" | "rail"> = {
+    payout_id: "p",
+    booking_id: "b",
+    provider_id: "pr",
+    amount: 1,
+    gross_amount: 1,
+    razorpay_payment_id: null,
+    account_id: null,
+    fund_account_id: null,
+    attempts: 0,
+    idempotency_key: "k",
+  };
+  const route: DueTransfer = { ...base, transfer_id: "route", rail: "route" };
+  const payouts: DueTransfer = { ...base, transfer_id: "payouts", rail: "payouts" };
+  const plan = planDueTransfers([route, payouts], new Set(["route"]));
+  assertEquals(plan.release.map((t) => t.transfer_id), ["route"]);
+  assertEquals(plan.hold.map((t) => t.transfer_id), ["payouts"]);
+});
+
+Deno.test("rails need the key pair; payouts also needs RAZORPAYX_ACCOUNT_NUMBER", () => {
+  const env = (vars: Record<string, string>) => ({ get: (k: string) => vars[k] });
+  const keys = { RAZORPAY_KEY_ID: "rzp_test_x", RAZORPAY_KEY_SECRET: "s" };
+  assertEquals([...configuredRailNames(env({}))], []);
+  assertEquals([...configuredRailNames(env({ RAZORPAYX_ACCOUNT_NUMBER: "2323230000000000" }))], []);
+  assertEquals([...configuredRailNames(env({ RAZORPAY_KEY_ID: "rzp_test_x" }))], []);
+  assertEquals([...configuredRailNames(env(keys))].sort(), ["route"]);
+  assertEquals([...configuredRailNames(env({ ...keys, RAZORPAYX_ACCOUNT_NUMBER: "2323230000000000" }))].sort(), ["payouts", "route"]);
+});
 
 Deno.test("rail status is enabled only with gateway keys and the RazorpayX account number", () => {
   const at = "2026-12-07T14:00:00.000Z";
