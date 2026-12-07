@@ -107,6 +107,8 @@ jobs:
         run: node asset-tests.mjs --selftest
       - name: Validate Oorva execution plan
         run: node scripts/brand/validate-execution-plan.mjs --all
+      - name: Production backend guard unit tests
+        run: node --test scripts/ci/check-prod-app-backend.test.mjs
       - name: Health monitor unit tests
         working-directory: scripts/monitor
         run: python3 -m unittest test_health_check -v

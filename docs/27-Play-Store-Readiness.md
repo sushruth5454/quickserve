@@ -179,11 +179,15 @@ Workflow: `.github/workflows/build-production-aab.yml` (`workflow_dispatch`, mai
 - Refuses if `EXPO_PUBLIC_FORCE_TEST_LOCATION`, `EXPO_PUBLIC_DEMO_CITY` or `EXPO_PUBLIC_DEMO_PAYMENT` is set.
 - Job uses `environment: production` (required reviewer).
 - Runs the same install as the candidate workflow, then `native-identity.js apply --variant production`, then the API 36 prebuild gate, then `eas build --platform android --profile production --non-interactive`.
+- Backend guard (fail closed): after checkout, `node scripts/ci/check-prod-app-backend.mjs` requires `PRODUCTION_PROJECT_REF` (repo variable) to be a valid ref, and requires `EXPO_PUBLIC_SUPABASE_URL` to equal `https://<ref>.supabase.co`. It refuses the DEMO ref `nipzptvvtfkusjxigsey` anywhere. A JWT anon key must have `ref` equal to the production ref and `role` `anon`. A `sb_publishable_` key is accepted but its ref cannot be checked. Any `sb_secret_` key or service_role key fails. The script prints only PASS with the ref id, or a fixed failure reason. It never prints the URL or key. Unit tests: `scripts/ci/check-prod-app-backend.test.mjs` (run by Lane CI `tooling`).
 - Writes the EAS build page URL to the job summary. Does **not** submit and does **not** publish an update.
 
 Owner steps (secrets and settings):
-- Secrets: `EXPO_TOKEN`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` (names as read in the workflow; confirm exact names there).
-- Environment `production`: required reviewer. Use the existing repo variable `PRODUCTION_PROJECT_REF` only as the documented reference.
+- **Production environment secrets** (environment `production`, not repository secrets): `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Take the production values from project `wmeqpfcaeamweizhkkxq` → Settings → API (URL and publishable/anon key). Do not copy the values anywhere else.
+- **Repository-level `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` hold DEMO values** (project `nipzptvvtfkusjxigsey`). With `environment: production`, GitHub falls back to repository secrets when the environment lacks a secret, so the guard refuses the DEMO backend. Do not rely on the fallback.
+- `EXPO_TOKEN` may stay a repository-level secret.
+- Repository variable `PRODUCTION_PROJECT_REF` = `wmeqpfcaeamweizhkkxq` (required by the guard).
+- Environment `production`: required reviewer.
 - Merge the workflow to `main`, then dispatch from `main`.
 
 ## 12. Signing (Play App Signing)

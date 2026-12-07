@@ -66,6 +66,14 @@ jobs:
         with:
           node-version: 22
 
+      # Fail closed: repository-level Supabase secrets point at the DEMO project, so the backend must come from
+      # the production environment and must match PRODUCTION_PROJECT_REF. Prints only pass/fail and the ref id.
+      - name: Verify the backend secrets belong to the production project
+        working-directory: .
+        env:
+          PRODUCTION_PROJECT_REF: ${{ vars.PRODUCTION_PROJECT_REF }}
+        run: node scripts/ci/check-prod-app-backend.mjs
+
       - uses: expo/expo-github-action@v8
         with:
           eas-version: latest
