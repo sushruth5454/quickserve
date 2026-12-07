@@ -67,7 +67,18 @@ jest.doMock('react-native', () => {
       'aria-description': accessibilityHint,
       'aria-busy': accessibilityState?.busy,
     }, children),
-    View: ({ children }: { children?: React.ReactNode }) => ReactModule.createElement('div', null, children),
+    View: ({
+      children,
+      accessibilityRole,
+      accessibilityLabel,
+    }: {
+      children?: React.ReactNode;
+      accessibilityRole?: string;
+      accessibilityLabel?: string;
+    }) => ReactModule.createElement('div', {
+      role: accessibilityRole,
+      'aria-label': accessibilityLabel,
+    }, children),
   };
 });
 
@@ -628,12 +639,10 @@ describe('NotificationsScreen oorva_cx_activity', () => {
     jest.useFakeTimers();
     try {
       on();
-      mockApi.listNotifications.mockResolvedValueOnce(Array.from({ length: 60 }, (_, index) => ({
-        id: `older-${index}`,
-        kind: 'booking_accepted',
-        at: new Date(Date.UTC(2026, 11, 7, 12, 0, index)).toISOString(),
-        read: true,
-      })));
+      mockApi.listNotifications.mockResolvedValueOnce(Array.from({ length: 60 }, (_, index) => notification(
+        `older-${index}`,
+        { at: new Date(Date.UTC(2026, 11, 7, 12, 0, index)).toISOString(), read_at: '2026-12-07T12:00:00.000Z' },
+      )));
       mockApi.listNotifications.mockImplementation(() => new Promise(() => undefined));
       const view = await renderScreen();
       const older = Array.from(view.querySelectorAll('button')).find((b) => b.textContent === 'Load older notifications');
