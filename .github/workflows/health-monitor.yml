@@ -19,8 +19,6 @@ jobs:
   monitor:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      HEALTH_STATE_FILE: ${{ runner.temp }}/health-monitor-state.json
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +43,7 @@ jobs:
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEALTH_STATE_FILE: ${{ runner.temp }}/health-monitor-state.json
         run: python3 scripts/monitor/health_check.py
 
       - name: Save deadlock baseline
