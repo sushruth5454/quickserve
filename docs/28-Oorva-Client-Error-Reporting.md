@@ -26,9 +26,27 @@ Per event:
 - Source: `global`, `boundary`, or `manual`.
 - App version, build, runtime version, platform, OS version, and release channel.
 - Names of feature flags that are ON (names only, max 50, must match `^[a-z0-9_]{1,64}$`).
-- A random per-install id (16 random bytes, hex).
-- The signed-in user's UUID, or null.
+- A random per-install id (16 random bytes, hex), stored in AsyncStorage.
+- The signed-in user's UUID, only when the server verifies the user's access token (see "User linkage"). Otherwise null.
 - Fingerprint and occurrence count.
+
+## User linkage
+
+- The app sends the signed-in session's access token as `Authorization: Bearer <token>` with each flush. It sends no user id in the body, and the body's user id is ignored.
+- The edge function resolves the user with `admin.auth.getUser(token)`. A missing token, the anon key, or an invalid or expired token gives `user_id = null`. An invalid token is not an error.
+- So a stored `user_id` is always a verified signed-in user. Anonymous or forged reports cannot be attributed to a user.
+- The token is held in memory only. It is never written to the queue or to storage.
+- Reports are linked to a verified user and to an install id. They are not shared with third parties.
+
+## Play Data safety
+
+For the Play Data safety form, the owner can declare:
+- **Crash logs / Diagnostics:** collected.
+- **Linked to user:** yes, when signed in (verified user id). Otherwise an anonymous install id.
+- **Shared:** no. Data is stored only in the project's Supabase database for admins.
+- **Retention:** 30 days (see Retention).
+
+`docs/27` §3 (Play lane) currently lists crash logs as UNVERIFIED. That entry is to be reconciled when this lane merges. This doc is the source for the answer.
 
 ## What is never captured
 
@@ -51,7 +69,7 @@ Redaction order (client `scrub.ts` and server `payload.ts`): JWT, bearer, email,
 
 ## Server behaviour
 
-- Endpoint: `POST /functions/v1/client-errors`, no JWT verification. Body max 16 KB, max 20 events per request. Rate limit 30 requests per 60 s, from the `client-errors` default in `app_config.rate_limits` (via `_shared/rate-limit.ts`).
+- Endpoint: `POST /functions/v1/client-errors`, no JWT verification in the gateway. The function verifies the optional bearer token itself (see "User linkage"). Body max 16 KB, max 20 events per request. Rate limit 30 requests per 60 s, from the `client-errors` default in `app_config.rate_limits` (via `_shared/rate-limit.ts`).
 - Validation enforces the field limits above. Invalid payloads return 400. Oversized payloads return 413.
 - Table `client_error_events`:
   - Fingerprint, first and last seen, count, sample stack, app version, platform, route, created_at.

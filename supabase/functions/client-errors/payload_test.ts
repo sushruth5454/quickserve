@@ -32,14 +32,16 @@ Deno.test("redact removes personal identifiers but keeps Razorpay ids", () => {
   assertEquals(redact("order_Nabc123XYZ pay_Qwe987"), "order_Nabc123XYZ pay_Qwe987");
 });
 
-Deno.test("accepts a valid batch and strips query string, invalid flags and foreign user ids", () => {
-  const result = parseClientErrorPayload({ events: [event, { ...event, user_id: "not-a-uuid" }] });
+Deno.test("ignores any user_id sent in the body", () => {
+  const result = parseClientErrorPayload({
+    events: [event, { ...event, user_id: "not-a-uuid" }, { ...event, user_id: "7d3b1f2a-9c4e-4b8a-8f1d-2e6a5c9b0d11" }],
+  });
   assertEquals(result.ok, true);
   if (!result.ok) return;
   assertEquals(result.rows[0].route, "/booking/123");
   assertEquals(result.rows[0].flags, ["client_error_reporting"]);
   assertEquals(result.rows[0].occurrences, 3);
-  assertEquals(result.rows[1].user_id, null);
+  for (const row of result.rows) assertEquals("user_id" in row, false);
 });
 
 Deno.test("scrubs phone numbers from message and stack before storage", () => {

@@ -2,12 +2,14 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders, json, requireEnv } from "../_shared/razorpay.ts";
 import { checkRateLimit, supabaseRateLimitDeps } from "../_shared/rate-limit.ts";
 import { MAX_BODY_BYTES, parseClientErrorPayload } from "./payload.ts";
+import { resolveVerifiedUserId } from "./user.ts";
 
 const SWITCH = "client_error_reporting";
 const PRUNE_SAMPLE_RATE = 0.01;
 
 /**
  * Anonymous ingest for app crash/error reports. Stores into client_error_events (service role only).
+ * The user is attributed only from a verified Authorization bearer token; body user ids are ignored.
  * POST { events: [...] } -> 202 { accepted }. 400 invalid, 413 too large, 429 rate limited.
  * When the client_error_reporting switch is OFF the events are dropped with 202 { accepted: 0 }.
  */
@@ -36,6 +38,16 @@ Deno.serve(async (req) => {
   const limited = await checkRateLimit(deps, "client-errors", null, req);
   if (limited) return limited;
 
+  // The reporting user comes only from a verified access token, never from the body.
+  const userId = await resolveVerifiedUserId(
+    req.headers.get("authorization"),
+    Deno.env.get("SUPABASE_ANON_KEY") ?? null,
+    async (accessToken) => {
+      const { data, error } = await admin.auth.getUser(accessToken);
+      return error || !data?.user ? null : data.user.id;
+    },
+  );
+
   const { data: flag, error: flagError } = await admin
     .from("feature_flags")
     .select("enabled")
@@ -43,7 +55,8 @@ Deno.serve(async (req) => {
     .maybeSingle();
   if (!flagError && flag && flag.enabled !== true) return json({ accepted: 0 }, 202);
 
-  const rows = parsed.rows.map((row) => ({ ...row, created_at: new Date().toISOString() }));
+  const createdAt = new Date().toISOString();
+  const rows = parsed.rows.map((row) => ({ ...row, user_id: userId, created_at: createdAt }));
   const { error } = await admin.from("client_error_events").insert(rows);
   if (error) {
     console.error("client_error_events insert failed", error.message);

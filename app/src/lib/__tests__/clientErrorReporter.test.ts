@@ -2,7 +2,6 @@ type Reporter = typeof import('../clientErrors/reporter');
 
 const mockStore = new Map<string, string>();
 const QUEUE_KEY = 'oorva.clientErrors.queue.v1';
-const USER_ID = '123e4567-e89b-42d3-a456-426614174000';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
@@ -52,9 +51,9 @@ describe('client error reporter', () => {
     delete process.env.EXPO_PUBLIC_RELEASE_CHANNEL;
   });
 
-  it('captures a caught error with scrubbed text, route and user id', async () => {
+  it('captures a caught error with scrubbed text and route, and never a user id in the event', async () => {
     reporter.setClientErrorRoute('/bookings/42?token=abc#frag');
-    reporter.setClientErrorUser(USER_ID);
+    reporter.setClientErrorAccessToken('signed-in-token');
 
     reporter.reportError(new Error('call 9876543210 failed for ravi@okaxis'), { source: 'manual' });
     await settle();
@@ -62,9 +61,62 @@ describe('client error reporter', () => {
     const event = await firstEvent();
     expect(event.message).toBe('call [phone] failed for [upi]');
     expect(event.route).toBe('/bookings/42');
-    expect(event.user_id).toBe(USER_ID);
+    expect(event).not.toHaveProperty('user_id');
+    expect(JSON.stringify(event)).not.toContain('signed-in-token');
     expect(event.source).toBe('manual');
     expect(event.channel).toBe('production');
+  });
+
+  describe('flush', () => {
+    const fetchMock = jest.fn(async () => ({ ok: true, status: 202 }));
+    const originalFetch = global.fetch;
+    const originalUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+    const originalKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
+    beforeEach(() => {
+      process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+      process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
+      fetchMock.mockClear();
+      global.fetch = fetchMock as unknown as typeof fetch;
+    });
+
+    afterEach(() => {
+      global.fetch = originalFetch;
+      if (originalUrl === undefined) delete process.env.EXPO_PUBLIC_SUPABASE_URL;
+      else process.env.EXPO_PUBLIC_SUPABASE_URL = originalUrl;
+      if (originalKey === undefined) delete process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+      else process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = originalKey;
+    });
+
+    function sentHeaders(): Record<string, string> {
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, { headers: Record<string, string> }];
+      return init.headers;
+    }
+
+    it('sends the signed-in access token as a bearer and no user id in the body', async () => {
+      reporter.setClientErrorAccessToken('  signed-in-token  ');
+      reporter.reportError(new Error('boom'), { source: 'manual' });
+      await settle();
+
+      await reporter.flushClientErrors();
+
+      expect(sentHeaders().Authorization).toBe('Bearer signed-in-token');
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }];
+      const body = JSON.parse(init.body) as { events: Array<Record<string, unknown>> };
+      expect(body.events[0]).not.toHaveProperty('user_id');
+    });
+
+    it('sends no Authorization header when signed out', async () => {
+      reporter.setClientErrorAccessToken('signed-in-token');
+      reporter.setClientErrorAccessToken(null);
+      reporter.reportError(new Error('boom'), { source: 'manual' });
+      await settle();
+
+      await reporter.flushClientErrors();
+
+      expect(sentHeaders()).not.toHaveProperty('Authorization');
+      expect(sentHeaders().apikey).toBe('anon-key');
+    });
   });
 
   it('sends only the names of switches that are on', async () => {

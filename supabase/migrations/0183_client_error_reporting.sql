@@ -117,7 +117,7 @@ $$;
 
 insert into public.feature_flags (key, enabled, label, description, group_name, sort_order)
 values
-  ('client_error_reporting', true, 'Client error reporting', 'Sends app crash and error reports, with personal data scrubbed, to the admin error view. Off stops capture and upload (kill switch).', 'Platform', 910)
+  ('client_error_reporting', true, 'Client error reporting', 'Sends app crash and error reports, with personal data scrubbed, to the admin error view. Off stops capture and upload (kill switch).', 'Platform', 940)
 on conflict (key) do nothing;
 
 insert into public.app_config (key, value)

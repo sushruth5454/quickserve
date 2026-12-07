@@ -21,7 +21,6 @@ type ClientErrorEvent = {
   os_version: string | null;
   channel: string | null;
   install_id: string;
-  user_id: string | null;
   flags: string[];
   occurrences: number;
 };
@@ -38,7 +37,6 @@ const REQUEST_TIMEOUT_MS = 10000;
 const MAX_FLUSH_ROUNDS = 5;
 const MAX_FLAGS = 50;
 const FLAG_NAME = /^[a-z0-9_]{1,64}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Native modules are loaded on first use so importing this module (via FeatureFlagsProvider) stays side-effect free.
 type AsyncStorageModule = typeof import('@react-native-async-storage/async-storage').default;
@@ -62,7 +60,8 @@ const throttle = createThrottle();
 let enabled = true;
 let flagNames: string[] = [];
 let currentRoute: string | null = null;
-let currentUserId: string | null = null;
+// Held in memory only. It is sent at flush time so the server can verify the user; it is never queued.
+let currentAccessToken: string | null = null;
 let installIdPromise: Promise<string> | null = null;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let inFlight: Promise<void> | null = null;
@@ -177,7 +176,6 @@ async function enqueueClientError(error: unknown, source: ClientErrorSource): Pr
     source,
     ...deviceMeta,
     install_id: await getInstallId(),
-    user_id: currentUserId,
     flags: [...flagNames],
     occurrences: Math.min(1000, 1 + decision.suppressed),
   };
@@ -208,13 +206,20 @@ async function nextBatch(): Promise<ClientErrorEvent[]> {
 
 type PostResult = 'sent' | 'rejected' | 'retry';
 
-async function postBatch(url: string, anonKey: string, batch: ClientErrorEvent[]): Promise<PostResult> {
+async function postBatch(
+  url: string,
+  anonKey: string,
+  accessToken: string | null,
+  batch: ClientErrorEvent[],
+): Promise<PostResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', apikey: anonKey };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: anonKey },
+      headers,
       body: JSON.stringify({ events: batch }),
       signal: controller.signal,
     });
@@ -238,7 +243,7 @@ async function runFlush(): Promise<void> {
   for (let round = 0; round < MAX_FLUSH_ROUNDS; round++) {
     const batch = await nextBatch();
     if (batch.length === 0) return;
-    const result = await postBatch(`${base}${FUNCTION_PATH}`, anonKey, batch);
+    const result = await postBatch(`${base}${FUNCTION_PATH}`, anonKey, currentAccessToken, batch);
     if (result === 'retry') return;
     await buffer.drop(batch.length);
   }
@@ -273,8 +278,10 @@ export function setClientErrorRoute(route: string | null | undefined): void {
   currentRoute = scrubRoute(route);
 }
 
-export function setClientErrorUser(userId: string | null | undefined): void {
-  currentUserId = userId && UUID.test(userId) ? userId : null;
+/** Pass the signed-in session's access token, or null on sign-out. Used only as the Authorization bearer. */
+export function setClientErrorAccessToken(token: string | null | undefined): void {
+  const trimmed = token?.trim() ?? '';
+  currentAccessToken = trimmed ? trimmed : null;
 }
 
 /** Captures a caught failure. Never throws and never blocks the caller. */

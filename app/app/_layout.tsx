@@ -17,7 +17,7 @@ import { PaymentProvider } from '../src/lib/payments';
 import { configureForegroundHandling, registerForPush, resetPushRegistration, setAppBadge, useNotificationRouting } from '../src/lib/push';
 import { UnreadProvider, useUnread } from '../src/lib/unreadContext';
 import { LanguageProvider } from '../src/i18n';
-import { installGlobalErrorHandlers, setClientErrorRoute, setClientErrorUser } from '../src/lib/clientErrors/reporter';
+import { installGlobalErrorHandlers, setClientErrorAccessToken, setClientErrorRoute } from '../src/lib/clientErrors/reporter';
 import { ThemeProvider, useTheme } from '../src/theme';
 import { RouteErrorBoundary } from '../src/components/RouteErrorBoundary';
 import { canGuestBrowse, isBrowseRoute, isGuestGatedCustomerTab, safeReturnTo } from '../src/lib/authGate';
@@ -72,8 +72,8 @@ function RootNavigator() {
     setClientErrorRoute(currentPath);
   }, [currentPath]);
   useEffect(() => {
-    setClientErrorUser(userId);
-  }, [userId]);
+    setClientErrorAccessToken(session?.access_token ?? null);
+  }, [session]);
   const signedIn = !!session;
   const inAuthGroup = segments[0] === '(auth)';
   // Public pages (safety, terms, privacy) are linked from the login screen.

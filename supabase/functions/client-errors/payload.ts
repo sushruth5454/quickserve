@@ -16,7 +16,6 @@ export type ClientErrorRow = {
   os_version: string | null;
   channel: string | null;
   install_id: string;
-  user_id: string | null;
   flags: string[];
   occurrences: number;
 };
@@ -25,7 +24,6 @@ export type ParseResult =
   | { ok: true; rows: ClientErrorRow[] }
   | { ok: false; error: string };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FINGERPRINT = /^[A-Za-z0-9_-]{1,64}$/;
 const SOURCES = ["global", "boundary", "manual"];
 
@@ -93,7 +91,6 @@ function toRow(raw: unknown): ClientErrorRow | string {
     os_version: clip(e.os_version, 40),
     channel: clip(e.channel, 40),
     install_id: e.install_id,
-    user_id: typeof e.user_id === "string" && UUID.test(e.user_id) ? e.user_id : null,
     flags: cleanFlags(e.flags),
     occurrences: occurrences as number,
   };
