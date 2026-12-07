@@ -74,7 +74,8 @@ await db.exec(`
 const migrationFiles = fs.readdirSync(migrationsDir)
   .filter((name) => /^\d{4}[a-z]?_.*\.sql$/.test(name))
   .sort();
-for (const file of migrationFiles.filter((name) => name !== '0134_o24_notifications_oorva.sql')) {
+const deferredUntilNotifications = new Set(['0134_o24_notifications_oorva.sql', '0180_coins_earn_on_completed.sql']);
+for (const file of migrationFiles.filter((name) => !deferredUntilNotifications.has(name))) {
   await db.exec(migration(file));
 }
 await db.exec("set timezone = 'UTC'");
@@ -144,6 +145,7 @@ await db.query(`
   preMigrationUpdatedAt,
 ]);
 await db.exec(migration('0134_o24_notifications_oorva.sql'));
+await db.exec(migration('0180_coins_earn_on_completed.sql'));
 
 async function createBookingFixture() {
   const customerId = await createUser('Customer O24');

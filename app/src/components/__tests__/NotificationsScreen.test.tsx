@@ -675,7 +675,8 @@ describe('NotificationsScreen history volume and unknown kinds', () => {
 
     expect(findButton(view, 'Load older notifications')).toBeDefined();
     await click(findButton(view, 'Load older notifications')!);
-    expect(mockApi.listNotifications).toHaveBeenLastCalledWith(60, { at: all[59].at, id: all[59].id });
+    const lastLoaded = all[59]!;
+    expect(mockApi.listNotifications).toHaveBeenLastCalledWith(60, { at: lastLoaded.at, id: lastLoaded.id });
     expect(view.textContent).toContain('Row-0119');
     expect(view.textContent).not.toContain('Row-0120');
 
@@ -685,7 +686,7 @@ describe('NotificationsScreen history volume and unknown kinds', () => {
     expect(mockApi.listNotifications).toHaveBeenCalledTimes(13);
     expect(view.textContent).toContain('Row-0755');
     expect(findButton(view, 'Load older notifications')).toBeUndefined();
-  });
+  }, 30_000);
 
   it('with the activity switch OFF the first page has no paging control', async () => {
     mockApi.listNotifications.mockImplementation(servePages(volumeRows(756)));

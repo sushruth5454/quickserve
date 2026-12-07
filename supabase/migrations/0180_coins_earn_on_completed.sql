@@ -64,11 +64,13 @@ returns table (
   at timestamptz,
   read_at timestamptz
 )
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
+begin
+  return query
   select n.id,
          n.kind,
          n.title,
@@ -93,6 +95,7 @@ as $$
      )
    order by coalesce(n.event_at, n.created_at) desc, n.id desc
    limit least(greatest(coalesce(p_limit, 50), 1), 100);
+end;
 $$;
 
 revoke execute on function public.list_my_notifications(int, timestamptz, uuid) from public, anon;
