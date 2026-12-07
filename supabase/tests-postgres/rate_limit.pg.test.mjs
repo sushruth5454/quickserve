@@ -52,7 +52,7 @@ export async function run(context) {
   const limit = 10;
   const attempts = 25;
   const clients = await Promise.all(Array.from({ length: attempts }, async () => {
-    const client = context.createClient();
+    const client = await context.createClient();
     await client.connect();
     return client;
   }));
