@@ -39,7 +39,7 @@ import type {
   CreateServiceRequestInput,
   SendProposalInput,
 } from './types';
-import type { AppNotification, UnreadCount } from './unread';
+import type { AppNotification, NotificationCursor, UnreadCount } from './unread';
 import type { CoinLedgerEntry, CoinRedemptionPreview } from './coins';
 
 export interface BookingPageOptions {
@@ -391,7 +391,7 @@ export interface Api {
   markChatRead(bookingId: string, viewing?: boolean | null): Promise<void>;
   getChatReadState(bookingId: string): Promise<ChatReadState>;
   /** In-app notification centre (newest first; chats are grouped per booking by the screen). */
-  listNotifications(limit?: number): Promise<AppNotification[]>;
+  listNotifications(limit?: number, before?: NotificationCursor | null): Promise<AppNotification[]>;
   /** Unread non-chat notifications (chat messages are counted by getUnreadCounts). */
   countUnreadNotifications(): Promise<number>;
   /** Marks the given notifications read, or all of them when ids is omitted. */

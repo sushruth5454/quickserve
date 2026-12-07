@@ -60,7 +60,7 @@ import type {
   SendProposalInput,
   DeliveryLink,
 } from './types';
-import type { AppNotification, UnreadCount } from './unread';
+import type { AppNotification, NotificationCursor, UnreadCount } from './unread';
 import type { CoinLedgerEntry, CoinRedemptionPreview } from './coins';
 
 interface Result<T> {
@@ -919,8 +919,15 @@ export async function getChatReadState(bookingId: string): Promise<ChatReadState
   return rows?.[0] ?? { my_last_read_at: null, other_last_read_at: null };
 }
 
-export async function listNotifications(limit = 50): Promise<AppNotification[]> {
-  return (unwrap(await supabase.rpc('list_my_notifications', { p_limit: limit })) as AppNotification[] | null) ?? [];
+export async function listNotifications(
+  limit = 50,
+  before: NotificationCursor | null = null,
+): Promise<AppNotification[]> {
+  return (unwrap(await supabase.rpc('list_my_notifications', {
+    p_limit: limit,
+    p_before_at: before?.at ?? null,
+    p_before_id: before?.id ?? null,
+  })) as AppNotification[] | null) ?? [];
 }
 
 export async function countUnreadNotifications(): Promise<number> {
