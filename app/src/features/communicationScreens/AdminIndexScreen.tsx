@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Badge, Card, EmptyState, Header, ListItem, Screen, Skeleton, Text } from '../../components/ui';
 import { getDashboard, type AdminDashboard } from '../../lib/adminApi';
@@ -58,13 +58,19 @@ export default function AdminIndexScreen() {
         <Skeleton height={360} radius={t.radii.lg} />
       ) : (
         <>
-          {operationsFirst ? (
+          {operationsFirst || cx ? (
             <View style={{ gap: t.spacing.sm }}>
               <Text variant="title3">Operational queues</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
                 <Action label="People" icon="people-outline" badge={data.totals.providers_pending} minWidth={280} onPress={() => router.push('/admin/people')} />
                 <Action label="Bookings" icon="calendar-outline" badge={data.totals.disputes_open} minWidth={280} onPress={() => router.push('/admin/bookings')} />
                 <Action label="Support" icon="chatbubbles-outline" badge={data.totals.support_unread} minWidth={280} onPress={() => router.push('/admin/support')} />
+                {cx ? (
+                  <>
+                    <Action label="Documents" icon="document-text-outline" badge={data.totals.documents_pending} minWidth={280} onPress={() => router.push('/admin/documents')} />
+                    <Action label="Shop approvals" icon="storefront-outline" badge={data.totals.shop_approvals_pending} minWidth={280} onPress={() => router.push('/admin/shops')} />
+                  </>
+                ) : null}
               </View>
             </View>
           ) : null}
@@ -88,6 +94,31 @@ export default function AdminIndexScreen() {
             </View>
           </Card>
 
+          {cx ? (
+            <>
+              <AdminGroup title="Marketplace">
+                <Action label="Shops" icon="storefront-outline" onPress={() => router.push('/admin/shops')} />
+                <Action label="Product RFQs" icon="document-text-outline" onPress={() => router.push('/admin/rfqs')} />
+                <Action label="Services" icon="grid-outline" onPress={() => router.push('/admin/services')} />
+                <Action label="Sports" icon="football-outline" onPress={() => router.push('/admin/sports')} />
+              </AdminGroup>
+              <AdminGroup title="Money">
+                <Action label="Refunds" icon="card-outline" onPress={() => router.push('/admin/refunds')} />
+                <Action label="Commission" icon="cash-outline" onPress={() => router.push('/admin/commission')} />
+                {features.isOn('platform_fee_settings') ? <Action label="Platform fees" icon="pricetag-outline" onPress={() => router.push('/admin/fees')} /> : null}
+                <Action label="Coins" icon="sparkles-outline" onPress={() => router.push('/admin/coins')} />
+              </AdminGroup>
+              <AdminGroup title="Configuration">
+                <Action label="Features" icon="toggle-outline" onPress={() => router.push('/admin/features')} />
+                {isAdminRulesEditorEnabled(features.isOn) ? <Action label="Rules" icon="options-outline" onPress={() => router.push('/admin/rules')} /> : null}
+                <Action label="Geography" icon="map-outline" onPress={() => router.push('/admin/geography')} />
+                <Action label="Settings" icon="settings-outline" onPress={() => router.push('/admin/settings')} />
+              </AdminGroup>
+              <AdminGroup title="Reporting">
+                <Action label="AI usage" icon="sparkles-outline" onPress={() => router.push('/admin/ai')} />
+              </AdminGroup>
+            </>
+          ) : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
             <Action label="Features" icon="toggle-outline" onPress={() => router.push('/admin/features')} />
             {isAdminRulesEditorEnabled(features.isOn) ? <Action label="Rules" icon="options-outline" onPress={() => router.push('/admin/rules')} /> : null}
@@ -111,6 +142,7 @@ export default function AdminIndexScreen() {
             ) : null}
             <Action label="Settings" icon="settings-outline" onPress={() => router.push('/admin/settings')} />
           </View>
+          )}
 
           <Card padding={0} gap={0}>
             <ListItem title="Top service categories" subtitle="Bookings in this period" icon="analytics-outline" chevron={false} />
@@ -142,6 +174,16 @@ function Metric({ label, value, note, wide = false }: { label: string; value: st
       <Text variant={wide ? 'title1' : 'title2'}>{value}</Text>
       {note ? <Text variant="caption" color="muted">{note}</Text> : null}
     </Card>
+  );
+}
+
+function AdminGroup({ title, children }: { title: string; children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: t.spacing.sm }}>
+      <Text variant="title3">{title}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>{children}</View>
+    </View>
   );
 }
 

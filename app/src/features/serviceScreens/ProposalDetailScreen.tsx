@@ -5,6 +5,7 @@ import { Button, Card, ErrorState, FooterActions, Header, InlineAlert, Screen, S
 import * as api from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatINR } from '../../lib/money';
+import { useCreatorCx } from './creatorCx';
 import { useSelectedLocation } from '../../lib/locationContext';
 import { usePayment } from '../../lib/payments';
 import type { Proposal, ProposalViewState } from '../../lib/types';
@@ -53,6 +54,7 @@ export default function ProposalDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useAuth();
   const workflowLayoutEnabled = useWorkflowLayoutEnabled();
+  const cx = useCreatorCx();
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [viewState, setViewState] = useState<ProposalViewState | null>(null);
   const [feePreview, setFeePreview] = useState<ProposalFeePreview | null>(null);
@@ -282,14 +284,23 @@ export default function ProposalDetailScreen() {
       header={<Header title={providerView ? 'Your proposal' : 'Proposal'} subtitle={status?.label ?? proposal?.providers?.profiles?.full_name ?? undefined} />}
       footer={footerPlan === 'accept'
         ? (workflowLayoutEnabled
-          ? <FooterActions
-              primary={{
-                title: feePreview ? `Accept & reserve · Total today ${formatINR(feePreview.total_today)}` : 'Accept & reserve',
-                onPress: () => void accept(),
-                loading: busy,
-                disabled: !feePreview,
-              }}
-            />
+          ? <>
+              {cx && proposal && feePreview ? (
+                <Card>
+                  <Text variant="caption" color="muted">Service total {formatINR(proposal.total)}</Text>
+                  <Text variant="footnoteStrong">Platform fee {formatINR(feePreview.platform_fee)}</Text>
+                  <Text variant="bodyStrong">Total today {formatINR(feePreview.total_today)}</Text>
+                </Card>
+              ) : null}
+              <FooterActions
+                primary={{
+                  title: feePreview ? `Accept & reserve · Total today ${formatINR(feePreview.total_today)}` : 'Accept & reserve',
+                  onPress: () => void accept(),
+                  loading: busy,
+                  disabled: !feePreview,
+                }}
+              />
+            </>
           : <Button
               title={feePreview ? `Accept & reserve · Total today ${formatINR(feePreview.total_today)}` : 'Accept & reserve'}
               fullWidth

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { listStuckMoney, type AdminStuckMoney } from '../../lib/adminApi';
+import { ADMIN_PAGE_SIZE, adminAtCap, adminPeekPage, adminSlicePage } from '../../lib/adminPaging';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
 import { formatINR } from '../../lib/money';
@@ -72,19 +73,40 @@ function useAdminRefundsController() {
     actionScopeRef.current = { key: scopeKey, generation: actionScopeRef.current.generation + 1 };
   }
 
+  const shownRef = useRef(ADMIN_PAGE_SIZE);
+  const [shown, setShown] = useState(ADMIN_PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+
   const readback = useMoneyReadback({
     key: scopeKey,
     enabled: Boolean(userId),
     read: async () => {
       const [money, rules] = await Promise.all([
-        listStuckMoney(),
+        cx ? listStuckMoney(adminPeekPage(shownRef.current)) : listStuckMoney(),
         rpc<DisputeRules>('admin_get_dispute_rules'),
       ]);
       return { money, rules };
     },
   });
-  const money: AdminStuckMoney | null = readback.data?.money ?? null;
+  const rawMoney: AdminStuckMoney | null = readback.data?.money ?? null;
+  const refundPage = cx && rawMoney ? adminSlicePage(rawMoney.refunds, shown) : null;
+  const transferPage = cx && rawMoney ? adminSlicePage(rawMoney.transfers, shown) : null;
+  const money: AdminStuckMoney | null = rawMoney && refundPage && transferPage
+    ? { ...rawMoney, refunds: refundPage.rows, transfers: transferPage.rows }
+    : rawMoney;
+  const refundsMore = refundPage?.hasMore ?? false;
+  const transfersMore = transferPage?.hasMore ?? false;
   const load = readback.reload;
+  const loadMore = async () => {
+    shownRef.current += ADMIN_PAGE_SIZE;
+    setShown(shownRef.current);
+    setLoadingMore(true);
+    try {
+      await load();
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useLayoutEffect(() => {
     if (editorScopeRef.current === scopeKey) return;
@@ -197,7 +219,13 @@ function useAdminRefundsController() {
   return {
     t,
     router,
+    cx,
     money,
+    refundsMore,
+    transfersMore,
+    shown,
+    loadingMore,
+    loadMore,
     days,
     actionError,
     refundActionErrors,
@@ -217,7 +245,13 @@ export default function AdminRefundsScreen() {
   const {
     t,
     router,
+    cx,
     money,
+    refundsMore,
+    transfersMore,
+    shown,
+    loadingMore,
+    loadMore,
     days,
     actionError,
     refundActionErrors,
@@ -353,6 +387,13 @@ export default function AdminRefundsScreen() {
                 )}
               </Card>
             ))}
+            {cx && refundsMore ? (
+              adminAtCap(shown, refundsMore) ? (
+                <Text variant="caption" color="muted">Showing the first {money.refunds.length} refunds, failed first. Resolve some to see the rest.</Text>
+              ) : (
+                <Button title="Load more refunds" variant="outline" loading={loadingMore} disabled={loadingMore} onPress={() => void loadMore()} />
+              )
+            ) : null}
             {Object.entries(refundActionErrors)
               .filter(([refundId]) => !money.refunds.some((refund) => refund.refund_id === refundId))
               .map(([refundId, message]) => (
@@ -404,6 +445,13 @@ export default function AdminRefundsScreen() {
                 </View>
               );
             })}
+            {cx && transfersMore ? (
+              adminAtCap(shown, transfersMore) ? (
+                <Text variant="caption" color="muted">Showing the first {money.transfers.length} transfers, failed first. Resolve some to see the rest.</Text>
+              ) : (
+                <Button title="Load more transfers" variant="outline" loading={loadingMore} disabled={loadingMore} onPress={() => void loadMore()} />
+              )
+            ) : null}
           </Card>
           {moneyLayoutEnabled ? settings : null}
         </>

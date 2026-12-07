@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Button, ErrorState, Header, InlineAlert, Screen, SkeletonCard, useConfirm, useToast } from '../../../components/ui';
 import { getVenueBookingSections } from '../model';
+import { decideSportsBooking } from '../api';
 import { useAppFeatureFlags } from '../../../lib/featureFlags';
 import { useTheme } from '../../../theme';
 import { createSportsVenueManagementActions } from './actions';
@@ -16,7 +17,7 @@ import {
   renderPriceRules,
   renderUnavailableTimes,
 } from './ResourceScheduleSections';
-import { renderVenueDetails, renderVenueSwitcher } from './VenueEditorSections';
+import { renderVenueActions, renderVenueDetails, renderVenueSwitcher } from './VenueEditorSections';
 import {
   getBookingsForVenue,
   getManagementLoadPresentation,
@@ -40,6 +41,25 @@ export default function SportsVenueManagementScreen() {
   const showCreateForm = state.isCreatingVenue || (state.hasLoaded && state.venues.length === 0);
   const venueOpsUxEnabled = flags.isOn('oorva_venue_ops_ux');
   const schedulePickersEnabled = venueOpsUxEnabled && flags.isOn('oorva_brand');
+  const cxBrand = flags.isOn('oorva_brand');
+  const cx = cxBrand && flags.isOn('oorva_cx_sports');
+  const acceptRequest = (booking: { id: string }) => {
+    void (async () => {
+      const confirmed = await confirm({
+        title: 'Accept this booking request?',
+        message: 'The customer will be told the booking is confirmed.',
+        confirmLabel: 'Accept',
+      });
+      if (!confirmed) return;
+      try {
+        await decideSportsBooking(booking.id, true);
+        toast({ message: 'Request accepted', tone: 'success' });
+        await state.load();
+      } catch (caught) {
+        toast({ message: (caught as Error).message, tone: 'error' });
+      }
+    })();
+  };
 
   return (
     <Screen header={<Header title="My sports venues" subtitle="Manage courts, hours, prices and requests" onBack={() => router.back()} />}>
@@ -66,20 +86,22 @@ export default function SportsVenueManagementScreen() {
                 </>
               ) : selectedIsOwner && state.selectedId ? (
                 renderOwnerManagementSections(
-                  renderVenueSwitcher(state, t.spacing),
-                  renderVenueBookingLists(getVenueBookingSections(venueBookings, new Date()), t.spacing.sm, venueOpsUxEnabled),
+                  renderVenueSwitcher(state, t.spacing, !cx),
+                  renderVenueBookingLists(getVenueBookingSections(venueBookings, new Date()), t.spacing.sm, venueOpsUxEnabled, cx, acceptRequest),
                   <>
                     {renderVenueDetails(state, actions, t.spacing)}
-                    {renderResourceEditor(state, actions, t.spacing)}
+                    {renderResourceEditor(state, actions, t.spacing, cx)}
                     {state.resourceId ? (
                       <>
-                        {renderOpeningHours(state, actions, t.spacing, schedulePickersEnabled)}
+                        {renderOpeningHours(state, actions, t.spacing, schedulePickersEnabled, cx)}
                         {renderPriceRules(state, actions, t.spacing, schedulePickersEnabled)}
                         {renderUnavailableTimes(state, actions, t.spacing, schedulePickersEnabled)}
                       </>
                     ) : null}
                   </>,
-                  venueOpsUxEnabled,
+                  venueOpsUxEnabled || cx,
+                  cx,
+                  cx ? renderVenueActions(state, t.spacing) : null,
                 )
               ) : selectedIsOwner || showCreateForm ? (
                 <>

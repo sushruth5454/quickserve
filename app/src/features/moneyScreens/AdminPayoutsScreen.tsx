@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, Input, Screen, Skeleton, Text, useConfirm, useToast } from '../../components/ui';
 import { listProblemPayouts, retryPayout, type AdminProblemPayout } from '../../lib/adminApi';
+import { ADMIN_PAGE_SIZE, adminAtCap, adminPeekPage, adminSlicePage } from '../../lib/adminPaging';
 import { useAuth } from '../../lib/auth';
 import { formatINR } from '../../lib/money';
 import { useTheme } from '../../theme';
@@ -61,13 +62,30 @@ function useAdminPayoutsController() {
     forceActionRender((current) => current + 1);
     return true;
   };
+  const shownRef = useRef(ADMIN_PAGE_SIZE);
+  const [shown, setShown] = useState(ADMIN_PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
   const readback = useMoneyReadback<AdminProblemPayout[]>({
     key: scopeKey,
     enabled: Boolean(userId),
-    read: async () => (await listProblemPayouts()).payouts,
+    read: async () => (cx
+      ? (await listProblemPayouts(adminPeekPage(shownRef.current))).payouts
+      : (await listProblemPayouts()).payouts),
   });
-  const payouts = readback.data ?? null;
+  const page = cx && readback.data ? adminSlicePage(readback.data, shown) : null;
+  const payouts = page ? page.rows : readback.data ?? null;
+  const hasMore = page?.hasMore ?? false;
   const load = readback.reload;
+  const loadMore = async () => {
+    shownRef.current += ADMIN_PAGE_SIZE;
+    setShown(shownRef.current);
+    setLoadingMore(true);
+    try {
+      await load();
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const setNote = (payoutId: string, value: string) => {
     updateActions(generation, (state) => ({ ...state, notes: { ...state.notes, [payoutId]: value } }));
@@ -107,11 +125,11 @@ function useAdminPayoutsController() {
     }
   };
 
-  return { t, router, payouts, actions, setNote, readback, load, retry };
+  return { t, router, cx, payouts, hasMore, shown, loadingMore, loadMore, actions, setNote, readback, load, retry };
 }
 
 export default function AdminPayoutsScreen() {
-  const { t, router, payouts, actions, setNote, readback, load, retry } = useAdminPayoutsController();
+  const { t, router, cx, payouts, hasMore, shown, loadingMore, loadMore, actions, setNote, readback, load, retry } = useAdminPayoutsController();
   const moneyLayoutEnabled = useAppFeatureFlags().isOn('oorva_admin_money_ux');
 
   return (
@@ -120,7 +138,7 @@ export default function AdminPayoutsScreen() {
       refreshing={readback.refreshing}
       onRefresh={load}
     >
-      {moneyLayoutEnabled ? <Text variant="calloutStrong">Current payout problems: {payouts?.length ?? 'loading'}</Text> : null}
+      {moneyLayoutEnabled ? <Text variant="calloutStrong">Current payout problems: {payouts ? `${payouts.length}${hasMore ? '+' : ''}` : 'loading'}</Text> : null}
       {!moneyLayoutEnabled ? <Button title="Audit log" variant="outline" onPress={() => router.push('/admin/audit')} /> : null}
       {actions.error && !payouts?.some((payout) => payout.id === actions.error?.payoutId) ? (
         <Card gap={t.spacing.sm}>
@@ -243,6 +261,13 @@ export default function AdminPayoutsScreen() {
           </Card>
         );
       })}
+      {cx && payouts?.length && hasMore ? (
+        adminAtCap(shown, hasMore) ? (
+          <Text variant="caption" color="muted">Showing the first {payouts.length} payout problems, failed first. Resolve some to see the rest.</Text>
+        ) : (
+          <Button title="Load more" variant="outline" loading={loadingMore} disabled={loadingMore} onPress={() => void loadMore()} />
+        )
+      ) : null}
       {moneyLayoutEnabled ? <Button title="Audit log" variant="outline" onPress={() => router.push('/admin/audit')} /> : null}
     </Screen>
   );

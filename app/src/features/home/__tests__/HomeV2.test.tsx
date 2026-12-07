@@ -1,6 +1,9 @@
 import type React from 'react';
 import type { Catalogue } from '../../catalogue/model';
 
+// Index of selectedFamilySlug among HomeV2's useState calls (see HomeV2.tsx).
+const SELECTED_FAMILY_SLOT = 8;
+
 const mockRuntime: {
   city: string;
   hookIndex: number;
@@ -8,6 +11,7 @@ const mockRuntime: {
   load: ((guard: { isCurrent: () => boolean }) => Promise<void>) | null;
   lastRefresh: Promise<void> | null;
   aiAssistantEnabled: boolean;
+  creatorCx: boolean;
   identitySource: 'legacy' | 'bundled' | 'published';
   identityContexts: string[];
   pillars: string[];
@@ -20,6 +24,7 @@ const mockRuntime: {
   load: null,
   lastRefresh: null,
   aiAssistantEnabled: false,
+  creatorCx: false,
   identitySource: 'legacy',
   identityContexts: [],
   pillars: ['home'],
@@ -130,6 +135,7 @@ jest.mock('../../../theme', () => ({
   }),
 }));
 jest.mock('../../catalogue/api', () => ({ getCatalogue: jest.fn() }));
+jest.mock('../../serviceScreens/creatorCx', () => ({ useCreatorCx: () => mockRuntime.creatorCx }));
 jest.mock('../../catalogue/CatalogueSections', () => ({ CatalogueSections: 'CatalogueSections' }));
 jest.mock('../../../lib/useEntityRefresh', () => ({
   useEntityRefresh: (load: (guard: { isCurrent: () => boolean }) => Promise<void>) => {
@@ -209,6 +215,7 @@ beforeEach(() => {
   mockRuntime.load = null;
   mockRuntime.lastRefresh = null;
   mockRuntime.aiAssistantEnabled = false;
+  mockRuntime.creatorCx = false;
   mockRuntime.identitySource = 'legacy';
   mockRuntime.identityContexts = [];
   mockRuntime.pillars = ['home'];
@@ -304,6 +311,73 @@ describe('HomeV2 freshness', () => {
     const { router } = require('expo-router') as { router: { push: jest.Mock } };
     (nodes[activeIndex]!.props.onPress as () => void)();
     expect(router.push).toHaveBeenCalledWith({ pathname: '/booking/[id]', params: { id: 'booking-1' } });
+  });
+
+  it('F-03 creator drilldown lists Choose a service before the active booking, search and AI at 320 px', async () => {
+    mockRuntime.identitySource = 'bundled';
+    mockRuntime.aiAssistantEnabled = true;
+    const activeBooking = {
+      id: 'booking-1',
+      status: 'confirmed',
+      categories: { name: 'Portrait shoot', slug: 'portrait' },
+      providers: { city: 'City A' },
+      archetype: 'inspect_quote',
+    };
+    const flags = { oorva_brand: true, oorva_home_ux: true, unified_search: true, ai_assistant: true };
+    const creatorCatalogue = {
+      ...catalogue('city-a-service'),
+      verticals: [{ slug: 'creators', label: 'Creators', categories: [] }],
+    } as Catalogue;
+    const drilldownNodes = async (creatorCx: boolean, homeFlags: Record<string, boolean> = flags) => {
+      mockRuntime.creatorCx = creatorCx;
+      mockRuntime.hookIndex = 0;
+      mockRuntime.states = [];
+      mockRuntime.load = null;
+      getCatalogue.mockResolvedValue(creatorCatalogue);
+      listTopRated.mockResolvedValue([{ id: 'rated-provider' }]);
+      listMyBookings.mockResolvedValue([activeBooking]);
+      renderHome(homeFlags);
+      await mockRuntime.load!({ isCurrent: () => true });
+      renderHome(homeFlags);
+      mockRuntime.states[SELECTED_FAMILY_SLOT] = 'creative-events';
+      return allElements(renderHome(homeFlags));
+    };
+
+    const nodes = await drilldownNodes(true);
+    const choicesIndex = nodes.findIndex((element) =>
+      element.type === 'Section' && element.props.title === 'Choose a service');
+    const activeIndex = nodes.findIndex((element) =>
+      element.type === 'Card' && String(element.props.accessibilityLabel).startsWith('Active booking'));
+    const searchIndex = nodes.findIndex((element) => element.type === 'SearchField');
+    const aiIndex = nodes.findIndex((element) =>
+      element.type === 'Pressable' && element.props.accessibilityLabel === 'Ask Oorva AI');
+
+    expect(choicesIndex).toBeGreaterThanOrEqual(0);
+    expect([activeIndex, searchIndex, aiIndex].every((index) => index >= 0)).toBe(true);
+    expect(choicesIndex).toBeLessThan(activeIndex);
+    expect(activeIndex).toBeLessThan(searchIndex);
+    expect(searchIndex).toBeLessThan(aiIndex);
+
+    const legacyNodes = await drilldownNodes(false);
+    const legacyChoices = legacyNodes.findIndex((element) =>
+      element.type === 'Section' && element.props.title === 'Choose a service');
+    const legacyActive = legacyNodes.findIndex((element) =>
+      element.type === 'Card' && String(element.props.accessibilityLabel).startsWith('Active booking'));
+    expect(legacyActive).toBeLessThan(legacyChoices);
+
+    const stripLabel = (element: { type: unknown; props: Record<string, unknown> }) =>
+      element.type === 'Pressable' && String(element.props.accessibilityLabel).startsWith('Active booking');
+    const discoveryFlags = { ...flags, oorva_cx_discovery: true };
+    const discoveryNodes = await drilldownNodes(true, discoveryFlags);
+    const discoveryChoices = discoveryNodes.findIndex((element) =>
+      element.type === 'Section' && element.props.title === 'Choose a service');
+    const discoveryStrip = discoveryNodes.findIndex(stripLabel);
+    expect(discoveryChoices).toBeGreaterThanOrEqual(0);
+    expect(discoveryStrip).toBeGreaterThan(discoveryChoices);
+
+    const legacyDiscovery = await drilldownNodes(false, discoveryFlags);
+    expect(legacyDiscovery.findIndex(stripLabel)).toBeLessThan(legacyDiscovery.findIndex((element) =>
+      element.type === 'Section' && element.props.title === 'Choose a service'));
   });
 
   it('MK-HOME-single-AI keeps one AI entry in the shared hub and removes it when AI is off', async () => {

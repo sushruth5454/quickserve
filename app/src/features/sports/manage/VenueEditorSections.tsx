@@ -8,7 +8,21 @@ import { getVenueReviewPresentation } from '../venueReviewPresentation';
 type ManagementState = ReturnType<typeof useSportsVenueManagementState>;
 type Spacing = { sm: number; xs: number; md: number };
 
-export function renderVenueSwitcher(state: ManagementState, spacing: Spacing) {
+function venueActionButtons(state: ManagementState) {
+  return state.selected?.venue.owner_id === state.userId ? (
+    <>
+      <Button title="Create another venue" variant="outline" onPress={state.startNewVenue} />
+      <Button title="Manage business staff" variant="outline" onPress={() => router.push('/merchant-staff')} />
+    </>
+  ) : null;
+}
+
+export function renderVenueActions(state: ManagementState, spacing: Spacing) {
+  const buttons = venueActionButtons(state);
+  return buttons ? <View style={{ gap: spacing.sm }}>{buttons}</View> : null;
+}
+
+export function renderVenueSwitcher(state: ManagementState, spacing: Spacing, includeActions = true) {
   return state.venues.length > 0 ? (
     <View style={{ gap: spacing.sm }}>
       <Text variant="subheadStrong">Your venues</Text>
@@ -31,12 +45,7 @@ export function renderVenueSwitcher(state: ManagementState, spacing: Spacing) {
           </Pressable>
         ))}
       </View>
-      {state.selected?.venue.owner_id === state.userId ? (
-        <>
-          <Button title="Create another venue" variant="outline" onPress={state.startNewVenue} />
-          <Button title="Manage business staff" variant="outline" onPress={() => router.push('/merchant-staff')} />
-        </>
-      ) : null}
+      {includeActions ? venueActionButtons(state) : null}
     </View>
   ) : null;
 }

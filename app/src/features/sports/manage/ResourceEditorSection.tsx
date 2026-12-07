@@ -10,6 +10,7 @@ export function renderResourceEditor(
   state: ManagementState,
   actions: SportsVenueManagementActions,
   spacing: Spacing,
+  cx = false,
 ) {
   return (
     <Card gap={spacing.sm}>
@@ -110,11 +111,13 @@ export function renderResourceEditor(
       )}
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Button
-          title="Save resource"
+          title={cx ? 'Save' : 'Save resource'}
+          accessibilityLabel="Save resource"
           onPress={() => void actions.saveResource()}
           loading={state.busy}
           disabled={state.busy || !state.activityId || (state.capacitySlotsEnabled && !state.capacityValid)}
           style={{ flex: 1 }}
+          cx={cx}
         />
         <Button title="Add new" variant="outline" onPress={state.startNewResource} style={{ flex: 1 }} />
       </View>

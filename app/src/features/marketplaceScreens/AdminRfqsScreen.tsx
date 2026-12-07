@@ -1,9 +1,10 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Card, EmptyState, ErrorState, Header, InlineAlert, ListItem, Screen, Skeleton, Text } from '../../components/ui';
+import { Button, Card, EmptyState, ErrorState, Header, InlineAlert, ListItem, Screen, Skeleton, Text } from '../../components/ui';
 import { getAdminRfqDashboard, type AdminRfqDashboard } from '../rfq/api';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
+import { ADMIN_PAGE_SIZE, adminAtCap, adminPeekPage, adminSlicePage } from '../../lib/adminPaging';
 import { rfqViewState } from '../rfq/rfqStateModel';
 import { useTheme } from '../../theme';
 
@@ -20,13 +21,24 @@ export default function AdminRfqsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const cxRef = useRef(cx);
+  cxRef.current = cx;
+  const shown = useRef(ADMIN_PAGE_SIZE);
+  const [hasMore, setHasMore] = useState(false);
 
   const load = useCallback(async () => {
     setNowMs(Date.now());
     setLoading(true);
     setError(null);
     try {
-      setDashboard(await getAdminRfqDashboard() as AdminRfqDashboardWithDeadlines);
+      if (cxRef.current) {
+        const page = await getAdminRfqDashboard(adminPeekPage(shown.current)) as AdminRfqDashboardWithDeadlines;
+        const sliced = adminSlicePage(page.recent_rfqs, shown.current);
+        setHasMore(sliced.hasMore);
+        setDashboard({ ...page, recent_rfqs: sliced.rows });
+      } else {
+        setDashboard(await getAdminRfqDashboard() as AdminRfqDashboardWithDeadlines);
+      }
       setError(null);
     } catch (e) {
       setError((e as Error).message);
@@ -36,6 +48,11 @@ export default function AdminRfqsScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  const loadMore = () => {
+    shown.current += ADMIN_PAGE_SIZE;
+    void load();
+  };
 
   return (
     <Screen header={<Header title="Product RFQs" subtitle="Marketplace quotation activity" />} gap={t.spacing.md} refreshing={loading} onRefresh={() => void load()}>
@@ -90,6 +107,13 @@ export default function AdminRfqsScreen() {
               />
             ));
           })() : <EmptyState title="No product RFQs" message="RFQ activity will appear here when the feature is enabled." />}
+          {cx && hasMore ? (
+            adminAtCap(shown.current, hasMore) ? (
+              <Text variant="caption" color="muted">Showing the first {dashboard.recent_rfqs.length} requests, needs-attention first.</Text>
+            ) : (
+              <Button title="Load more" variant="outline" loading={loading} disabled={loading} onPress={loadMore} />
+            )
+          ) : null}
         </>
       ) : null}
     </Screen>

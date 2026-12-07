@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Button, Header, InlineAlert, Input, Screen, Section, Text, useToast } from '../../components/ui';
 import * as api from '../../lib/api';
+import { useCreatorCx } from './creatorCx';
 
 type DeliveryLinkDraft = { title: string; url: string };
 
@@ -27,15 +28,20 @@ export function proposalDeliveryReadOnlyContext(status: string | null, deadline:
 function useProposalDeliveryDetailController() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const toast = useToast();
-  const workflowLayoutEnabled = useWorkflowLayoutEnabled();
+  const legacyWorkflowLayoutEnabled = useWorkflowLayoutEnabled();
+  const cx = useCreatorCx();
+  const workflowLayoutEnabled = legacyWorkflowLayoutEnabled || cx;
   const [links, setLinks] = useState<DeliveryLinkDraft[]>([{ title: '', url: '' }]);
   const [bookingContext, setBookingContext] = useState<{ status: string | null; deadline: string | null } | null>(null);
+  const [contextFailed, setContextFailed] = useState(false);
+  const [contextRetry, setContextRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setBookingContext(null);
+    setContextFailed(false);
     if (!workflowLayoutEnabled || !id) return () => { active = false; };
 
     void (async () => {
@@ -54,12 +60,17 @@ function useProposalDeliveryDetailController() {
           deadline: capabilities.delivery_review_deadline_at,
         });
       } catch {
-        if (active) setBookingContext({ status: null, deadline: null });
+        if (!active) return;
+        if (cx) {
+          setContextFailed(true);
+        } else {
+          setBookingContext({ status: null, deadline: null });
+        }
       }
     })();
 
     return () => { active = false; };
-  }, [id, workflowLayoutEnabled]);
+  }, [id, workflowLayoutEnabled, cx, contextRetry]);
 
   const updateLink = (index: number, patch: Partial<DeliveryLinkDraft>) => {
     setLinks((current) => current.map((link, i) => i === index ? { ...link, ...patch } : link));
@@ -88,20 +99,57 @@ function useProposalDeliveryDetailController() {
     }
   };
 
-  return { links, busy, error, updateLink, submit, setLinks, bookingContext, workflowLayoutEnabled };
+  return {
+    links,
+    busy,
+    error,
+    updateLink,
+    submit,
+    setLinks,
+    bookingContext,
+    workflowLayoutEnabled,
+    cx,
+    contextFailed,
+    retryContext: () => {
+      setContextFailed(false);
+      setContextRetry((value) => value + 1);
+    },
+  };
 }
 
 export default function ProposalDeliveryDetailScreen() {
-  const { links, busy, error, updateLink, submit, setLinks, bookingContext, workflowLayoutEnabled } = useProposalDeliveryDetailController();
+  const {
+    links, busy, error, updateLink, submit, setLinks, bookingContext, workflowLayoutEnabled,
+    cx, contextFailed, retryContext,
+  } = useProposalDeliveryDetailController();
   const readOnlyContext = bookingContext
     ? proposalDeliveryReadOnlyContext(bookingContext.status, bookingContext.deadline)
     : null;
+  const sendDisabled = busy || (cx && !bookingContext?.status);
   return (
     <Screen
       header={<Header title="Submit deliverables" />}
-      footer={<Button title="Send to customer" size="lg" fullWidth loading={busy} onPress={() => void submit()} />}
+      footer={(
+        <Button
+          title="Send to customer"
+          size="lg"
+          fullWidth
+          loading={busy}
+          disabled={sendDisabled}
+          onPress={() => void submit()}
+        />
+      )}
     >
       {error ? <InlineAlert message={error} /> : null}
+      {cx && contextFailed ? (
+        <InlineAlert
+          tone="warning"
+          title="Booking context could not load"
+          message="Check your connection, then retry. Sending stays disabled until the booking loads."
+          actionLabel="Retry"
+          onAction={retryContext}
+        />
+      ) : null}
       {workflowLayoutEnabled ? (
         <Section title="Booking context">
           <Text variant="bodyStrong">Booking status: {readOnlyContext?.status ?? 'Loading'}</Text>

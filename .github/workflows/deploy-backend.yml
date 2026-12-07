@@ -476,6 +476,7 @@ jobs:
              ("0156", "0156_wp8_category_image_wiring.sql"),
              ("0157", "0157_cx_switches.sql"),
              ("0158", "0158_cx8_merchant_staff_lookup.sql"),
+             ("0159", "0159_cx_admin_counts_paging.sql"),
              ("0170", "0170_catalogue_cleanup.sql"),
              ("0171", "0171_catalogue_grid_switch.sql"),
              ("0173", "0173_oorva_defaults_on.sql"),

@@ -12,7 +12,7 @@ type ManagementState = ReturnType<typeof useSportsVenueManagementState>;
 type Spacing = { sm: number; xs: number };
 
 /** `pickers` swaps typed HH:MM and YYYY-MM-DD inputs for TimeField/DateField. The stored values are the same. */
-export function renderOpeningHours(state: ManagementState, actions: SportsVenueManagementActions, spacing: Spacing, pickers = false) {
+export function renderOpeningHours(state: ManagementState, actions: SportsVenueManagementActions, spacing: Spacing, pickers = false, cx = false) {
   return (
     <Card gap={spacing.sm}>
       <Text variant="title3">Opening hours</Text>
@@ -27,9 +27,9 @@ export function renderOpeningHours(state: ManagementState, actions: SportsVenueM
       ) : (
         <>
           {pickers ? (
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <View style={{ flex: 1 }}><TimeField compact label="Opens" value={state.opens} onChange={state.setOpens} /></View>
-              <View style={{ flex: 1 }}><TimeField compact label="Closes" value={state.closes} onChange={state.setCloses} /></View>
+            <View style={{ flexDirection: cx ? 'column' : 'row', gap: spacing.sm }}>
+              <View style={{ flex: cx ? undefined : 1 }}><TimeField compact label="Opens" value={state.opens} onChange={state.setOpens} /></View>
+              <View style={{ flex: cx ? undefined : 1 }}><TimeField compact label="Closes" value={state.closes} onChange={state.setCloses} /></View>
             </View>
           ) : (
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
