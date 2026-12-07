@@ -27,7 +27,10 @@ const TOP_RATED_RANKING_SUMMARY = /^\d+ verified pros? \u00b7 ranked by average 
 const PRIVATE_LOCAL_E2E = process.env.PROJECT_REF === 'local'
   && process.env.SUPABASE_MGMT_URL === 'http://127.0.0.1:54399';
 // The Oorva pass pins every oorva_*_ux switch ON through e2e-flags.py pin (see e2e/e2e-flags.json).
-const BOOKING_SCHEDULE_UX = PRIVATE_LOCAL_E2E && OORVA_BRAND_ON && E2E_FLAGS_ON;
+// The app shows the Oorva schedule UI (calendar sheet, slot chips) on any stack once Oorva is ON.
+const SCHEDULE_UX_UI = OORVA_BRAND_ON && E2E_FLAGS_ON;
+// CX6 steps that also seed/mutate data through private fixtures stay on the local stack only.
+const BOOKING_SCHEDULE_UX = PRIVATE_LOCAL_E2E && SCHEDULE_UX_UI;
 const SCHEDULE_SLOT_CHIP = /^\d{1,2}(?::\d{2})? [AP]M – \d{1,2}(?::\d{2})? [AP]M$/;
 const SCHEDULE_SUMMARY_LINE = /^[A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} · \d/;
 const PHONE = process.env.E2E_CUSTOMER_PHONE ?? '9999999999';
@@ -718,7 +721,7 @@ await step('returning-provider-switch-to-customer', async () => {
   await visible('Bookings');
 });
 
-await runAllServiceScenarios({ page, go, step, visible, qaMarker: QA_MARKER, scheduleUx: BOOKING_SCHEDULE_UX });
+await runAllServiceScenarios({ page, go, step, visible, qaMarker: QA_MARKER, scheduleUx: SCHEDULE_UX_UI });
 const sportsScenarioBookingMatch = new URL(page.url()).pathname.match(/^\/sports-booking\/([0-9a-f-]{36})$/i);
 const sportsScenarioBookingId = sportsScenarioBookingMatch?.[1] ?? null;
 if (!sportsScenarioBookingId) {
@@ -949,8 +952,8 @@ await step('home-family-drilldown-and-marketplace-entry-points', async () => {
   if (E2E_FLAGS_ON) {
     await page.getByText('Home services', { exact: true }).first().click();
     await visible('Choose a service');
-    await visible('AC Repair');
-    await page.getByRole('button', { name: 'AC Repair, Request a quote' }).click();
+    await visible(/^AC repair$/i);
+    await page.getByRole('button', { name: /^AC repair, Request a quote$/i }).click();
     await page.waitForURL(/\/category\/ac-repair(?:\?|$)/);
     await go('/');
     await page.getByText('Sports & venues', { exact: true }).first().click();
@@ -965,8 +968,8 @@ await step('home-family-drilldown-and-marketplace-entry-points', async () => {
   } else {
     await page.getByRole('button', { name: /^(Home & vehicle services|Home services)$/ }).first().click();
     await visible('Choose a service');
-    await visible('AC Repair');
-    await page.getByRole('button', { name: 'AC Repair, Request a quote' }).click();
+    await visible(/^AC repair$/i);
+    await page.getByRole('button', { name: /^AC repair, Request a quote$/i }).click();
     await page.waitForURL(/\/category\/ac-repair(?:\?|$)/);
     await go('/');
     await page.getByRole('button', { name: 'Learning & sessions' }).click();
@@ -1273,7 +1276,7 @@ if (PRIVATE_LOCAL_E2E && E2E_FLAGS_ON && OORVA_BRAND_ON) {
 
         await page.getByText('Home services', { exact: true }).first().click();
         await visible('Choose a service');
-        await visible('AC Repair');
+        await visible(/^AC repair$/i);
         await imagesLoaded('body');
         checkRows(await rowReport(), width, 'home-services');
         await snap(`img-home-services-drilldown-${width}`);
@@ -1895,7 +1898,7 @@ await step('book-screen', async () => {
 });
 await step('book-screen-ready', async () => {
   await page.getByLabel('Describe the problem').first().fill('Split AC not cooling, only the fan runs');
-  if (BOOKING_SCHEDULE_UX) {
+  if (SCHEDULE_UX_UI) {
     await page.getByLabel(/^Date, /).first().click();
     await page.getByRole('button', { name: 'Tomorrow', exact: true }).first().click();
     await page.getByRole('button', { name: 'Done', exact: true }).first().click();
@@ -2018,7 +2021,7 @@ await step('assistant-review-prefills-book', async () => {
   const requestedSlotParts = /^(\d{4}-\d{2}-\d{2})@(8|10|12|14|16|18)$/.exec(requestedSlot);
   if (!requestedSlotParts) throw new Error(`assistant did not prefill a scheduled time window: ${JSON.stringify({ requestedSlot, url: page.url() })}`);
   const requestedDay = dayLabelFromDateKey(requestedSlotParts[1]);
-  if (BOOKING_SCHEDULE_UX) {
+  if (SCHEDULE_UX_UI) {
     const summaryLines = (await page.locator('body').innerText())
       .split(/\r?\n/)
       .map((line) => line.trim())
@@ -4238,7 +4241,7 @@ await step('quote-editor-demo-provider-login', async () => {
 }, demoQuotePage);
 await step('quote-editor-seed-all-services-inspect-quote', async () => {
   if (!demoQuoteProviderReady) {
-    skipStep('quote-editor-seed-all-services-inspect-quote', 'Seeded AC Repair quote-provider login did not complete.');
+    skipStep('quote-editor-seed-all-services-inspect-quote', 'Seeded AC repair quote-provider login did not complete.');
     return;
   }
   await goOn(demoQuotePage, inspectQuotePath);
@@ -4251,7 +4254,7 @@ await step('quote-editor-seed-all-services-inspect-quote', async () => {
 }, demoQuotePage);
 await step('quote-editor-rate-card-pick', async () => {
   if (!demoQuoteProviderReady) {
-    skipStep('quote-editor-rate-card-pick', 'Seeded AC Repair quote-provider login did not complete.');
+    skipStep('quote-editor-rate-card-pick', 'Seeded AC repair quote-provider login did not complete.');
     return;
   }
   await demoQuotePage.getByLabel(/^Add Gas refill \(split AC\), /).first().click();
@@ -4365,7 +4368,7 @@ if (BOOKING_SCHEDULE_UX) {
 }if (demoQuoteProviderReady) await demoQuotePage.emulateMedia({ colorScheme: 'dark' });
 await step('dark-quote-editor-seed-all-services', async () => {
   if (!demoQuoteProviderReady) {
-    skipStep('dark-quote-editor-seed-all-services', 'Seeded AC Repair quote-provider login did not complete.');
+    skipStep('dark-quote-editor-seed-all-services', 'Seeded AC repair quote-provider login did not complete.');
     return;
   }
   await goOn(demoQuotePage, inspectQuotePath);
@@ -4680,7 +4683,7 @@ await step('me-provider', async () => {
   await go('/pro-account');
   await visible('Switch to customer mode');
   await visible('My services');
-  await page.getByLabel(/^Edit (AC Repair|Electrician)$/).first().waitFor();
+  await page.getByLabel(/^Edit (AC repair|Electrician)$/i).first().waitFor();
 });
 await step('provider-profile-editor-back-to-hub', async () => {
   await page.getByText('Provider profile', { exact: true }).click();
@@ -4817,7 +4820,7 @@ await step('new-pro-services', async () => {
   const alreadySaved = await savedCard.waitFor({ timeout: 5000 }).then(() => true, () => false);
   if (!alreadySaved) {
     // Oorva opens the category editor by itself when the provider has no services yet; the add button only exists once one is saved.
-    const categoryRadio = page.getByRole('radio', { name: /^AC Repair/ }).first();
+    const categoryRadio = page.getByRole('radio', { name: /^AC repair/i }).first();
     if (!(await categoryRadio.waitFor({ timeout: 5000 }).then(() => true, () => false))) {
       await page.getByRole('button', { name: /^(Add another service|Add a service)$/ }).first().click();
     }
