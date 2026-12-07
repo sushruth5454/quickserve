@@ -39,7 +39,7 @@ jobs:
           fs.writeFileSync('web/checkout/public-config.json',
             JSON.stringify(origin ? { supabaseOrigin: origin } : {}) + '\n');
           NODE
-      - name: Render website (fails closed on missing business details)
+      - name: Render website (checkout-only until business details are set)
         env:
           SITE_LEGAL_NAME: ${{ vars.SITE_LEGAL_NAME }}
           SITE_SUPPORT_EMAIL: ${{ vars.SITE_SUPPORT_EMAIL }}

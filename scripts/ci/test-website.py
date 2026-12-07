@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Verify the public Oorva website renders, publishes fail-closed, and keeps its links and checkout path intact."""
 import importlib.util
+import html
+import io
 import posixpath
 import re
+import tempfile
 import unittest
+from contextlib import redirect_stdout
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
@@ -74,19 +78,68 @@ def resolves(page, href, published, base_path="/"):
 
 
 class BuildGuardTests(unittest.TestCase):
-    def test_missing_required_details_fail_closed(self):
+    def run_main(self, env, out):
+        with mock.patch.dict(BUILD_MOD.os.environ, env, clear=True), redirect_stdout(io.StringIO()) as stdout:
+            code = BUILD_MOD.main(["--src", str(WEB), "--out", str(out)])
+        return code, stdout.getvalue()
+
+    def test_missing_required_details_raise_in_load_values(self):
         env = {k: v for k, v in SAMPLE_ENV.items() if k != "SITE_ADDRESS"}
         with self.assertRaisesRegex(BUILD_MOD.SiteConfigError, "SITE_ADDRESS"):
             BUILD_MOD.load_values(env)
-        out = Path("_site_should_not_exist")
-        with mock.patch.dict(BUILD_MOD.os.environ, env, clear=True):
-            self.assertEqual(BUILD_MOD.main(["--src", str(WEB), "--out", str(out)]), 1)
-        self.assertFalse(out.exists())
 
-    def test_invalid_custom_domain_is_rejected(self):
-        env = {**SAMPLE_ENV, "SITE_CUSTOM_DOMAIN": "https://oorva.example.test"}
-        with self.assertRaisesRegex(BUILD_MOD.SiteConfigError, "SITE_CUSTOM_DOMAIN"):
-            BUILD_MOD.load_values(env)
+    def test_missing_details_publish_checkout_only_with_warning(self):
+        env = {k: v for k, v in SAMPLE_ENV.items() if k != "SITE_ADDRESS"}
+        with tempfile.TemporaryDirectory(dir=HERE) as tmp:
+            out = Path(tmp) / "_site"
+            code, stdout = self.run_main(env, out)
+            published = {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
+        self.assertEqual(code, 0)
+        self.assertIn("::warning::website policy pages not published: missing SITE_ADDRESS", stdout)
+        web_checkout = {p for p in BUILD_MOD.read_web_tree(WEB) if p.startswith("checkout/")}
+        self.assertEqual(published, web_checkout | {"index.html"})
+
+    def test_checkout_only_is_byte_identical_and_neutral(self):
+        web_files = BUILD_MOD.read_web_tree(WEB)
+        rendered = BUILD_MOD.render_checkout_only(web_files)
+        for rel in (p for p in web_files if p.startswith("checkout/")):
+            with self.subTest(file=rel):
+                self.assertEqual(rendered[rel], web_files[rel])
+        index = rendered["index.html"].decode("utf-8")
+        self.assertIn('<meta name="robots" content="noindex">', index)
+        self.assertIn("Coming soon", index)
+        for value in SAMPLE_ENV.values():
+            self.assertNotIn(value, index)
+        self.assertNotIn("CNAME", rendered)
+        self.assertFalse(any(p.startswith(("about/", "terms/", "privacy/", "sitemap")) for p in rendered))
+
+    def test_checkout_only_ignores_custom_domain(self):
+        env = {k: v for k, v in SAMPLE_ENV.items() if k != "SITE_LEGAL_NAME"}
+        env["SITE_CUSTOM_DOMAIN"] = "oorva.example.test"
+        with tempfile.TemporaryDirectory(dir=HERE) as tmp:
+            out = Path(tmp) / "_site"
+            code, _ = self.run_main(env, out)
+            self.assertEqual(code, 0)
+            self.assertFalse((out / "CNAME").exists())
+
+    def test_invalid_custom_domain_fails_in_both_modes(self):
+        domain = {"SITE_CUSTOM_DOMAIN": "https://oorva.example.test"}
+        with tempfile.TemporaryDirectory(dir=HERE) as tmp:
+            for env in ({**SAMPLE_ENV, **domain}, {k: v for k, v in SAMPLE_ENV.items() if k != "SITE_ADDRESS"} | domain):
+                out = Path(tmp) / "_site"
+                code, _ = self.run_main(env, out)
+                self.assertEqual(code, 1)
+                self.assertFalse(out.exists())
+
+    def test_full_mode_publishes_site_and_exits_zero(self):
+        with tempfile.TemporaryDirectory(dir=HERE) as tmp:
+            out = Path(tmp) / "_site"
+            code, stdout = self.run_main(SAMPLE_ENV, out)
+            index = (out / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(code, 0)
+        self.assertNotIn("::warning::", stdout)
+        self.assertNotIn("noindex", index)
+        self.assertIn(html.escape(SAMPLE_ENV["SITE_LEGAL_NAME"]), index)
 
     def test_custom_domain_writes_cname_and_root_base_url(self):
         files = BUILD_MOD.read_web_tree(WEB)
@@ -97,6 +150,11 @@ class BuildGuardTests(unittest.TestCase):
         plain = BUILD_MOD.render_site(files, BUILD_MOD.load_values(SAMPLE_ENV))
         self.assertNotIn("CNAME", plain)
         self.assertIn(("Sitemap: " + BASE_URL + "sitemap.xml").encode(), plain["robots.txt"])
+
+    def test_leftover_placeholder_fails_in_full_mode(self):
+        files = {"index.html": b"<p>{{UNKNOWN_FIELD}}</p>"}
+        with self.assertRaisesRegex(BUILD_MOD.SiteConfigError, "placeholders"):
+            BUILD_MOD.build(files, SAMPLE_ENV)
 
     def test_gstin_line_only_when_configured(self):
         files = BUILD_MOD.read_web_tree(WEB)

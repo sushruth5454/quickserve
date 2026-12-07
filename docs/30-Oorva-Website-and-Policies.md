@@ -36,14 +36,20 @@ Set these under **Settings > Secrets and variables > Actions > Variables** in `s
 
 ## Publish guard (fail-closed)
 
-`scripts/ci/build-website.py` renders `web/` into `_site/` before upload. It:
+`scripts/ci/build-website.py` renders `web/` into `_site/` before upload. It has two modes, chosen by whether every required variable (`SITE_LEGAL_NAME`, `SITE_SUPPORT_EMAIL`, `SITE_SUPPORT_PHONE`, `SITE_ADDRESS`, `SITE_GRIEVANCE_OFFICER`) is set.
 
-- Fails if any required variable is unset. The error appears as `::error::` in the workflow log, and no output is written.
-- Fails if a `{{...}}` placeholder is left in any output page.
-- Strips `<!-- LEGAL REVIEW: ... -->` comments from the published output. They stay in the source.
-- Copies `checkout/` byte for byte.
+| Mode | When | Published |
+|---|---|---|
+| **full** | All required variables set | Full site, policy pages, `sitemap.xml`, `robots.txt`, `404.html`, and `CNAME` when `SITE_CUSTOM_DOMAIN` is set |
+| **checkout-only** | Any required variable unset | `checkout/**` byte for byte (including the `public-config.json` that `pages.yml` writes first), plus a neutral root `index.html` ("Oorva - coming soon", `noindex`, no business details). No policy pages, sitemap, or `CNAME`. |
 
-**Consequence:** once `pages.yml` runs on `main`, the Pages deploy fails until the required variables are set. The last deployed site stays live, including checkout. Web changes will not deploy until the owner sets the variables.
+- In checkout-only mode the script prints `::warning::website policy pages not published: missing <names>` and exits 0. Checkout keeps deploying before the business details exist.
+- Exit 1 (`::error::`, nothing written) for: an invalid `SITE_CUSTOM_DOMAIN`, a leftover `{{...}}` placeholder in full mode, or an unknown partial.
+- A policy page is never published with missing details or placeholders.
+- `<!-- LEGAL REVIEW: ... -->` comments are stripped from published output. They stay in the source.
+- `checkout/` is copied byte for byte in both modes.
+
+**Custom domain caveat (unverified):** checkout-only mode writes no `CNAME`. I have not verified whether GitHub Pages keeps an existing custom-domain setting when a deploy artifact has no `CNAME`. Before the owner sets `SITE_CUSTOM_DOMAIN`, confirm the domain persists after a checkout-only deploy. The `CNAME` is written only in full mode.
 
 ## Custom domain steps
 
@@ -59,7 +65,8 @@ Links in the site are relative, so the same build works at `/quickserve/` and at
 
 `scripts/ci/test-website.py` runs in the Lane CI `website` job. It checks:
 
-- The fail-closed behaviour and that no output is written.
+- Both publish modes: checkout-only (warning, exit 0, checkout byte-identical, neutral index, no policy pages or `CNAME`) and full (exit 0, no warning, `CNAME` when the domain is set).
+- Exit 1 with no output for an invalid domain, a leftover placeholder in full mode, and missing details at `load_values`.
 - Required pages exist, and links resolve at both the path base and a custom-domain root.
 - No placeholder or LEGAL REVIEW text is published.
 - No external trackers, fonts or CDNs.

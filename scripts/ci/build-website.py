@@ -29,6 +29,23 @@ PLACEHOLDER_RE = re.compile(r"\{\{\s*[A-Z_]+\s*\}\}")
 OPTIONAL_RE = re.compile(r"<!--optional:(\w+)-->(.*?)<!--/optional:\1-->", re.S)
 PARTIAL_RE = re.compile(r"<!--@partial:(\w+)-->")
 LEGAL_REVIEW_RE = re.compile(r"\s*<!--\s*LEGAL REVIEW:.*?-->", re.S)
+COMING_SOON_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Oorva - coming soon</title>
+</head>
+<body>
+<main>
+<h1>Oorva</h1>
+<p>Your world, closer.</p>
+<p>Coming soon.</p>
+</main>
+</body>
+</html>
+"""
 
 
 class SiteConfigError(Exception):
@@ -44,14 +61,23 @@ def derive_base_url(custom_domain, repository):
     return f"https://{owner.lower()}.github.io/{repo}/"
 
 
-def load_values(env):
-    """Build the template values from the environment; raises SiteConfigError when required values are missing."""
-    missing = [k for k in REQUIRED_KEYS if not env.get(k, "").strip()]
-    if missing:
-        raise SiteConfigError("required site details are unset: " + ", ".join(missing))
+def missing_required(env):
+    return [k for k in REQUIRED_KEYS if not env.get(k, "").strip()]
+
+
+def custom_domain_from(env):
     custom_domain = env.get("SITE_CUSTOM_DOMAIN", "").strip().lower()
     if custom_domain and not DOMAIN_RE.match(custom_domain):
         raise SiteConfigError("SITE_CUSTOM_DOMAIN is not a valid domain name")
+    return custom_domain
+
+
+def load_values(env):
+    """Build the template values from the environment; raises SiteConfigError when required values are missing."""
+    missing = missing_required(env)
+    if missing:
+        raise SiteConfigError("required site details are unset: " + ", ".join(missing))
+    custom_domain = custom_domain_from(env)
     base_url = derive_base_url(custom_domain, env.get("GITHUB_REPOSITORY", "").strip())
     values = {k: env.get(k, "").strip() for k in REQUIRED_KEYS + OPTIONAL_KEYS}
     values["SITE_CUSTOM_DOMAIN"] = custom_domain
@@ -102,9 +128,27 @@ def render_site(files, values):
     return out
 
 
+def render_checkout_only(files):
+    """Publish checkout/ byte for byte plus a neutral root page; no policy pages, sitemap or CNAME."""
+    out = {rel: data for rel, data in files.items() if rel.startswith(RAW_PREFIXES)}
+    out["index.html"] = COMING_SOON_HTML.encode("utf-8")
+    return out
+
+
 def read_web_tree(src):
     root = Path(src)
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def build(files, env):
+    """Return (publish tree, mode). Checkout-only mode is used when any required detail is unset."""
+    custom_domain_from(env)
+    missing = missing_required(env)
+    if missing:
+        print(f"::warning::website policy pages not published: missing {', '.join(missing)}")
+        return render_checkout_only(files), "checkout-only"
+    values = load_values(env)
+    return render_site(files, values), "full"
 
 
 def main(argv=None):
@@ -113,8 +157,7 @@ def main(argv=None):
     parser.add_argument("--out", default="_site")
     args = parser.parse_args(argv)
     try:
-        values = load_values(os.environ)
-        rendered = render_site(read_web_tree(args.src), values)
+        rendered, mode = build(read_web_tree(args.src), os.environ)
     except SiteConfigError as exc:
         print(f"::error::website not published: {exc}", file=sys.stderr)
         return 1
@@ -125,7 +168,7 @@ def main(argv=None):
         target = out / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-    print(f"Rendered {len(rendered)} files to {out} (base URL {values['SITE_BASE_URL']})")
+    print(f"Rendered {len(rendered)} files to {out} in {mode} mode")
     return 0
 
 
