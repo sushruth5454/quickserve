@@ -1374,6 +1374,7 @@ export const demoApi: Api = {
         processed_at: refund.processed_at ?? null,
       })),
       current_payment_is_demo: sourceRef?.startsWith('pay_demo_') === true,
+      correction: null,
       read_at: nowIso(),
     });
   },

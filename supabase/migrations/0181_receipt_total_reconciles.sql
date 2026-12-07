@@ -1,19 +1,46 @@
--- 0181: receipt total must reconcile with the receipt lines and never sit below
--- what the customer actually paid.
+-- 0181: receipt total is derived from the approved quote, with reconciliation exceptions.
 --
--- Root cause (receipt NR-2026-000573, booking QS-4C54E309): the snapshot total was
--- taken only from bookings.total_amount (184900 at issue) while the line items
--- (quote_items, subtotal 185000) and platform fee (2900) summed to 187900, which is
--- the amount the customer paid. The receipt therefore showed a total ₹30 short.
+-- Root cause of receipt NR-2026-000573 (booking QS-4C54E309): the demo seed literal
+-- bookings.total_amount = 184900 (supabase/seed-all-services.sql inspect-quote booking)
+-- is ₹30 short of its own approved quote. _required_total(185000, 14900, 2900) = 187900,
+-- which is what the customer paid (single ₹1,879 balance). The customer was NOT
+-- overcharged; the seed literal was wrong. Seed fix is in seed-all-services.sql.
 --
--- Fix: total = max(booking gross - coins, everything collected so far). Any
--- remaining difference between the total and the line items is written as an
--- explicit, labelled `total_adjustment` so the receipt always adds up.
+-- Secondary risk (not the cause of this receipt; production occurrence UNVERIFIED):
+-- the receipt trigger is AFTER UPDATE OF status on payments (0088b:7-16). In
+-- record_payment_paid the status update (0146:831) runs before _activate_quote
+-- (0146:845), the writer of bookings.total_amount (0001:618-619). A balance that
+-- activates a quote therefore gets a receipt built from the pre-activation total.
+-- This 0181 gross (quote-derived) removes that dependency for quote-backed bookings.
+--
+-- Fix: when an approved quote exists, gross = _required_total(quote.total, visit_fee,
+-- platform_fee), the same formula _activate_quote uses. total = gross - coins. If the
+-- collected amount exceeds that total, the excess is recorded in
+-- payment_receipt_exceptions (append-only, admin-readable) rather than hidden.
 -- Redefines 0084 `_issue_payment_receipt` (latest definition on main); the trigger
 -- and privileges are unchanged. Issued receipts are immutable and are NOT rewritten.
 -- Already-issued receipts with a wrong total are corrected by an append-only row in
 -- `payment_receipt_corrections` (admin-only recorder below), shown next to the
 -- untouched original receipt.
+
+create table if not exists public.payment_receipt_exceptions (
+  id uuid primary key default gen_random_uuid(),
+  payment_id uuid not null unique references public.payments (id),
+  booking_id uuid not null references public.bookings (id),
+  receipt_no text not null,
+  receipt_total int not null,
+  collected_total int not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.payment_receipt_exceptions enable row level security;
+revoke all on public.payment_receipt_exceptions from anon, authenticated;
+grant select on public.payment_receipt_exceptions to authenticated;
+
+create policy payment_receipt_exceptions_admin_read
+  on public.payment_receipt_exceptions
+  for select to authenticated
+  using (public._is_admin());
 
 create or replace function public._issue_payment_receipt()
 returns trigger
@@ -121,23 +148,22 @@ begin
      and p.status = 'paid'
      and p.funding_source = 'customer';
 
-  v_gross_total := coalesce(
-    v_booking.total_amount,
-    case
-      when new.purpose = 'visit_fee' and v_quote.id is null
-        then v_prior_total + new.amount
-      else public._required_total(
+  v_gross_total := case
+    when v_quote.id is not null
+      then public._required_total(
         coalesce(v_quote.total, v_subtotal),
         v_booking.visit_fee,
         v_booking.platform_fee
       )
-    end
-  );
-  v_total := greatest(
-    v_gross_total - v_coins_discount,
-    v_prior_total + new.amount,
-    0
-  );
+    else coalesce(
+      v_booking.total_amount,
+      case
+        when new.purpose = 'visit_fee' then v_prior_total + new.amount
+        else 0
+      end
+    )
+  end;
+  v_total := greatest(v_gross_total - v_coins_discount, 0);
   v_total_adjustment := v_total - (v_subtotal + v_platform_fee - v_coins_discount);
 
   select coalesce(
@@ -194,6 +220,16 @@ begin
   insert into public.payment_receipts (receipt_no, payment_id, booking_id, snapshot)
   values (v_receipt_no, new.id, v_booking.id, v_snapshot)
   on conflict (payment_id) do nothing;
+
+  if v_prior_total + new.amount > v_total then
+    insert into public.payment_receipt_exceptions (
+      payment_id, booking_id, receipt_no, receipt_total, collected_total
+    )
+    values (
+      new.id, v_booking.id, v_receipt_no, v_total, v_prior_total + new.amount
+    )
+    on conflict (payment_id) do nothing;
+  end if;
 
   return new;
 end;

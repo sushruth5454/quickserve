@@ -6,7 +6,8 @@
 -- Each provider copies the service settings, rate card, packages and social link of the matching
 -- seed-all-services.sql demo template, so run that seed first (it deletes every demo_only user), then this file.
 -- scripts/ci/e2e-demo-state.py and scripts/ci/local-supabase.sh apply both in that order.
--- Idempotent: each run deletes and recreates only the providers created here (raw_user_meta_data.demo_city).
+-- Idempotent: each run deletes and recreates only the providers created here (raw_user_meta_data.demo_city),
+-- except providers with a frozen booking (real payment or coin credit), which are left untouched.
 --
 -- The caller MUST mark the transaction as a demo seed:
 --   select set_config('quickserve.demo_seed', '1', true);
@@ -35,6 +36,23 @@ create or replace function pg_temp.sg_sid(p_key text) returns uuid
 language sql immutable as $$
   select (substr(h, 1, 8) || '-5eed-5a6d-' || substr(h, 17, 4) || '-' || substr(h, 21, 12))::uuid
     from (select md5('quickserve-demo-sangareddy:' || p_key) as h) x
+$$;
+
+-- Same freeze rule as seed-all-services.sql: real money or a real coin credit protects a booking.
+create or replace function pg_temp.sg_booking_frozen(p_booking uuid) returns boolean
+language sql stable as $$
+  select p_booking is not null and (
+    exists (
+      select 1 from public.payments p
+       where p.booking_id = p_booking
+         and ((p.razorpay_payment_id is not null and p.razorpay_payment_id not like 'pay\_demo%')
+              or (p.razorpay_link_id is not null and p.razorpay_link_id not like 'plink\_demo%'))
+    )
+    or exists (
+      select 1 from public.coin_ledger c
+       where c.ref = 'earn:' || p_booking::text
+    )
+  )
 $$;
 
 do $$
@@ -120,6 +138,14 @@ insert into sg_specs values
 create temp table sg_ids on commit drop as
 select id from auth.users where coalesce(raw_user_meta_data ->> 'demo_city', '') = 'Sangareddy';
 
+-- Providers with a frozen booking (real payment or coin credit) are kept as they are: no delete, no rebuild.
+create temp table sg_kept_providers on commit drop as
+select distinct b.provider_id as id
+  from public.bookings b
+ where b.provider_id in (select id from sg_ids) and pg_temp.sg_booking_frozen(b.id);
+
+delete from sg_specs where pg_temp.sg_sid('provider:' || key) in (select id from sg_kept_providers);
+
 do $$
 begin
   -- F6 (0078) refund gateway events restrict refund deletion, which cascades from these bookings.
@@ -129,6 +155,7 @@ begin
        using public.refunds r, public.payments p, public.bookings b
        where r.id = e.refund_id and p.id = r.payment_id and b.id = p.booking_id
          and b.provider_id in (select id from sg_ids)
+         and not pg_temp.sg_booking_frozen(b.id)
     $sql$;
   end if;
   -- B2 (0084) receipts reference bookings without cascade; remove these demo providers' receipts first.
@@ -137,12 +164,14 @@ begin
       delete from public.payment_receipts r
        using public.bookings b
        where b.id = r.booking_id and b.provider_id in (select id from sg_ids)
+         and not pg_temp.sg_booking_frozen(b.id)
     $sql$;
   end if;
 end;
 $$;
-delete from public.bookings where provider_id in (select id from sg_ids);
-delete from auth.users where id in (select id from sg_ids);
+delete from public.bookings b
+ where b.provider_id in (select id from sg_ids) and not pg_temp.sg_booking_frozen(b.id);
+delete from auth.users where id in (select id from sg_ids) and id not in (select id from sg_kept_providers);
 
 insert into auth.users (
   instance_id, id, aud, role, phone, phone_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -262,7 +291,8 @@ on conflict (id) do update set line1 = excluded.line1, city = excluded.city, lat
 
 do $$
 begin
-  if not public._provider_is_live(pg_temp.sg_sid('provider:hc-1')) then
+  if exists (select 1 from sg_specs where key = 'hc-1')
+     and not public._provider_is_live(pg_temp.sg_sid('provider:hc-1')) then
     raise exception 'Sangareddy demo Laxmi Home Cleaning must be live for public package reads';
   end if;
 end;
