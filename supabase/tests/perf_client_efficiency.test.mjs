@@ -19,8 +19,8 @@ await db.exec('set session_replication_role = replica');
 async function seed(customer, status, minutesAgo) {
   const { rows } = await db.query(
     `insert into public.bookings (customer_id, provider_id, category_id, provider_service_id, address_id,
-       visit_fee, platform_fee, status, created_at, updated_at)
-     values ($1, $2, $3, $4, $5, 0, 0, $6::public.booking_status,
+       visit_fee, platform_fee, status, archetype, created_at, updated_at)
+     values ($1, $2, $3, $4, $5, 0, 0, $6::public.booking_status, 'inspect_quote',
        now() - make_interval(mins => $7::int), now())
      returning id`,
     [customer, PROVIDER, CATEGORY, SERVICE, ADDRESS, status, minutesAgo],
@@ -91,8 +91,8 @@ await scenario('keyset paging is stable across rows that share created_at', asyn
   for (let i = 0; i < 3; i += 1) {
     const { rows } = await db.query(
       `insert into public.bookings (customer_id, provider_id, category_id, provider_service_id, address_id,
-         visit_fee, platform_fee, status, created_at, updated_at)
-       values ($1, $2, $3, $4, $5, 0, 0, 'completed', '2025-01-01T00:00:00Z', now()) returning id`,
+         visit_fee, platform_fee, status, archetype, created_at, updated_at)
+       values ($1, $2, $3, $4, $5, 0, 0, 'completed', 'inspect_quote', '2025-01-01T00:00:00Z', now()) returning id`,
       [CUSTOMER_E, PROVIDER, CATEGORY, SERVICE, ADDRESS],
     );
     tied.push(rows[0].id);
