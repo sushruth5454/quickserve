@@ -1,7 +1,5 @@
 import { reviewActionFor, reviewReadOnlyExplanation } from '../capabilities';
-import { bookingDetailSectionOrder } from '../BookingDetailScreen';
-
-jest.mock('../../../components/schedule', () => ({ DateField: () => null, ScheduleSummary: () => null, SlotPicker: () => null }));
+import { bookingDetailSectionOrder } from '../sectionOrder';
 
 describe('Leave review deep link ordering', () => {
   it('moves the customer review form directly under the status when review=1', () => {

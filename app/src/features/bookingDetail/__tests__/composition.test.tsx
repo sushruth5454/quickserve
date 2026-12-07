@@ -152,12 +152,14 @@ jest.doMock('../PaymentsSection', () => ({ PaymentsSection: () => null }));
 jest.doMock('../StatusHeader', () => ({ StatusHeader: () => null }));
 jest.doMock('../model', () => ({ fmt: () => 'now', heroCopy: () => ({ title: 'Booking' }) }));
 
-const { bookingDetailSectionOrder, BookingDetailSections } = require('../BookingDetailScreen') as {
-  bookingDetailSectionOrder: (bookingLayoutEnabled: boolean, creatorLayoutEnabled: boolean) => string[];
+const { BookingDetailSections } = require('../BookingDetailScreen') as {
   BookingDetailSections: React.ComponentType<{
     order: string[];
     sections: Record<string, React.ReactNode>;
   }>;
+};
+const { bookingDetailSectionOrder } = require('../sectionOrder') as {
+  bookingDetailSectionOrder: (bookingLayoutEnabled: boolean, creatorLayoutEnabled: boolean) => string[];
 };
 const { isFeatureOn } = require('../../../lib/featureFlagModel') as {
   isFeatureOn: (features: Record<string, unknown>, key: string) => boolean;
