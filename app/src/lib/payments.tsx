@@ -8,6 +8,7 @@ import { createPayment, createSchedulePayment, type PaymentLinkResponse } from '
 import { demoPaymentsEnabled, isDemoMode } from './config';
 import { completeDemoPayment } from './demo/demoApi';
 import { haptics } from './haptics';
+import { reportError } from './clientErrors/reporter';
 import { formatINR } from './money';
 import { supabase } from './supabase';
 import { createSportsPayment, getCustomerSportsBooking } from '../features/sports/api';
@@ -190,6 +191,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
       setStage('done');
       setTimeout(() => finish('paid'), 900);
     } catch (e) {
+      reportError(e, { source: 'manual' });
       setStage('choose');
       setError((e as Error).message);
     }

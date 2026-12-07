@@ -24,6 +24,8 @@ Deno.test("redact removes personal identifiers but keeps Razorpay ids", () => {
   assertEquals(redact("mail asha.k@example.com"), "mail [email]");
   assertEquals(redact("upi asha@okicici"), "upi [upi]");
   assertEquals(redact("card 4111111111111111"), "card [number]");
+  assertEquals(redact("card 4111 1111 1111 1111"), "card [number]");
+  assertEquals(redact("card 4111-1111-1111-1111"), "card [number]");
   assertEquals(redact("call +91 98765 43210"), "call [phone]");
   assertEquals(redact("phone 9876543210 ok"), "phone [phone] ok");
   assertEquals(redact("bearer abc.def"), "Bearer [token]");

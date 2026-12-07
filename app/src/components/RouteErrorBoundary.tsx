@@ -1,7 +1,9 @@
 import type { ErrorBoundaryProps } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { getRuntimeBrandName } from '../branding/runtimeBrandName';
 import { fallbackPalette, fallbackTypography } from '../theme/fallback';
+import { reportError } from '../lib/clientErrors/reporter';
 
 /**
  * Shown by Expo Router when a screen throws while rendering. Without it a published build shows a blank screen.
@@ -9,6 +11,9 @@ import { fallbackPalette, fallbackTypography } from '../theme/fallback';
  */
 export function RouteErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const brandName = getRuntimeBrandName();
+  useEffect(() => {
+    reportError(error, { source: 'boundary' });
+  }, [error]);
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, gap: 12, backgroundColor: fallbackPalette.surface }}>
       <Text accessibilityRole="header" style={{ ...fallbackTypography.title2, color: fallbackPalette.text }}>Something went wrong on this screen</Text>

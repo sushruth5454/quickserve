@@ -17,6 +17,7 @@ import { PaymentProvider } from '../src/lib/payments';
 import { configureForegroundHandling, registerForPush, resetPushRegistration, setAppBadge, useNotificationRouting } from '../src/lib/push';
 import { UnreadProvider, useUnread } from '../src/lib/unreadContext';
 import { LanguageProvider } from '../src/i18n';
+import { installGlobalErrorHandlers, setClientErrorRoute, setClientErrorUser } from '../src/lib/clientErrors/reporter';
 import { ThemeProvider, useTheme } from '../src/theme';
 import { RouteErrorBoundary } from '../src/components/RouteErrorBoundary';
 import { canGuestBrowse, isBrowseRoute, isGuestGatedCustomerTab, safeReturnTo } from '../src/lib/authGate';
@@ -58,12 +59,21 @@ function NotificationsBridge({ ready }: { ready: boolean }) {
 }
 
 function RootNavigator() {
-  const { session, loading, restoreStatus, retryRestore, choosingRole } = useAuth();
+  const { session, loading, restoreStatus, retryRestore, choosingRole, userId } = useAuth();
   const t = useTheme();
   const segments = useSegments();
   const currentPath = usePathname();
   const { features } = useFeatureControlState();
   const featureControlHydrated = useFeatureControlHydrationReady();
+  useEffect(() => {
+    installGlobalErrorHandlers();
+  }, []);
+  useEffect(() => {
+    setClientErrorRoute(currentPath);
+  }, [currentPath]);
+  useEffect(() => {
+    setClientErrorUser(userId);
+  }, [userId]);
   const signedIn = !!session;
   const inAuthGroup = segments[0] === '(auth)';
   // Public pages (safety, terms, privacy) are linked from the login screen.

@@ -34,9 +34,9 @@ const REDACTIONS: Array<[RegExp, string]> = [
   [/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [token]"],
   [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]"],
   [/[A-Za-z0-9._-]{2,}@[A-Za-z]{2,}(?![A-Za-z0-9.])/g, "[upi]"],
-  [/(?<![\w.])\d{12,19}(?![\w.])/g, "[number]"],
   [/(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{9}(?!\d)/g, "[phone]"],
   [/\+\d[\d\s-]{7,}\d/g, "[phone]"],
+  [/(?<![\w.])(?:\d[ -]?){11,18}\d(?![\w.])/g, "[number]"],
 ];
 
 export function redact(text: string): string {
