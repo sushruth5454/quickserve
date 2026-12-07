@@ -448,7 +448,7 @@ describe('MN12 screen interaction regressions', () => {
     const snapshot = JSON.stringify({ payout, statement });
     for (const context of [
       { screen: ProviderScreen, data: { payouts: [payout], provider: null } },
-      { screen: StatementScreen, data: [statement] },
+      { screen: StatementScreen, data: { rows: [statement], payoutStatuses: [] } },
     ]) {
       ui.data = context.data;
       ui.flags = { oorva_brand: true, oorva_provider_ux: true, provider_earnings_statement: true };
@@ -1653,7 +1653,8 @@ describe('MN12 screen interaction regressions', () => {
     expect(ui.key).not.toBe(priorKey);
     await ui.read!();
     expect(ui.statementRead).toHaveBeenCalledTimes(1);
-    const [from, to] = ui.key.split(':').slice(-2);
+    const keyParts = ui.key.split(':');
+    const [from, to] = [keyParts[keyParts.length - 3], keyParts[keyParts.length - 2]];
     expect(from).toMatch(/^\d{4}-\d{2}-01$/);
     expect(to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(ui.statementRead).toHaveBeenCalledWith(from, to);
