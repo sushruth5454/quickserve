@@ -33,6 +33,13 @@ export function railsFromEnv(): Record<RailName, PayoutRail> {
   return { route: railFor("route", http, accountNumber), payouts: railFor("payouts", http, accountNumber) };
 }
 
+// The payouts rail needs RAZORPAYX_ACCOUNT_NUMBER (see requireAccount in payout-rail.ts); route needs only the key pair.
+export function configuredRailNames(env: { get(k: string): string | undefined } = Deno.env): Set<RailName> {
+  const rails = new Set<RailName>(["route"]);
+  if (env.get("RAZORPAYX_ACCOUNT_NUMBER")) rails.add("payouts");
+  return rails;
+}
+
 export async function activeRail(admin: SupabaseClient): Promise<RailName> {
   const { data } = await admin.rpc("get_payout_rail");
   return data === "route" ? "route" : "payouts";

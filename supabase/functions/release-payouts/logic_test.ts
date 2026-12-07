@@ -2,11 +2,39 @@ import { assertEquals } from "jsr:@std/assert@1";
 import {
   alertOnStuckMoneyOps,
   findExistingTransfer,
+  planDueTransfers,
   reconcileStaleTransfer,
   toReleaseRequest,
   type DueTransfer,
   type StaleProcessingTransfer,
 } from "./logic.ts";
+import { configuredRailNames } from "../_shared/payout-beneficiary.ts";
+
+Deno.test("due transfers on an unconfigured rail are held, not released", () => {
+  const base = {
+    payout_id: "p",
+    booking_id: null,
+    provider_id: "pr",
+    amount: 1,
+    gross_amount: 1,
+    razorpay_payment_id: null,
+    account_id: null,
+    fund_account_id: null,
+    attempts: 0,
+    idempotency_key: "k",
+  };
+  const route = { ...base, transfer_id: "route", rail: "route" } as DueTransfer;
+  const payouts = { ...base, transfer_id: "payouts", rail: "payouts" } as DueTransfer;
+  const plan = planDueTransfers([route, payouts], new Set(["route"]));
+  assertEquals(plan.release.map((t) => t.transfer_id), ["route"]);
+  assertEquals(plan.hold.map((t) => t.transfer_id), ["payouts"]);
+});
+
+Deno.test("the payouts rail is configured only when RAZORPAYX_ACCOUNT_NUMBER is set", () => {
+  const env = (vars: Record<string, string>) => ({ get: (k: string) => vars[k] });
+  assertEquals([...configuredRailNames(env({}))].sort(), ["route"]);
+  assertEquals([...configuredRailNames(env({ RAZORPAYX_ACCOUNT_NUMBER: "2323230000000000" }))].sort(), ["payouts", "route"]);
+});
 
 Deno.test("sports transfer release forwards the claim RPC's venue account and sports booking reference", () => {
   const transfer: DueTransfer = {

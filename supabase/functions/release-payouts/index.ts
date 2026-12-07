@@ -1,15 +1,19 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { cancelRetiredLinks, json, requireEnv, timingSafeEqual } from "../_shared/razorpay.ts";
 import { type RailName } from "../_shared/payout-rail.ts";
-import { PAYOUT_ACCOUNT_COLUMNS, railsFromEnv, refreshBeneficiary, type PayoutAccountRow } from "../_shared/payout-beneficiary.ts";
+import { PAYOUT_ACCOUNT_COLUMNS, configuredRailNames, railsFromEnv, refreshBeneficiary, type PayoutAccountRow } from "../_shared/payout-beneficiary.ts";
+import { INTEGRATION_SWITCHES, integrationSwitchOn } from "../_shared/feature-switch.ts";
 import {
   alertOnStuckMoneyOps,
+  planDueTransfers,
   reconcileStaleTransfer,
   toReleaseRequest,
   type DueTransfer,
   type StaleProcessingTransfer,
   type StuckMoneyOperation,
 } from "./logic.ts";
+
+const HOLD_RETRY_MS = 15 * 60 * 1000;
 
 interface DueReversal {
   reversal_id: string;
@@ -117,12 +121,30 @@ Deno.serve(async (req) => {
     }
   }
 
-  const { data: due, error } = await admin.rpc("claim_due_transfers", { p_limit: 50 });
-  if (error) return json({ error: error.message }, 500);
+  // payouts_automatic OFF stops all new releases (route and payouts rails); reversals and reconciliation above keep running.
+  const payoutsAutomatic = await integrationSwitchOn(admin, INTEGRATION_SWITCHES.payoutsAutomatic);
+  let held = 0;
+  let due: DueTransfer[] = [];
+  if (payoutsAutomatic) {
+    const { data, error } = await admin.rpc("claim_due_transfers", { p_limit: 50 });
+    if (error) return json({ error: error.message }, 500);
+    const plan = planDueTransfers((data ?? []) as DueTransfer[], configuredRailNames());
+    due = plan.release;
+    held = plan.hold.length;
+    if (plan.hold.length) {
+      // Return claimed rows to 'pending' without touching attempts; the rail is simply not configured here yet.
+      const { error: holdError } = await admin
+        .from("payout_transfers")
+        .update({ status: "pending", next_attempt_at: new Date(Date.now() + HOLD_RETRY_MS).toISOString() })
+        .in("id", plan.hold.map((t) => t.transfer_id))
+        .eq("status", "processing");
+      if (holdError) console.error("hold unconfigured-rail transfers failed; stale reconciliation will handle them", holdError);
+    }
+  }
 
   // Migration 0058 resolves both the payee account and the booking reference for sports payouts in claim_due_transfers.
   const results: { transfer_id: string; rail: RailName; ok: boolean; error?: string }[] = [];
-  for (const t of (due ?? []) as DueTransfer[]) {
+  for (const t of due) {
     let externalId: string;
     try {
       const r = await rails[t.rail].release(toReleaseRequest(t));
@@ -164,6 +186,8 @@ Deno.serve(async (req) => {
     stale_transfer_errors: staleErrors,
     beneficiaries_resumed: resumed,
     reversals_processed: reversalsProcessed,
+    payouts_automatic: payoutsAutomatic,
+    held_unconfigured_rail: held,
     processed: results.length,
     results,
     reconciliation_count: reconciliationCount,
