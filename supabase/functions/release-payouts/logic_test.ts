@@ -11,9 +11,9 @@ import {
 import { configuredRailNames } from "../_shared/payout-beneficiary.ts";
 
 Deno.test("due transfers on an unconfigured rail are held, not released", () => {
-  const base = {
+  const base: Omit<DueTransfer, "transfer_id" | "rail"> = {
     payout_id: "p",
-    booking_id: null,
+    booking_id: "b",
     provider_id: "pr",
     amount: 1,
     gross_amount: 1,
@@ -23,8 +23,8 @@ Deno.test("due transfers on an unconfigured rail are held, not released", () => 
     attempts: 0,
     idempotency_key: "k",
   };
-  const route = { ...base, transfer_id: "route", rail: "route" } as DueTransfer;
-  const payouts = { ...base, transfer_id: "payouts", rail: "payouts" } as DueTransfer;
+  const route: DueTransfer = { ...base, transfer_id: "route", rail: "route" };
+  const payouts: DueTransfer = { ...base, transfer_id: "payouts", rail: "payouts" };
   const plan = planDueTransfers([route, payouts], new Set(["route"]));
   assertEquals(plan.release.map((t) => t.transfer_id), ["route"]);
   assertEquals(plan.hold.map((t) => t.transfer_id), ["payouts"]);

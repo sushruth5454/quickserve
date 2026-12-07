@@ -9,7 +9,13 @@ const BODY = JSON.stringify({ user: { phone: "+919876543210" }, sms: { otp: "123
 
 async function signedHeaders(body: string, id = "msg_1", ts = NOW, keyB64 = KEY_B64): Promise<Headers> {
   const keyBytes = Uint8Array.from(atob(keyB64), (c) => c.charCodeAt(0));
-  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    keyBytes.buffer as ArrayBuffer,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
   const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${id}.${ts}.${body}`));
   const sig = btoa(String.fromCharCode(...new Uint8Array(mac)));
   return new Headers({ "webhook-id": id, "webhook-timestamp": String(ts), "webhook-signature": `v1,${sig}` });
