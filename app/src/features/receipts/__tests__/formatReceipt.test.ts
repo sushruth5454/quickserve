@@ -213,14 +213,14 @@ describe('customer non-tax payment receipt formatting', () => {
       ...receipt,
       snapshot: { ...receipt.snapshot, total: 184900 },
       correction: {
-        receipt_id: 'r1',
         original_total: 184900,
         corrected_total: 187900,
         delta: 3000,
         reason: 'Total did not include the 30 rupee adjustment',
         created_at: '2026-12-08T10:00:00Z',
+        receipt_no: receipt.receipt_no,
       },
-    } as PaymentReceipt);
+    });
 
     check(
       corrected.correction?.originalTotal === '₹1,849'
