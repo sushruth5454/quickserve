@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { cancelRetiredLinks, corsHeaders, json, razorpay, RazorpayError, requireEnv } from "../_shared/razorpay.ts";
+import { checkRateLimit, supabaseRateLimitDeps } from "../_shared/rate-limit.ts";
 import {
   buildCheckoutUrl,
   checkoutDescription,
@@ -47,6 +48,8 @@ Deno.serve(async (req) => {
     const { data: userData, error: userError } = await admin.auth.getUser(token);
     if (userError || !userData.user) return json({ error: "unauthorized" }, 401);
     const user = userData.user;
+    const limited = await checkRateLimit(supabaseRateLimitDeps(admin), "create_payment", user.id, req);
+    if (limited) return limited;
 
     const body = await req.json().catch(() => ({}));
     const bookingId = typeof body.booking_id === "string" ? body.booking_id : null;

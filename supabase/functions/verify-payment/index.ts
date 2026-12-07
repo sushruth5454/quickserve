@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders, json, razorpay, razorpayRequest, RazorpayError, requireEnv } from "../_shared/razorpay.ts";
 import { recordGatewayPayment } from "../_shared/record-payment.ts";
+import { checkRateLimit, supabaseRateLimitDeps } from "../_shared/rate-limit.ts";
 import { verificationOutcome, verifyCheckoutSignature } from "./logic.ts";
 import { createPublicBrandReader, handleOutboundBrandGet } from "./outbound-brand-get.ts";
 
@@ -29,6 +30,12 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
   try {
+    const admin = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
+      auth: { persistSession: false },
+    });
+    const limited = await checkRateLimit(supabaseRateLimitDeps(admin), "verify_payment", null, req);
+    if (limited) return limited;
+
     const body = await req.json().catch(() => ({}));
     const orderId = typeof body.razorpay_order_id === "string" ? body.razorpay_order_id : "";
     const paymentId = typeof body.razorpay_payment_id === "string" ? body.razorpay_payment_id : "";
@@ -54,9 +61,6 @@ Deno.serve(async (req) => {
     }
     if (payment.status !== "captured") return json({ ok: false, status: payment.status }, 409);
 
-    const admin = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
-      auth: { persistSession: false },
-    });
     const r = await recordGatewayPayment(admin, orderId, payment.id, payment.amount);
     if (!r.ok) {
       console.error("verify-payment record failed", r.error);

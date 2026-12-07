@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders, json, requireEnv } from "../_shared/razorpay.ts";
+import { checkRateLimit, supabaseRateLimitDeps } from "../_shared/rate-limit.ts";
 
 const PLACES = "https://places.googleapis.com/v1";
 const TIMEOUT_MS = 8000;
@@ -50,6 +51,8 @@ Deno.serve(async (req) => {
   const admin = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
   const { data: userData } = token ? await admin.auth.getUser(token) : { data: { user: null } };
   if (!userData.user) return json({ error: "unauthorized" }, 401);
+  const limited = await checkRateLimit(supabaseRateLimitDeps(admin), "places", userData.user.id, req);
+  if (limited) return limited;
 
   const body = await req.json().catch(() => ({}));
   const sessionToken = typeof body.sessionToken === "string" ? body.sessionToken.slice(0, 64) : undefined;

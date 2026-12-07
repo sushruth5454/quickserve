@@ -7,6 +7,7 @@
 // create_booking re-validates everything. All tunables come from env (config.ts). Docs: docs/06-AI-Assistant.md.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { readOutboundBrand } from "../_shared/outbound-brand.ts";
+import { checkRateLimit, supabaseRateLimitDeps } from "../_shared/rate-limit.ts";
 import { decodeBase64, encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { allRejected, type AttemptRecord, runAgent, withFallback } from "./agent.ts";
 import { buildJobBrief, renderBrief } from "./brief.ts";
@@ -1273,6 +1274,8 @@ Deno.serve(async (req) => {
     const { data: userData, error: userError } = await admin.auth.getUser(token);
     if (userError || !userData.user) throw new HttpError(401, "unauthorized", "Please sign in again.");
     uid = userData.user.id;
+    const limited = await checkRateLimit(supabaseRateLimitDeps(admin), "ai_assistant", uid, req);
+    if (limited) return limited;
     const auth: Auth = {
       uid,
       admin,

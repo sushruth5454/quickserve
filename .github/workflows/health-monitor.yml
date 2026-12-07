@@ -1,0 +1,55 @@
+name: Production health monitor
+
+# Runs read-only checks against the hosted Supabase project every 15 minutes and keeps one
+# open `alert` issue in sync with the result. Scheduled runs only start from the default branch.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: health-monitor
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HEALTH_STATE_FILE: ${{ runner.temp }}/health-monitor-state.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore deadlock baseline
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/health-monitor-state.json
+          key: health-monitor-state-${{ github.run_id }}
+          restore-keys: |
+            health-monitor-state-
+
+      - name: Ensure alert label exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh label create alert --color B60205 --description "Production health alert" --force --repo "$GITHUB_REPOSITORY"
+
+      - name: Run health checks and sync alert issue
+        env:
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 scripts/monitor/health_check.py
+
+      - name: Save deadlock baseline
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/health-monitor-state.json
+          key: health-monitor-state-${{ github.run_id }}

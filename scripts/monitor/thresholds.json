@@ -1,0 +1,26 @@
+{
+  "_comment": "Alert thresholds for scripts/monitor/health_check.py. A check breaches when its value is above the max shown here. Change a value here to change alerting; see docs/25-Oorva-Rate-Limiting-and-Monitoring.md.",
+  "api_latency": {
+    "samples": 10,
+    "p95_ms_max": 1500,
+    "http_5xx_or_timeout_max": 0
+  },
+  "edge_health": {
+    "functions": ["ai-assistant", "places", "create-payment"],
+    "timeout_seconds": 10,
+    "http_5xx_or_timeout_max": 0
+  },
+  "database": {
+    "connections_pct_max": 80,
+    "long_query_seconds": 60,
+    "long_queries_max": 0,
+    "deadlock_increase_max": 5
+  },
+  "logs": {
+    "window_minutes": 15,
+    "edge_5xx_max": 10
+  },
+  "payments": {
+    "stuck_minutes": 30
+  }
+}

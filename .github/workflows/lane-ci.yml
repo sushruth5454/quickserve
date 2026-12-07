@@ -52,7 +52,7 @@ jobs:
           tooling=$all; private_postgres=$all
           echo "$files" | grep -qE '^supabase/' && backend=true
           echo "$files" | grep -qE '^app/' && app=true
-          echo "$files" | grep -qE '^(scripts/brand/|docs/design/oorva/execution-plan\.json$|docs/design/oorva/audit/coverage\.json$)' && tooling=true
+          echo "$files" | grep -qE '^(scripts/brand/|scripts/monitor/|docs/design/oorva/execution-plan\.json$|docs/design/oorva/audit/coverage\.json$)' && tooling=true
           echo "$files" | grep -qE '^supabase/tests-postgres/' && private_postgres=true
           echo "backend=$backend" >> "$GITHUB_OUTPUT"
           echo "app=$app" >> "$GITHUB_OUTPUT"
@@ -107,6 +107,9 @@ jobs:
         run: node asset-tests.mjs --selftest
       - name: Validate Oorva execution plan
         run: node scripts/brand/validate-execution-plan.mjs --all
+      - name: Health monitor unit tests
+        working-directory: scripts/monitor
+        run: python3 -m unittest test_health_check -v
 
   private-postgres:
     needs: changes
