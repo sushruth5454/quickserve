@@ -1,5 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import Constants from 'expo-constants';
 import { AppState, Platform } from 'react-native';
 import { isDemoMode } from '../config';
 import { CLIENT_ERROR_REPORTING_FLAG, isFeatureOn } from '../featureFlagModel';
@@ -42,9 +40,21 @@ const MAX_FLAGS = 50;
 const FLAG_NAME = /^[a-z0-9_]{1,64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Native modules are loaded on first use so importing this module (via FeatureFlagsProvider) stays side-effect free.
+type AsyncStorageModule = typeof import('@react-native-async-storage/async-storage').default;
+type ExpoConstantsModule = typeof import('expo-constants').default;
+
+function asyncStorage(): AsyncStorageModule {
+  return (require('@react-native-async-storage/async-storage') as { default: AsyncStorageModule }).default;
+}
+
+function expoConstants(): ExpoConstantsModule {
+  return (require('expo-constants') as { default: ExpoConstantsModule }).default;
+}
+
 const storage: KeyValueStore = {
-  getItem: (key) => AsyncStorage.getItem(key),
-  setItem: (key, value) => AsyncStorage.setItem(key, value),
+  getItem: (key) => asyncStorage().getItem(key),
+  setItem: (key, value) => asyncStorage().setItem(key, value),
 };
 const buffer = createErrorBuffer<ClientErrorEvent>(storage, QUEUE_KEY, QUEUE_CAP);
 const throttle = createThrottle();
@@ -76,7 +86,7 @@ function platformName(): ClientErrorEvent['platform'] {
 }
 
 function buildDeviceMeta() {
-  const config = Constants.expoConfig;
+  const config = expoConstants().expoConfig;
   const runtime = config?.runtimeVersion;
   const androidCode = config?.android?.versionCode;
   const build =
@@ -98,7 +108,12 @@ function buildDeviceMeta() {
   };
 }
 
-const deviceMeta = buildDeviceMeta();
+let cachedDeviceMeta: ReturnType<typeof buildDeviceMeta> | null = null;
+
+function getDeviceMeta(): ReturnType<typeof buildDeviceMeta> {
+  cachedDeviceMeta ??= buildDeviceMeta();
+  return cachedDeviceMeta;
+}
 
 function randomHex(bytes: number): string {
   const cryptoApi = (globalThis as { crypto?: { getRandomValues?: (array: Uint8Array) => Uint8Array } }).crypto;
@@ -115,14 +130,14 @@ function getInstallId(): Promise<string> {
   if (!installIdPromise) {
     installIdPromise = (async () => {
       try {
-        const stored = await AsyncStorage.getItem(INSTALL_ID_KEY);
+        const stored = await asyncStorage().getItem(INSTALL_ID_KEY);
         if (stored && /^[a-f0-9]{8,64}$/.test(stored)) return stored;
       } catch {
         // Fall through to a fresh id held in memory.
       }
       const fresh = randomHex(16);
       try {
-        await AsyncStorage.setItem(INSTALL_ID_KEY, fresh);
+        await asyncStorage().setItem(INSTALL_ID_KEY, fresh);
       } catch {
         // The id stays valid for this session only.
       }
@@ -141,6 +156,7 @@ function safeString(value: unknown): string {
 }
 
 async function enqueueClientError(error: unknown, source: ClientErrorSource): Promise<void> {
+  const deviceMeta = getDeviceMeta();
   if (!enabled || isDemoMode || deviceMeta.channel === 'dev') return;
 
   const original = error instanceof Error ? error : null;

@@ -4,7 +4,7 @@ function memoryStore(initial: Record<string, string> = {}): KeyValueStore & { da
   const data = { ...initial };
   return {
     data,
-    getItem: async (key) => (key in data ? data[key] : null),
+    getItem: async (key) => data[key] ?? null,
     setItem: async (key, value) => {
       data[key] = value;
     },

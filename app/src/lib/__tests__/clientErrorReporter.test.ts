@@ -24,6 +24,12 @@ async function queued(): Promise<Array<Record<string, unknown>>> {
   return JSON.parse(mockStore.get(QUEUE_KEY) ?? '[]');
 }
 
+async function firstEvent(): Promise<Record<string, unknown>> {
+  const [event] = await queued();
+  if (!event) throw new Error('expected one queued event');
+  return event;
+}
+
 function loadReporter(channel: string | undefined): Reporter {
   if (channel === undefined) delete process.env.EXPO_PUBLIC_RELEASE_CHANNEL;
   else process.env.EXPO_PUBLIC_RELEASE_CHANNEL = channel;
@@ -53,7 +59,7 @@ describe('client error reporter', () => {
     reporter.reportError(new Error('call 9876543210 failed for ravi@okaxis'), { source: 'manual' });
     await settle();
 
-    const [event] = await queued();
+    const event = await firstEvent();
     expect(event.message).toBe('call [phone] failed for [upi]');
     expect(event.route).toBe('/bookings/42');
     expect(event.user_id).toBe(USER_ID);
@@ -72,7 +78,7 @@ describe('client error reporter', () => {
     reporter.reportError(new Error('boom'), { source: 'manual' });
     await settle();
 
-    const [event] = await queued();
+    const event = await firstEvent();
     expect(event.flags).toEqual(['booking_v2']);
   });
 

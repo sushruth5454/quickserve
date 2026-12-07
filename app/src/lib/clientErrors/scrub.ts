@@ -18,6 +18,6 @@ export function scrubText(text: string, maxLength: number): string {
 // Query strings and fragments can carry tokens or contact details, so they are dropped.
 export function scrubRoute(route: string | null | undefined): string | null {
   if (!route) return null;
-  const cleaned = scrubText(route.split(/[?#]/)[0], 200);
+  const cleaned = scrubText(route.split(/[?#]/)[0] ?? '', 200);
   return cleaned.length > 0 ? cleaned : null;
 }
