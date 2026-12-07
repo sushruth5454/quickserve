@@ -55,19 +55,25 @@ async function createBooking(client, bookingTotal = STALE_TOTAL) {
     returning id
   `, [customer, city])).rows[0].id;
 
-  // Replica mode skips the BEFORE triggers that normally fill bookings.archetype, so set it explicitly.
+  // Replica mode skips the BEFORE trigger that fills the booking core contract (archetype,
+  // category_config_version, location_mode, snapshots, exclusive), so every NOT NULL column it
+  // would fill is set explicitly here.
   await client.query('set local session_replication_role = replica');
   const booking = (await client.query(`
     insert into public.bookings (
       customer_id, provider_id, category_id, provider_service_id, address_id,
       description, scheduled_at, service_window, status, visit_fee, platform_fee, total_amount,
-      coin_discount, archetype, booking_origin, delivery_status
+      coin_discount, archetype, booking_origin, delivery_status,
+      category_config_version, location_mode, pricing_snapshot, payment_template_snapshot,
+      cancellation_snapshot, platform_fee_rule_snapshot, exclusive
     ) values (
       $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid,
       'Receipt fixture', '2027-04-15T04:30:00Z'::timestamptz,
       tstzrange('2027-04-15T04:30:00Z'::timestamptz, '2027-04-15T06:30:00Z'::timestamptz, '[)'),
       'awaiting_payment'::public.booking_status, $6::int, $7::int, $8::int,
-      0, 'inspect_quote', 'marketplace', 'not_applicable'
+      0, 'inspect_quote', 'marketplace', 'not_applicable',
+      (select config_version from public.categories where id = $3::uuid), 'at_customer', '{}'::jsonb,
+      '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, false
     )
     returning id
   `, [customer, provider, category, service, address, VISIT_FEE, PLATFORM_FEE, bookingTotal])).rows[0].id;
