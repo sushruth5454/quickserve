@@ -8,6 +8,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import supabase_prod_guard as guard
+
 
 API_BASE = os.environ.get("SUPABASE_MGMT_URL", "https://api.supabase.com")
 FRESH_PROVIDER_PHONE = "919000000301"
@@ -24,6 +26,10 @@ def environment():
     project = os.environ.get("PROJECT_REF")
     if not token or not project:
         fail("SUPABASE_ACCESS_TOKEN and PROJECT_REF are required")
+    try:
+        guard.refuse_if_production(project, os.environ.get("PRODUCTION_PROJECT_REF", "").strip(), "e2e-demo-state")
+    except guard.GuardError as error:
+        fail(str(error))
     return token, project
 
 

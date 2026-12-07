@@ -1,0 +1,40 @@
+name: Production bootstrap check (read-only)
+
+# Read-only verification of the production Supabase project. Issues GET requests and SELECTs only.
+# No environment is bound, so running it does not need production reviewer approval.
+# Output is ids, counts and booleans only (the repository is public).
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: "pre = before the first production deploy, post = after it"
+        required: true
+        default: pre
+        type: choice
+        options: [pre, post]
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap-check:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.PRODUCTION_PROJECT_REF }}
+      PRODUCTION_PROJECT_REF: ${{ vars.PRODUCTION_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require production ref variable
+        run: |
+          if [ -z "$PRODUCTION_PROJECT_REF" ]; then
+            echo "::error::Repository variable PRODUCTION_PROJECT_REF is not set"
+            exit 1
+          fi
+
+      - name: Run bootstrap checklist
+        run: |
+          set -o pipefail
+          python3 scripts/ci/prod_bootstrap_check.py --phase "${{ inputs.phase }}" | tee bootstrap.md
+          cat bootstrap.md >> "$GITHUB_STEP_SUMMARY"

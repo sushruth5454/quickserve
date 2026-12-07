@@ -53,7 +53,7 @@ jobs:
             [[ "$REF_NAME" == "refs/heads/main" ]] && echo "run_e2e=true" >> "$GITHUB_OUTPUT" || echo "run_e2e=false" >> "$GITHUB_OUTPUT"
           else
             changed=$(git diff --name-only "$BEFORE_SHA" "$EVENT_SHA")
-            if grep -Eq '^(supabase/migrations/|supabase/functions/|supabase/tests/|scripts/ci/|\.github/workflows/deploy-backend\.yml$)' <<< "$changed"; then
+            if grep -Eq '^(supabase/migrations/|supabase/functions/|supabase/tests/|scripts/ci/|\.github/workflows/(deploy-backend|supabase-backend-deploy|deploy-production)\.yml$)' <<< "$changed"; then
               echo "run_e2e=false" >> "$GITHUB_OUTPUT"
             else
               echo "run_e2e=true" >> "$GITHUB_OUTPUT"
@@ -80,6 +80,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Refuse to run E2E against the production project
+        env:
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          PRODUCTION_PROJECT_REF: ${{ vars.PRODUCTION_PROJECT_REF }}
+          GUARD_CONTEXT: hosted E2E web
+        run: python3 scripts/ci/supabase_prod_guard.py refuse-production
 
       - name: Install app dependencies (public npm, same as publish-app)
         working-directory: app

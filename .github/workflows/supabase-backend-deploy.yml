@@ -1,0 +1,658 @@
+# Reusable deploy for one Supabase project. Callers: deploy-backend.yml (DEMO, push to main) and
+# deploy-production.yml (manual, approval-gated). target=demo keeps the historical DEMO steps as they were;
+# target=production runs the fail-closed guards and the production migration applier instead.
+name: Deploy backend (Supabase, reusable)
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: "demo or production"
+        required: true
+        type: string
+      github_environment:
+        description: "GitHub Environment for the job: '' (none) for demo, 'production' for production"
+        required: true
+        type: string
+      expected_project_ref:
+        description: "Production only: confirm value that must equal the target project ref"
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.github_environment }}
+    env:
+      TARGET: ${{ inputs.target }}
+      EXPECTED_PROJECT_REF: ${{ inputs.expected_project_ref }}
+      PRODUCTION_PROJECT_REF: ${{ vars.PRODUCTION_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+      RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+      RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+      RAZORPAYX_ACCOUNT_NUMBER: ${{ secrets.RAZORPAYX_ACCOUNT_NUMBER }}
+      RAZORPAYX_WEBHOOK_SECRET: ${{ secrets.RAZORPAYX_WEBHOOK_SECRET }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+      EXPO_ACCESS_TOKEN: ${{ secrets.EXPO_PUSH_ACCESS_TOKEN }}
+      # Public HTTPS page that runs Razorpay Standard Checkout for create-payment (not a secret; repo variable).
+      # Go-live: point it at a company-controlled domain (audit WS6-13) alongside the live Razorpay keys.
+      CHECKOUT_PAGE_URL: ${{ vars.CHECKOUT_PAGE_URL }}
+    steps:
+      - name: Check required secrets
+        run: |
+          missing=""
+          for v in SUPABASE_ACCESS_TOKEN PROJECT_REF; do
+            [ -z "${!v}" ] && missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      # AI assistant, notifications, payout rails, payments, provider service and review insights:
+      # every *_test.ts directory plus a type check of every Edge Function entry point (shared with lane-ci.yml).
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Deno tests and type checks
+        run: bash scripts/ci/deno-checks.sh
+
+      # SQL: parses the migrations and runs isolated plus full-chain PGlite tests in parallel, reporting every failure.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: SQL tests (PGlite)
+        working-directory: supabase/tests
+        run: |
+          rm -f package-lock.json
+          npm install --no-audit --no-fund --registry https://registry.npmjs.org/
+          node run-all.mjs
+
+      - uses: supabase/setup-cli@v1
+        with:
+          # Pinned: "latest" calls the GitHub releases API, which hits shared-runner rate limits.
+          version: 3.1.0
+
+      # Production only (fail closed): refuse wrong or DEMO refs before any production secret is used.
+      - name: Production target guard
+        if: inputs.target == 'production'
+        run: python3 scripts/ci/supabase_prod_guard.py check-target
+
+      - name: Production preflight (Auth config has no test OTP)
+        if: inputs.target == 'production'
+        run: python3 scripts/ci/supabase_prod_guard.py preflight
+
+      # Production applies the full migration chain by filename (skipping recorded versions). It never runs seeds
+      # and never runs the DEMO-only per-version steps below.
+      - name: Production apply migration chain
+        if: inputs.target == 'production'
+        run: python3 scripts/ci/supabase_prod_guard.py apply-migrations
+
+      - name: Production reset demo flags (is_demo_project=false, demo_payments off)
+        if: inputs.target == 'production'
+        run: python3 scripts/ci/supabase_prod_guard.py reset-app-config
+
+      - name: Apply migration 0018 through the Management API
+        if: inputs.target != 'production'
+        env:
+          MANAGEMENT_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          MANAGEMENT_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import urllib.error
+          import urllib.request
+
+          project_ref = os.environ["MANAGEMENT_PROJECT_REF"]
+          token = os.environ["MANAGEMENT_TOKEN"]
+          url = f"https://api.supabase.com/v1/projects/{project_ref}/database/query"
+
+          def query(sql):
+              request = urllib.request.Request(
+                  url,
+                  data=json.dumps({"query": sql}).encode(),
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Content-Type": "application/json",
+                      "User-Agent": "quickserve-backend-ci",
+                  },
+                  method="POST",
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=120) as response:
+                      return json.loads(response.read().decode() or "[]")
+              except urllib.error.HTTPError as error:
+                  detail = error.read().decode()
+                  raise SystemExit(f"Supabase Management API query failed ({error.code}): {detail}")
+
+          check = query(
+              "select exists(select 1 from supabase_migrations.schema_migrations "
+              "where version = '0018') as applied"
+          )
+          if check and check[0].get("applied"):
+              print("0018 already recorded in supabase_migrations.schema_migrations; skipped.")
+              raise SystemExit(0)
+
+          sql = pathlib.Path("supabase/migrations/0018_archetype_core.sql").read_text()
+          query("begin;\n" + sql + "\nrollback;")
+          print("0018 dry run succeeded.")
+          query(
+              "begin;\n"
+              + sql
+              + "\ninsert into supabase_migrations.schema_migrations(version) values ('0018') "
+                "on conflict (version) do nothing;\n"
+                "commit;"
+          )
+          print("0018 applied and migration version recorded.")
+          PY
+
+      - name: Apply database migrations (only when SUPABASE_DB_PASSWORD is set)
+        if: inputs.target != 'production' && env.SUPABASE_DB_PASSWORD != ''
+        run: |
+          supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
+
+      - name: Apply migration 0019 through the Management API
+        if: inputs.target != 'production' && env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        env:
+          MANAGEMENT_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          MANAGEMENT_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import urllib.error
+          import urllib.request
+
+          url = f"https://api.supabase.com/v1/projects/{os.environ['MANAGEMENT_PROJECT_REF']}/database/query"
+          token = os.environ["MANAGEMENT_TOKEN"]
+
+          def query(sql):
+              request = urllib.request.Request(
+                  url,
+                  data=json.dumps({"query": sql}).encode(),
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Content-Type": "application/json",
+                      "User-Agent": "quickserve-0019-ci",
+                  },
+                  method="POST",
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=120) as response:
+                      return json.loads(response.read().decode() or "[]")
+              except urllib.error.HTTPError as error:
+                  raise SystemExit(
+                      f"Supabase Management API query failed ({error.code}): {error.read().decode()}"
+                  )
+
+          core = query(
+              "select exists(select 1 from supabase_migrations.schema_migrations "
+              "where version = '0018') as applied"
+          )
+          if not core or not core[0].get("applied"):
+              raise SystemExit("0018 is not live; refusing to apply 0019.")
+          applied = query(
+              "select exists(select 1 from supabase_migrations.schema_migrations "
+              "where version = '0019') as applied"
+          )
+          if applied and applied[0].get("applied"):
+              print("0019 already applied; continuing with transactional live verification.")
+          else:
+              migration = pathlib.Path(
+                  "supabase/migrations/0019_fixed_package_booking.sql"
+              ).read_text()
+              query("begin;\n" + migration + "\nrollback;")
+              print("0019 dry run succeeded.")
+              query(
+                  "begin;\n"
+                  + migration
+                  + "\ninsert into supabase_migrations.schema_migrations(version) "
+                    "values ('0019') on conflict (version) do nothing;\n"
+                    "commit;"
+              )
+              print("0019 applied and migration version recorded.")
+
+          verification = r"""
+          begin;
+          do $verify$
+          declare
+            v_package_id uuid;
+            v_provider_id uuid;
+            v_city text;
+            v_customer_id uuid;
+            v_booking_id uuid;
+            v_start timestamptz;
+            v_end timestamptz;
+            v_provider_service_id uuid;
+            v_category_id uuid;
+            v_price int;
+            v_duration int;
+            v_lat double precision;
+            v_lng double precision;
+          begin
+            v_start := now() + interval '1 day';
+            v_end := v_start + interval '2 hours';
+            select sp.id, ps.provider_id, p.city, sp.duration_min
+              into v_package_id, v_provider_id, v_city, v_duration
+              from public.service_packages sp
+              join public.provider_services ps on ps.id = sp.provider_service_id
+              join public.providers p on p.id = ps.provider_id
+              join public.categories c on c.id = ps.category_id
+             where sp.active and sp.price_type = 'fixed'
+               and c.archetype = 'fixed'
+               and public._is_bookable(c.id, p.id, p.city, 'fixed', tstzrange(v_start, v_end, '[)'))
+             order by sp.created_at desc
+             limit 1;
+            if v_package_id is null then
+              select ps.id, ps.provider_id, ps.category_id, p.city
+                into v_provider_service_id, v_provider_id, v_category_id, v_city
+                from public.provider_services ps
+                join public.providers p on p.id = ps.provider_id
+                join public.categories c on c.id = ps.category_id
+               where ps.active
+                 and c.slug in ('house-cleaning', 'water-tank-cleaning', 'pest-control')
+                 and public._provider_is_live(p.id)
+                 and not p.paused
+                 and public._category_docs_ok(p.id, c.id)
+               order by ps.created_at desc
+               limit 1;
+              if v_provider_service_id is null then
+                raise exception 'no eligible provider service available for fixed booking verification';
+              end if;
+              update public.categories
+                 set archetype = 'fixed',
+                     payment_template = 'full_upfront',
+                     cancellation_policy = 'fixed_flexible',
+                     config_version = config_version + 1
+               where id = v_category_id;
+              insert into public.category_cities(category_id, city, live, launched_at)
+              values (v_category_id, v_city, true, now())
+              on conflict (category_id, city) do update
+              set live = true,
+                  launched_at = coalesce(public.category_cities.launched_at, excluded.launched_at);
+              select coalesce(
+                (
+                  select greatest("min", least("max", 12000))
+                    from public.price_bands
+                   where category_id = v_category_id
+                     and lower(trim(city)) = lower(trim(v_city))
+                     and unit = 'job'
+                     and active
+                   limit 1
+                ),
+                12000
+              ) into v_price;
+              insert into public.service_packages(
+                provider_service_id, title, description, price_type, price, price_min, price_max,
+                unit, qty_min, qty_max, duration_min, active
+              ) values (
+                v_provider_service_id, 'CI fixed booking verification', 'Rolled back after verification',
+                'fixed', v_price, v_price, v_price, 'job', 1, 1, 90, true
+              ) returning id into v_package_id;
+            end if;
+            -- The window must cover the package duration (e.g. a 3-hour deep clean).
+            v_end := v_start + make_interval(mins => greatest(coalesce(v_duration, 0), 120));
+            -- Book at the provider's own base so the address is always inside their service radius.
+            select coalesce(extensions.st_y(p.base_location::extensions.geometry), 16.5),
+                   coalesce(extensions.st_x(p.base_location::extensions.geometry), 80.6)
+              into v_lat, v_lng
+              from public.providers p
+             where p.id = v_provider_id;
+            select id into v_customer_id
+              from public.profiles
+             where id <> v_provider_id and role_customer
+             order by created_at
+             limit 1;
+            if v_customer_id is null then
+              raise exception 'no customer available for fixed booking verification';
+            end if;
+            perform set_config('request.jwt.claim.sub', v_customer_id::text, true);
+            select public.create_fixed_booking(
+              v_package_id,
+              1,
+              tstzrange(v_start, v_end, '[)'),
+              jsonb_build_object(
+                'mode', 'at_customer',
+                'address_line', 'Migration verification only',
+                'city', v_city,
+                'lat', v_lat,
+                'lng', v_lng
+              ),
+              '{"verification":"0019"}'::jsonb
+            ) into v_booking_id;
+            if not exists (
+              select 1 from public.payment_schedule
+               where booking_id = v_booking_id and status = 'due'
+            ) then
+              raise exception 'fixed booking verification produced no due obligation';
+            end if;
+          end;
+          $verify$;
+          rollback;
+          """
+          query(verification)
+          print("0019 live fixed-booking verification succeeded (rolled back fixture).")
+          PY
+
+      - name: Apply migrations 0020-0087 through the Management API
+        if: inputs.target != 'production' && env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        env:
+          MANAGEMENT_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          MANAGEMENT_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import urllib.error
+          import urllib.request
+
+          url = f"https://api.supabase.com/v1/projects/{os.environ['MANAGEMENT_PROJECT_REF']}/database/query"
+          token = os.environ["MANAGEMENT_TOKEN"]
+
+          def query(sql):
+              request = urllib.request.Request(
+                  url,
+                  data=json.dumps({"query": sql}).encode(),
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Content-Type": "application/json",
+                      "User-Agent": "quickserve-0020-0087-ci",
+                  },
+                  method="POST",
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=180) as response:
+                      return json.loads(response.read().decode() or "[]")
+              except urllib.error.HTTPError as error:
+                  raise SystemExit(
+                      f"Supabase Management API query failed ({error.code}): {error.read().decode()}"
+                  )
+
+          def applied(version):
+              rows = query(
+                  "select exists(select 1 from supabase_migrations.schema_migrations "
+                  f"where version = '{version}') as applied"
+              )
+              return bool(rows and rows[0].get("applied"))
+
+          if not applied("0019"):
+              raise SystemExit("0019 is not live; refusing to apply 0020-0087.")
+
+          # Each migration commits on its own: 0023 uses enum labels that 0020 must commit first.
+          for version, name in [
+              ("0020", "0020_proposal_enum_values.sql"),
+              ("0021", "0021_cancellation_availability_payouts.sql"),
+              ("0022", "0022_time_based_booking.sql"),
+              ("0023", "0023_proposal_milestone_booking.sql"),
+              ("0024", "0024_activate_creator_event_categories.sql"),
+              ("0025", "0025_targeted_proposal_requests.sql"),
+              ("0026", "0026_fix_proposal_prepare_payment.sql"),
+              ("0027", "0027_restore_fixed_prepare_payment.sql"),
+              ("0028", "0028_auto_approve_provider_links.sql"),
+              ("0029", "0029_single_due_payment.sql"),
+              ("0030", "0030_review_fixes.sql"),
+              ("0031", "0031_holiday_mode_enforcement.sql"),
+              ("0032", "0032_notification_centre.sql"),
+              ("0033", "0033_city_waitlist.sql"),
+              ("0034", "0034_targeted_request_radius.sql"),
+              ("0035", "0035_request_coordinates.sql"),
+              ("0036", "0036_provider_service_city.sql"),
+              ("0037", "0037_proposal_validity_cap.sql"),
+              ("0038", "0038_proposal_lead_time.sql"),
+              ("0039", "0039_proposal_start_code.sql"),
+              ("0040", "0040_urgent_proposals.sql"),
+              ("0041", "0041_admin_support.sql"),
+              ("0042", "0042_feature_registry.sql"),
+              ("0043", "0043_commission_config.sql"),
+              ("0044", "0044_creator_revisions.sql"),
+              ("0045", "0045_preferred_language.sql"),
+              ("0046", "0046_managed_geography.sql"),
+              ("0047", "0047_coins_config.sql"),
+              ("0048", "0048_sports.sql"),
+              ("0049", "0049_shops_catalogue.sql"),
+              ("0050", "0050_rfq.sql"),
+              ("0051", "0051_ai_usage_v3.sql"),
+              ("0052", "0052_merchant_staff.sql"),
+              ("0053", "0053_activity_contracts.sql"),
+              ("0054", "0054_addendum_foundations.sql"),
+              ("0055", "0055_addendum_foundation_hardening.sql"),
+              ("0056", "0056_home_services_catalogue.sql"),
+              ("0057", "0057_recurring_plans_v2.sql"),
+              ("0058", "0058_sports_payments.sql"),
+             ("0059", "0059_admin_identity_hardening.sql"),
+             ("0060a", "0060a_demo_payout_status.sql"),
+             ("0060b", "0060b_demo_payout_isolation.sql"),
+             ("0061", "0061_h1_provider_cancellation_and_recurring_privacy.sql"),
+             ("0062", "0062_coins_hardening.sql"),
+             ("0063", "0063_o1_notifications.sql"),
+             ("0064", "0064_o2_provider_verification.sql"),
+             ("0065", "0065_h2a_recurring_correctness.sql"),
+             ("0066", "0066_h2b_recurring_ux.sql"),
+             ("0067", "0067_u3_account_deletion.sql"),
+             ("0068", "0068_u2_booking_cancellation_preview.sql"),
+             ("0069", "0069_ws3_shop_product_remediation.sql"),
+             ("0070", "0070_nearo_r1.sql"),
+             ("0071", "0071_f1_payment_recorder_safety.sql"),
+             ("0072", "0072_s1_sports_money_hardening.sql"),
+             ("0073", "0073_b1_server_pricing.sql"),
+             ("0074", "0074_p1b_rfq.sql"),
+             ("0075", "0075_f2_commission_correctness.sql"),
+             ("0076", "0076_f4_refund_dispute_engine.sql"),
+             ("0077", "0077_f5_webhook_log_financial_journal.sql"),
+             ("0078", "0078_f6_reconciliation_chargebacks.sql"),
+             ("0079", "0079_f7_platform_fees_and_identity.sql"),
+             ("0080", "0080_s2_sports_ops_ux.sql"),
+             ("0081", "0081_c2_creator_delivery.sql"),
+             ("0082", "0082_c1_creator_delivery_safety.sql"),
+             ("0083", "0083_h3_home_booking_safety.sql"),
+             ("0084", "0084_b2_receipts.sql"),
+             ("0085", "0085_b4_provider_statement.sql"),
+             ("0086", "0086_o3_admin_money_visibility.sql"),
+             ("0087", "0087_ui_redesign_flags_guest_read.sql"),
+             ("0088a", "0088a_b6_notification_kinds.sql"),
+             ("0088b", "0088b_b6_money_notifications.sql"),
+             ("0089", "0089_r1_provider_request_view_projection.sql"),
+             ("0090", "0090_o09_sp01_oorva.sql"),
+             ("0091", "0091_o14_mk12_oorva.sql"),
+             ("0092", "0092_o16_mn06_oorva.sql"),
+             ("0093", "0093_o16_sv03_oorva.sql"),
+             ("0094", "0094_o17_sv07_oorva.sql"),
+             ("0095", "0095_o17_plan_oorva.sql"),
+             ("0096", "0096_o18_mk04_oorva.sql"),
+             ("0097", "0097_o03_oorva.sql"),
+             ("0098", "0098_o20_sp06_oorva.sql"),
+             ("0099", "0099_o27_mk02_oorva.sql"),
+             ("0100", "0100_o32_mn02_oorva.sql"),
+             ("0102", "0102_o20_sp11_oorva.sql"),
+             ("0103", "0103_o03_asset_registration.sql"),
+             ("0104", "0104_o19_mk05_oorva.sql"),
+             ("0105", "0105_o03_asset_status_read.sql"),
+             ("0106", "0106_o19_mk26_oorva.sql"),
+             ("0127", "0127_o18_mk11_oorva.sql"),
+             ("0128", "0128_o28_mk07_oorva.sql"),
+             ("0129", "0129_o19_mk17_oorva.sql"),
+             ("0130", "0130_o19_mk06_oorva.sql"),
+             ("0131", "0131_o28_id03_oorva.sql"),
+             ("0132", "0132_o28_mk18_oorva.sql"),
+             ("0133", "0133_o21_read_oorva.sql"),
+             ("0134", "0134_o24_notifications_oorva.sql"),
+             ("0135", "0135_o32_mn04_oorva.sql"),
+             ("0136", "0136_o32_mn07_oorva.sql"),
+             ("0137", "0137_o21_sv19_oorva.sql"),
+             ("0138", "0138_o22_sv02_oorva.sql"),
+             ("0139", "0139_o32_mn08_oorva.sql"),
+             ("0140", "0140_o38_id01_oorva.sql"),
+             ("0141", "0141_o21_sv20_oorva.sql"),
+             ("0142", "0142_o30_cm07_oorva.sql"),
+             ("0143", "0143_o25_sv12_oorva.sql"),
+             ("0144", "0144_o22_delivery_oorva.sql"),
+             ("0145", "0145_o22_sv17_oorva.sql"),
+             ("0146", "0146_o16_cap_oorva.sql"),
+             ("0147", "0147_o16_cap_prepare_oorva.sql"),
+             ("0148", "0148_o32_sv11_oorva.sql"),
+             ("0149", "0149_o32_mn01_oorva.sql"),
+             ("0150", "0150_o32_payout_oorva.sql"),
+             ("0151", "0151_o32_mn08_recovery_context.sql"),
+             ("0152", "0152_o32_mn08_recovery_id_text.sql"),
+             ("0153", "0153_o35sql_oorva.sql"),
+             ("0154", "0154_wp5_review_replies.sql"),
+             ("0155", "0155_wp8_category_images.sql"),
+             ("0156", "0156_wp8_category_image_wiring.sql"),
+             ("0157", "0157_cx_switches.sql"),
+             ("0158", "0158_cx8_merchant_staff_lookup.sql"),
+             ("0159", "0159_cx_admin_counts_paging.sql"),
+             ("0170", "0170_catalogue_cleanup.sql"),
+             ("0171", "0171_catalogue_grid_switch.sql"),
+             ("0173", "0173_oorva_defaults_on.sql"),
+             ("0174", "0174_category_sentence_case.sql"),
+             ("0175", "0175_drop_duplicate_create_session_booking.sql"),
+             ("0176", "0176_perf_book_sports_slot_idempotency.sql"),
+             ("0178", "0178_perf_client_efficiency.sql"),
+             ("0179", "0179_rate_limiting.sql"),
+          ]:
+              if applied(version):
+                  print(f"{version} already applied; skipped.")
+                  continue
+              migration = pathlib.Path(f"supabase/migrations/{name}").read_text()
+              query("begin;\n" + migration + "\nrollback;")
+              print(f"{version} dry run succeeded.")
+              query(
+                  "begin;\n"
+                  + migration
+                  + "\ninsert into supabase_migrations.schema_migrations(version) "
+                    f"values ('{version}') on conflict (version) do nothing;\n"
+                    "commit;"
+              )
+              print(f"{version} applied and migration version recorded.")
+          PY
+
+      # Category and sports photos live in the public `category-images` bucket (created by migration 0155).
+      # Idempotent upsert; runs on manual dispatch or when files under supabase/category-images/ changed.
+      - name: Upload category images to Storage
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            changed=1
+            if [ -n "$BEFORE_SHA" ] && [ "${BEFORE_SHA//0/}" != "" ] && git fetch --no-tags --depth=1 origin "$BEFORE_SHA" 2>/dev/null; then
+              if git diff --quiet "$BEFORE_SHA" HEAD -- supabase/category-images; then changed=0; fi
+            fi
+            if [ "$changed" = "0" ]; then
+              echo "No category image changes; skipping upload."
+              exit 0
+            fi
+          fi
+          SERVICE_KEY="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys?reveal=true" \
+            | python3 -c 'import json,sys; print(next(k["api_key"] for k in json.load(sys.stdin) if k.get("name") == "service_role"))')"
+          echo "::add-mask::$SERVICE_KEY"
+          count=0
+          while IFS= read -r -d '' file; do
+            rel="${file#supabase/category-images/}"
+            case "$rel" in
+              *.webp) type="image/webp" ;;
+              *.jpg|*.jpeg) type="image/jpeg" ;;
+              *) echo "Skipping $rel (unsupported type)"; continue ;;
+            esac
+            curl -fsS -X POST "https://$PROJECT_REF.supabase.co/storage/v1/object/category-images/$rel" \
+              -H "Authorization: Bearer $SERVICE_KEY" \
+              -H "apikey: $SERVICE_KEY" \
+              -H "x-upsert: true" \
+              -H "Content-Type: $type" \
+              --data-binary "@$file" > /dev/null
+            count=$((count + 1))
+          done < <(find supabase/category-images -type f -print0 | sort -z)
+          echo "Uploaded $count category images."
+
+      - name: Verify scheduled-job prerequisites
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        env:
+          MANAGEMENT_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          MANAGEMENT_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+
+          url = f"https://api.supabase.com/v1/projects/{os.environ['MANAGEMENT_PROJECT_REF']}/database/query"
+
+          def query(sql):
+              request = urllib.request.Request(
+                  url,
+                  data=json.dumps({"query": sql}).encode(),
+                  headers={
+                      "Authorization": f"Bearer {os.environ['MANAGEMENT_TOKEN']}",
+                      "Content-Type": "application/json",
+                      "User-Agent": "quickserve-scheduled-job-check",
+                  },
+                  method="POST",
+              )
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  return json.loads(response.read().decode() or "[]")
+
+          try:
+              rows = query("select to_regnamespace('cron') is not null as enabled")
+              enabled = bool(rows and rows[0].get("enabled"))
+          except (urllib.error.URLError, TimeoutError) as error:
+              print(f"::warning::Could not verify pg_cron availability: {error}")
+              raise SystemExit(0)
+
+          if not enabled:
+              print("::warning::pg_cron is not enabled. Recurring generation and expiry jobs will not run until the database extension is enabled.")
+          else:
+              try:
+                  jobs = query("select jobname, schedule from cron.job order by jobname")
+                  print(f"pg_cron is enabled; {len(jobs)} scheduled jobs are configured.")
+                  for job in jobs:
+                      print(f"  {job['jobname']}: {job['schedule']}")
+              except (urllib.error.URLError, TimeoutError) as error:
+                  print(f"::warning::pg_cron is enabled but scheduled jobs could not be listed: {error}")
+          PY
+
+      - name: Set function secrets (only those provided)
+        run: |
+          args=()
+          for v in RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET RAZORPAYX_ACCOUNT_NUMBER RAZORPAYX_WEBHOOK_SECRET CRON_SECRET GEMINI_API_KEY EXPO_ACCESS_TOKEN GOOGLE_MAPS_API_KEY CHECKOUT_PAGE_URL; do
+            [ -n "${!v}" ] && args+=("$v=${!v}")
+          done
+          if [ ${#args[@]} -gt 0 ]; then
+            supabase secrets set --project-ref "$PROJECT_REF" --yes "${args[@]}"
+          else
+            echo "No Razorpay/cron secrets yet; payments won't work until they're added."
+          fi
+
+      - name: Deploy Edge Functions
+        run: |
+          # User-facing functions verify the caller's JWT at the gateway.
+          for f in create-payment ai-assistant provider-payout-account provider-service places; do
+            supabase functions deploy "$f" --project-ref "$PROJECT_REF" --yes
+          done
+          for f in razorpay-webhook release-payouts process-refunds reconcile-payments send-notifications review-insights verify-payment branding-assets; do
+            supabase functions deploy "$f" --no-verify-jwt --project-ref "$PROJECT_REF" --yes
+          done
+
+      - name: Summary
+        run: |
+          {
+            echo "### Supabase backend deployed"
+            echo "- Project: https://supabase.com/dashboard/project/$PROJECT_REF"
+            echo "- Razorpay webhook URL: \`https://$PROJECT_REF.supabase.co/functions/v1/razorpay-webhook\`"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -16,6 +16,8 @@ import os
 import sys
 import urllib.request
 
+import supabase_prod_guard as guard
+
 BASE = os.environ.get("SUPABASE_MGMT_URL", "https://api.supabase.com")
 STATE = os.environ.get("E2E_FLAGS_STATE", "e2e-flags-before.json")
 REDESIGN_FLAGS = (
@@ -81,6 +83,14 @@ def require_local_stack(mode):
 
 
 def main(mode):
+    try:
+        guard.refuse_if_production(
+            os.environ.get("PROJECT_REF", ""),
+            os.environ.get("PRODUCTION_PROJECT_REF", "").strip(),
+            "e2e-flags",
+        )
+    except guard.GuardError as error:
+        sys.exit(f"e2e-flags: {error}")
     if mode == "pin":
         rows = query("select coalesce(json_object_agg(key, enabled), '{}'::json) as flags from public.feature_flags")
         before = rows[0]["flags"] if rows else {}

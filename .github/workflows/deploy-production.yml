@@ -1,0 +1,26 @@
+name: Deploy backend (Supabase PRODUCTION)
+
+# Manual only. Never triggered by push, so production changes always need a person to start the run and
+# approve the `production` environment. The job body is supabase-backend-deploy.yml (target=production).
+# Runbook: docs/26-Oorva-Production-Environment.md
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type the production project ref exactly (must equal the PRODUCTION_PROJECT_REF variable)"
+        required: true
+        type: string
+
+concurrency: deploy-production
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/supabase-backend-deploy.yml
+    with:
+      target: production
+      github_environment: production
+      expected_project_ref: ${{ inputs.confirm }}
+    secrets: inherit

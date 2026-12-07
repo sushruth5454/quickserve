@@ -10,6 +10,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import supabase_prod_guard as guard
+
 API_BASE = os.environ.get("SUPABASE_MGMT_URL", "https://api.supabase.com")
 STATE = Path(os.environ.get(
     "GUEST_OTP_STATE",
@@ -34,6 +36,10 @@ def environment():
     raw_phone = os.environ.get("GUEST_E2E_PHONE", "")
     if not token or not project or not raw_phone:
         fail("SUPABASE_ACCESS_TOKEN, PROJECT_REF, and GUEST_E2E_PHONE are required")
+    try:
+        guard.refuse_if_production(project, os.environ.get("PRODUCTION_PROJECT_REF", "").strip(), "e2e-guest-otp")
+    except guard.GuardError as error:
+        fail(str(error))
     raw_phone = raw_phone.strip()
     if not re.fullmatch(r"\+?[0-9\s()-]+", raw_phone):
         fail("GUEST_E2E_PHONE must contain only a phone number and common separators")

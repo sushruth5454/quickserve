@@ -52,7 +52,7 @@ jobs:
           tooling=$all; private_postgres=$all
           echo "$files" | grep -qE '^supabase/' && backend=true
           echo "$files" | grep -qE '^app/' && app=true
-          echo "$files" | grep -qE '^(scripts/brand/|scripts/monitor/|docs/design/oorva/execution-plan\.json$|docs/design/oorva/audit/coverage\.json$)' && tooling=true
+          echo "$files" | grep -qE '^(scripts/brand/|scripts/monitor/|docs/design/oorva/execution-plan\.json$|docs/design/oorva/audit/coverage\.json$|\.github/workflows/(supabase-backend-deploy|deploy-backend|deploy-production|prod-bootstrap-check|e2e-web)\.yml$)' && tooling=true
           echo "$files" | grep -qE '^supabase/tests-postgres/' && private_postgres=true
           echo "backend=$backend" >> "$GITHUB_OUTPUT"
           echo "app=$app" >> "$GITHUB_OUTPUT"
@@ -110,6 +110,9 @@ jobs:
       - name: Health monitor unit tests
         working-directory: scripts/monitor
         run: python3 -m unittest test_health_check -v
+      - name: Supabase deploy and production guard unit tests
+        working-directory: scripts/ci
+        run: python3 -m unittest test_supabase_prod_guard test_prod_bootstrap_check test_deploy_workflows -v
 
   private-postgres:
     needs: changes
