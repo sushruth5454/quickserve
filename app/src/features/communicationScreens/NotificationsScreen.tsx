@@ -81,7 +81,7 @@ interface ErrorStateForActor {
 }
 
 function useNotificationsController() {
-  const { userId } = useAuth();
+  const { userId, loading: authRestoring } = useAuth();
   const unread = useUnread();
   const unreadRef = useRef(unread);
   unreadRef.current = unread;
@@ -129,7 +129,8 @@ function useNotificationsController() {
     const request = ++listRequest.current;
     setLoadErrorState(null);
     if (!actorId) {
-      if (actorRef.current === actorId && listRequest.current === request) {
+      // Session still restoring: stay pending instead of publishing an authoritative empty list.
+      if (!authRestoring && actorRef.current === actorId && listRequest.current === request) {
         setRowsState({ actorId, rows: [] });
       }
       return;
@@ -147,7 +148,7 @@ function useNotificationsController() {
         });
       }
     }
-  }, [userId]);
+  }, [userId, authRestoring]);
 
   useFocusEffect(
     useCallback(() => {
@@ -303,7 +304,7 @@ function useNotificationsController() {
 
   return {
     rows,
-    signedOut: !userId,
+    signedOut: !userId && !authRestoring,
     loadError,
     acknowledgementError,
     reconciliationError,

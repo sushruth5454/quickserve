@@ -19,6 +19,7 @@ const mockUnread = {
   refresh: jest.fn<Promise<void>, []>(),
 };
 let mockUserId: string | null = 'customer-1';
+let mockAuthLoading = false;
 let mockFlags: Record<string, boolean> = {};
 interface NotificationScreenRoot {
   render(children: React.ReactNode): void;
@@ -139,7 +140,7 @@ jest.doMock('../../lib/featureFlags', () => ({
   useFeature: (key: string) => mockFlags[key] === true,
 }));
 jest.doMock('../../lib/auth', () => ({
-  useAuth: () => ({ userId: mockUserId }),
+  useAuth: () => ({ userId: mockUserId, loading: mockAuthLoading }),
 }));
 jest.doMock('../../lib/unreadContext', () => ({
   useUnread: () => mockUnread,
@@ -210,6 +211,7 @@ async function click(element: Element) {
 beforeEach(() => {
   mockFlags = {};
   mockUserId = 'customer-1';
+  mockAuthLoading = false;
   mockUnread.map = {};
   mockUnread.refresh.mockReset().mockResolvedValue(undefined);
   mockApi.listNotifications.mockReset().mockResolvedValue([notification('booking-1')]);
@@ -554,6 +556,25 @@ describe('NotificationsScreen', () => {
 
 describe('NotificationsScreen oorva_cx_activity', () => {
   const on = () => { mockFlags = { oorva_brand: true, oorva_cx_activity: true }; };
+
+  it('auth still restoring with the switch ON never shows an empty list, then loads the rows', async () => {
+    on();
+    mockUserId = null;
+    mockAuthLoading = true;
+    const view = await renderScreen();
+    expect(mockApi.listNotifications).not.toHaveBeenCalled();
+    expect(view.textContent).not.toContain('No notifications yet');
+    expect(view.textContent).not.toContain('Sign in to see your notifications');
+
+    await act(async () => {
+      mockUserId = 'customer-1';
+      mockAuthLoading = false;
+      root?.render(ReactRuntime.createElement(NotificationsScreen));
+      await settle();
+    });
+    expect(mockApi.listNotifications).toHaveBeenCalled();
+    expect(view.textContent).not.toContain('No notifications yet');
+  });
 
   it('signed-out with the switch ON explains and offers sign in', async () => {
     on();
