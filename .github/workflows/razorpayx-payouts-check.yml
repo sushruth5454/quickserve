@@ -2,7 +2,7 @@ name: RazorpayX payouts check
 
 # Manual, read-only diagnostic for the RazorpayX payout rail (test mode).
 # Calls GET /v1/banking_balances only. It never creates contacts, fund accounts or payouts, and never moves money.
-# Prints key mode, HTTP status, Razorpay error code/description and a masked account match. Never prints keys or full account numbers.
+# Prints key mode, HTTP status, Razorpay error code and aggregate match counts only. Never prints keys, account numbers, balances or descriptions.
 on:
   workflow_dispatch:
 
@@ -41,17 +41,14 @@ jobs:
                   detail = json.loads(e.read().decode()).get("error", {})
               except Exception:
                   detail = {}
-              print(f"banking_balances status: {e.code}; code={detail.get('code')}; description={detail.get('description')}")
+              print(f"banking_balances status: {e.code}; error code={detail.get('code')}")
               print("RazorpayX may not be enabled for this key, or the key lacks X access.")
               raise SystemExit(1)
           items = body.get("items", body if isinstance(body, list) else [])
           print(f"balance accounts returned: {len(items)}")
-          for item in items:
-              number = str(item.get("account_number", ""))
-              masked = f"***{number[-4:]}" if len(number) >= 4 else "***"
-              match = bool(account) and number == account
-              print(f"- account {masked}; type={item.get('account_type')}; currency={item.get('currency')}; "
-                    f"balance={item.get('balance')}; matches RAZORPAYX_ACCOUNT_NUMBER={match}")
+          # Log only aggregates: no account numbers, balances or currencies (the repo is public).
+          print(f"balance accounts with a match to RAZORPAYX_ACCOUNT_NUMBER: "
+                f"{sum(1 for i in items if account and str(i.get('account_number', '')) == account)}")
           if account and not any(str(i.get("account_number", "")) == account for i in items):
               print("RAZORPAYX_ACCOUNT_NUMBER does not match any balance account on this key. Payouts will be held.")
               raise SystemExit(1)
