@@ -69,10 +69,35 @@ const ICON: Record<string, IconName> = {
 
 const LIST_LIMIT = 60;
 const NOTIFICATION_TIME_ZONE = 'Asia/Kolkata';
+const LOAD_TIMEOUT_MESSAGE = 'Notifications are taking longer than expected to load. Check your connection and try again.';
+
+// Every list request is bounded so a stalled network call ends in the error state instead of a pending skeleton.
+function listNotificationsWithTimeout(
+  ...args: Parameters<typeof listNotifications>
+): Promise<AppNotification[]> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(LOAD_TIMEOUT_MESSAGE)), LOAD_TIMEOUT_MS);
+    listNotifications(...args).then(
+      (rows) => {
+        clearTimeout(timer);
+        resolve(rows);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 interface RowsState {
   actorId: string | null;
   rows: AppNotification[];
+  hasMore: boolean;
+}
+
+function firstPage(actorId: string | null, rows: AppNotification[]): RowsState {
+  return { actorId, rows, hasMore: rows.length >= LIST_LIMIT };
 }
 
 interface ErrorStateForActor {
@@ -94,6 +119,9 @@ function useNotificationsController() {
   const [reconciliationError, setReconciliationError] = useState<string | null>(null);
   const [navigationError, setNavigationError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
+  const olderRequestInFlight = useRef(false);
   const [pendingReadIds, setPendingReadIds] = useState<Set<string>>(() => new Set());
   const [readAllPending, setReadAllPending] = useState(false);
   const [headings, setHeadings] = useState<Record<string, ChatHeading | null>>({});
@@ -104,6 +132,9 @@ function useNotificationsController() {
   const headingGeneration = useRef(0);
   const headingRequests = useRef(new Set<string>());
   const rows = rowsState?.actorId === userId ? rowsState.rows : null;
+  const hasMore = rowsState?.actorId === userId ? rowsState.hasMore : false;
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
   const loadError = loadErrorState?.actorId === userId ? loadErrorState.message : null;
 
   useEffect(() => {
@@ -113,6 +144,9 @@ function useNotificationsController() {
     headingRequests.current.clear();
     setRowsState(null);
     setLoadErrorState(null);
+    setLoadingOlder(false);
+    setOlderError(null);
+    olderRequestInFlight.current = false;
     setAcknowledgementError(null);
     setReconciliationError(null);
     setNavigationError(null);
@@ -130,14 +164,14 @@ function useNotificationsController() {
     setLoadErrorState(null);
     if (!actorId) {
       if (actorRef.current === actorId && listRequest.current === request) {
-        setRowsState({ actorId, rows: [] });
+        setRowsState(firstPage(actorId, []));
       }
       return;
     }
     try {
-      const nextRows = await listNotifications(LIST_LIMIT);
+      const nextRows = await listNotificationsWithTimeout(LIST_LIMIT);
       if (actorRef.current !== actorId || listRequest.current !== request) return;
-      setRowsState({ actorId, rows: nextRows });
+      setRowsState(firstPage(actorId, nextRows));
       void unreadRef.current.refresh();
     } catch (error) {
       if (actorRef.current === actorId && listRequest.current === request) {
@@ -145,6 +179,36 @@ function useNotificationsController() {
           actorId,
           message: (error as Error).message || 'Could not load notifications.',
         });
+      }
+    }
+  }, [userId]);
+
+  const loadOlder = useCallback(async () => {
+    const actorId = userId;
+    const current = rowsRef.current;
+    const last = current?.[current.length - 1];
+    if (!actorId || !last || olderRequestInFlight.current) return;
+    const operationGeneration = actorGeneration.current;
+    olderRequestInFlight.current = true;
+    setLoadingOlder(true);
+    setOlderError(null);
+    try {
+      const page = await listNotificationsWithTimeout(LIST_LIMIT, { at: last.at, id: last.id });
+      if (actorRef.current !== actorId || actorGeneration.current !== operationGeneration) return;
+      setRowsState((previous) => {
+        if (previous?.actorId !== actorId) return previous;
+        const seen = new Set(previous.rows.map((row) => row.id));
+        const added = page.filter((row) => !seen.has(row.id));
+        return { actorId, rows: [...previous.rows, ...added], hasMore: page.length >= LIST_LIMIT };
+      });
+    } catch (error) {
+      if (actorRef.current === actorId && actorGeneration.current === operationGeneration) {
+        setOlderError((error as Error).message || 'Could not load older notifications.');
+      }
+    } finally {
+      olderRequestInFlight.current = false;
+      if (actorRef.current === actorId && actorGeneration.current === operationGeneration) {
+        setLoadingOlder(false);
       }
     }
   }, [userId]);
@@ -211,13 +275,13 @@ function useNotificationsController() {
           setAcknowledgementError((error as Error).message || 'Could not mark notifications as read.');
           const request = ++listRequest.current;
           try {
-            const canonicalRows = await listNotifications(LIST_LIMIT);
+            const canonicalRows = await listNotificationsWithTimeout(LIST_LIMIT);
             if (
               actorRef.current === actorId
               && actorGeneration.current === operationGeneration
               && listRequest.current === request
             ) {
-              setRowsState({ actorId, rows: canonicalRows });
+              setRowsState(firstPage(actorId, canonicalRows));
             }
           } catch (reconciliationError) {
             if (actorRef.current === actorId && actorGeneration.current === operationGeneration) {
@@ -245,13 +309,13 @@ function useNotificationsController() {
 
       try {
         const request = ++listRequest.current;
-        const canonicalRows = await listNotifications(LIST_LIMIT);
+        const canonicalRows = await listNotificationsWithTimeout(LIST_LIMIT);
         if (
           actorRef.current === actorId
           && actorGeneration.current === operationGeneration
           && listRequest.current === request
         ) {
-          setRowsState({ actorId, rows: canonicalRows });
+          setRowsState(firstPage(actorId, canonicalRows));
         }
         await unreadRef.current.refresh();
       } catch (error) {
@@ -303,6 +367,9 @@ function useNotificationsController() {
 
   return {
     rows,
+    hasMore,
+    loadingOlder,
+    olderError,
     signedOut: !userId,
     loadError,
     acknowledgementError,
@@ -315,6 +382,7 @@ function useNotificationsController() {
     groups,
     unreadOthers: items?.filter((item) => item.unread && !item.key.startsWith('chat:')).length ?? 0,
     load,
+    loadOlder,
     refresh,
     markRead,
     open,
@@ -325,21 +393,6 @@ export default function NotificationsScreen() {
   const t = useTheme();
   const controller = useNotificationsController();
   const activityExperience = useActivityExperience();
-  const waiting = activityExperience && !controller.signedOut && !controller.loadError && controller.items == null;
-  const [loadTimedOut, setLoadTimedOut] = useState(false);
-  const [loadAttempt, setLoadAttempt] = useState(0);
-
-  useEffect(() => {
-    setLoadTimedOut(false);
-    if (!waiting) return;
-    const timer = setTimeout(() => setLoadTimedOut(true), LOAD_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [waiting, loadAttempt]);
-
-  const retryLoad = () => {
-    setLoadAttempt((attempt) => attempt + 1);
-    void controller.load();
-  };
 
   return (
     <Screen
@@ -361,10 +414,22 @@ export default function NotificationsScreen() {
         />
       ) : controller.loadError ? (
         <ErrorState message={controller.loadError} onRetry={() => void controller.load()} />
-      ) : activityExperience && waiting && loadTimedOut ? (
-        <ErrorState message="Notifications are taking longer than expected to load. Check your connection and try again." onRetry={retryLoad} />
       ) : controller.items == null || controller.groups == null ? (
-        [0, 1, 2, 3].map((index) => <Skeleton key={index} height={72} />)
+        <View
+          accessibilityRole="progressbar"
+          accessibilityLabel="Loading notifications"
+          style={{
+            gap: t.spacing.sm,
+            padding: t.spacing.md,
+            borderRadius: t.radii.lg,
+            borderWidth: 1,
+            borderColor: t.colors.border,
+            backgroundColor: t.colors.surface,
+          }}
+        >
+          <Text variant="caption" color="muted">Loading notifications…</Text>
+          {[0, 1, 2].map((index) => <Skeleton key={index} height={56} />)}
+        </View>
       ) : !controller.items.length ? (
         <EmptyState
           icon="notifications-outline"
@@ -402,8 +467,21 @@ export default function NotificationsScreen() {
               ))}
             </View>
           ))}
+          {activityExperience && controller.hasMore ? (
+            <View style={{ alignItems: 'center' }}>
+              <Button
+                title="Load older notifications"
+                variant="ghost"
+                size="sm"
+                loading={controller.loadingOlder}
+                disabled={controller.loadingOlder}
+                onPress={() => void controller.loadOlder()}
+              />
+            </View>
+          ) : null}
+          {activityExperience ? <InlineAlert message={controller.olderError} tone="danger" /> : null}
           <Text variant="caption" color="muted" style={{ textAlign: 'center' }}>
-            {`Showing ${controller.rows?.length ?? 0} recent notification records (up to ${LIST_LIMIT}; chats are grouped)`}
+            {`Showing ${controller.rows?.length ?? 0} notification records (chats are grouped)`}
           </Text>
         </>
       )}

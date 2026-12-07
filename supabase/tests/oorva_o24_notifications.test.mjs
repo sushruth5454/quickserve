@@ -74,7 +74,8 @@ await db.exec(`
 const migrationFiles = fs.readdirSync(migrationsDir)
   .filter((name) => /^\d{4}[a-z]?_.*\.sql$/.test(name))
   .sort();
-for (const file of migrationFiles.filter((name) => name !== '0134_o24_notifications_oorva.sql')) {
+const deferredUntilNotifications = new Set(['0134_o24_notifications_oorva.sql', '0180_coins_earn_on_completed.sql', '0187_notifications_keyset_paging.sql']);
+for (const file of migrationFiles.filter((name) => !deferredUntilNotifications.has(name))) {
   await db.exec(migration(file));
 }
 await db.exec("set timezone = 'UTC'");
@@ -144,6 +145,8 @@ await db.query(`
   preMigrationUpdatedAt,
 ]);
 await db.exec(migration('0134_o24_notifications_oorva.sql'));
+await db.exec(migration('0180_coins_earn_on_completed.sql'));
+await db.exec(migration('0187_notifications_keyset_paging.sql'));
 
 async function createBookingFixture() {
   const customerId = await createUser('Customer O24');
@@ -267,9 +270,12 @@ await scenario('CM_SQL_LEGACY_TIMESTAMP_PROVENANCE and CM_SQL_PROVENANCE_MARKER_
   const orderedRows = await as(preMigrationRecipient, 'authenticated', `
     select id, at, data from public.list_my_notifications($1::int)
   `, [20]);
+  const keysetRows = await as(preMigrationRecipient, 'authenticated', `
+    select id from public.list_my_notifications($1::int, $2::timestamptz, $3::uuid)
+  `, [20, orderedRows[0]?.at ?? null, orderedRows[0]?.id ?? null]);
   const grants = (await db.query(`
-    select has_function_privilege('authenticated', 'public.list_my_notifications(integer)', 'EXECUTE') as authenticated,
-           has_function_privilege('anon', 'public.list_my_notifications(integer)', 'EXECUTE') as anon,
+    select has_function_privilege('authenticated', 'public.list_my_notifications(integer, timestamp with time zone, uuid)', 'EXECUTE') as authenticated,
+           has_function_privilege('anon', 'public.list_my_notifications(integer, timestamp with time zone, uuid)', 'EXECUTE') as anon,
            has_function_privilege('authenticated', 'public._queue_notification(uuid,text,uuid,text,text,jsonb,text)', 'EXECUTE') as queue_authenticated,
            has_function_privilege('authenticated', 'public.claim_due_notifications(integer)', 'EXECUTE') as claim_authenticated,
            has_function_privilege('service_role', 'public.claim_due_notifications(integer)', 'EXECUTE') as claim_service
@@ -297,6 +303,8 @@ await scenario('CM_SQL_LEGACY_TIMESTAMP_PROVENANCE and CM_SQL_PROVENANCE_MARKER_
     displayed_order: orderedRows
       .filter((row) => [preMigrationRowId, delayedTransportRowId].includes(row.id))
       .map((row) => ({ id: row.id, at: asInstant(row.at), source: row.data?._notification_time_source })),
+    keyset_after_first: keysetRows.map((row) => row.id).slice(0, orderedRows.length - 1),
+    keyset_expected: orderedRows.slice(1).map((row) => row.id),
     grants,
   };
   assertActual(
@@ -319,6 +327,8 @@ await scenario('CM_SQL_LEGACY_TIMESTAMP_PROVENANCE and CM_SQL_PROVENANCE_MARKER_
       && actual.displayed_order[0]?.id === preMigrationRowId
       && actual.displayed_order[1]?.id === delayedTransportRowId
       && actual.displayed_order[1]?.source === 'queued_event'
+      && orderedRows.length >= 2
+      && stableJson(actual.keyset_after_first) === stableJson(actual.keyset_expected)
       && grants.authenticated
       && !grants.anon
       && !grants.queue_authenticated

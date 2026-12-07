@@ -499,6 +499,7 @@ jobs:
              ("0182", "0182_payout_status_clarity.sql"),
              ("0183", "0183_client_error_reporting.sql"),
              ("0184", "0184_integration_switches.sql"),
+             ("0187", "0187_notifications_keyset_paging.sql"),
           ]:
               if applied(version):
                   print(f"{version} already applied; skipped.")

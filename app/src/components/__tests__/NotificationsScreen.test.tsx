@@ -9,7 +9,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: mock
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const mockApi = {
-  listNotifications: jest.fn<Promise<AppNotification[]>, [number?]>(),
+  listNotifications: jest.fn<Promise<AppNotification[]>, [number?, { at: string; id: string }?]>(),
   markNotificationsRead: jest.fn<Promise<void>, [string[] | null]>(),
   getChatHeading: jest.fn<Promise<{ name: string; category: string | null } | null>, [string]>(),
 };
@@ -67,7 +67,18 @@ jest.doMock('react-native', () => {
       'aria-description': accessibilityHint,
       'aria-busy': accessibilityState?.busy,
     }, children),
-    View: ({ children }: { children?: React.ReactNode }) => ReactModule.createElement('div', null, children),
+    View: ({
+      children,
+      accessibilityRole,
+      accessibilityLabel,
+    }: {
+      children?: React.ReactNode;
+      accessibilityRole?: string;
+      accessibilityLabel?: string;
+    }) => ReactModule.createElement('div', {
+      role: accessibilityRole,
+      'aria-label': accessibilityLabel,
+    }, children),
   };
 });
 
@@ -131,7 +142,7 @@ jest.doMock('../ui', () => {
 });
 
 jest.doMock('../../lib/api', () => ({
-  listNotifications: (...args: [number?]) => mockApi.listNotifications(...args),
+  listNotifications: (...args: [number?, { at: string; id: string }?]) => mockApi.listNotifications(...args),
   markNotificationsRead: (...args: [string[] | null]) => mockApi.markNotificationsRead(...args),
   getChatHeading: (...args: [string]) => mockApi.getChatHeading(...args),
 }));
@@ -587,33 +598,58 @@ describe('NotificationsScreen oorva_cx_activity', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/');
   });
 
-  it('a request that never settles ends in an error with retry; OFF keeps skeletons', async () => {
+  it('a request that never settles shows a visible loading state, then an error with retry', async () => {
     jest.useFakeTimers();
     try {
       mockApi.listNotifications.mockImplementation(() => new Promise(() => undefined));
       on();
       const view = await renderScreen();
-      expect(view.querySelectorAll('[data-testid="skeleton"]').length).toBe(4);
+      expect(view.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Loading notifications');
+      expect(view.textContent).toContain('Loading notifications…');
+      expect(view.querySelectorAll('[data-testid="skeleton"]').length).toBe(3);
       await act(async () => { jest.advanceTimersByTime(12_001); });
       const retry = Array.from(view.querySelectorAll('button')).find((b) => b.textContent === 'Try again');
       expect(JSON.stringify({ text: view.textContent, retry: !!retry })).toContain('"retry":true');
+      expect(view.textContent).toContain('taking longer than expected');
       const callsBefore = mockApi.listNotifications.mock.calls.length;
       await click(retry!);
       expect(mockApi.listNotifications.mock.calls.length).toBe(callsBefore + 1);
-      expect(view.querySelectorAll('[data-testid="skeleton"]').length).toBe(4);
+      expect(view.querySelector('[role="progressbar"]')).not.toBeNull();
     } finally {
       jest.useRealTimers();
     }
   });
 
-  it('OFF never times out into an error', async () => {
+  it('a request that never settles also ends in an error with the switch OFF', async () => {
     jest.useFakeTimers();
     try {
       mockApi.listNotifications.mockImplementation(() => new Promise(() => undefined));
       const view = await renderScreen();
-      await act(async () => { jest.advanceTimersByTime(60_000); });
-      expect(view.querySelectorAll('[data-testid="skeleton"]').length).toBe(4);
-      expect(view.querySelector('[role="alert"]')).toBeNull();
+      expect(view.querySelector('[role="progressbar"]')).not.toBeNull();
+      await act(async () => { jest.advanceTimersByTime(12_001); });
+      expect(view.querySelector('[role="progressbar"]')).toBeNull();
+      expect(view.textContent).toContain('taking longer than expected');
+      expect(Array.from(view.querySelectorAll('button')).some((b) => b.textContent === 'Try again')).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a request that never settles on the "load older" path does not leave the button spinning', async () => {
+    jest.useFakeTimers();
+    try {
+      on();
+      mockApi.listNotifications.mockResolvedValueOnce(Array.from({ length: 60 }, (_, index) => notification(
+        `older-${index}`,
+        { at: new Date(Date.UTC(2026, 11, 7, 12, 0, index)).toISOString(), read_at: '2026-12-07T12:00:00.000Z' },
+      )));
+      mockApi.listNotifications.mockImplementation(() => new Promise(() => undefined));
+      const view = await renderScreen();
+      const older = Array.from(view.querySelectorAll('button')).find((b) => b.textContent === 'Load older notifications');
+      expect(older).toBeDefined();
+      await click(older!);
+      await act(async () => { jest.advanceTimersByTime(12_001); });
+      expect(view.textContent).toContain('taking longer than expected');
     } finally {
       jest.useRealTimers();
     }
@@ -624,5 +660,73 @@ describe('NotificationsScreen oorva_cx_activity', () => {
     const view = await renderScreen();
     expect(view.querySelector('button[aria-label^="Unread."]')).not.toBeNull();
     expect(view.textContent).not.toContain('Browse services');
+  });
+});
+
+describe('NotificationsScreen history volume and unknown kinds', () => {
+  const on = () => { mockFlags = { oorva_brand: true, oorva_cx_activity: true }; };
+  const HOSTED_KINDS = [
+    'chat_message', 'proposal_received', 'booking_requested', 'booking_accepted', 'provider_en_route',
+    'quote_sent', 'completion_requested', 'sports_booking_confirmed', 'proposal_request_received',
+    'sports_booking_requested', 'booking_expired', 'payment_received', 'proposal_booked',
+    'sports_booking_cancelled', 'refund_completed', 'booking_declined', 'sports_booking_accepted',
+    'change_order_sent', 'job_completed_payout_scheduled', 'booking_cancelled', 'quote_approved',
+    'support_reply', 'recurring_plan_declined',
+  ];
+  const padded = (index: number) => String(index).padStart(4, '0');
+  const volumeRows = (total: number): AppNotification[] => Array.from({ length: total }, (_, index) =>
+    notification(`n-${padded(index)}`, {
+      kind: HOSTED_KINDS[index % HOSTED_KINDS.length],
+      title: `Row-${padded(index)}`,
+      at: new Date(Date.UTC(2026, 11, 7) - index * 60_000).toISOString(),
+    }));
+  const servePages = (all: AppNotification[]) => {
+    const sorted = [...all].sort((a, b) => (a.at === b.at ? b.id.localeCompare(a.id) : b.at.localeCompare(a.at)));
+    return async (limit = 50, before?: { at: string; id: string }) => {
+      const start = before ? sorted.findIndex((row) => row.at === before.at && row.id === before.id) + 1 : 0;
+      return sorted.slice(start, start + limit);
+    };
+  };
+  const findButton = (view: Element, label: string) =>
+    Array.from(view.querySelectorAll('button')).find((b) => b.textContent?.includes(label));
+
+  it('a notification with an unknown kind renders a generic row instead of disappearing', async () => {
+    on();
+    mockApi.listNotifications.mockResolvedValue([
+      notification('n-unknown', { kind: 'brand_new_kind', title: 'Generic unknown row' }),
+    ]);
+    const view = await renderScreen();
+    expect(view.textContent).toContain('Generic unknown row');
+  });
+
+  it('a 756-row history with every hosted kind pages in bounded chunks to the end', async () => {
+    on();
+    const all = volumeRows(756);
+    mockApi.listNotifications.mockImplementation(servePages(all));
+    const view = await renderScreen();
+    expect(mockApi.listNotifications).toHaveBeenCalledTimes(1);
+    expect(mockApi.listNotifications).toHaveBeenCalledWith(60);
+    expect(view.textContent).toContain('Row-0059');
+    expect(view.textContent).not.toContain('Row-0060');
+
+    expect(findButton(view, 'Load older notifications')).toBeDefined();
+    await click(findButton(view, 'Load older notifications')!);
+    const lastLoaded = all[59]!;
+    expect(mockApi.listNotifications).toHaveBeenLastCalledWith(60, { at: lastLoaded.at, id: lastLoaded.id });
+    expect(view.textContent).toContain('Row-0119');
+    expect(view.textContent).not.toContain('Row-0120');
+
+    for (let page = 0; page < 11; page++) {
+      await click(findButton(view, 'Load older notifications')!);
+    }
+    expect(mockApi.listNotifications).toHaveBeenCalledTimes(13);
+    expect(view.textContent).toContain('Row-0755');
+    expect(findButton(view, 'Load older notifications')).toBeUndefined();
+  }, 30_000);
+
+  it('with the activity switch OFF the first page has no paging control', async () => {
+    mockApi.listNotifications.mockImplementation(servePages(volumeRows(756)));
+    const view = await renderScreen();
+    expect(findButton(view, 'Load older notifications')).toBeUndefined();
   });
 });
