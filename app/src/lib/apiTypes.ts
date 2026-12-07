@@ -289,6 +289,7 @@ export interface CommissionTerms {
 export interface Api {
   // auth
   getSession(): Promise<AuthSession | null>;
+  getAccessToken(): Promise<string | null>;
   onAuthChange(cb: (s: AuthSession | null) => void): () => void;
   sendOtp(phone: string): Promise<void>;
   verifyOtp(phone: string, token: string): Promise<void>;

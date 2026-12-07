@@ -20,6 +20,7 @@ const impl: Api = isDemoMode ? demoApi : supabaseApi;
 
 export const {
   getSession,
+  getAccessToken,
   onAuthChange,
   sendOtp,
   verifyOtp,

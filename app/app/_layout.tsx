@@ -12,6 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConfirmProvider, FullScreenLoader, Text, ToastProvider } from '../src/components/ui';
 import { DemoDataIndicator } from '../src/components/DemoDataIndicator';
 import { AuthProvider, useAuth } from '../src/lib/auth';
+import { getAccessToken } from '../src/lib/api';
 import { LocationProvider } from '../src/lib/locationContext';
 import { PaymentProvider } from '../src/lib/payments';
 import { configureForegroundHandling, registerForPush, resetPushRegistration, setAppBadge, useNotificationRouting } from '../src/lib/push';
@@ -72,7 +73,7 @@ function RootNavigator() {
     setClientErrorRoute(currentPath);
   }, [currentPath]);
   useEffect(() => {
-    setClientErrorAccessToken(session?.access_token ?? null);
+    getAccessToken().then(setClientErrorAccessToken, () => setClientErrorAccessToken(null));
   }, [session]);
   const signedIn = !!session;
   const inAuthGroup = segments[0] === '(auth)';
