@@ -477,6 +477,7 @@ async function completedApprovedBooking(actors) {
   const bookingId = await createVisit(actors);
   const quoteId = await sendQuote(actors, bookingId);
   await approve(actors, bookingId, quoteId, false);
+  await payBalance(actors, bookingId);
   return bookingId;
 }
 
