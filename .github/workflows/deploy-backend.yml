@@ -488,6 +488,7 @@ jobs:
              ("0176", "0176_perf_book_sports_slot_idempotency.sql"),
              ("0178", "0178_perf_client_efficiency.sql"),
              ("0179", "0179_rate_limiting.sql"),
+             ("0182", "0182_payout_status_clarity.sql"),
           ]:
               if applied(version):
                   print(f"{version} already applied; skipped.")

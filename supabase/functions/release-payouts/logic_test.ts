@@ -2,11 +2,28 @@ import { assertEquals } from "jsr:@std/assert@1";
 import {
   alertOnStuckMoneyOps,
   findExistingTransfer,
+  payoutRailStatusValue,
   reconcileStaleTransfer,
   toReleaseRequest,
   type DueTransfer,
   type StaleProcessingTransfer,
 } from "./logic.ts";
+
+Deno.test("rail status is enabled only with gateway keys and the RazorpayX account number", () => {
+  const at = "2026-12-07T14:00:00.000Z";
+  assertEquals(
+    payoutRailStatusValue({ keyIdPresent: true, keySecretPresent: true, accountNumberPresent: true }, at),
+    { enabled: true, route_enabled: true, checked_at: at },
+  );
+  assertEquals(
+    payoutRailStatusValue({ keyIdPresent: true, keySecretPresent: true, accountNumberPresent: false }, at),
+    { enabled: false, route_enabled: true, checked_at: at },
+  );
+  assertEquals(
+    payoutRailStatusValue({ keyIdPresent: false, keySecretPresent: true, accountNumberPresent: true }, at),
+    { enabled: false, route_enabled: false, checked_at: at },
+  );
+});
 
 Deno.test("sports transfer release forwards the claim RPC's venue account and sports booking reference", () => {
   const transfer: DueTransfer = {

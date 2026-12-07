@@ -1,6 +1,6 @@
 /** Pure provider-side derivations (commission tier progress, acceptance/completion rates). */
 import type { CommissionTerms } from './apiTypes';
-import type { BookingStatus, KycStatus, PayoutStatus, ProviderStatementRow } from './types';
+import type { BookingStatus, KycStatus, PayoutStatus, PayoutStatusRow, ProviderStatementRow } from './types';
 
 export interface ProviderStatementTotals {
   gross: number;
@@ -83,6 +83,116 @@ export function payoutStatusCopy(status: PayoutStatus): PayoutStatusCopy {
 export function payoutTransferTimestampLabel(status: PayoutStatus, transferredAt: string | null): string | null {
   if (!transferredAt) return null;
   return status === 'transferred' ? 'Transfer recorded at' : 'Prior transfer recorded at';
+}
+
+const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function istParts(iso: string): Date | null {
+  const t = new Date(iso).getTime();
+  return Number.isFinite(t) ? new Date(t + IST_OFFSET_MS) : null;
+}
+
+/** e.g. "8 Dec 2026, 7:19 pm IST". Manual offset: Hermes Intl time-zone support is not reliable. */
+export function formatIstDateTime(iso: string): string {
+  const d = istParts(iso);
+  if (!d) return 'an unknown time';
+  const hour24 = d.getUTCHours();
+  const hour12 = hour24 % 12 || 12;
+  const minutes = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${hour12}:${minutes} ${hour24 < 12 ? 'am' : 'pm'} IST`;
+}
+
+/** e.g. "8 Dec 2026". */
+export function formatIstDate(iso: string): string {
+  const d = istParts(iso);
+  if (!d) return 'an unknown date';
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+export function payoutBreakdownMatches(p: { gross: number; commission: number; gst: number; amount: number }): boolean {
+  return p.gross - p.commission - p.gst === p.amount;
+}
+
+export interface PayoutStateCopy {
+  label: string;
+  detail: string;
+  tone: 'warning' | 'danger' | 'success' | 'neutral';
+  /** True when the provider must add or verify a payout account (screen shows a button to set it up). */
+  needsAccount: boolean;
+}
+
+/** Copy for a server-derived payout state (get_my_payout_statuses). Presentation only: no money state is inferred here. */
+export function payoutStateCopy(row: PayoutStatusRow): PayoutStateCopy {
+  const none = { needsAccount: false };
+  switch (row.payout_state) {
+    case 'demo':
+      return { label: 'Demo only', detail: 'This simulated payout will not be transferred to a bank.', tone: 'neutral', ...none };
+    case 'transferred':
+      return {
+        label: row.state_at ? `Transferred on ${formatIstDate(row.state_at)}` : 'Transferred',
+        detail: row.utr ? `Bank reference (UTR): ${row.utr}` : 'The bank reference is not available here.',
+        tone: 'success',
+        ...none,
+      };
+    case 'partially_transferred':
+      return { label: 'Partly transferred', detail: 'Part of this payout was transferred; the rest is still pending.', tone: 'warning', ...none };
+    case 'reversed':
+      return { label: 'Reversed', detail: 'This payout was reversed.', tone: 'neutral', ...none };
+    case 'partially_reversed':
+      return { label: 'Partly reversed', detail: 'Part of this payout was reversed; see the adjustment amount.', tone: 'neutral', ...none };
+    case 'failed':
+      return {
+        label: 'Transfer failed',
+        detail: 'The transfer failed after repeated attempts. This payout is not confirmed as paid.',
+        tone: 'danger',
+        ...none,
+      };
+    case 'dispute_hold':
+      return { label: 'On hold · dispute', detail: 'This payout is on hold while the dispute is reviewed.', tone: 'danger', ...none };
+    case 'processing':
+      return {
+        label: 'Processing',
+        detail: row.state_at ? `A bank transfer started ${formatIstDateTime(row.state_at)}.` : 'A bank transfer is in progress.',
+        tone: 'warning',
+        ...none,
+      };
+    case 'rail_not_enabled':
+      return {
+        label: 'Payouts not enabled yet',
+        detail: 'Bank transfers are not active on this platform yet. This payout is waiting for them to be enabled.',
+        tone: 'warning',
+        ...none,
+      };
+    case 'retrying': {
+      const attempts = row.failed_attempts ?? 0;
+      const next = row.state_at ? ` Next attempt ${formatIstDateTime(row.state_at)}.` : '';
+      return {
+        label: "Failed — we'll retry",
+        detail: `${attempts === 1 ? 'The last attempt' : `The last ${attempts} attempts`} did not go through.${next}`,
+        tone: 'warning',
+        ...none,
+      };
+    }
+    case 'on_hold':
+      return {
+        label: row.hold_until ? `On hold until ${formatIstDateTime(row.hold_until)}` : 'On hold',
+        detail: 'Held for 24 h after completion for disputes and refunds.',
+        tone: 'warning',
+        ...none,
+      };
+    case 'needs_account':
+      return {
+        label: 'Payout account needed',
+        detail: 'Add and verify your payout account so this payout can be transferred.',
+        tone: 'warning',
+        needsAccount: true,
+      };
+    case 'queued':
+      return { label: 'Queued for transfer', detail: 'Waiting for the next transfer run.', tone: 'neutral', ...none };
+    case 'unknown':
+      return { label: 'Status unavailable', detail: 'The payout status is not available right now.', tone: 'neutral', ...none };
+  }
 }
 
 export interface PayoutVerificationCopy {

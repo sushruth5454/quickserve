@@ -1,8 +1,8 @@
 import { paymentRefundPresentation, paymentRowLabel, shouldShowPaymentRow } from '../bookingDetail/model';
 import { formatINR } from '../../lib/money';
-import { payoutStatusCopy, payoutTransferTimestampLabel } from '../../lib/providerInsights';
+import { payoutBreakdownMatches, payoutStateCopy, payoutStatusCopy, payoutTransferTimestampLabel } from '../../lib/providerInsights';
 import type { AdminBookingDetail, AdminProblemPayout } from '../../lib/adminApi';
-import type { Payment, PaymentSchedule, Payout, PayoutStatus } from '../../lib/types';
+import type { Payment, PaymentSchedule, Payout, PayoutStatus, PayoutStatusRow } from '../../lib/types';
 
 export type MoneyActor = 'customer' | 'provider_owner' | 'manager' | 'staff' | 'admin';
 export type MoneyParent =
@@ -19,7 +19,7 @@ export type MoneyTransactionInput =
   | (Common & { kind: 'payment'; payment: Payment; schedules: Pick<PaymentSchedule, 'payment_id' | 'label'>[] })
   | (Omit<Common, 'actor'> & { kind: 'admin-payment'; actor: 'admin'; payment: AdminPaymentProjection })
   | (Common & { kind: 'refund'; id: string; paymentId: string; amount: number; status: NonNullable<Payment['refunds']>[number]['status']; at: string | null })
-  | (Common & { kind: 'payout'; id: string; amount: number; status: PayoutStatus; gross: number; commission: number; gst?: number; reversal?: number; createdAt?: string; releaseAfter?: string; transferredAt?: string | null; transferRef?: string | null; utr?: string | null })
+  | (Common & { kind: 'payout'; id: string; amount: number; status: PayoutStatus; gross: number; commission: number; gst?: number; reversal?: number; createdAt?: string; releaseAfter?: string; transferredAt?: string | null; transferRef?: string | null; utr?: string | null; serverStatus?: PayoutStatusRow | null })
   | (Common & { kind: 'transfer'; id: string; amount: number; status: 'pending' | 'processing' | 'transferred' | 'failed'; rail?: string | null; gatewayStatus?: string | null; at?: string | null; recoveredAmount?: number; reversedAmount?: number });
 
 export interface MoneyTransactionView {
@@ -147,7 +147,7 @@ export function presentMoneyTransaction(input: MoneyTransactionInput): MoneyTran
     };
   }
   if (input.kind === 'payout') {
-    const status = payoutStatusCopy(input.status);
+    const status = input.serverStatus ? payoutStateCopy(input.serverStatus) : payoutStatusCopy(input.status);
     metadataRows.push({ label: 'Payout', value: input.id });
     if (input.transferredAt) metadataRows.push({ label: payoutTransferTimestampLabel(input.status, input.transferredAt) ?? 'Transfer recorded at', value: input.transferredAt });
     else if (input.status === 'pending' && input.releaseAfter) metadataRows.push({ label: 'Release after', value: input.releaseAfter });
@@ -162,7 +162,11 @@ export function presentMoneyTransaction(input: MoneyTransactionInput): MoneyTran
     ];
     if (input.gst != null) breakdownRows.push({ label: 'GST on commission', value: formatPayoutDeduction(input.gst) });
     if (input.reversal != null && input.reversal > 0) breakdownRows.push({ label: 'Recorded transfer reversals (not deducted again)', value: formatINR(input.reversal) });
-    return { ...base, title: 'Current payout amount recorded', amountText: formatINR(input.amount), statusLabel: status.label, tone: status.tone, qualifiers: [status.detail], breakdownRows };
+    const qualifiers = [status.detail];
+    if (input.serverStatus && input.gst != null && !payoutBreakdownMatches({ gross: input.gross, commission: input.commission, gst: input.gst, amount: input.amount })) {
+      qualifiers.push('The recorded amount differs from billed − commission − GST. Contact support before relying on this figure.');
+    }
+    return { ...base, title: 'Current payout amount recorded', amountText: formatINR(input.amount), statusLabel: status.label, tone: status.tone, qualifiers, breakdownRows };
   }
   metadataRows.push({ label: 'Transfer', value: input.id });
   if (input.at) metadataRows.push({ label: 'Recorded at', value: input.at });

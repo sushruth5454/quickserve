@@ -15,15 +15,16 @@ import {
   SkeletonCard,
   Text,
 } from '../../components/ui';
-import { getProviderStatement } from '../../lib/api';
+import { getMyPayoutStatuses, getProviderStatement } from '../../lib/api';
 import { formatINR } from '../../lib/money';
 import {
+  payoutStateCopy,
   payoutStatusCopy,
   payoutTransferTimestampLabel,
   summarizeProviderStatement,
 } from '../../lib/providerInsights';
 import { useAppFeatureFlags } from '../../lib/featureFlags';
-import type { ProviderStatementRow } from '../../lib/types';
+import type { PayoutStatusRow, ProviderStatementRow } from '../../lib/types';
 import { useTheme } from '../../theme';
 import { useAuth } from '../../lib/auth';
 import { formatMoneyReadAt } from '../money/moneyReadback';
@@ -59,13 +60,25 @@ export default function EarningsStatement() {
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const range = useMemo(() => monthRange(month), [month]);
+  const statusClarityEnabled = flags.isOn('payout_status_clarity');
   const readback = useMoneyReadback({
-    key: `provider-statement:${userId ?? 'signed-out'}:${activeRole}:${range.from}:${range.to}`,
+    key: `provider-statement:${userId ?? 'signed-out'}:${activeRole}:${range.from}:${range.to}:${statusClarityEnabled}`,
     enabled: enabled && Boolean(userId),
-    read: () => getProviderStatement(range.from, range.to),
+    read: async () => {
+      const statementRows = await getProviderStatement(range.from, range.to);
+      const payoutStatuses = statusClarityEnabled && statementRows.length > 0
+        ? await getMyPayoutStatuses(statementRows.map((r) => r.payout_id))
+        : [];
+      return { rows: statementRows, payoutStatuses };
+    },
   });
-  const rows = readback.data ?? [];
+  const rows = readback.data?.rows ?? [];
   const load = readback.reload;
+  const serverStatusById = useMemo(() => {
+    const map = new Map<string, PayoutStatusRow>();
+    for (const row of readback.data?.payoutStatuses ?? []) map.set(row.payout_id, row);
+    return map;
+  }, [readback.data?.payoutStatuses]);
 
   const totals = useMemo(() => summarizeProviderStatement(rows ?? []), [rows]);
 
@@ -173,7 +186,9 @@ export default function EarningsStatement() {
                 <Text variant="caption" color="muted">Payout records are read-only; opening a booking does not change them.</Text>
                 {rows.length === 0 ? (
                   <EmptyState title="No payouts this month" message="Payout records for this month will appear here." />
-                ) : rows.map((row) => moneyLayoutEnabled ? <StatementTransaction key={row.payout_id} row={row} /> : <StatementRow key={row.payout_id} row={row} />)}
+                ) : rows.map((row) => moneyLayoutEnabled
+                  ? <StatementTransaction key={row.payout_id} row={row} serverStatus={serverStatusById.get(row.payout_id)} />
+                  : <StatementRow key={row.payout_id} row={row} serverStatus={serverStatusById.get(row.payout_id)} />)}
               </View>
             </>
           )}
@@ -183,7 +198,12 @@ export default function EarningsStatement() {
   );
 }
 
-function StatementTransaction({ row }: { row: ProviderStatementRow }) {
+function openPayoutAccount() {
+  router.push({ pathname: '/provider-profile/[section]', params: { section: 'payouts', returnTo: 'hub' } });
+}
+
+function StatementTransaction({ row, serverStatus }: { row: ProviderStatementRow; serverStatus?: PayoutStatusRow }) {
+  const t = useTheme();
   const parent = row.sports_booking_id
     ? { kind: 'sports' as const, id: row.sports_booking_id }
     : row.booking_id ? { kind: 'service' as const, id: row.booking_id } : null;
@@ -192,17 +212,25 @@ function StatementTransaction({ row }: { row: ProviderStatementRow }) {
     status: row.status, gross: row.gross, commission: row.commission, gst: row.gst_on_commission,
     reversal: row.reversed_amount, createdAt: row.date, releaseAfter: row.release_after,
     transferredAt: row.transferred_at, transferRef: row.razorpay_transfer_id, utr: row.utr,
+    serverStatus,
   });
   if (!transaction) return null;
-  return <TransactionCard transaction={transaction} onOpen={(target) => {
-    if (target.kind === 'sports') router.push({ pathname: '/sports-booking/[id]', params: { id: target.id } });
-    else if (target.kind === 'service') router.push({ pathname: '/booking/[id]', params: { id: target.id } });
-  }} />;
+  return (
+    <View style={{ gap: t.spacing.xs }}>
+      <TransactionCard transaction={transaction} onOpen={(target) => {
+        if (target.kind === 'sports') router.push({ pathname: '/sports-booking/[id]', params: { id: target.id } });
+        else if (target.kind === 'service') router.push({ pathname: '/booking/[id]', params: { id: target.id } });
+      }} />
+      {serverStatus?.payout_state === 'needs_account' ? (
+        <Button title="Set up payout account" size="sm" variant="outline" onPress={openPayoutAccount} />
+      ) : null}
+    </View>
+  );
 }
 
-function StatementRow({ row }: { row: ProviderStatementRow }) {
+function StatementRow({ row, serverStatus }: { row: ProviderStatementRow; serverStatus?: PayoutStatusRow }) {
   const t = useTheme();
-  const status = payoutStatusCopy(row.status);
+  const status = serverStatus ? payoutStateCopy(serverStatus) : payoutStatusCopy(row.status);
   const openTarget = () => {
     if (row.sports_booking_id) {
       router.push({ pathname: '/sports-booking/[id]', params: { id: row.sports_booking_id } });
@@ -211,7 +239,7 @@ function StatementRow({ row }: { row: ProviderStatementRow }) {
     }
   };
   const releaseDate = new Date(row.release_after);
-  const pendingDetail = row.status === 'pending'
+  const pendingDetail = row.status === 'pending' && !serverStatus
     ? releaseDate.getTime() > Date.now()
       ? `Scheduled for ${fmtWhen(row.release_after)}`
       : 'Awaiting transfer; the scheduled release time has passed.'
@@ -262,6 +290,9 @@ function StatementRow({ row }: { row: ProviderStatementRow }) {
         ) : null}
         <Text variant="caption" color="muted" critical>Payout {row.payout_id}</Text>
       </Pressable>
+      {serverStatus?.payout_state === 'needs_account' ? (
+        <Button title="Set up payout account" size="sm" variant="outline" onPress={openPayoutAccount} />
+      ) : null}
     </Card>
   );
 }

@@ -36,6 +36,7 @@ import type {
   Payment,
   Payout,
   ProviderStatementRow,
+  PayoutStatusRow,
   Profile,
   Provider,
   ProviderJob,
@@ -841,6 +842,12 @@ export async function listMyPayouts(): Promise<Payout[]> {
 export async function getProviderStatement(from: string, to: string): Promise<ProviderStatementRow[]> {
   await requireUserId();
   return unwrap(await supabase.rpc('get_provider_statement', { p_from: from, p_to: to }));
+}
+
+export async function getMyPayoutStatuses(payoutIds: string[]): Promise<PayoutStatusRow[]> {
+  await requireUserId();
+  if (!payoutIds.length) return [];
+  return unwrap(await supabase.rpc('get_my_payout_statuses', { p_payout_ids: payoutIds }));
 }
 
 // ---------- Chat & realtime ----------
