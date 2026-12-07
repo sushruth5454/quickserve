@@ -78,6 +78,28 @@ class DatabaseAndLogsTests(unittest.TestCase):
         self.assertFalse(hc.logs_check("logs_edge", "Edge 5xx", 10, 15, CFG_LOGS)["breached"])
 
 
+class ClientErrorsTests(unittest.TestCase):
+    CFG_CLIENT = {"window_minutes": 15, "events_max": 100, "new_fingerprints_max": 5}
+
+    def test_client_errors_ok_within_thresholds(self):
+        result = hc.client_errors_check({"events": 100, "new_fingerprints": 5}, self.CFG_CLIENT)
+        self.assertFalse(result["breached"])
+
+    def test_client_errors_breach_on_event_count(self):
+        result = hc.client_errors_check({"events": 101, "new_fingerprints": 0}, self.CFG_CLIENT)
+        self.assertTrue(result["breached"])
+
+    def test_client_errors_breach_on_new_fingerprint_spike(self):
+        result = hc.client_errors_check({"events": 3, "new_fingerprints": 6}, self.CFG_CLIENT)
+        self.assertTrue(result["breached"])
+        self.assertIn("6 new fingerprints", result["value"])
+
+    def test_client_errors_sql_is_bounded_to_window(self):
+        sql = hc.db_client_errors_sql(self.CFG_CLIENT)
+        self.assertIn("interval '15 minutes'", sql)
+        self.assertIn("public.client_error_events", sql)
+
+
 class IssueDecisionTests(unittest.TestCase):
     def test_issue_action_matrix(self):
         self.assertEqual(hc.issue_action(False, True), "open")

@@ -9,8 +9,15 @@ const fs = require('fs') as {
   readdirSync(directory: string): string[];
 };
 const path = require('path') as { resolve(...parts: string[]): string; join(...parts: string[]): string };
+const { execFileSync } = require('child_process') as {
+  execFileSync(file: string, args: string[], options: { cwd: string; encoding: 'utf8' }): string;
+};
+const crypto = require('crypto') as {
+  createHash(algorithm: string): { update(data: string): { digest(encoding: 'hex'): string } };
+};
 const identity = require('../../../native-identity') as {
   applyCandidateIdentity(appJson: Json, release: Json, geometry: Json, options?: Json): Json;
+  applyPlayProductionIdentity(appJson: Json, release: Json, geometry: Json, options?: Json): Json;
   verifyNativeAssets(repoRoot: string): { path: string; ok: boolean; problems: string[] }[];
 };
 
@@ -28,6 +35,12 @@ const withProject = (): Json => ({
 });
 
 describe('production native identity is unchanged by the Oorva candidate', () => {
+  it('keeps the committed app.json byte-identical (Expo Go and publish-app read it unchanged)', () => {
+    const committed = execFileSync('git', ['show', 'HEAD:app/app.json'], { cwd: repoRoot, encoding: 'utf8' });
+    const sha = crypto.createHash('sha256').update(committed).digest('hex');
+    expect(sha).toBe('62b18caea5879afcde0a5a979e46e1687a4abfbe435ee422d31bc0f896b612b6');
+  });
+
   it('keeps the existing app.json identity, assets, runtime and update settings', () => {
     const expo = appJson.expo;
     expect(expo.name).toBe('QuickServe');
@@ -55,7 +68,13 @@ describe('production native identity is unchanged by the Oorva candidate', () =>
     expect(fs.readdirSync(appDir).filter((file) => file.startsWith('app.config.'))).toEqual([]);
     expect(easJson.build.development).toEqual({ distribution: 'internal', android: { buildType: 'apk' }, environment: 'development' });
     expect(easJson.build.preview).toEqual({ distribution: 'internal', android: { buildType: 'apk' }, environment: 'preview' });
-    expect(easJson.build.production).toEqual({ autoIncrement: true, android: { buildType: 'app-bundle' }, environment: 'production' });
+    expect(easJson.build.production).toEqual({
+      autoIncrement: true,
+      android: { buildType: 'app-bundle' },
+      environment: 'production',
+      channel: 'production',
+      env: { APP_VARIANT: 'production' },
+    });
     const buildApk = workflow('build-apk.yml');
     const publishApp = workflow('publish-app.yml');
     expect(buildApk).toContain('APK_RUNTIME: apk-1');
@@ -196,5 +215,88 @@ describe('Oorva candidate build isolation', () => {
       'app/assets/brand/native/splash-icon.png',
     ]);
     expect(rows.filter((row) => !row.ok)).toEqual([]);
+  });
+});
+
+describe('Oorva Play production identity', () => {
+  const play = release.playProduction;
+  const input = withProject();
+  const snapshot = JSON.stringify(input);
+  const output = identity.applyPlayProductionIdentity(input, release, geometry, { sourceSha: 'abc123', requireProjectId: true });
+  const expo = output.expo;
+
+  it('is applied to a copy, not to the committed app.json', () => {
+    expect(JSON.stringify(input)).toBe(snapshot);
+    expect(appJson.expo.name).toBe('QuickServe');
+  });
+
+  it('uses the permanent Oorva identity, production runtime and channel', () => {
+    expect(expo.name).toBe('Oorva');
+    expect(expo.android.package).toBe('com.oorva.app');
+    expect(expo.ios.bundleIdentifier).toBe('com.oorva.app');
+    expect(expo.scheme).toEqual(['oorva', 'quickserve']);
+    expect(expo.runtimeVersion).toBe('oorva-production-1');
+    expect(expo.updates.url).toBe('https://u.expo.dev/00000000-0000-4000-8000-000000000000');
+    expect(expo.extra.appVariant).toBe('production');
+    expect(expo.extra.nativeRelease).toEqual({
+      variant: 'production',
+      runtimeVersion: 'oorva-production-1',
+      channel: 'production',
+      sourceSha: 'abc123',
+    });
+    expect(play.channel).toBe('production');
+    expect(play.easBuildProfile).toBe('production');
+    expect(play.platforms).toEqual(['android']);
+    expect(play.iosStatus).toMatch(/^NOT VERIFIED/);
+  });
+
+  it('is isolated from the candidate, apk and Expo Go identities', () => {
+    expect(expo.runtimeVersion).not.toBe(release.candidate.runtimeVersion);
+    expect(expo.runtimeVersion).not.toBe(release.production.androidRuntimeVersion);
+    expect(expo.extra.nativeRelease.channel).not.toBe(release.candidate.channel);
+    expect(expo.extra.nativeRelease.channel).not.toBe(release.production.androidChannel);
+    expect(expo.extra.nativeRelease.channel).not.toBe(release.production.expoGoUpdateBranch);
+    expect(expo.android.package).not.toBe(release.production.androidPackage);
+    expect(expo.android.package).not.toBe(release.candidate.androidPackage);
+  });
+
+  it('wires the approved native assets and keeps the permission list unchanged', () => {
+    const base = './assets/brand/native';
+    expect(expo.icon).toBe(`${base}/icon.png`);
+    expect(expo.web.favicon).toBe(`${base}/favicon.png`);
+    expect(expo.android.adaptiveIcon.foregroundImage).toBe(`${base}/android-icon-foreground.png`);
+    expect(expo.android.permissions).toEqual(appJson.expo.android.permissions);
+  });
+
+  it('requires an EAS project id when applied for a build', () => {
+    expect(() => identity.applyPlayProductionIdentity(appJson, release, geometry, { requireProjectId: true })).toThrow('projectId');
+  });
+});
+
+describe('Oorva production AAB workflow', () => {
+  const text = workflow('build-production-aab.yml');
+
+  it('runs only on manual dispatch, from main, in the production environment', () => {
+    expect(text).toMatch(/^on:\n  workflow_dispatch:\n/m);
+    expect(text).not.toMatch(/^\s+(push|pull_request|schedule):/m);
+    expect(text).toContain('refs/heads/main');
+    expect(text).toMatch(/^\s+environment: production$/m);
+  });
+
+  it('builds the production profile and never submits or publishes an update', () => {
+    expect(text).toContain('--profile production --non-interactive');
+    expect(text).toContain('node native-identity.js apply app.json --variant production');
+    expect(text).toMatch(/APP_VARIANT: production/);
+    expect(text).not.toMatch(/eas\s+(submit|update)/);
+    expect(text).not.toContain('wmeqpfcaeamweizhkkxq');
+  });
+
+  it('gates on the generated Android project targeting and compiling against API 36', () => {
+    expect(text).toContain('npx expo prebuild --platform android --no-install');
+    expect(text).toContain('API gate passed: targetSdk and compileSdk are 36');
+  });
+
+  it('refuses demo or test flags in the production build', () => {
+    expect(text).toContain('EXPO_PUBLIC_FORCE_TEST_LOCATION EXPO_PUBLIC_DEMO_CITY EXPO_PUBLIC_DEMO_PAYMENT');
   });
 });

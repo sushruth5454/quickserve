@@ -12,11 +12,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConfirmProvider, FullScreenLoader, Text, ToastProvider } from '../src/components/ui';
 import { DemoDataIndicator } from '../src/components/DemoDataIndicator';
 import { AuthProvider, useAuth } from '../src/lib/auth';
+import { getAccessToken } from '../src/lib/api';
 import { LocationProvider } from '../src/lib/locationContext';
 import { PaymentProvider } from '../src/lib/payments';
 import { configureForegroundHandling, registerForPush, resetPushRegistration, setAppBadge, useNotificationRouting } from '../src/lib/push';
 import { UnreadProvider, useUnread } from '../src/lib/unreadContext';
 import { LanguageProvider } from '../src/i18n';
+import { installGlobalErrorHandlers, setClientErrorAccessToken, setClientErrorRoute } from '../src/lib/clientErrors/reporter';
 import { ThemeProvider, useTheme } from '../src/theme';
 import { RouteErrorBoundary } from '../src/components/RouteErrorBoundary';
 import { canGuestBrowse, isBrowseRoute, isGuestGatedCustomerTab, safeReturnTo } from '../src/lib/authGate';
@@ -58,12 +60,21 @@ function NotificationsBridge({ ready }: { ready: boolean }) {
 }
 
 function RootNavigator() {
-  const { session, loading, restoreStatus, retryRestore, choosingRole } = useAuth();
+  const { session, loading, restoreStatus, retryRestore, choosingRole, userId } = useAuth();
   const t = useTheme();
   const segments = useSegments();
   const currentPath = usePathname();
   const { features } = useFeatureControlState();
   const featureControlHydrated = useFeatureControlHydrationReady();
+  useEffect(() => {
+    installGlobalErrorHandlers();
+  }, []);
+  useEffect(() => {
+    setClientErrorRoute(currentPath);
+  }, [currentPath]);
+  useEffect(() => {
+    getAccessToken().then(setClientErrorAccessToken, () => setClientErrorAccessToken(null));
+  }, [session]);
   const signedIn = !!session;
   const inAuthGroup = segments[0] === '(auth)';
   // Public pages (safety, terms, privacy) are linked from the login screen.

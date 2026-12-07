@@ -10,6 +10,7 @@ import type {
   Payment,
   Payout,
   ProviderStatementRow,
+  PayoutStatusRow,
   Profile,
   Provider,
   ProviderJob,
@@ -300,6 +301,7 @@ export interface CommissionTerms {
 export interface Api {
   // auth
   getSession(): Promise<AuthSession | null>;
+  getAccessToken(): Promise<string | null>;
   onAuthChange(cb: (s: AuthSession | null) => void): () => void;
   sendOtp(phone: string): Promise<void>;
   verifyOtp(phone: string, token: string): Promise<void>;
@@ -388,6 +390,7 @@ export interface Api {
   getProviderJobs(): Promise<ProviderJob[]>;
   listMyPayouts(): Promise<Payout[]>;
   getProviderStatement(from: string, to: string): Promise<ProviderStatementRow[]>;
+  getMyPayoutStatuses(payoutIds: string[]): Promise<PayoutStatusRow[]>;
   // chat & realtime
   listMessages(bookingId: string): Promise<Message[]>;
   sendMessage(bookingId: string, body: string): Promise<void>;

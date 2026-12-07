@@ -45,6 +45,20 @@ export interface DueTransfer {
   idempotency_key: string;
 }
 
+// Claimed transfers whose rail is not configured in this environment go back to 'pending' instead of being
+// released; without this, each cron run would burn an attempt and fail the transfer after five runs.
+export function planDueTransfers(
+  due: DueTransfer[],
+  configuredRails: ReadonlySet<RailName>,
+): { release: DueTransfer[]; hold: DueTransfer[] } {
+  const release: DueTransfer[] = [];
+  const hold: DueTransfer[] = [];
+  for (const t of due) {
+    (configuredRails.has(t.rail) ? release : hold).push(t);
+  }
+  return { release, hold };
+}
+
 export function toReleaseRequest(t: DueTransfer) {
   return {
     transferId: t.transfer_id,
@@ -144,6 +158,22 @@ export async function reconcileStaleTransfer(
     : await admin.rpc("reset_stale_processing_transfer", { p_transfer_id: transfer.transfer_id });
   if (result.error) throw new Error(result.error.message);
   return existing ? "completed" : "reset";
+}
+
+export interface RailEnvPresence {
+  keyIdPresent: boolean;
+  keySecretPresent: boolean;
+  accountNumberPresent: boolean;
+}
+
+// Presence booleans only: this value is stored in app_config and read by get_my_payout_statuses.
+export function payoutRailStatusValue(presence: RailEnvPresence, checkedAt: string) {
+  const gatewayKeys = presence.keyIdPresent && presence.keySecretPresent;
+  return {
+    enabled: gatewayKeys && presence.accountNumberPresent,
+    route_enabled: gatewayKeys,
+    checked_at: checkedAt,
+  };
 }
 
 export function alertOnStuckMoneyOps(

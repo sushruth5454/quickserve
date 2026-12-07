@@ -408,6 +408,31 @@ const pageArgs = adminPageArgs;
 
 export const amIAdmin = () => rpc<boolean>('am_i_admin');
 export const getAppFeatures = () => rpc<AdminFeatures>('get_app_features');
+
+export interface ClientErrorTop {
+  fingerprint: string;
+  error_name: string | null;
+  message: string | null;
+  stack: string | null;
+  route: string | null;
+  first_seen: string;
+  last_seen: string;
+  events: number;
+  occurrences: number;
+  installs: number;
+}
+
+export interface ClientErrorSummary {
+  window_hours: number;
+  total_occurrences: number;
+  total_events: number;
+  top: ClientErrorTop[];
+  by_platform: { platform: string; occurrences: number }[];
+  by_version: { app_version: string | null; platform: string; occurrences: number }[];
+}
+
+export const getClientErrorSummary = (windowHours: number) =>
+  rpc<ClientErrorSummary>('admin_client_error_summary', { p_window_hours: windowHours });
 export const listFeatures = () => rpc<AdminFeature[]>('admin_list_features');
 export const setFeature = (key: string, enabled: boolean) => rpc<AdminFeatures>('admin_set_feature', { p_key: key, p_enabled: enabled });
 export const getDashboard = (days = 30) => rpc<AdminDashboard>('admin_dashboard', { p_days: days });

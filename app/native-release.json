@@ -1,12 +1,26 @@
 {
   "schemaVersion": 1,
   "stageId": "O33",
-  "note": "Single source for reviewed native runtime/channel identities. Only build-oorva-candidate.yml consumes the candidate entry. The production entry documents the literals still owned by build-apk.yml and publish-app.yml; it is not consumed and changes only at D07b.",
+  "note": "Single source for reviewed native runtime/channel identities. build-oorva-candidate.yml consumes the candidate entry; build-production-aab.yml consumes playProduction. The production entry documents the literals still owned by build-apk.yml and publish-app.yml; it is not consumed and changes only at D07b.",
   "production": {
     "androidPackage": "com.quickserve.app",
     "androidRuntimeVersion": "apk-1",
     "androidChannel": "apk",
     "expoGoUpdateBranch": "preview"
+  },
+  "playProduction": {
+    "variant": "production",
+    "name": "Oorva",
+    "androidPackage": "com.oorva.app",
+    "iosBundleIdentifier": "com.oorva.app",
+    "scheme": ["oorva", "quickserve"],
+    "runtimeVersion": "oorva-production-1",
+    "channel": "production",
+    "easBuildProfile": "production",
+    "platforms": ["android"],
+    "iosStatus": "NOT VERIFIED: no Apple developer account, signing or device; Play Store only",
+    "signing": "EAS-managed upload key; Google Play App Signing (owner enrols at first upload)",
+    "schemeNote": "quickserve is kept so links created by the pre-Oorva app still open this app"
   },
   "candidate": {
     "variant": "oorva-candidate",

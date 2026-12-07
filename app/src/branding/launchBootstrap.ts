@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { createColdStartLatch, isBinaryEligible, LAUNCH_WATCHDOG_MS } from './launchModel';
+import { createColdStartLatch, isBinaryEligible, isLaunchAppVariant, LAUNCH_WATCHDOG_MS } from './launchModel';
 
 type SplashModule = {
   preventAutoHideAsync?: () => Promise<unknown>;
@@ -18,7 +18,7 @@ const splashModule = getSplashModule();
 export const launchBinaryEligible = isBinaryEligible({
   platform: Platform.OS,
   isExpoGo: Constants.executionEnvironment === ExecutionEnvironment.StoreClient,
-  hasCandidateCapability: Constants.expoConfig?.extra?.appVariant === 'oorva-candidate',
+  hasCandidateCapability: isLaunchAppVariant(Constants.expoConfig?.extra?.appVariant),
   hasSplashModule: splashModule !== null,
 });
 

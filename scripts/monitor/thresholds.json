@@ -22,5 +22,10 @@
   },
   "payments": {
     "stuck_minutes": 30
+  },
+  "client_errors": {
+    "window_minutes": 15,
+    "events_max": 100,
+    "new_fingerprints_max": 5
   }
 }
