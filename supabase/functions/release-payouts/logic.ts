@@ -146,6 +146,22 @@ export async function reconcileStaleTransfer(
   return existing ? "completed" : "reset";
 }
 
+export interface RailEnvPresence {
+  keyIdPresent: boolean;
+  keySecretPresent: boolean;
+  accountNumberPresent: boolean;
+}
+
+// Presence booleans only: this value is stored in app_config and read by get_my_payout_statuses.
+export function payoutRailStatusValue(presence: RailEnvPresence, checkedAt: string) {
+  const gatewayKeys = presence.keyIdPresent && presence.keySecretPresent;
+  return {
+    enabled: gatewayKeys && presence.accountNumberPresent,
+    route_enabled: gatewayKeys,
+    checked_at: checkedAt,
+  };
+}
+
 export function alertOnStuckMoneyOps(
   operations: StuckMoneyOperation[],
   log: (...args: unknown[]) => void = console.error,

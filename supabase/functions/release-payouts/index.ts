@@ -4,6 +4,7 @@ import { type RailName } from "../_shared/payout-rail.ts";
 import { PAYOUT_ACCOUNT_COLUMNS, railsFromEnv, refreshBeneficiary, type PayoutAccountRow } from "../_shared/payout-beneficiary.ts";
 import {
   alertOnStuckMoneyOps,
+  payoutRailStatusValue,
   reconcileStaleTransfer,
   toReleaseRequest,
   type DueTransfer,
@@ -32,6 +33,21 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
   const rails = railsFromEnv();
+
+  // Rail readiness for the provider payout status view (presence booleans only; no secret values).
+  const railStatus = payoutRailStatusValue(
+    {
+      keyIdPresent: Boolean(Deno.env.get("RAZORPAY_KEY_ID")),
+      keySecretPresent: Boolean(Deno.env.get("RAZORPAY_KEY_SECRET")),
+      accountNumberPresent: Boolean(Deno.env.get("RAZORPAYX_ACCOUNT_NUMBER")),
+    },
+    new Date().toISOString(),
+  );
+  const railStatusWrite = await admin.from("app_config").upsert(
+    { key: "payout_rail_status", value: railStatus, updated_at: railStatus.checked_at },
+    { onConflict: "key" },
+  );
+  if (railStatusWrite.error) console.error("payout_rail_status write failed", railStatusWrite.error.message);
 
   const expired = await admin.rpc("expire_stale_requests");
   if (expired.error) console.error("expire_stale_requests", expired.error);

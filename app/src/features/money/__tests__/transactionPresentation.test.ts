@@ -1592,6 +1592,7 @@ describe('MN12 screen interaction regressions', () => {
   });
 
   it('MN-STATEMENT-PLACEMENT preserves totals, reversal history and capability under ON/OFF layouts', async () => {
+    const statementData = (rows: unknown[]) => ({ rows, payoutStatuses: [] });
     ui.flags = { oorva_brand: true, oorva_provider_ux: true, provider_earnings_statement: true };
     const row = {
       payout_id: 'payout-1', booking_id: 'booking-1', sports_booking_id: null, booking_ref: 'QS-1',
@@ -1600,9 +1601,9 @@ describe('MN12 screen interaction regressions', () => {
       release_after: '2026-03-04T05:06:07Z', transferred_at: '2026-03-05T05:06:07Z',
       razorpay_transfer_id: 'transfer-full-id', utr: 'utr-full-id',
     };
-    ui.data = [row, { ...row, payout_id: 'payout-2', net: 3000, gross: 4000, commission: 800,
+    ui.data = statementData([row, { ...row, payout_id: 'payout-2', net: 3000, gross: 4000, commission: 800,
       gst_on_commission: 200, reversed_amount: 0, status: 'pending', transferred_at: null },
-    { ...row, payout_id: 'payout-demo', net: 2000, status: 'demo' }];
+    { ...row, payout_id: 'payout-demo', net: 2000, status: 'demo' }]);
     await render(StatementScreen);
     let text = container.textContent ?? '';
     expect(text).toContain('UTC');
@@ -1621,10 +1622,10 @@ describe('MN12 screen interaction regressions', () => {
     await click(container.querySelector('[data-screen-refresh]'));
     expect(ui.reload).toHaveBeenCalled();
     const originalStatementRows = ui.data;
-    ui.data = [...(originalStatementRows as unknown[]),
+    ui.data = statementData([...(originalStatementRows as { rows: unknown[] }).rows,
       { ...row, payout_id: 'held', status: 'frozen', net: 4000 },
       { ...row, payout_id: 'failed', status: 'failed', net: 5000 },
-      { ...row, payout_id: 'recorded', status: 'transferred', net: 700 }];
+      { ...row, payout_id: 'recorded', status: 'transferred', net: 700 }]);
     await render(StatementScreen);
     expect(container.textContent).toContain('On hold · dispute₹40');
     expect(container.textContent).toContain('Payment problem₹50');
@@ -1636,11 +1637,11 @@ describe('MN12 screen interaction regressions', () => {
     await click(buttonNamed('Open details'));
     expect(ui.route).toHaveBeenCalledWith({ pathname: '/booking/[id]', params: { id: 'booking-1' } });
     const originalRows = ui.data;
-    ui.data = [{ ...row, booking_id: null, sports_booking_id: 'sports-full-id' }];
+    ui.data = statementData([{ ...row, booking_id: null, sports_booking_id: 'sports-full-id' }]);
     await render(StatementScreen);
     await click(buttonNamed('Open details'));
     expect(ui.route).toHaveBeenCalledWith({ pathname: '/sports-booking/[id]', params: { id: 'sports-full-id' } });
-    ui.data = [{ ...row, booking_id: null, sports_booking_id: null }];
+    ui.data = statementData([{ ...row, booking_id: null, sports_booking_id: null }]);
     await render(StatementScreen);
     expect(buttonNamed('Open details')).toBeUndefined();
     ui.data = originalRows;
@@ -1680,7 +1681,7 @@ describe('MN12 screen interaction regressions', () => {
     await render(StatementScreen);
     expect(container.querySelector('[data-loading]')).toBeTruthy();
     ui.hasData = true;
-    ui.data = [];
+    ui.data = statementData([]);
     await render(StatementScreen);
     expect(container.textContent).toContain('No payouts this month');
     ui.flags.provider_earnings_statement = false;

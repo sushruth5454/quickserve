@@ -1,7 +1,8 @@
 -- Provider payout status clarity (switch payout_status_clarity, default ON; OFF = earlier generic copy).
 -- Read-only presentation: no change to claim, transfer, retry or money logic. The state is derived from the
 -- same gate the claim job uses (0060b claim_due_transfers) and the retry outcome (0088b fail_transfer).
--- The server never returns last_error or secrets; the rail-off state is inferred from the recorded error text.
+-- The server never returns last_error or secrets. Rail readiness comes from app_config key 'payout_rail_status',
+-- which release-payouts writes on every run from env presence only ({enabled, route_enabled, checked_at}).
 
 insert into public.feature_flags (key, enabled, label, description, group_name, sort_order)
 values (
@@ -34,12 +35,22 @@ as $$
 #variable_conflict use_column
 declare
   v_uid uuid := auth.uid();
+  v_rail jsonb;
+  v_payouts_on boolean;
+  v_route_on boolean;
+  v_any_success boolean;
 begin
   perform public._assert(v_uid is not null, 'sign in required');
   perform public._assert(
     p_payout_ids is not null and cardinality(p_payout_ids) <= 500,
     'invalid payout list'
   );
+
+  -- Missing or malformed flags stay null (unknown). Unknown counts as off only if no transfer has ever succeeded.
+  select value into v_rail from public.app_config where key = 'payout_rail_status';
+  v_payouts_on := case when v_rail->>'enabled' in ('true', 'false') then (v_rail->>'enabled')::boolean end;
+  v_route_on := case when v_rail->>'route_enabled' in ('true', 'false') then (v_rail->>'route_enabled')::boolean end;
+  select exists (select 1 from public.payout_transfers where transferred_at is not null) into v_any_success;
 
   return query
   with scoped as (
@@ -82,7 +93,8 @@ begin
                and ((s.provider_id is not null and pr.kyc_status = 'verified')
                  or (s.payee_id is not null and pa.activation_status = 'activated'))),
              false
-           ) as gate_ready
+           ) as gate_ready,
+           case when coalesce(t.rail, 'route') = 'route' then v_route_on else v_payouts_on end as rail_on
       from scoped s
       join public.payout_transfers t on t.payout_id = s.id
       left join public.providers pr on pr.id = s.provider_id
@@ -94,9 +106,13 @@ begin
            count(*) filter (where tr.status = 'processing') as n_processing,
            count(*) filter (where tr.status = 'pending' and tr.attempts > 0) as n_retry,
            count(*) filter (
-             where tr.status = 'pending' and tr.attempts > 0 and tr.gate_ready
-               and tr.last_error ilike '%not configured%'
+             where tr.status = 'pending' and tr.gate_ready and tr.release_after <= now()
+               and (tr.rail_on is false or (tr.rail_on is null and not v_any_success))
            ) as n_rail_off,
+           count(*) filter (
+             where tr.status = 'pending' and tr.gate_ready and tr.release_after <= now()
+               and tr.rail_on is null and v_any_success
+           ) as n_rail_unknown,
            count(*) filter (where tr.status = 'pending' and not tr.gate_ready) as n_no_account,
            max(tr.attempts) filter (where tr.status = 'pending') as failed_attempts,
            max(tr.release_after) filter (where tr.status = 'pending') as max_transfer_release,
@@ -120,6 +136,7 @@ begin
            coalesce(a.n_processing, 0) as n_processing,
            coalesce(a.n_retry, 0) as n_retry,
            coalesce(a.n_rail_off, 0) as n_rail_off,
+           coalesce(a.n_rail_unknown, 0) as n_rail_unknown,
            coalesce(a.n_no_account, 0) as n_no_account,
            a.failed_attempts,
            a.next_attempt,
@@ -141,12 +158,12 @@ begin
              when b.po_status = 'partially_reversed' then 'partially_reversed'
              when b.po_status = 'failed' then 'failed'
              when b.po_status = 'frozen' or b.booking_status = 'disputed' then 'dispute_hold'
-             when b.n_processing > 0 then 'processing'
+             when b.n_processing > 0 or b.n_rail_unknown > 0 then 'processing'
+             when b.po_status = 'pending' and b.hold_until > now() then 'on_hold'
+             when b.po_status = 'pending' and b.n_no_account > 0 then 'needs_account'
              when b.n_rail_off > 0 then 'rail_not_enabled'
              when b.n_retry > 0 then 'retrying'
              when b.transferred_amount > 0 and b.n_pending > 0 then 'partially_transferred'
-             when b.po_status = 'pending' and b.hold_until > now() then 'on_hold'
-             when b.po_status = 'pending' and b.n_no_account > 0 then 'needs_account'
              when b.po_status = 'pending' then 'queued'
              else 'unknown'
            end as state
