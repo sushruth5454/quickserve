@@ -90,6 +90,11 @@ export async function getSession(): Promise<AuthSession | null> {
   return user ? { userId: user.id, phone: user.phone ?? null } : null;
 }
 
+export async function getAccessToken(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
 export function onAuthChange(cb: (s: AuthSession | null) => void): () => void {
   const { data } = supabase.auth.onAuthStateChange((_event, next) =>
     cb(next?.user ? { userId: next.user.id, phone: next.user.phone ?? null } : null),

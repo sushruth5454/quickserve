@@ -490,6 +490,7 @@ jobs:
              ("0179", "0179_rate_limiting.sql"),
              ("0180", "0180_coins_earn_on_completed.sql"),
              ("0182", "0182_payout_status_clarity.sql"),
+             ("0183", "0183_client_error_reporting.sql"),
           ]:
               if applied(version):
                   print(f"{version} already applied; skipped.")
@@ -611,7 +612,7 @@ jobs:
           for f in create-payment ai-assistant provider-payout-account provider-service places; do
             supabase functions deploy "$f" --project-ref "$PROJECT_REF" --yes
           done
-          for f in razorpay-webhook release-payouts process-refunds reconcile-payments send-notifications review-insights verify-payment branding-assets; do
+          for f in razorpay-webhook release-payouts process-refunds reconcile-payments send-notifications review-insights verify-payment branding-assets client-errors; do
             supabase functions deploy "$f" --no-verify-jwt --project-ref "$PROJECT_REF" --yes
           done
 
