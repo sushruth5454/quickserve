@@ -15,7 +15,7 @@ const ANON = process.env.SUPABASE_ANON_KEY;
 const OTP = '123456';
 const OTP_COOLDOWN_MS = 65_000;
 const PHONES = {
-  customer: process.env.E2E_CUSTOMER_PHONE ?? '9999999999',
+  customer: process.env.E2E_CUSTOMER_PHONE ?? '919000001001',
   provider: process.env.NEW_PRO_PHONE ?? '9000000301',
   admin: process.env.ADMIN_E2E_PHONE ?? '9000000901',
 };

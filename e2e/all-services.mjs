@@ -16,18 +16,20 @@ const formatINR = (paise) => {
   return `${paise < 0 ? '-' : ''}₹${amount}${fraction ? `.${String(fraction).padStart(2, '0')}` : ''}`;
 };
 
+// Owner-scoped fixtures (bookings, proposals, recurring plans) belong to the E2E owner; seed keys carry the 'e2e:' prefix.
+const e2eOwned = (key) => sid(`e2e:${key}`);
 export const DEMO_IDS = Object.freeze({
   fixedPackage: sid('package:house-cleaning'),
   fixedService: sid('service:house-cleaning'),
-  inspectBooking: sid('booking:inspect-quote'),
+  inspectBooking: e2eOwned('booking:inspect-quote'),
   inspectService: sid('service:ac-repair'),
-  fixedBooking: sid('booking:fixed-package'),
-  proposal: sid('proposal:candid-photographer'),
-  proposalBooking: sid('booking:proposal-milestones'),
+  fixedBooking: e2eOwned('booking:fixed-package'),
+  proposal: e2eOwned('proposal:candid-photographer'),
+  proposalBooking: e2eOwned('booking:proposal-milestones'),
   timePackage: sid('package:demo-home-tutor'),
   timeService: sid('service:demo-home-tutor'),
-  timeBooking: sid('booking:time-session'),
-  recurringPlan: sid('recurring:demo-home-tutor'),
+  timeBooking: e2eOwned('booking:time-session'),
+  recurringPlan: e2eOwned('recurring:demo-home-tutor'),
   sportsVenue: sid('sports-venue:benz-circle-badminton'),
   tileShop: sid('shop:benz-circle-tile-house'),
   tileProduct: sid('product:demo-anti-skid-floor-tile'),

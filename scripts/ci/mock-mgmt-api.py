@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 DB_URL = os.environ["LOCAL_DB_URL"]
 AUTH_CONFIG = {
-    "sms_test_otp": "919999999999=123456",
+    "sms_test_otp": "919999999999=123456,919000001001=123456",
     "sms_test_otp_valid_until": "2099-12-31T23:59:59Z",
 }
 

@@ -33,7 +33,7 @@ const SCHEDULE_UX_UI = OORVA_BRAND_ON && E2E_FLAGS_ON;
 const BOOKING_SCHEDULE_UX = PRIVATE_LOCAL_E2E && SCHEDULE_UX_UI;
 const SCHEDULE_SLOT_CHIP = /^\d{1,2}(?::\d{2})? [AP]M – \d{1,2}(?::\d{2})? [AP]M$/;
 const SCHEDULE_SUMMARY_LINE = /^[A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} · \d/;
-const PHONE = process.env.E2E_CUSTOMER_PHONE ?? '9999999999';
+const PHONE = process.env.E2E_CUSTOMER_PHONE ?? '919000001001';
 const OTP = '123456';
 const ADMIN_E2E_PHONE = process.env.ADMIN_E2E_PHONE;
 const RAVI = '11111111-1111-1111-1111-111111111111';
@@ -4304,7 +4304,7 @@ if (BOOKING_SCHEDULE_UX) {
   await step('cx6-proposal-compose-deliver-by', async () => {
     requireRavi();
     const providerId = seededDemoId('provider:candid-photographer');
-    const requestId = seededDemoId('request:candid-photographer');
+    const requestId = seededDemoId('e2e:request:candid-photographer');
     const [flag] = await cx6Db(`select enabled from public.feature_flags where key = 'creator_delivery_deadline'`);
     if (!flag) throw new Error('creator_delivery_deadline switch is missing');
     await cx6Db(`update public.feature_flags set enabled = true, updated_at = now() where key = 'creator_delivery_deadline'`);
