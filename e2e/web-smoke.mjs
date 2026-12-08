@@ -49,7 +49,8 @@ const seededDemoId = (key) => {
   const hash = createHash('md5').update(`quickserve-demo-all-services:${key}`).digest('hex');
   return `${hash.slice(0, 8)}-5eed-de00-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
 };
-const INSPECT_QUOTE_BOOKING_ID = seededDemoId('booking:inspect-quote');
+// E2E-only twin (seed-all-services.sql): reset on every seed, never shared with the founder's demo booking.
+const INSPECT_QUOTE_BOOKING_ID = seededDemoId('booking:inspect-quote-e2e');
 const QUOTE_WINDOW_LABELS = new Map([
   [8, '8–10 am'],
   [10, '10 am–12 pm'],

@@ -538,6 +538,38 @@ ok(progressedAfterProgress.status === 'completed'
     reseeded: progressedAfterReseed,
   })}`);
 
+// Hosted E2E drives the E2E twin, so every seed resets it, while a founder booking progressed by the owner is kept.
+const twinSql = `
+  select b.id, b.status::text as status, b.total_amount, b.customer_id,
+         (select count(*)::int from public.quotes q where q.booking_id = b.id) as quotes,
+         (select count(*)::int from public.quote_items i join public.quotes q on q.id = i.quote_id where q.booking_id = b.id) as items
+    from public.bookings b
+   where b.description like '[DEMO ONLY] E2E twin%'
+`;
+const founderIdsForTwin = (await db.query(`
+  select id from auth.users where phone in ('919999999999', '+919999999999')
+`)).rows.map((row) => row.id);
+const twinSeeded = (await db.query(twinSql)).rows[0];
+await db.exec(`
+  alter table public.bookings disable trigger bookings_apply_core_contract;
+  update public.bookings set status = 'completed', completed_at = now(), total_amount = 1 where id = '${twinSeeded.id}'::uuid;
+  update public.bookings set status = 'completed', completed_at = now() where id = '${progressedBefore.id}'::uuid;
+  alter table public.bookings enable trigger bookings_apply_core_contract;
+`);
+const founderBeforeTwinReseed = (await db.query(progressedSql)).rows[0];
+await loadDemoSeeds();
+const twinReseeded = (await db.query(twinSql)).rows[0];
+const founderAfterTwinReseed = (await db.query(progressedSql)).rows[0];
+ok(twinSeeded.customer_id && !founderIdsForTwin.includes(twinSeeded.customer_id)
+  && twinReseeded.status === 'quote_sent' && twinReseeded.total_amount === 187900
+  && twinReseeded.quotes === 1 && twinReseeded.items === 3
+  && JSON.stringify(founderAfterTwinReseed) === JSON.stringify(founderBeforeTwinReseed),
+`re-seed resets the E2E twin and keeps the founder's progressed booking: ${JSON.stringify({
+    twinReseeded,
+    founderBeforeTwinReseed,
+    founderAfterTwinReseed,
+  })}`);
+
 // A provider an owner suspended, paused or took offline must keep that state across a re-seed.
 const providerStateSql = `
   select id, suspended, paused, is_online

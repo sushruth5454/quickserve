@@ -58,9 +58,12 @@ $$;
 -- touches it. Frozen rows are never reset or re-seeded, so an owner's progressed booking survives
 -- every demo re-seed. Demo-only gateway ids (pay_demo_* / plink_demo_*) do not freeze a booking.
 -- Status progression freezes too: a booking moved past its seeded status is not a fixture any more.
+-- E2E twin fixtures are excluded explicitly: hosted E2E drives them, so they reset on every seed.
 create or replace function pg_temp.demo_frozen(p_booking uuid) returns boolean
 language sql stable as $$
-  select p_booking is not null and (
+  select p_booking is not null
+    and p_booking is distinct from pg_temp.demo_sid('booking:inspect-quote-e2e')
+    and (
     exists (
       select 1 from public.payments p
        where p.booking_id = p_booking
@@ -1316,6 +1319,92 @@ values
   (pg_temp.demo_sid('quote-item:inspect-quote:other'), pg_temp.demo_sid('quote:inspect-quote'), 'other', 'Protective cleaning consumables', 1, 30000)
 on conflict (id) do update set title = excluded.title, unit_price = excluded.unit_price
 where not pg_temp.demo_frozen(pg_temp.demo_sid('booking:inspect-quote'));
+
+-- E2E-only twin of the inspect-quote fixture. Hosted E2E (web-smoke.mjs) drives it as the provider,
+-- so it must never be shared with the founder or testers. Its customer is a synthetic persona with no
+-- login, and the booking is excluded from demo_frozen, so every seed resets it to the seeded state.
+insert into auth.users (instance_id, id, aud, role, phone, phone_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+values ('00000000-0000-0000-0000-000000000000'::uuid, pg_temp.demo_sid('customer:e2e-quote-persona'), 'authenticated', 'authenticated',
+        '919000009901', now(),
+        '{"provider":"phone","providers":["phone"],"demo_only":"true"}'::jsonb,
+        '{"full_name":"E2E Quote Customer","demo_only":"true"}'::jsonb, now() - interval '30 days', now())
+on conflict (id) do update
+set phone = excluded.phone, raw_app_meta_data = excluded.raw_app_meta_data,
+    raw_user_meta_data = excluded.raw_user_meta_data, updated_at = now();
+
+insert into public.profiles (id, full_name, role_customer, role_provider, created_at)
+values (pg_temp.demo_sid('customer:e2e-quote-persona'), 'E2E Quote Customer', true, false, now() - interval '30 days')
+on conflict (id) do update set full_name = excluded.full_name, role_customer = true, role_provider = false;
+
+insert into public.private_user_accounts (user_id, phone, updated_at)
+values (pg_temp.demo_sid('customer:e2e-quote-persona'), '919000009901', now())
+on conflict (user_id) do update set phone = excluded.phone, updated_at = now();
+
+insert into public.addresses (id, user_id, label, line1, city, lat, lng, is_default, created_at)
+values (pg_temp.demo_sid('address:e2e-quote-persona'), pg_temp.demo_sid('customer:e2e-quote-persona'), 'Home',
+        '[DEMO ONLY] E2E twin address', 'Vijayawada Demo', 16.503, 80.645, true, now() - interval '30 days')
+on conflict (id) do update set line1 = excluded.line1, city = excluded.city, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.bookings (
+  id, customer_id, provider_id, category_id, provider_service_id, address_id, description,
+  scheduled_at, status, visit_fee, platform_fee, total_amount, refund_amount,
+  archetype, category_config_version, pricing_snapshot, payment_template_snapshot,
+  cancellation_snapshot, platform_fee_rule_snapshot, created_at, updated_at, accepted_at
+)
+select
+  pg_temp.demo_sid('booking:inspect-quote-e2e'), pg_temp.demo_sid('customer:e2e-quote-persona'),
+  quote_provider.provider_id, c.id, quote_provider.provider_service_id, pg_temp.demo_sid('address:e2e-quote-persona'),
+  '[DEMO ONLY] E2E twin: inspect quote for hosted E2E; reset on every seed.',
+  now() + interval '2 hours', 'quote_sent', 14900, 2900,
+  public._required_total(185000, 14900, 2900), 0,
+  'inspect_quote', c.config_version,
+  '{"visit_fee_paise":14900,"demo_only":true}'::jsonb,
+  '{"key":"visit_then_balance","demo_only":true}'::jsonb,
+  '{"key":"standard_visit","demo_only":true}'::jsonb,
+  '{"key":"standard","demo_only":true}'::jsonb,
+  now() - interval '30 minutes', now(), now() - interval '20 minutes'
+from public.categories c
+cross join lateral (
+  select ps.provider_id, ps.id as provider_service_id
+    from public.provider_services ps
+   where ps.provider_id = '11111111-1111-1111-1111-111111111111'::uuid
+     and ps.category_id = c.id
+  union all
+  select pg_temp.demo_sid('provider:ac-repair'), pg_temp.demo_sid('service:ac-repair')
+   where not exists (
+     select 1 from public.provider_services ps
+      where ps.provider_id = '11111111-1111-1111-1111-111111111111'::uuid
+        and ps.category_id = c.id
+   )
+) quote_provider
+where c.slug = 'ac-repair'
+on conflict (id) do update
+set customer_id = excluded.customer_id, provider_id = excluded.provider_id,
+    provider_service_id = excluded.provider_service_id, address_id = excluded.address_id,
+    status = excluded.status, total_amount = excluded.total_amount, description = excluded.description;
+
+insert into public.booking_secrets (booking_id, start_otp)
+values (pg_temp.demo_sid('booking:inspect-quote-e2e'), '4242')
+on conflict (booking_id) do update set start_otp = excluded.start_otp;
+
+insert into public.quotes (
+  id, booking_id, version, status, is_change_order, subtotal_labour, subtotal_parts, subtotal_other,
+  total, note, created_at
+)
+values (
+  pg_temp.demo_sid('quote:inspect-quote-e2e'), pg_temp.demo_sid('booking:inspect-quote-e2e'), 1, 'sent', false,
+  90000, 65000, 30000, 185000, '[DEMO ONLY] E2E twin itemised quote; no real Razorpay charge.', now()
+)
+on conflict (booking_id, version) do update
+set subtotal_labour = excluded.subtotal_labour, subtotal_parts = excluded.subtotal_parts,
+    subtotal_other = excluded.subtotal_other, total = excluded.total, note = excluded.note;
+
+insert into public.quote_items (id, quote_id, kind, title, qty, unit_price)
+values
+  (pg_temp.demo_sid('quote-item:inspect-quote-e2e:labour'), pg_temp.demo_sid('quote:inspect-quote-e2e'), 'labour', 'AC diagnosis and repair labour', 1, 90000),
+  (pg_temp.demo_sid('quote-item:inspect-quote-e2e:part'), pg_temp.demo_sid('quote:inspect-quote-e2e'), 'part', 'Synthetic capacitor', 1, 65000),
+  (pg_temp.demo_sid('quote-item:inspect-quote-e2e:other'), pg_temp.demo_sid('quote:inspect-quote-e2e'), 'other', 'Protective cleaning consumables', 1, 30000)
+on conflict (id) do update set quote_id = excluded.quote_id, title = excluded.title, unit_price = excluded.unit_price;
 
 -- Fixed package path: seeded booking plus immutable package quote. The next UI payment is mocked by
 -- EXPO_PUBLIC_DEMO_PAYMENT=1 and never calls Razorpay.
