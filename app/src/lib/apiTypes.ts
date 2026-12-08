@@ -10,6 +10,7 @@ import type {
   Payment,
   Payout,
   ProviderStatementRow,
+  PayoutStatusRow,
   Profile,
   Provider,
   ProviderJob,
@@ -39,7 +40,7 @@ import type {
   CreateServiceRequestInput,
   SendProposalInput,
 } from './types';
-import type { AppNotification, UnreadCount } from './unread';
+import type { AppNotification, NotificationCursor, UnreadCount } from './unread';
 import type { CoinLedgerEntry, CoinRedemptionPreview } from './coins';
 
 export interface BookingPageOptions {
@@ -220,6 +221,7 @@ export interface PaymentReceiptSnapshot {
   platform_fee: number;
   tax_lines: { label: string; amount: number }[];
   coins_discount: number;
+  total_adjustment?: number | null;
   total: number;
   prior_payments: PaymentReceiptPayment[];
   this_payment: PaymentReceiptPayment;
@@ -227,6 +229,15 @@ export interface PaymentReceiptSnapshot {
   refunds: PaymentReceiptSnapshotRefund[];
   dispute_link: string | null;
   tax_invoice_url: string | null;
+}
+
+export interface PaymentReceiptCorrection {
+  receipt_no: string;
+  original_total: number;
+  corrected_total: number;
+  delta: number;
+  reason: string;
+  created_at: string;
 }
 
 export interface PaymentReceipt {
@@ -240,6 +251,7 @@ export interface PaymentReceipt {
   current_refunds: PaymentReceiptRefund[];
   current_payment_is_demo: boolean;
   read_at: string;
+  correction?: PaymentReceiptCorrection | null;
 }
 
 export interface ProviderProfileInput {
@@ -289,6 +301,7 @@ export interface CommissionTerms {
 export interface Api {
   // auth
   getSession(): Promise<AuthSession | null>;
+  getAccessToken(): Promise<string | null>;
   onAuthChange(cb: (s: AuthSession | null) => void): () => void;
   sendOtp(phone: string): Promise<void>;
   verifyOtp(phone: string, token: string): Promise<void>;
@@ -377,6 +390,7 @@ export interface Api {
   getProviderJobs(): Promise<ProviderJob[]>;
   listMyPayouts(): Promise<Payout[]>;
   getProviderStatement(from: string, to: string): Promise<ProviderStatementRow[]>;
+  getMyPayoutStatuses(payoutIds: string[]): Promise<PayoutStatusRow[]>;
   // chat & realtime
   listMessages(bookingId: string): Promise<Message[]>;
   sendMessage(bookingId: string, body: string): Promise<void>;
@@ -391,7 +405,7 @@ export interface Api {
   markChatRead(bookingId: string, viewing?: boolean | null): Promise<void>;
   getChatReadState(bookingId: string): Promise<ChatReadState>;
   /** In-app notification centre (newest first; chats are grouped per booking by the screen). */
-  listNotifications(limit?: number): Promise<AppNotification[]>;
+  listNotifications(limit?: number, before?: NotificationCursor | null): Promise<AppNotification[]>;
   /** Unread non-chat notifications (chat messages are counted by getUnreadCounts). */
   countUnreadNotifications(): Promise<number>;
   /** Marks the given notifications read, or all of them when ids is omitted. */

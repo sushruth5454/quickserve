@@ -170,7 +170,18 @@ export default function ReceiptDetailScreen() {
                 value={formatted.coinsDiscount}
               />
             ) : null}
+            {formatted.totalAdjustment ? (
+              <ReceiptRow label="Booking total adjustment" value={formatted.totalAdjustment} />
+            ) : null}
             <ReceiptRow label="Total" value={formatted.total} strong />
+            {formatted.correction ? (
+              <View style={{ gap: 2 }}>
+                <ReceiptRow label="Corrected total" value={formatted.correction.correctedTotal} strong />
+                <Text variant="footnote" color="muted">
+                  Corrected from {formatted.correction.originalTotal} ({formatted.correction.delta}) on {formatted.correction.recordedAt}. The original receipt is unchanged.
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           {formatted.priorPayments.length > 0 ? (

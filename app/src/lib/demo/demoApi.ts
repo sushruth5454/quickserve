@@ -35,6 +35,7 @@ import type {
   Provider,
   ProviderJob,
   ProviderStatementRow,
+  PayoutStatusRow,
   ProviderSearchResult,
   ProviderService,
   Quote,
@@ -55,7 +56,7 @@ import type {
   DeliveryLink,
 } from '../types';
 import { buildSeed, DEMO_OTP, DEMO_PROVIDER_END_CODE, DEMO_USER_ID, type DemoBooking, type DemoDb } from './seed';
-import { maskPreview, type AppNotification } from '../unread';
+import { maskPreview, type AppNotification, type NotificationCursor } from '../unread';
 
 const SESSION_KEY = 'quickserve.demo.session';
 // DemoDb has no mutable app_config; mirror app_config.proposal.dispute_hours.
@@ -705,6 +706,10 @@ export const demoApi: Api = {
   async getSession() {
     await loadSession();
     return session ? { ...session } : null;
+  },
+
+  async getAccessToken() {
+    return null;
   },
 
   onAuthChange(cb) {
@@ -1369,6 +1374,7 @@ export const demoApi: Api = {
         processed_at: refund.processed_at ?? null,
       })),
       current_payment_is_demo: sourceRef?.startsWith('pay_demo_') === true,
+      correction: null,
       read_at: nowIso(),
     });
   },
@@ -1873,6 +1879,40 @@ export const demoApi: Api = {
     ).sort((a, b) => b.created_at.localeCompare(a.created_at)));
   },
 
+  async getMyPayoutStatuses(payoutIds: string[]): Promise<PayoutStatusRow[]> {
+    await wait();
+    const me = uid();
+    const now = Date.now();
+    return clone(db.payouts
+      .filter((p) => payoutIds.includes(p.id) && (
+        p.provider_id === me
+        || p.payee_id === me
+        || db.bookings.some((b) => b.id === p.booking_id && b.provider_id === me)
+      ))
+      .map((p): PayoutStatusRow => {
+        const held = p.status === 'pending' && Date.parse(p.release_after) > now;
+        const payoutState: PayoutStatusRow['payout_state'] = p.status === 'demo' ? 'demo'
+          : p.status === 'transferred' ? 'transferred'
+          : p.status === 'reversed' ? 'reversed'
+          : p.status === 'partially_reversed' ? 'partially_reversed'
+          : p.status === 'failed' ? 'failed'
+          : p.status === 'frozen' ? 'dispute_hold'
+          : held ? 'on_hold'
+          : 'queued';
+        return {
+          payout_id: p.id,
+          payout_state: payoutState,
+          state_at: payoutState === 'on_hold' ? p.release_after : p.transferred_at,
+          hold_until: held ? p.release_after : null,
+          failed_attempts: null,
+          transferred_amount: payoutState === 'transferred' ? p.amount : 0,
+          reversed_amount: p.reversed_amount ?? 0,
+          recovered_amount: 0,
+          utr: p.utr ?? null,
+        };
+      }));
+  },
+
   async getProviderStatement(from: string, to: string): Promise<ProviderStatementRow[]> {
     await wait();
     const me = uid();
@@ -1984,7 +2024,7 @@ export const demoApi: Api = {
   },
 
   // Demo notifications mirror the server's chat outbox: the latest message from the other person per booking.
-  async listNotifications(limit = 50) {
+  async listNotifications(limit = 50, before: NotificationCursor | null = null) {
     await wait();
     const me = uid();
     const rows: AppNotification[] = [];
@@ -2005,7 +2045,12 @@ export const demoApi: Api = {
         read_at: last.created_at > since ? null : since,
       });
     }
-    return rows.sort((a, c) => Date.parse(c.at) - Date.parse(a.at)).slice(0, limit);
+    const sorted = rows.sort((a, c) => Date.parse(c.at) - Date.parse(a.at) || (a.id < c.id ? 1 : a.id > c.id ? -1 : 0));
+    const older = before
+      ? sorted.filter((row) => Date.parse(row.at) < Date.parse(before.at)
+        || (Date.parse(row.at) === Date.parse(before.at) && row.id < before.id))
+      : sorted;
+    return older.slice(0, limit);
   },
   async countUnreadNotifications() {
     return 0;

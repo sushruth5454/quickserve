@@ -54,6 +54,7 @@ const migrationFiles = fs.readdirSync(migrationsDir)
   .sort();
 for (const name of migrationFiles) await db.exec(migration(name));
 await db.exec(migration('0062_coins_hardening.sql'));
+await db.exec(migration('0180_coins_earn_on_completed.sql'));
 await db.exec("set timezone = 'UTC'");
 const [{ id: acRepairCategoryId }] = (await db.query(
   `select id from public.categories where slug = 'ac-repair'`,
@@ -459,6 +460,74 @@ await scenario('WS9-T16 closing without an approved quote does not block payout 
     status === 'closed' && earns === 0,
     'closing the time-based booking succeeds without an approved quote and creates no earn rows',
     { status, earns },
+  );
+});
+
+async function ledgerTotals(bookingId) {
+  return (await db.query(
+    `select count(*) filter (where kind in ('earn', 'bonus'))::int as rows,
+            coalesce(sum(delta) filter (where kind in ('earn', 'bonus')), 0)::int as paise
+       from public.coin_ledger where booking_id = $1::uuid`,
+    [bookingId],
+  )).rows[0];
+}
+
+async function completedApprovedBooking(actors) {
+  await setConfig(actors);
+  const bookingId = await createVisit(actors);
+  const quoteId = await sendQuote(actors, bookingId);
+  await approve(actors, bookingId, quoteId, false);
+  await payBalance(actors, bookingId);
+  return bookingId;
+}
+
+await scenario('WS9-T17 completing an approved in-app booking credits coins before closure', async () => {
+  const actors = await createActors();
+  const bookingId = await completedApprovedBooking(actors);
+  await db.query(`update public.bookings set status = 'completed' where id = $1::uuid`, [bookingId]);
+  const totals = await ledgerTotals(bookingId);
+  const kinds = (await db.query(
+    `select kind, count(*)::int as count from public.coin_ledger
+      where booking_id = $1::uuid and kind in ('earn', 'bonus') group by kind order by kind`,
+    [bookingId],
+  )).rows;
+  check(
+    totals.paise > 0 && kinds.length === 2 && kinds.every((k) => k.count === 1),
+    'completing an approved booking credits one earn row and the first-booking bonus',
+    { totals, kinds },
+  );
+});
+
+await scenario('WS9-T17 completed then closed credits exactly once', async () => {
+  const actors = await createActors();
+  const bookingId = await completedApprovedBooking(actors);
+  await db.query(`update public.bookings set status = 'completed' where id = $1::uuid`, [bookingId]);
+  const afterCompleted = await ledgerTotals(bookingId);
+  await db.query(`update public.bookings set status = 'closed' where id = $1::uuid`, [bookingId]);
+  const afterClosed = await ledgerTotals(bookingId);
+  check(
+    afterCompleted.paise > 0 && afterClosed.rows === afterCompleted.rows && afterClosed.paise === afterCompleted.paise,
+    'closing a booking that already earned adds no coins',
+    { afterCompleted, afterClosed },
+  );
+});
+
+await scenario('WS9-T17 backfill credits completed bookings missed earlier, once', async () => {
+  const actors = await createActors();
+  const bookingId = await completedApprovedBooking(actors);
+  await db.exec('alter table public.bookings disable trigger bookings_credit_seva_coins');
+  await db.query(`update public.bookings set status = 'completed' where id = $1::uuid`, [bookingId]);
+  await db.exec('alter table public.bookings enable trigger bookings_credit_seva_coins');
+  const before = await ledgerTotals(bookingId);
+  await db.exec(migration('0180_coins_earn_on_completed.sql'));
+  const afterFirstRun = await ledgerTotals(bookingId);
+  await db.exec(migration('0180_coins_earn_on_completed.sql'));
+  const afterSecondRun = await ledgerTotals(bookingId);
+  check(
+    before.rows === 0 && afterFirstRun.paise > 0 && afterSecondRun.rows === afterFirstRun.rows
+      && afterSecondRun.paise === afterFirstRun.paise,
+    'backfill credits a missed completed booking once and re-runs add nothing',
+    { before, afterFirstRun, afterSecondRun },
   );
 });
 

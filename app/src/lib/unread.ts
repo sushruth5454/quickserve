@@ -134,6 +134,12 @@ export interface AppNotification {
   read_at: string | null;
 }
 
+/** Keyset cursor: the (at, id) of the last row already shown; the next page starts strictly after it. */
+export interface NotificationCursor {
+  at: string;
+  id: string;
+}
+
 export interface NotificationItem {
   key: string;
   kind: string;

@@ -52,6 +52,8 @@ interface Props {
   title?: string;
   paymentState?: 'payable' | 'historical';
   settlementPreview?: QuoteSettlementPreview | null;
+  /** bookings.total_amount: authoritative total for a closed (approved/declined) quote. */
+  serverTotal?: number | null;
 }
 
 export interface QuoteSettlementPreview {
@@ -75,15 +77,16 @@ export function QuoteView({
   title,
   paymentState = 'payable',
   settlementPreview,
+  serverTotal,
 }: Props) {
   const t = useTheme();
   const coinDiscount = (quote.coin_discount ?? 0) > 0 ? quote.coin_discount! : coinDiscountPreview;
-  const grossTotal = requiredTotal(quote.total, visitFee, platformFee);
+  const open = quote.status === 'sent'
+    || (quote.status === 'approved_pending_payment' && paymentState === 'payable');
+  const grossTotal = !open && serverTotal != null && serverTotal > 0 ? serverTotal : requiredTotal(quote.total, visitFee, platformFee);
   const total = Math.max(0, grossTotal - coinDiscount);
   const cashPaid = Math.max(0, alreadyPaid - coinPaid);
   const due = customerDueNow(total, cashPaid);
-  const open = quote.status === 'sent'
-    || (quote.status === 'approved_pending_payment' && paymentState === 'payable');
   const [label, tone] = statusText[quote.status];
   const aboveTypical = typical ? grossTotal > typical[1] * 100 : false;
   const groups = (Object.keys(groupLabel) as QuoteItemKind[])

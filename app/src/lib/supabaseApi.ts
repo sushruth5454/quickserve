@@ -13,6 +13,7 @@ import type {
   CreateBookingInput,
   PaymentLinkResponse,
   PaymentReceipt,
+  PaymentReceiptCorrection,
   ProviderDetail,
   ProviderProfileInput,
   ProviderServiceWithProvider,
@@ -36,6 +37,7 @@ import type {
   Payment,
   Payout,
   ProviderStatementRow,
+  PayoutStatusRow,
   Profile,
   Provider,
   ProviderJob,
@@ -60,7 +62,7 @@ import type {
   SendProposalInput,
   DeliveryLink,
 } from './types';
-import type { AppNotification, UnreadCount } from './unread';
+import type { AppNotification, NotificationCursor, UnreadCount } from './unread';
 import type { CoinLedgerEntry, CoinRedemptionPreview } from './coins';
 
 interface Result<T> {
@@ -87,6 +89,11 @@ export async function getSession(): Promise<AuthSession | null> {
   if (error) throw new Error(error.message);
   const user = data.session?.user;
   return user ? { userId: user.id, phone: user.phone ?? null } : null;
+}
+
+export async function getAccessToken(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
 }
 
 export function onAuthChange(cb: (s: AuthSession | null) => void): () => void {
@@ -577,10 +584,14 @@ export async function getReceipt(paymentId: string): Promise<PaymentReceipt | nu
   ) as PaymentReceipt[];
   const receipt = rows[0];
   if (!receipt) return null;
+  const correctionRows = unwrap(
+    await supabase.rpc('get_receipt_correction', { p_payment_id: paymentId }),
+  ) as PaymentReceiptCorrection[];
   return {
     ...receipt,
     current_refunds: Array.isArray(receipt.current_refunds) ? receipt.current_refunds : [],
     current_payment_is_demo: receipt.current_payment_is_demo === true,
+    correction: correctionRows[0] ?? null,
   };
 }
 
@@ -843,6 +854,12 @@ export async function getProviderStatement(from: string, to: string): Promise<Pr
   return unwrap(await supabase.rpc('get_provider_statement', { p_from: from, p_to: to }));
 }
 
+export async function getMyPayoutStatuses(payoutIds: string[]): Promise<PayoutStatusRow[]> {
+  await requireUserId();
+  if (!payoutIds.length) return [];
+  return unwrap(await supabase.rpc('get_my_payout_statuses', { p_payout_ids: payoutIds }));
+}
+
 // ---------- Chat & realtime ----------
 export async function listMessages(bookingId: string): Promise<Message[]> {
   return unwrap(
@@ -919,8 +936,15 @@ export async function getChatReadState(bookingId: string): Promise<ChatReadState
   return rows?.[0] ?? { my_last_read_at: null, other_last_read_at: null };
 }
 
-export async function listNotifications(limit = 50): Promise<AppNotification[]> {
-  return (unwrap(await supabase.rpc('list_my_notifications', { p_limit: limit })) as AppNotification[] | null) ?? [];
+export async function listNotifications(
+  limit = 50,
+  before: NotificationCursor | null = null,
+): Promise<AppNotification[]> {
+  return (unwrap(await supabase.rpc('list_my_notifications', {
+    p_limit: limit,
+    p_before_at: before?.at ?? null,
+    p_before_id: before?.id ?? null,
+  })) as AppNotification[] | null) ?? [];
 }
 
 export async function countUnreadNotifications(): Promise<number> {

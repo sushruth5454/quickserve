@@ -28,6 +28,7 @@ jobs:
       backend: ${{ steps.diff.outputs.backend }}
       app: ${{ steps.diff.outputs.app }}
       tooling: ${{ steps.diff.outputs.tooling }}
+      website: ${{ steps.diff.outputs.website }}
       private_postgres: ${{ steps.diff.outputs.private_postgres }}
     steps:
       - uses: actions/checkout@v4
@@ -39,6 +40,7 @@ jobs:
             echo "backend=true" >> "$GITHUB_OUTPUT"
             echo "app=true" >> "$GITHUB_OUTPUT"
             echo "tooling=true" >> "$GITHUB_OUTPUT"
+            echo "website=true" >> "$GITHUB_OUTPUT"
             echo "private_postgres=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -49,14 +51,16 @@ jobs:
           all=false
           echo "$files" | grep -qE '^(\.github/workflows/lane-ci\.yml|scripts/ci/)' && all=true
           backend=$all; app=$all
-          tooling=$all; private_postgres=$all
+          tooling=$all; website=$all; private_postgres=$all
           echo "$files" | grep -qE '^supabase/' && backend=true
           echo "$files" | grep -qE '^app/' && app=true
           echo "$files" | grep -qE '^(scripts/brand/|scripts/monitor/|docs/design/oorva/execution-plan\.json$|docs/design/oorva/audit/coverage\.json$|\.github/workflows/(supabase-backend-deploy|deploy-backend|deploy-production|prod-bootstrap-check|e2e-web)\.yml$)' && tooling=true
+          echo "$files" | grep -qE '^(web/|\.github/workflows/pages\.yml$)' && website=true
           echo "$files" | grep -qE '^supabase/tests-postgres/' && private_postgres=true
           echo "backend=$backend" >> "$GITHUB_OUTPUT"
           echo "app=$app" >> "$GITHUB_OUTPUT"
           echo "tooling=$tooling" >> "$GITHUB_OUTPUT"
+          echo "website=$website" >> "$GITHUB_OUTPUT"
           echo "private_postgres=$private_postgres" >> "$GITHUB_OUTPUT"
 
   deno:
@@ -107,12 +111,24 @@ jobs:
         run: node asset-tests.mjs --selftest
       - name: Validate Oorva execution plan
         run: node scripts/brand/validate-execution-plan.mjs --all
+      - name: Production backend guard unit tests
+        run: node --test scripts/ci/check-prod-app-backend.test.mjs
       - name: Health monitor unit tests
         working-directory: scripts/monitor
         run: python3 -m unittest test_health_check -v
       - name: Supabase deploy and production guard unit tests
         working-directory: scripts/ci
         run: python3 -m unittest test_supabase_prod_guard test_prod_bootstrap_check test_deploy_workflows -v
+
+  website:
+    needs: changes
+    if: needs.changes.outputs.website == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Website build and policy-page tests
+        run: python3 scripts/ci/test-website.py
 
   private-postgres:
     needs: changes

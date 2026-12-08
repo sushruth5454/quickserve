@@ -2,6 +2,7 @@ import {
   amountDue,
   commissionRateBp,
   formatINR,
+  isPaidInFull,
   paiseToRupees,
   quoteSubtotals,
   rupeesToPaise,
@@ -148,6 +149,23 @@ describe('visit-only settlement (quote rejected / cancelled after en route)', ()
       gst: 430,
       payout: 17082,
     });
+  });
+});
+
+describe('booking paid-in-full against server total', () => {
+  it('treats visit fee plus approved-quote balance (QS-B292949B shape) as fully paid', () => {
+    const visitFeePaise = 19900;
+    const balancePaise = 223000;
+    const bookingTotalPaise = 242900;
+    const paidPaise = visitFeePaise + balancePaise;
+
+    expect(isPaidInFull(paidPaise, bookingTotalPaise)).toBe(true);
+    expect(isPaidInFull(visitFeePaise, bookingTotalPaise)).toBe(false);
+  });
+
+  it('is not paid in full when the server total is unknown', () => {
+    expect(isPaidInFull(100, null)).toBe(false);
+    expect(isPaidInFull(100, 0)).toBe(false);
   });
 });
 

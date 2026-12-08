@@ -8,6 +8,7 @@ export const RATE_LIMIT_DEFAULTS: Record<string, RateLimitConfig> = {
   create_payment: { limit: 10, window_seconds: 60 },
   verify_payment: { limit: 30, window_seconds: 60 },
   places: { limit: 60, window_seconds: 60 },
+  "client-errors": { limit: 30, window_seconds: 60 },
 };
 
 export const RATE_LIMIT_SWITCH = "edge_rate_limits";

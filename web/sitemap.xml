@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>{{SITE_BASE_URL}}</loc></url>
+  <url><loc>{{SITE_BASE_URL}}about/</loc></url>
+  <url><loc>{{SITE_BASE_URL}}pricing/</loc></url>
+  <url><loc>{{SITE_BASE_URL}}contact/</loc></url>
+  <url><loc>{{SITE_BASE_URL}}terms/</loc></url>
+  <url><loc>{{SITE_BASE_URL}}privacy/</loc></url>
+  <url><loc>{{SITE_BASE_URL}}refunds/</loc></url>
+  <url><loc>{{SITE_BASE_URL}}service-delivery/</loc></url>
+  <url><loc>{{SITE_BASE_URL}}account-deletion/</loc></url>
+</urlset>

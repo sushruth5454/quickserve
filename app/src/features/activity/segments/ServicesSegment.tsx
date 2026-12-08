@@ -173,9 +173,12 @@ export function ServicesSegment({ registerRefresh, markRead, bookingUxEnabled = 
   useEffect(() => {
     if (tab === 'plans' && !showPlansFilter) setTab('active');
   }, [tab, showPlansFilter]);
-  const open = (booking: Booking) => {
+  const open = (booking: Booking, options?: { review?: boolean }) => {
     void markRead('booking', booking.id).catch(() => undefined);
-    router.push({ pathname: '/booking/[id]', params: { id: booking.id } });
+    router.push({
+      pathname: '/booking/[id]',
+      params: options?.review ? { id: booking.id, review: '1' } : { id: booking.id },
+    });
   };
   const openReceipt = async (booking: Booking) => {
     try {
@@ -307,7 +310,7 @@ export function ServicesSegment({ registerRefresh, markRead, bookingUxEnabled = 
                   receiptsEnabled={receiptsEnabled}
                   bookAgainLabel={translate('booking.bookAgain')}
                   onOpen={() => open(booking)}
-                  onReview={() => open(booking)}
+                  onReview={() => open(booking, { review: true })}
                   onReceipt={() => done && receiptsEnabled ? void openReceipt(booking) : open(booking)}
                   onBookAgain={() => void openBookAgain(booking)}
                 />

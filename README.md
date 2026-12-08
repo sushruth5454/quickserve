@@ -33,7 +33,7 @@ actor and current state. Money moves only in Edge Functions holding the Razorpay
 
 1. Create a project at <https://supabase.com> (free tier is fine) and note the project ref, URL and anon key.
 2. **Auth → Providers → Phone**: enable it and configure an SMS provider (Twilio, or MSG91 via the Send SMS hook).
-   For development add test numbers/OTPs under *Test OTPs*.
+   For development add test numbers/OTPs under *Test OTPs*. Production SMS (MSG91 + DLT), push (Expo/FCM) and RazorpayX payouts are inert until credentials exist; see [docs/29-Oorva-Integrations-Go-Live.md](docs/29-Oorva-Integrations-Go-Live.md).
 3. Apply the schema (PostGIS, enums, tables, RLS, RPCs, storage buckets, category seed):
 
    ```powershell

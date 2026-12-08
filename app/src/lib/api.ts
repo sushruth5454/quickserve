@@ -20,6 +20,7 @@ const impl: Api = isDemoMode ? demoApi : supabaseApi;
 
 export const {
   getSession,
+  getAccessToken,
   onAuthChange,
   sendOtp,
   verifyOtp,
@@ -94,6 +95,7 @@ export const {
   getProviderJobs,
   listMyPayouts,
   getProviderStatement,
+  getMyPayoutStatuses,
   listMessages,
   sendMessage,
   subscribeToMessages,

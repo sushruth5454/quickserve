@@ -505,4 +505,86 @@ ok(JSON.stringify(sangareddyCountsBeforeReload) === JSON.stringify(sangareddyCou
     gaps: sangareddyGaps(sangareddyCoverageAfterReload),
   })}`);
 
+// Every seeded booking with a quote must price from that quote, exactly as _activate_quote does.
+const quoteConsistency = (await db.query(`
+  select count(*)::int as checked,
+         count(*) filter (where b.total_amount is distinct from public._required_total(q.total, b.visit_fee, b.platform_fee))::int as mismatched
+    from public.bookings b
+    join public.quotes q on q.booking_id = b.id
+   where b.description like '[DEMO ONLY]%'
+`)).rows[0];
+ok(quoteConsistency.checked >= 3 && quoteConsistency.mismatched === 0,
+  `seeded booking totals equal _required_total(quote.total, visit_fee, platform_fee): ${JSON.stringify(quoteConsistency)}`);
+
+// An owner-progressed seeded booking must survive a re-seed with its status and total unchanged.
+const progressedSql = `
+  select id, status::text as status, total_amount
+    from public.bookings
+   where description like '[DEMO ONLY] Split AC%'
+`;
+const progressedBefore = (await db.query(progressedSql)).rows[0];
+await db.exec(`
+  alter table public.bookings disable trigger bookings_apply_core_contract;
+  update public.bookings set status = 'completed', completed_at = now() where id = '${progressedBefore.id}'::uuid;
+  alter table public.bookings enable trigger bookings_apply_core_contract;
+`);
+const progressedAfterProgress = (await db.query(progressedSql)).rows[0];
+await loadDemoSeeds();
+const progressedAfterReseed = (await db.query(progressedSql)).rows[0];
+ok(progressedAfterProgress.status === 'completed'
+  && JSON.stringify(progressedAfterReseed) === JSON.stringify(progressedAfterProgress),
+`re-seed keeps a progressed booking's status and total: ${JSON.stringify({
+    progressed: progressedAfterProgress,
+    reseeded: progressedAfterReseed,
+  })}`);
+
+// Hosted E2E drives the E2E twin, so every seed resets it, while a founder booking progressed by the owner is kept.
+const twinSql = `
+  select b.id, b.status::text as status, b.total_amount, b.customer_id,
+         (select count(*)::int from public.quotes q where q.booking_id = b.id) as quotes,
+         (select count(*)::int from public.quote_items i join public.quotes q on q.id = i.quote_id where q.booking_id = b.id) as items
+    from public.bookings b
+   where b.description like '[DEMO ONLY] E2E twin%'
+`;
+const founderIdsForTwin = (await db.query(`
+  select id from auth.users where phone in ('919999999999', '+919999999999')
+`)).rows.map((row) => row.id);
+const twinSeeded = (await db.query(twinSql)).rows[0];
+await db.exec(`
+  alter table public.bookings disable trigger bookings_apply_core_contract;
+  update public.bookings set status = 'completed', completed_at = now(), total_amount = 1 where id = '${twinSeeded.id}'::uuid;
+  update public.bookings set status = 'completed', completed_at = now() where id = '${progressedBefore.id}'::uuid;
+  alter table public.bookings enable trigger bookings_apply_core_contract;
+`);
+const founderBeforeTwinReseed = (await db.query(progressedSql)).rows[0];
+await loadDemoSeeds();
+const twinReseeded = (await db.query(twinSql)).rows[0];
+const founderAfterTwinReseed = (await db.query(progressedSql)).rows[0];
+ok(twinSeeded.customer_id && !founderIdsForTwin.includes(twinSeeded.customer_id)
+  && twinReseeded.status === 'quote_sent' && twinReseeded.total_amount === 187900
+  && twinReseeded.quotes === 1 && twinReseeded.items === 3
+  && JSON.stringify(founderAfterTwinReseed) === JSON.stringify(founderBeforeTwinReseed),
+`re-seed resets the E2E twin and keeps the founder's progressed booking: ${JSON.stringify({
+    twinReseeded,
+    founderBeforeTwinReseed,
+    founderAfterTwinReseed,
+  })}`);
+
+// A provider an owner suspended, paused or took offline must keep that state across a re-seed.
+const providerStateSql = `
+  select id, suspended, paused, is_online
+    from public.providers
+   where city = 'Vijayawada Demo'
+   order by id
+   limit 1
+`;
+const providerBefore = (await db.query(providerStateSql)).rows[0];
+await db.exec(`
+  update public.providers set suspended = true, paused = true, is_online = false where id = '${providerBefore.id}'::uuid;
+`);
+await loadDemoSeeds();
+const providerAfterReseed = (await db.query(`select id, suspended, paused, is_online from public.providers where id = '${providerBefore.id}'::uuid`)).rows[0];
+ok(providerAfterReseed.suspended === true && providerAfterReseed.paused === true && providerAfterReseed.is_online === false,
+`re-seed keeps an owner-changed provider state: ${JSON.stringify({ before: providerBefore, after: providerAfterReseed })}`);
+
 if (failures.length) process.exit(1);

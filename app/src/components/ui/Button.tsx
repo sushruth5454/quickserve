@@ -22,6 +22,8 @@ export interface ButtonProps {
   leftIcon?: IconName;
   rightIcon?: IconName;
   fullWidth?: boolean;
+  /** Content-sized: no `flexGrow`, so the button never stretches to fill a tall or wide parent. Default false. */
+  hug?: boolean;
   /**
    * `oorva_cx_foundations` opt-in (docs/design/oorva/ux-audit/cx/CX0-contract.md). When true the label wraps beside its
    * icon and is never clipped on narrow buttons. Pass `branded && flags.isOn('oorva_cx_foundations')`; omitted or false is unchanged.
@@ -49,6 +51,7 @@ export function Button({
   leftIcon,
   rightIcon,
   fullWidth,
+  hug = false,
   cx,
   style,
   accessibilityLabel,
@@ -110,7 +113,7 @@ export function Button({
             borderColor: p.border,
             ...(cx ? { paddingVertical: FIT_PAD_Y } : null),
           },
-          { flexGrow: 1 },
+          { flexGrow: hug ? 0 : 1, alignSelf: hug ? 'flex-start' : undefined },
         ]}
       >
         {loading ? (
