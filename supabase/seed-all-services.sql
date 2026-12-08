@@ -54,17 +54,40 @@ language sql immutable as $$
   end
 $$;
 
+-- Founder and E2E accounts are identified by phone, not by a seeded id, so a real founder row that
+-- already exists is recognised too.
+create or replace function pg_temp.demo_is_founder(p_user uuid) returns boolean
+language sql stable as $$
+  select exists (select 1 from auth.users u where u.id = p_user and u.phone in ('919999999999', '+919999999999'))
+$$;
+
+create or replace function pg_temp.demo_is_e2e(p_user uuid) returns boolean
+language sql stable as $$
+  select exists (select 1 from auth.users u where u.id = p_user and u.phone in ('919000001001', '+919000001001'))
+$$;
+
 -- A seeded booking is frozen once real money, a real coin credit, or a status change by a user
 -- touches it. Frozen rows are never reset or re-seeded, so an owner's progressed booking survives
 -- every demo re-seed. Demo-only gateway ids (pay_demo_* / plink_demo_*) do not freeze a booking.
 -- Status progression freezes too: a booking moved past its seeded status is not a fixture any more.
--- E2E twin fixtures are excluded explicitly: hosted E2E drives them, so they reset on every seed.
+-- Every founder-owned booking is frozen: the founder account is never reset, only filled in when missing.
+-- E2E owner bookings and the E2E twin fixture are never frozen: hosted E2E drives them and they reset on
+-- every seed.
 create or replace function pg_temp.demo_frozen(p_booking uuid) returns boolean
 language sql stable as $$
   select p_booking is not null
     and p_booking is distinct from pg_temp.demo_sid('booking:inspect-quote-e2e')
+    and not exists (
+      select 1 from public.bookings b
+       where b.id = p_booking and pg_temp.demo_is_e2e(b.customer_id)
+    )
     and (
     exists (
+      select 1 from public.bookings b
+       where b.id = p_booking
+         and (pg_temp.demo_is_founder(b.customer_id) or pg_temp.demo_is_founder(b.provider_id))
+    )
+    or exists (
       select 1 from public.payments p
        where p.booking_id = p_booking
          and ((p.razorpay_payment_id is not null and p.razorpay_payment_id not like 'pay\_demo%')
@@ -221,11 +244,29 @@ end;
 $$;
 
 delete from public.service_requests
- where coalesce(intake ->> 'demo_only', '') = 'true';
+ where coalesce(intake ->> 'demo_only', '') = 'true'
+   and not pg_temp.demo_is_founder(customer_id);
 delete from public.provider_links
  where url like 'https://demo.example/%';
 delete from public.category_cities
  where city = 'Vijayawada Demo';
+-- proposals.provider_id has no cascade, so demo proposals of providers removed below are cleared first.
+-- Frozen bookings are kept (their proposal is not deleted); the proposal rows are upserted again by the seed.
+delete from public.proposals p
+ where exists (
+   select 1 from auth.users u
+    where u.id = p.provider_id
+      and (u.id = any(array[
+            pg_temp.demo_sid('provider:demo-home-tutor'),
+            pg_temp.demo_sid('customer:demo-founder-address')
+          ])
+           or coalesce(u.raw_user_meta_data ->> 'demo_only', '') = 'true')
+      and not pg_temp.demo_is_founder(u.id)
+ )
+   and not exists (
+     select 1 from public.bookings b
+      where b.proposal_id = p.id and pg_temp.demo_frozen(b.id)
+   );
 -- Deleting an auth user cascades to its provider row, so a provider whose owner or platform changed
 -- its state (suspended, paused or offline) is kept: its auth user is not deleted or re-created.
 delete from auth.users u
@@ -234,9 +275,10 @@ delete from auth.users u
    pg_temp.demo_sid('customer:demo-founder-address')
  ])
     or coalesce(u.raw_user_meta_data ->> 'demo_only', '') = 'true')
+   and not pg_temp.demo_is_founder(u.id)
    and not exists (
-     select 1 from public.bookings b
-      where (b.customer_id = u.id or b.provider_id = u.id) and pg_temp.demo_frozen(b.id)
+    select 1 from public.bookings b
+     where (b.customer_id = u.id or b.provider_id = u.id) and pg_temp.demo_frozen(b.id)
    )
    and not exists (
      select 1 from public.providers p
@@ -683,14 +725,52 @@ select id from auth.users
  where phone in ('919999999999', '+919999999999')
  order by created_at limit 1;
 
+-- E2E owner: the dedicated synthetic login used by hosted and local automated E2E (919000001001).
+-- It has no demo_only metadata, so the reset never deletes the auth row, and it owns the mirrored
+-- E2E fixtures under the 'e2e:' key prefix. Those fixtures reset on every seed.
+insert into auth.users (instance_id, id, aud, role, phone, phone_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', pg_temp.demo_sid('customer:e2e-owner'),
+       'authenticated', 'authenticated', '919000001001', now(),
+       '{"provider":"phone","providers":["phone"]}'::jsonb,
+       '{"full_name":"QuickServe E2E Owner"}'::jsonb,
+       now() - interval '200 days', now()
+where not exists (select 1 from auth.users where phone in ('919000001001', '+919000001001'))
+on conflict do nothing;
+
+create temp table demo_e2e_owner on commit drop as
+select id from auth.users
+ where phone in ('919000001001', '+919000001001')
+ order by created_at limit 1;
+
+create temp table demo_owner (owner_key text primary key, id uuid not null, key_prefix text not null, display_name text not null) on commit drop;
+insert into demo_owner (owner_key, id, key_prefix, display_name)
+select 'founder', id, '', 'QuickServe Founder' from demo_founder
+union all
+select 'e2e', id, 'e2e:', 'QuickServe E2E Owner' from demo_e2e_owner;
+
+-- Founder and E2E fixtures intentionally share the same synthetic providers and slots, so the overlap
+-- guard is disabled for every owner-scoped booking insert below. It is re-enabled before verification.
+alter table public.bookings disable trigger bookings_z_reserve_service_window;
+
 insert into public.profiles (id, full_name, role_customer, role_provider)
 select id, 'QuickServe Founder', true, true from demo_founder
+on conflict (id) do update set role_customer = true;
+
+insert into public.profiles (id, full_name, role_customer, role_provider)
+select id, 'QuickServe E2E Owner', true, false from demo_e2e_owner
 on conflict (id) do update set role_customer = true;
 
 insert into public.addresses (id, user_id, label, line1, city, lat, lng, is_default, created_at)
 select pg_temp.demo_sid('founder:demo-home'), id, 'Demo home',
        'Flat 302, Sai Residency, Benz Circle', 'Vijayawada Demo', 16.4995, 80.656, false, now()
 from demo_founder
+on conflict (id) do update
+set line1 = excluded.line1, city = excluded.city, lat = excluded.lat, lng = excluded.lng, is_default = false;
+
+insert into public.addresses (id, user_id, label, line1, city, lat, lng, is_default, created_at)
+select pg_temp.demo_sid('e2e:founder:demo-home'), id, 'E2E home',
+       'Flat 302, Sai Residency, Benz Circle', 'Vijayawada Demo', 16.4995, 80.656, false, now()
+from demo_e2e_owner
 on conflict (id) do update
 set line1 = excluded.line1, city = excluded.city, lat = excluded.lat, lng = excluded.lng, is_default = false;
 
@@ -869,13 +949,14 @@ set shop_id = excluded.shop_id,
 end;
 $$;
 
--- Proposal paths for every creator/event category. Participant RLS exposes these only to the founder.
+-- Proposal paths for every creator/event category. Participant RLS exposes these only to the founder
+-- and, through the 'e2e:' mirror, to the E2E owner. Every owner-scoped key is prefixed by key_prefix.
 insert into public.service_requests (
   id, customer_id, category_id, city, area, event_start, event_end, intake,
   budget_min, budget_max, status, expires_at, created_at, updated_at
 )
 select
-  pg_temp.demo_sid('request:' || s.slug),
+  pg_temp.demo_sid(f.key_prefix || 'request:' || s.slug),
   f.id, c.id, 'Vijayawada Demo', 'Benz Circle',
   now() + interval '35 days', now() + interval '35 days 6 hours',
   jsonb_build_object('demo_only', 'true', 'notes', '[DEMO ONLY] Compare scoped proposals without real bookings.'),
@@ -883,7 +964,7 @@ select
   now() + interval '14 days', now() - interval '2 days', now()
 from demo_specs s
 join public.categories c on c.slug = s.slug
-cross join demo_founder f
+cross join demo_owner f
 where c.archetype = 'proposal'
 on conflict (id) do update
 set status = excluded.status, expires_at = excluded.expires_at, updated_at = now()
@@ -893,19 +974,21 @@ where not exists (
 );
 
 insert into public.request_private (request_id, address_id, venue_text, contact_name, lat, lng)
-select pg_temp.demo_sid('request:' || s.slug), pg_temp.demo_sid('founder:demo-home'),
-       'DEMO venue at Benz Circle, Vijayawada', 'QuickServe Founder', 16.4995, 80.656
+select pg_temp.demo_sid(f.key_prefix || 'request:' || s.slug), pg_temp.demo_sid(f.key_prefix || 'founder:demo-home'),
+       'DEMO venue at Benz Circle, Vijayawada', f.display_name, 16.4995, 80.656
 from demo_specs s
 join public.categories c on c.slug = s.slug
+cross join demo_owner f
 where c.archetype = 'proposal'
 on conflict (request_id) do update
 set venue_text = excluded.venue_text, lat = excluded.lat, lng = excluded.lng;
 
 insert into public.request_recipients (request_id, provider_id, provider_service_id, routed_at)
-select pg_temp.demo_sid('request:' || s.slug), pg_temp.demo_sid('provider:' || s.slug),
+select pg_temp.demo_sid(f.key_prefix || 'request:' || s.slug), pg_temp.demo_sid('provider:' || s.slug),
        pg_temp.demo_sid('service:' || s.slug), now() - interval '1 day'
 from demo_specs s
 join public.categories c on c.slug = s.slug
+cross join demo_owner f
 where c.archetype = 'proposal'
 on conflict (request_id, provider_id) do nothing;
 
@@ -914,8 +997,8 @@ insert into public.proposals (
   deliverables, pricing_snapshot, payment_snapshot, cancellation_snapshot, created_at, updated_at
 )
 select
-  pg_temp.demo_sid('proposal:' || s.slug),
-  pg_temp.demo_sid('request:' || s.slug),
+  pg_temp.demo_sid(f.key_prefix || 'proposal:' || s.slug),
+  pg_temp.demo_sid(f.key_prefix || 'request:' || s.slug),
   pg_temp.demo_sid('provider:' || s.slug),
   pg_temp.demo_sid('service:' || s.slug),
   1,
@@ -930,6 +1013,7 @@ select
   now() - interval '18 hours', now()
 from demo_specs s
 join public.categories c on c.slug = s.slug
+cross join demo_owner f
 where c.archetype = 'proposal'
 on conflict (request_id, provider_id, version) do update
 set status = excluded.status,
@@ -946,12 +1030,13 @@ where not exists (
 insert into public.proposal_items (
   id, proposal_id, seq, kind, title, qty, unit, unit_price, metadata
 )
-select pg_temp.demo_sid('proposal-item:' || s.slug), pg_temp.demo_sid('proposal:' || s.slug),
+select pg_temp.demo_sid(f.key_prefix || 'proposal-item:' || s.slug), pg_temp.demo_sid(f.key_prefix || 'proposal:' || s.slug),
        1, 'package'::public.quote_item_kind, '[DEMO ONLY] ' || c.name || ' scope',
        1, coalesce((c.pricing_units)[1], 'event'), 250000,
        '{"demo_only":true}'::jsonb
 from demo_specs s
 join public.categories c on c.slug = s.slug
+cross join demo_owner f
 where c.archetype = 'proposal'
 on conflict (proposal_id, seq) do update
 set title = excluded.title, unit_price = excluded.unit_price, metadata = excluded.metadata
@@ -961,11 +1046,12 @@ where not exists (
 );
 
 insert into public.proposal_schedule (id, proposal_id, seq, label, amount, due_rule, due_at)
-select pg_temp.demo_sid('proposal-schedule:' || s.slug || ':' || p.seq),
-       pg_temp.demo_sid('proposal:' || s.slug), p.seq, p.label, p.amount, p.due_rule,
+select pg_temp.demo_sid(f.key_prefix || 'proposal-schedule:' || s.slug || ':' || p.seq),
+       pg_temp.demo_sid(f.key_prefix || 'proposal:' || s.slug), p.seq, p.label, p.amount, p.due_rule,
        case when p.seq = 1 then now() else now() + interval '28 days' end
 from demo_specs s
 join public.categories c on c.slug = s.slug
+cross join demo_owner f
 cross join lateral (values
   (1, 'Demo booking advance', 75000, 'at_booking'),
   (2, 'Demo delivery milestone', 175000, 'on_delivery')
@@ -997,8 +1083,8 @@ insert into public.bookings (
   delivery_status, delivery_snapshot, delivery_accepted_at
 )
 select
-  pg_temp.demo_sid('booking:' || r.key), f.id, pg_temp.demo_sid('provider:' || r.slug), c.id,
-  pg_temp.demo_sid('service:' || r.slug), pg_temp.demo_sid('founder:demo-home'),
+  pg_temp.demo_sid(f.key_prefix || 'booking:' || r.key), f.id, pg_temp.demo_sid('provider:' || r.slug), c.id,
+  pg_temp.demo_sid('service:' || r.slug), pg_temp.demo_sid(f.key_prefix || 'founder:demo-home'),
   '[DEMO ONLY] Historical ' || c.name || ' review fixture.',
   now() - interval '10 days', r.status, case when r.archetype = 'inspect_quote' then 14900 else 0 end,
   2900, null, 250000, 0, r.archetype, c.config_version, c.location_modes[1],
@@ -1012,15 +1098,16 @@ select
   case when r.archetype = 'proposal' then now() - interval '10 days' else null end
 from demo_review_specs r
 join public.categories c on c.slug = r.slug
-cross join demo_founder f
+cross join demo_owner f
 on conflict (id) do update
 set status = excluded.status, description = excluded.description, completed_at = excluded.completed_at
 where not pg_temp.demo_frozen(bookings.id);
 alter table public.bookings enable trigger bookings_apply_core_contract;
 
 insert into public.booking_secrets (booking_id, start_otp, end_otp)
-select pg_temp.demo_sid('booking:' || key), '4242', '2424'
-  from demo_review_specs
+select pg_temp.demo_sid(f.key_prefix || 'booking:' || r.key), '4242', '2424'
+  from demo_review_specs r
+cross join demo_owner f
 on conflict (booking_id) do update set start_otp = excluded.start_otp, end_otp = excluded.end_otp
   where not pg_temp.demo_frozen(booking_secrets.booking_id);
 
@@ -1028,10 +1115,10 @@ insert into public.reviews (
   id, booking_id, customer_id, provider_id, rating, punctuality, quality, behaviour, pricing, comment, created_at
 )
 select
-  pg_temp.demo_sid('review:' || r.key), pg_temp.demo_sid('booking:' || r.key), f.id,
+  pg_temp.demo_sid(f.key_prefix || 'review:' || r.key), pg_temp.demo_sid(f.key_prefix || 'booking:' || r.key), f.id,
   pg_temp.demo_sid('provider:' || r.slug), 5, 5, 5, 5, 5, r.comment, now() - interval '8 days'
 from demo_review_specs r
-cross join demo_founder f
+cross join demo_owner f
 on conflict (booking_id) do update
 set comment = excluded.comment, created_at = excluded.created_at
 where not pg_temp.demo_frozen(reviews.booking_id);
@@ -1258,8 +1345,8 @@ insert into public.bookings (
   cancellation_snapshot, platform_fee_rule_snapshot, created_at, updated_at, accepted_at
 )
 select
-  pg_temp.demo_sid('booking:inspect-quote'), f.id, quote_provider.provider_id, c.id,
-  quote_provider.provider_service_id, pg_temp.demo_sid('founder:demo-home'),
+  pg_temp.demo_sid(f.key_prefix || 'booking:inspect-quote'), f.id, quote_provider.provider_id, c.id,
+  quote_provider.provider_service_id, pg_temp.demo_sid(f.key_prefix || 'founder:demo-home'),
   '[DEMO ONLY] Split AC is cooling weakly; inspect capacitor and gas pressure.',
   now() + interval '2 hours', 'quote_sent', 14900, 2900,
   public._required_total(185000, 14900, 2900), 0,
@@ -1270,7 +1357,7 @@ select
   '{"key":"standard","demo_only":true}'::jsonb,
   now() - interval '30 minutes', now(), now() - interval '20 minutes'
 from public.categories c
-cross join demo_founder f
+cross join demo_owner f
 -- Hosted/local E2E has Ravi's seeded AC service; the isolated PGlite seed test falls back to demo.
 cross join lateral (
   select ps.provider_id, ps.id as provider_service_id
@@ -1295,7 +1382,8 @@ set provider_id = excluded.provider_id,
 where not pg_temp.demo_frozen(bookings.id);
 
 insert into public.booking_secrets (booking_id, start_otp)
-values (pg_temp.demo_sid('booking:inspect-quote'), '4242')
+select pg_temp.demo_sid(f.key_prefix || 'booking:inspect-quote'), '4242'
+  from demo_owner f
 on conflict (booking_id) do update set start_otp = excluded.start_otp
 where not pg_temp.demo_frozen(booking_secrets.booking_id);
 
@@ -1303,22 +1391,27 @@ insert into public.quotes (
   id, booking_id, version, status, is_change_order, subtotal_labour, subtotal_parts, subtotal_other,
   total, note, created_at
 )
-values (
-  pg_temp.demo_sid('quote:inspect-quote'), pg_temp.demo_sid('booking:inspect-quote'), 1, 'sent', false,
+select
+  pg_temp.demo_sid(f.key_prefix || 'quote:inspect-quote'), pg_temp.demo_sid(f.key_prefix || 'booking:inspect-quote'), 1, 'sent', false,
   90000, 65000, 30000, 185000, '[DEMO ONLY] Synthetic itemised quote; no real Razorpay charge.', now()
-)
+from demo_owner f
 on conflict (booking_id, version) do update
 set subtotal_labour = excluded.subtotal_labour, subtotal_parts = excluded.subtotal_parts,
     subtotal_other = excluded.subtotal_other, total = excluded.total, note = excluded.note
 where not pg_temp.demo_frozen(quotes.booking_id);
 
 insert into public.quote_items (id, quote_id, kind, title, qty, unit_price)
-values
-  (pg_temp.demo_sid('quote-item:inspect-quote:labour'), pg_temp.demo_sid('quote:inspect-quote'), 'labour', 'AC diagnosis and repair labour', 1, 90000),
-  (pg_temp.demo_sid('quote-item:inspect-quote:part'), pg_temp.demo_sid('quote:inspect-quote'), 'part', 'Synthetic capacitor', 1, 65000),
-  (pg_temp.demo_sid('quote-item:inspect-quote:other'), pg_temp.demo_sid('quote:inspect-quote'), 'other', 'Protective cleaning consumables', 1, 30000)
+select pg_temp.demo_sid(f.key_prefix || i.key), pg_temp.demo_sid(f.key_prefix || 'quote:inspect-quote'), i.kind, i.title, 1, i.unit_price
+  from (values
+    ('quote-item:inspect-quote:labour', 'labour'::public.quote_item_kind, 'AC diagnosis and repair labour', 90000),
+    ('quote-item:inspect-quote:part', 'part'::public.quote_item_kind, 'Synthetic capacitor', 65000),
+    ('quote-item:inspect-quote:other', 'other'::public.quote_item_kind, 'Protective cleaning consumables', 30000)
+  ) as i(key, kind, title, unit_price)
+  cross join demo_owner f
 on conflict (id) do update set title = excluded.title, unit_price = excluded.unit_price
-where not pg_temp.demo_frozen(pg_temp.demo_sid('booking:inspect-quote'));
+where not exists (
+  select 1 from public.quotes q where q.id = quote_items.quote_id and pg_temp.demo_frozen(q.booking_id)
+);
 
 -- E2E-only twin of the inspect-quote fixture. Hosted E2E (web-smoke.mjs) drives it as the provider,
 -- so it must never be shared with the founder or testers. Its customer is a synthetic persona with no
@@ -1407,217 +1500,226 @@ values
   (pg_temp.demo_sid('quote-item:inspect-quote-e2e:other'), pg_temp.demo_sid('quote:inspect-quote-e2e'), 'other', 'Protective cleaning consumables', 1, 30000)
 on conflict (id) do update set quote_id = excluded.quote_id, title = excluded.title, unit_price = excluded.unit_price;
 
--- Fixed package path: seeded booking plus immutable package quote. The next UI payment is mocked by
--- EXPO_PUBLIC_DEMO_PAYMENT=1 and never calls Razorpay.
-insert into public.bookings (
-  id, customer_id, provider_id, category_id, provider_service_id, address_id, description,
-  scheduled_at, service_window, status, visit_fee, platform_fee, total_amount, refund_amount,
-  archetype, category_config_version, pricing_snapshot, payment_template_snapshot,
-  cancellation_snapshot, platform_fee_rule_snapshot, created_at, updated_at
-)
-select
-  pg_temp.demo_sid('booking:fixed-package'), f.id, pg_temp.demo_sid('provider:house-cleaning'), c.id,
-  pg_temp.demo_sid('service:house-cleaning'), pg_temp.demo_sid('founder:demo-home'),
-  '[DEMO ONLY] 2 BHK fixed package.', now() + interval '5 days',
-  tstzrange(now() + interval '5 days', now() + interval '5 days 3 hours', '[)'),
-  'pending_payment', 0, 2900, public._required_total(99900, 0, 2900), 0, 'fixed', c.config_version,
-  '{"quantity":1,"unit":"job","price_paise":99900,"demo_only":true}'::jsonb,
-  '{"template":"full_upfront","demo_only":true}'::jsonb,
-  '{"key":"fixed_flexible","demo_only":true}'::jsonb,
-  '{"amount":2900,"demo_only":true}'::jsonb, now(), now()
-from public.categories c cross join demo_founder f
-where c.slug = 'house-cleaning'
-on conflict (id) do update
-set status = excluded.status, service_window = excluded.service_window,
-    total_amount = excluded.total_amount, pricing_snapshot = excluded.pricing_snapshot
-where not pg_temp.demo_frozen(bookings.id);
-
-insert into public.booking_secrets (booking_id, start_otp)
-values (pg_temp.demo_sid('booking:fixed-package'), '4242')
-on conflict (booking_id) do update set start_otp = excluded.start_otp
-where not pg_temp.demo_frozen(booking_secrets.booking_id);
-
-insert into public.quotes (
-  id, booking_id, version, status, is_change_order, subtotal_other, total, quote_type,
-  source_package_id, package_snapshot, note, created_at
-)
-values (
-  pg_temp.demo_sid('quote:fixed-package'), pg_temp.demo_sid('booking:fixed-package'), 1,
-  'approved_pending_payment', false, 99900, 99900, 'package',
-  pg_temp.demo_sid('package:house-cleaning'),
-  '{"title":"Demo 2 BHK deep clean","quantity":1,"unit_price":99900,"inclusions":["DEMO scope confirmed before payment"]}'::jsonb,
-  '[DEMO ONLY] Full package snapshot.', now()
-)
-on conflict (booking_id, version) do update
-set subtotal_other = excluded.subtotal_other, total = excluded.total, package_snapshot = excluded.package_snapshot
-where not pg_temp.demo_frozen(quotes.booking_id);
-
-insert into public.quote_items (id, quote_id, kind, title, qty, unit, unit_price)
-values (
-  pg_temp.demo_sid('quote-item:fixed-package'), pg_temp.demo_sid('quote:fixed-package'),
-  'other', 'Demo 2 BHK deep clean', 1, 'job', 99900
-)
-on conflict (id) do update set unit_price = excluded.unit_price
-where not pg_temp.demo_frozen(pg_temp.demo_sid('booking:fixed-package'));
-
-update public.bookings
-set approved_quote_id = pg_temp.demo_sid('quote:fixed-package')
-where id = pg_temp.demo_sid('booking:fixed-package')
-  and not pg_temp.demo_frozen(id);
-
--- Same obligations create_fixed_booking writes, so "Pay" on the seeded booking can prepare a payment.
-insert into public.payment_schedule (
-  id, booking_id, quote_id, seq, obligation_type, label, amount, due_rule, due_at, status, purpose, obligation_kind
-)
-values
-  (pg_temp.demo_sid('payment-schedule:fixed:service'), pg_temp.demo_sid('booking:fixed-package'),
-   pg_temp.demo_sid('quote:fixed-package'), 1, 'service', 'Package payment', 99900, 'at_booking', now(), 'due',
-   'package', 'service'),
-  (pg_temp.demo_sid('payment-schedule:fixed:fee'), pg_temp.demo_sid('booking:fixed-package'),
-   pg_temp.demo_sid('quote:fixed-package'), 2, 'platform_fee', 'Platform fee', 2900, 'at_booking', now(), 'due',
-   'platform_fee', 'platform_fee')
-on conflict (id) do update
-set amount = excluded.amount, due_at = excluded.due_at, status = 'due'
-where not pg_temp.demo_frozen(pg_temp.demo_sid('booking:fixed-package'));
-
--- Accepted proposal path: advance + platform fee paid together in one payment (0029), one future milestone.
+-- Fixed-package and accepted-proposal fixtures, mirrored for every owner in demo_owner. The founder
+-- keys are unchanged (empty prefix); E2E keys carry the 'e2e:' prefix. Catalog keys stay shared.
 alter table public.bookings disable trigger bookings_apply_core_contract;
-insert into public.bookings (
-  id, customer_id, provider_id, category_id, provider_service_id, address_id, description,
-  scheduled_at, status, visit_fee, platform_fee, total_amount, service_window,
-  service_request_id, proposal_id, archetype, category_config_version, location_mode,
-  pricing_snapshot, payment_template_snapshot, cancellation_snapshot, platform_fee_rule_snapshot,
-  delivery_status, delivery_snapshot, created_at, updated_at, accepted_at
-)
-select
-  pg_temp.demo_sid('booking:proposal-milestones'), f.id,
-  pg_temp.demo_sid('provider:wedding-photographer'), c.id,
-  pg_temp.demo_sid('service:wedding-photographer'), pg_temp.demo_sid('founder:demo-home'),
-  '[DEMO ONLY] Wedding photography with proposal milestones.',
-  now() + interval '35 days', 'accepted', 0, 9900, public._required_total(250000, 0, 9900),
-  tstzrange(now() + interval '35 days', now() + interval '35 days 8 hours', '[)'),
-  pg_temp.demo_sid('request:wedding-photographer'),
-  pg_temp.demo_sid('proposal:wedding-photographer'),
-  'proposal', c.config_version, c.location_modes[1],
-  '{"currency":"INR","demo_only":true}'::jsonb,
-  '{"template":"event_standard","demo_only":true}'::jsonb,
-  '{"key":"event_moderate","demo_only":true}'::jsonb,
-  '{"rate_bp":100,"minimum":9900,"maximum":49900,"amount":9900,"demo_only":true}'::jsonb,
-  'pending',
-  '[{"type":"edited_photos","qty":100,"spec":"DEMO ONLY: synthetic wedding photo deliverables"}]'::jsonb,
-  now() - interval '1 day', now(), now() - interval '1 day'
-from public.categories c cross join demo_founder f
-where c.slug = 'wedding-photographer'
-on conflict (id) do update
-set status = excluded.status, delivery_status = excluded.delivery_status
-where not pg_temp.demo_frozen(bookings.id);
-alter table public.bookings enable trigger bookings_apply_core_contract;
-
-insert into public.booking_secrets (booking_id, start_otp)
-values (pg_temp.demo_sid('booking:proposal-milestones'), '4242')
-on conflict (booking_id) do update set start_otp = excluded.start_otp
-where not pg_temp.demo_frozen(booking_secrets.booking_id);
-
-insert into public.quotes (
-  id, booking_id, version, status, is_change_order, subtotal_other, total, note, created_at
-)
-values (
-  pg_temp.demo_sid('quote:proposal-milestones'), pg_temp.demo_sid('booking:proposal-milestones'),
-  1, 'approved', false, 250000, 250000, '[DEMO ONLY] Accepted proposal snapshot.', now() - interval '1 day'
-)
-on conflict (booking_id, version) do update set status = 'approved', total = excluded.total
-where not pg_temp.demo_frozen(quotes.booking_id);
-
-insert into public.quote_items (id, quote_id, kind, title, qty, unit, unit_price)
-values (
-  pg_temp.demo_sid('quote-item:proposal-milestones'), pg_temp.demo_sid('quote:proposal-milestones'),
-  'package', '[DEMO ONLY] Wedding photography scope', 1, 'day', 250000
-)
-on conflict (id) do update set title = excluded.title, unit_price = excluded.unit_price
-where not pg_temp.demo_frozen(pg_temp.demo_sid('booking:proposal-milestones'));
-
-update public.bookings
-set approved_quote_id = pg_temp.demo_sid('quote:proposal-milestones')
-where id = pg_temp.demo_sid('booking:proposal-milestones')
-  and not pg_temp.demo_frozen(id);
-
-insert into public.payment_schedule (
-  id, booking_id, quote_id, seq, obligation_type, label, amount, due_rule, due_at, status,
-  purpose, obligation_kind, proposal_schedule_id, paid_at, created_at
-)
-values
-  (
-    pg_temp.demo_sid('payment-schedule:proposal:advance'),
-    pg_temp.demo_sid('booking:proposal-milestones'), pg_temp.demo_sid('quote:proposal-milestones'),
-    1, 'service', 'Demo booking advance', 75000,
-    'at_booking', now() - interval '1 day', 'paid', 'advance', 'service',
-    pg_temp.demo_sid('proposal-schedule:wedding-photographer:1'), now() - interval '1 day', now() - interval '1 day'
-  ),
-  (
-    pg_temp.demo_sid('payment-schedule:proposal:delivery'),
-    pg_temp.demo_sid('booking:proposal-milestones'), pg_temp.demo_sid('quote:proposal-milestones'),
-    2, 'service', 'Demo delivery milestone', 175000,
-    'on_delivery', now() + interval '42 days', 'upcoming', 'final', 'service',
-    pg_temp.demo_sid('proposal-schedule:wedding-photographer:2'), null, now() - interval '1 day'
-  ),
-  (
-    pg_temp.demo_sid('payment-schedule:proposal:fee'),
-    pg_temp.demo_sid('booking:proposal-milestones'), pg_temp.demo_sid('quote:proposal-milestones'),
-    3, 'platform_fee', 'QuickServe platform fee', 9900,
-    'at_booking', now() - interval '1 day', 'paid', 'platform_fee', 'platform_fee',
-    null, now() - interval '1 day', now() - interval '1 day'
-  )
-on conflict (id) do update
-set status = excluded.status, amount = excluded.amount, due_at = excluded.due_at, paid_at = excluded.paid_at
-where not pg_temp.demo_frozen(payment_schedule.booking_id);
-
-insert into public.payments (
-  id, booking_id, quote_id, purpose, amount, status, schedule_id,
-  razorpay_link_id, razorpay_payment_id, short_url, created_at, paid_at
-)
-values (
-  pg_temp.demo_sid('payment:proposal:advance'), pg_temp.demo_sid('booking:proposal-milestones'),
-  pg_temp.demo_sid('quote:proposal-milestones'), 'advance', 84900, 'paid',
-  pg_temp.demo_sid('payment-schedule:proposal:advance'),
-  'plink_demo_all_proposal_advance', 'pay_demo_all_proposal_advance', 'demo://payment',
-  now() - interval '1 day', now() - interval '1 day'
-)
-on conflict (id) do update
-set amount = excluded.amount, status = 'paid', schedule_id = excluded.schedule_id
-where not pg_temp.demo_frozen(payments.booking_id);
-
-update public.payment_schedule
-set payment_id = pg_temp.demo_sid('payment:proposal:advance')
-where id in (pg_temp.demo_sid('payment-schedule:proposal:advance'), pg_temp.demo_sid('payment-schedule:proposal:fee'))
-  and not pg_temp.demo_frozen(booking_id);
 
 do $$
+declare
+  o record;
+  v_booking uuid;
+  v_quote uuid;
+  v_request uuid;
+  v_proposal uuid;
+  v_payment uuid;
+  v_advance uuid;
+  v_fee uuid;
+  v_rzp text;
 begin
-  if to_regclass('public.payment_obligations') is not null
-     and not pg_temp.demo_frozen(pg_temp.demo_sid('booking:proposal-milestones')) then
-    insert into public.payment_obligations (payment_id, schedule_id, amount)
-    values (pg_temp.demo_sid('payment:proposal:advance'), pg_temp.demo_sid('payment-schedule:proposal:advance'), 75000),
-           (pg_temp.demo_sid('payment:proposal:advance'), pg_temp.demo_sid('payment-schedule:proposal:fee'), 9900)
-    on conflict (payment_id, schedule_id) do update set amount = excluded.amount;
-  end if;
+  for o in select * from demo_owner loop
+    v_booking := pg_temp.demo_sid(o.key_prefix || 'booking:fixed-package');
+    v_quote := pg_temp.demo_sid(o.key_prefix || 'quote:fixed-package');
+
+    -- Seeded booking plus immutable package quote. The next UI payment is mocked by
+    -- EXPO_PUBLIC_DEMO_PAYMENT=1 and never calls Razorpay.
+    insert into public.bookings (
+      id, customer_id, provider_id, category_id, provider_service_id, address_id, description,
+      scheduled_at, service_window, status, visit_fee, platform_fee, total_amount, refund_amount,
+      archetype, category_config_version, location_mode, pricing_snapshot, payment_template_snapshot,
+      cancellation_snapshot, platform_fee_rule_snapshot, created_at, updated_at
+    )
+    select
+      v_booking, o.id, pg_temp.demo_sid('provider:house-cleaning'), c.id,
+      pg_temp.demo_sid('service:house-cleaning'), pg_temp.demo_sid(o.key_prefix || 'founder:demo-home'),
+      '[DEMO ONLY] 2 BHK fixed package.', now() + interval '5 days',
+      tstzrange(now() + interval '5 days', now() + interval '5 days 3 hours', '[)'),
+      'pending_payment', 0, 2900, public._required_total(99900, 0, 2900), 0, 'fixed', c.config_version, c.location_modes[1],
+      '{"quantity":1,"unit":"job","price_paise":99900,"demo_only":true}'::jsonb,
+      '{"template":"full_upfront","demo_only":true}'::jsonb,
+      '{"key":"fixed_flexible","demo_only":true}'::jsonb,
+      '{"amount":2900,"demo_only":true}'::jsonb, now(), now()
+    from public.categories c
+    where c.slug = 'house-cleaning'
+    on conflict (id) do update
+    set status = excluded.status, service_window = excluded.service_window,
+        total_amount = excluded.total_amount, pricing_snapshot = excluded.pricing_snapshot
+    where not pg_temp.demo_frozen(bookings.id);
+
+    insert into public.booking_secrets (booking_id, start_otp)
+    values (v_booking, '4242')
+    on conflict (booking_id) do update set start_otp = excluded.start_otp
+    where not pg_temp.demo_frozen(booking_secrets.booking_id);
+
+    insert into public.quotes (
+      id, booking_id, version, status, is_change_order, subtotal_other, total, quote_type,
+      source_package_id, package_snapshot, note, created_at
+    )
+    values (
+      v_quote, v_booking, 1, 'approved_pending_payment', false, 99900, 99900, 'package',
+      pg_temp.demo_sid('package:house-cleaning'),
+      '{"title":"Demo 2 BHK deep clean","quantity":1,"unit_price":99900,"inclusions":["DEMO scope confirmed before payment"]}'::jsonb,
+      '[DEMO ONLY] Full package snapshot.', now()
+    )
+    on conflict (booking_id, version) do update
+    set subtotal_other = excluded.subtotal_other, total = excluded.total, package_snapshot = excluded.package_snapshot
+    where not pg_temp.demo_frozen(quotes.booking_id);
+
+    insert into public.quote_items (id, quote_id, kind, title, qty, unit, unit_price)
+    values (pg_temp.demo_sid(o.key_prefix || 'quote-item:fixed-package'), v_quote, 'other', 'Demo 2 BHK deep clean', 1, 'job', 99900)
+    on conflict (id) do update set unit_price = excluded.unit_price
+    where not pg_temp.demo_frozen(v_booking);
+
+    update public.bookings set approved_quote_id = v_quote
+     where id = v_booking and not pg_temp.demo_frozen(id);
+
+    -- Same obligations create_fixed_booking writes, so "Pay" on the seeded booking can prepare a payment.
+    insert into public.payment_schedule (
+      id, booking_id, quote_id, seq, obligation_type, label, amount, due_rule, due_at, status, purpose, obligation_kind
+    )
+    values
+      (pg_temp.demo_sid(o.key_prefix || 'payment-schedule:fixed:service'), v_booking, v_quote, 1, 'service',
+       'Package payment', 99900, 'at_booking', now(), 'due', 'package', 'service'),
+      (pg_temp.demo_sid(o.key_prefix || 'payment-schedule:fixed:fee'), v_booking, v_quote, 2, 'platform_fee',
+       'Platform fee', 2900, 'at_booking', now(), 'due', 'platform_fee', 'platform_fee')
+    on conflict (id) do update
+    set amount = excluded.amount, due_at = excluded.due_at, status = 'due'
+    where not pg_temp.demo_frozen(v_booking);
+
+    -- Accepted proposal path: advance + platform fee paid together in one payment (0029), one future milestone.
+    v_request := pg_temp.demo_sid(o.key_prefix || 'request:wedding-photographer');
+    v_proposal := pg_temp.demo_sid(o.key_prefix || 'proposal:wedding-photographer');
+    v_payment := pg_temp.demo_sid(o.key_prefix || 'payment:proposal:advance');
+    v_advance := pg_temp.demo_sid(o.key_prefix || 'payment-schedule:proposal:advance');
+    v_fee := pg_temp.demo_sid(o.key_prefix || 'payment-schedule:proposal:fee');
+    v_rzp := 'demo_all_' || replace(o.key_prefix, ':', '_');
+    v_quote := pg_temp.demo_sid(o.key_prefix || 'quote:proposal-milestones');
+    v_booking := pg_temp.demo_sid(o.key_prefix || 'booking:proposal-milestones');
+
+    insert into public.bookings (
+      id, customer_id, provider_id, category_id, provider_service_id, address_id, description,
+      scheduled_at, status, visit_fee, platform_fee, total_amount, service_window,
+      service_request_id, proposal_id, archetype, category_config_version, location_mode,
+      pricing_snapshot, payment_template_snapshot, cancellation_snapshot, platform_fee_rule_snapshot,
+      delivery_status, delivery_snapshot, created_at, updated_at, accepted_at
+    )
+    select
+      v_booking, o.id,
+      pg_temp.demo_sid('provider:wedding-photographer'), c.id,
+      pg_temp.demo_sid('service:wedding-photographer'), pg_temp.demo_sid(o.key_prefix || 'founder:demo-home'),
+      '[DEMO ONLY] Wedding photography with proposal milestones.',
+      now() + interval '35 days', 'accepted', 0, 9900, public._required_total(250000, 0, 9900),
+      tstzrange(now() + interval '35 days', now() + interval '35 days 8 hours', '[)'),
+      v_request, v_proposal,
+      'proposal', c.config_version, c.location_modes[1],
+      '{"currency":"INR","demo_only":true}'::jsonb,
+      '{"template":"event_standard","demo_only":true}'::jsonb,
+      '{"key":"event_moderate","demo_only":true}'::jsonb,
+      '{"rate_bp":100,"minimum":9900,"maximum":49900,"amount":9900,"demo_only":true}'::jsonb,
+      'pending',
+      '[{"type":"edited_photos","qty":100,"spec":"DEMO ONLY: synthetic wedding photo deliverables"}]'::jsonb,
+      now() - interval '1 day', now(), now() - interval '1 day'
+    from public.categories c
+    where c.slug = 'wedding-photographer'
+    on conflict (id) do update
+    set status = excluded.status, delivery_status = excluded.delivery_status
+    where not pg_temp.demo_frozen(bookings.id);
+
+    insert into public.booking_secrets (booking_id, start_otp)
+    values (v_booking, '4242')
+    on conflict (booking_id) do update set start_otp = excluded.start_otp
+    where not pg_temp.demo_frozen(booking_secrets.booking_id);
+
+    insert into public.quotes (
+      id, booking_id, version, status, is_change_order, subtotal_other, total, note, created_at
+    )
+    values (
+      v_quote, v_booking, 1, 'approved', false, 250000, 250000,
+      '[DEMO ONLY] Accepted proposal snapshot.', now() - interval '1 day'
+    )
+    on conflict (booking_id, version) do update set status = 'approved', total = excluded.total
+    where not pg_temp.demo_frozen(quotes.booking_id);
+
+    insert into public.quote_items (id, quote_id, kind, title, qty, unit, unit_price)
+    values (pg_temp.demo_sid(o.key_prefix || 'quote-item:proposal-milestones'), v_quote,
+            'package', '[DEMO ONLY] Wedding photography scope', 1, 'day', 250000)
+    on conflict (id) do update set title = excluded.title, unit_price = excluded.unit_price
+    where not pg_temp.demo_frozen(v_booking);
+
+    update public.bookings set approved_quote_id = v_quote
+     where id = v_booking and not pg_temp.demo_frozen(id);
+
+    insert into public.payment_schedule (
+      id, booking_id, quote_id, seq, obligation_type, label, amount, due_rule, due_at, status,
+      purpose, obligation_kind, proposal_schedule_id, paid_at, created_at
+    )
+    values
+      (v_advance, v_booking, v_quote, 1, 'service', 'Demo booking advance', 75000,
+       'at_booking', now() - interval '1 day', 'paid', 'advance', 'service',
+       pg_temp.demo_sid(o.key_prefix || 'proposal-schedule:wedding-photographer:1'),
+       now() - interval '1 day', now() - interval '1 day'),
+      (pg_temp.demo_sid(o.key_prefix || 'payment-schedule:proposal:delivery'), v_booking, v_quote, 2, 'service',
+       'Demo delivery milestone', 175000, 'on_delivery', now() + interval '42 days', 'upcoming', 'final', 'service',
+       pg_temp.demo_sid(o.key_prefix || 'proposal-schedule:wedding-photographer:2'), null, now() - interval '1 day'),
+      (v_fee, v_booking, v_quote, 3, 'platform_fee', 'QuickServe platform fee', 9900,
+       'at_booking', now() - interval '1 day', 'paid', 'platform_fee', 'platform_fee',
+       null, now() - interval '1 day', now() - interval '1 day')
+    on conflict (id) do update
+    set status = excluded.status, amount = excluded.amount, due_at = excluded.due_at, paid_at = excluded.paid_at
+    where not pg_temp.demo_frozen(payment_schedule.booking_id);
+
+    insert into public.payments (
+      id, booking_id, quote_id, purpose, amount, status, schedule_id,
+      razorpay_link_id, razorpay_payment_id, short_url, created_at, paid_at
+    )
+    values (
+      v_payment, v_booking, v_quote, 'advance', 84900, 'paid', v_advance,
+      'plink_' || v_rzp || 'proposal_advance', 'pay_' || v_rzp || 'proposal_advance', 'demo://payment',
+      now() - interval '1 day', now() - interval '1 day'
+    )
+    on conflict (id) do update
+    set amount = excluded.amount, status = 'paid', schedule_id = excluded.schedule_id
+    where not pg_temp.demo_frozen(payments.booking_id);
+
+    update public.payment_schedule set payment_id = v_payment
+     where id in (v_advance, v_fee) and not pg_temp.demo_frozen(booking_id);
+
+    if to_regclass('public.payment_obligations') is not null
+       and not pg_temp.demo_frozen(v_booking) then
+      insert into public.payment_obligations (payment_id, schedule_id, amount)
+      values (v_payment, v_advance, 75000), (v_payment, v_fee, 9900)
+      on conflict (payment_id, schedule_id) do update set amount = excluded.amount;
+    end if;
+  end loop;
 end;
 $$;
 
+alter table public.bookings enable trigger bookings_apply_core_contract;
+
 -- 0022 compatibility: seed pack + recurring/session rows only when the pending migration has landed.
+-- Founder and E2E owners are mirrored through demo_owner; the owner-scoped keys carry the same prefix as above.
 do $$
 declare
+  o record;
   v_founder uuid;
-  v_schedule uuid := pg_temp.demo_sid('recurring:demo-home-tutor');
-  v_pack uuid := pg_temp.demo_sid('pack:demo-home-tutor');
-  v_payment uuid := pg_temp.demo_sid('payment:pack:demo-home-tutor');
-  v_booking uuid := pg_temp.demo_sid('booking:time-session');
+  v_schedule uuid;
+  v_pack uuid;
+  v_payment uuid;
+  v_booking uuid;
+  v_rzp text;
 begin
   if to_regclass('public.pack_purchases') is null
      or to_regclass('public.pack_sessions') is null
      or to_regclass('public.recurring_schedules') is null then
     return;
   end if;
-  select id into v_founder from demo_founder;
+
+  for o in select * from demo_owner loop
+    v_founder := o.id;
+    v_schedule := pg_temp.demo_sid(o.key_prefix || 'recurring:demo-home-tutor');
+    v_pack := pg_temp.demo_sid(o.key_prefix || 'pack:demo-home-tutor');
+    v_payment := pg_temp.demo_sid(o.key_prefix || 'payment:pack:demo-home-tutor');
+    v_booking := pg_temp.demo_sid(o.key_prefix || 'booking:time-session');
+    v_rzp := 'demo_all_' || replace(o.key_prefix, ':', '_') || 'tutor_pack';
 
   insert into public.pack_purchases (
     id, customer_id, provider_id, provider_service_id, service_package_id, sessions_total,
@@ -1638,8 +1740,8 @@ begin
     pack_purchase_id, created_at, paid_at
   )
   values (
-    v_payment, null, 'package', 244900, 'paid', 'plink_demo_all_tutor_pack',
-    'pay_demo_all_tutor_pack', 'demo://payment', v_pack, now() - interval '2 days', now() - interval '2 days'
+    v_payment, null, 'package', 244900, 'paid', 'plink_' || v_rzp,
+    'pay_' || v_rzp, 'demo://payment', v_pack, now() - interval '2 days', now() - interval '2 days'
   )
   on conflict (id) do update
   set status = 'paid', pack_purchase_id = excluded.pack_purchase_id, amount = excluded.amount
@@ -1649,7 +1751,7 @@ begin
    where id = v_pack and not pg_temp.demo_pack_frozen(v_pack);
 
   insert into public.pack_sessions (id, pack_id, seq, allocated_amount, status, created_at)
-  select pg_temp.demo_sid('pack-session:' || n), v_pack, n, 60000, 'available', now() - interval '2 days'
+  select pg_temp.demo_sid(o.key_prefix || 'pack-session:' || n), v_pack, n, 60000, 'available', now() - interval '2 days'
     from generate_series(1, 4) n
   on conflict (pack_id, seq) do update set allocated_amount = excluded.allocated_amount, status = 'available'
   where not pg_temp.demo_pack_frozen(pack_sessions.pack_id);
@@ -1681,7 +1783,7 @@ begin
   )
   select
     v_booking, v_founder, pg_temp.demo_sid('provider:demo-home-tutor'), c.id,
-    pg_temp.demo_sid('service:demo-home-tutor'), pg_temp.demo_sid('founder:demo-home'),
+    pg_temp.demo_sid('service:demo-home-tutor'), pg_temp.demo_sid(o.key_prefix || 'founder:demo-home'),
     '[DEMO ONLY] Recurring Mathematics class session.',
     now() + interval '2 days', 'requested', 0, 2900, 62900, 0,
     'time_based', c.config_version, c.location_modes[1],
@@ -1707,15 +1809,19 @@ begin
     purpose, obligation_kind, created_at
   )
   values
-    (pg_temp.demo_sid('payment-schedule:session:service'), v_booking, 1, 'service', 'Demo tutor session', 60000,
+    (pg_temp.demo_sid(o.key_prefix || 'payment-schedule:session:service'), v_booking, 1, 'service', 'Demo tutor session', 60000,
      'at_booking', now(), 'due', 'session', 'service', now()),
-    (pg_temp.demo_sid('payment-schedule:session:fee'), v_booking, 2, 'platform_fee', 'QuickServe platform fee', 2900,
+    (pg_temp.demo_sid(o.key_prefix || 'payment-schedule:session:fee'), v_booking, 2, 'platform_fee', 'QuickServe platform fee', 2900,
      'at_booking', now(), 'due', 'platform_fee', 'platform_fee', now())
   on conflict (id) do update
   set amount = excluded.amount, due_at = excluded.due_at, status = 'due'
   where not pg_temp.demo_frozen(payment_schedule.booking_id);
+  end loop;
 end;
 $$;
+
+-- Re-enable the overlap guard before the verification; the seed itself is complete at this point.
+alter table public.bookings enable trigger bookings_z_reserve_service_window;
 
 -- A final deterministic verification query. It is safe to show in CI logs because every row is demo data.
 select

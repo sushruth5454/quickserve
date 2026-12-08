@@ -143,7 +143,7 @@ jobs:
           PROJECT_REF: local
           SUPABASE_MGMT_URL: http://127.0.0.1:54399
           DEMO_PROJECT: '1'
-          E2E_CUSTOMER_PHONE: '9999999999'
+          E2E_CUSTOMER_PHONE: '919000001001'
           NEW_PRO_PHONE: '9000000301'
           ADMIN_E2E_PHONE: '9000000901'
           GUEST_E2E_PHONE: '9000000999'
@@ -256,7 +256,7 @@ jobs:
           BASE_URL: http://localhost:8081
           SHOTS_DIR: ${{ github.workspace }}/e2e-shots
           DEMO_PROJECT: '1'
-          E2E_CUSTOMER_PHONE: '9999999999'
+          E2E_CUSTOMER_PHONE: '919000001001'
           NEW_PRO_PHONE: '9000000301'
           ADMIN_E2E_PHONE: '9000000901'
         run: SUPABASE_URL="$LOCAL_API_URL" SUPABASE_ANON_KEY="$LOCAL_ANON_KEY" node cx-capture.mjs

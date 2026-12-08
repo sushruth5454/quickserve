@@ -292,11 +292,14 @@ select pg_temp.sg_sid('social:' || s.key), pg_temp.sg_sid('provider:' || s.key),
 on conflict (provider_id, kind) do update
 set url = excluded.url, handle = excluded.handle, status = 'approved', stats = excluded.stats;
 
--- Founder: a saved Sangareddy address to pick in "Select location".
+-- Founder and E2E owner: a saved Sangareddy address to pick in "Select location".
 insert into public.addresses (id, user_id, label, line1, city, lat, lng, is_default, created_at)
-select pg_temp.sg_sid('founder:sangareddy-home'), u.id, 'Sangareddy (demo)',
+select pg_temp.sg_sid(o.prefix || 'sangareddy-home'), u.id, 'Sangareddy (demo)',
        'H.No 4-12, Sanjeeva Nagar', 'Sangareddy', 17.6255, 78.0890, false, now()
-  from (select id from auth.users where phone in ('919999999999', '+919999999999') order by created_at limit 1) u
+  from (values ('founder:', '919999999999'), ('e2e:', '919000001001')) o(prefix, phone)
+  join lateral (
+    select id from auth.users where phone in (o.phone, '+' || o.phone) order by created_at limit 1
+  ) u on true
 on conflict (id) do update set line1 = excluded.line1, city = excluded.city, lat = excluded.lat, lng = excluded.lng;
 
 do $$

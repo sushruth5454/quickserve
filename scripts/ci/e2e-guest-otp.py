@@ -62,7 +62,7 @@ def normalized_role_phone(raw_phone):
 
 def ensure_guest_phone_is_distinct(guest_phone):
     roles = {
-        "E2E_CUSTOMER_PHONE": os.environ.get("E2E_CUSTOMER_PHONE", "9999999999"),
+        "E2E_CUSTOMER_PHONE": os.environ.get("E2E_CUSTOMER_PHONE", "919000001001"),
         "NEW_PRO_PHONE": os.environ.get("NEW_PRO_PHONE", "9000000301"),
         "ADMIN_E2E_PHONE": os.environ.get("ADMIN_E2E_PHONE", ""),
         "RAVI_SIGN_IN": "+919000000101",

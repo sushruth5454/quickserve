@@ -327,8 +327,8 @@ const [seedFixes] = (await db.query(`
        join bookings b on b.id = q.booking_id
       where b.description = '[DEMO ONLY] 2 BHK fixed package.' limit 1) as fixed_quote_item_price,
     (select array_agg(ps.amount order by ps.seq)::int[] from payment_schedule ps
-       join bookings b on b.id = ps.booking_id
-      where b.description = '[DEMO ONLY] 2 BHK fixed package.') as fixed_schedule_amounts,
+      where ps.booking_id = (select b.id from bookings b
+                              where b.description = '[DEMO ONLY] 2 BHK fixed package.' limit 1)) as fixed_schedule_amounts,
     (select (value->>'time_based')::boolean from app_config where key = 'archetype_flags') as time_based_on,
     (select count(*)::int from addresses a join auth.users u on u.id = a.user_id
       where u.phone in ('919999999999', '+919999999999') and a.is_default) as founder_defaults
@@ -569,6 +569,18 @@ ok(twinSeeded.customer_id && !founderIdsForTwin.includes(twinSeeded.customer_id)
     founderBeforeTwinReseed,
     founderAfterTwinReseed,
   })}`);
+
+// The E2E owner login (919000001001) gets its own mirrored bookings; the founder login keeps its own rows.
+const e2eOwnerBookings = (await db.query(`
+  select
+    (select count(*)::int from public.bookings b join auth.users u on u.id = b.customer_id where u.phone = '919000001001') as e2e,
+    (select count(*)::int from public.bookings b join auth.users u on u.id = b.customer_id where u.phone in ('919999999999', '+919999999999')) as founder,
+    (select count(*)::int from auth.users where phone = '919000001001') as e2e_logins,
+    (select tgenabled::text from pg_trigger where tgname = 'bookings_z_reserve_service_window' and not tgisinternal) as overlap_trigger
+`)).rows[0];
+ok(e2eOwnerBookings.e2e_logins === 1 && e2eOwnerBookings.e2e > 0 && e2eOwnerBookings.founder > 0
+  && e2eOwnerBookings.overlap_trigger === 'O',
+`seed mirrors E2E-owned bookings on the dedicated login, keeps founder bookings, and re-enables the overlap guard: ${JSON.stringify(e2eOwnerBookings)}`);
 
 // A provider an owner suspended, paused or took offline must keep that state across a re-seed.
 const providerStateSql = `
