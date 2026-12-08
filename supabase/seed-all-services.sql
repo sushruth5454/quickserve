@@ -1355,7 +1355,8 @@ select
   pg_temp.demo_sid('booking:inspect-quote-e2e'), pg_temp.demo_sid('customer:e2e-quote-persona'),
   quote_provider.provider_id, c.id, quote_provider.provider_service_id, pg_temp.demo_sid('address:e2e-quote-persona'),
   '[DEMO ONLY] E2E twin: inspect quote for hosted E2E; reset on every seed.',
-  now() + interval '2 hours', 'quote_sent', 14900, 2900,
+  -- Distinct slot: the window trigger runs on upsert too and rejects overlaps with the founder booking on Ravi's provider.
+  now() + interval '26 hours', 'quote_sent', 14900, 2900,
   public._required_total(185000, 14900, 2900), 0,
   'inspect_quote', c.config_version,
   '{"visit_fee_paise":14900,"demo_only":true}'::jsonb,
