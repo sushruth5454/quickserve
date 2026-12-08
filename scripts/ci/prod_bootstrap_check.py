@@ -190,9 +190,10 @@ def summarise(rows):
     return "\n".join(lines), exit_code
 
 
-def add_row(rows, name, fn, *args):
+def run_row(rows, name, thunk):
+    """Runs one check; a query or guard failure becomes a FAIL row so the remaining checks still report."""
     try:
-        status, detail = fn(*args)
+        status, detail = thunk()
     except guard.GuardError as error:
         status, detail = FAIL, str(error)
     rows.append((name, status, detail))
@@ -201,52 +202,67 @@ def add_row(rows, name, fn, *args):
 def run_db_checks(executor, phase):
     """Database checks shared by the production Management API path and the blank-database replay."""
     rows = []
-    extensions = [row["extname"] for row in executor.query(EXTENSIONS_SQL)]
-    add_row(rows, "Extensions pg_cron and pg_net", check_extensions, extensions, phase)
-    grantees = [row["grantee"] for row in executor.query(DEFAULT_ACL_SQL)]
-    add_row(rows, "Auto-grant default privileges", check_default_acl, grantees)
-    rls = executor.query(RLS_SQL)[0]
-    add_row(rows, "Auto-RLS (every public table)", check_rls, rls["without_rls"], rls["total"], phase)
+    run_row(rows, "Extensions pg_cron and pg_net",
+            lambda: check_extensions([row["extname"] for row in executor.query(EXTENSIONS_SQL)], phase))
+    run_row(rows, "Auto-grant default privileges",
+            lambda: check_default_acl([row["grantee"] for row in executor.query(DEFAULT_ACL_SQL)]))
+    run_row(rows, "Auto-RLS (every public table)",
+            lambda: check_rls(*_rls_counts(executor), phase))
     return rows
+
+
+def _rls_counts(executor):
+    rls = executor.query(RLS_SQL)[0]
+    return rls["without_rls"], rls["total"]
 
 
 def run_replay_checks(executor):
     """Expected state of a blank database after the full migration chain and reset-app-config."""
     rows = []
-    categories = executor.query("select count(*) as n from public.categories")[0]["n"]
-    add_row(rows, "Categories seeded by migrations", check_categories, categories)
-    enabled = executor.query(
-        "select key from public.feature_flags where enabled and key in ("
-        + ", ".join(f"'{key}'" for key in REQUIRED_OORVA_FLAGS)
-        + ")"
-    )
-    add_row(rows, "Oorva switches default ON", check_oorva_flags, [row["key"] for row in enabled])
-    add_row(rows, "app_config demo flags off", check_app_config, executor.query(guard.APP_CONFIG_VERIFY_SQL)[0])
-    counts = executor.query(EMPTY_DATA_SQL)[0]
-    add_row(rows, "No demo data (auth.users, providers, bookings)", check_empty_data, counts)
+    run_row(rows, "Categories seeded by migrations",
+            lambda: check_categories(executor.query("select count(*) as n from public.categories")[0]["n"]))
+    run_row(rows, "Oorva switches default ON",
+            lambda: check_oorva_flags([row["key"] for row in executor.query(
+                "select key from public.feature_flags where enabled and key in ("
+                + ", ".join(f"'{key}'" for key in REQUIRED_OORVA_FLAGS)
+                + ")")]))
+    run_row(rows, "app_config demo flags off",
+            lambda: check_app_config(executor.query(guard.APP_CONFIG_VERIFY_SQL)[0]))
+    run_row(rows, "No demo data (auth.users, providers, bookings)",
+            lambda: check_empty_data(executor.query(EMPTY_DATA_SQL)[0]))
+    run_row(rows, "Cron jobs registered", lambda: _cron_check(executor))
+    return rows
+
+
+def _cron_check(executor):
     has_cron = executor.query(
         "select count(*) > 0 as installed from pg_extension where extname = 'pg_cron'"
     )[0]["installed"]
     jobs = executor.query("select count(*) as n from cron.job")[0]["n"] if has_cron else 0
-    add_row(rows, "Cron jobs registered", check_cron_jobs, has_cron, jobs)
-    return rows
+    return check_cron_jobs(has_cron, jobs)
 
 
 def run_checks(token, project_ref, phase):
     rows = []
     project = guard.get_json(token, project_ref)
-    add_row(rows, "Region", check_region, project)
-    add_row(rows, "Postgres version", check_postgres_version, project)
-    add_row(rows, "Pooler (Supavisor)", check_pooler, guard.get_json(token, f"{project_ref}/config/database/pooler"))
-    add_row(rows, "Backups (report only)", check_backups, guard.get_json(token, f"{project_ref}/database/backups"))
-    auth = guard.get_json(token, f"{project_ref}/config/auth")
-    add_row(rows, "Auth (test OTP, provider, rate limits)", check_auth, auth, phase)
-    postgrest = guard.get_json(token, f"{project_ref}/postgrest")
-    add_row(rows, "Data API exposes public", check_postgrest, postgrest)
-    buckets = guard.get_json(token, f"{project_ref}/storage/buckets")
-    add_row(rows, "Storage buckets", check_storage, buckets if isinstance(buckets, list) else [], phase)
+    run_row(rows, "Region", lambda: check_region(project))
+    run_row(rows, "Postgres version", lambda: check_postgres_version(project))
+    run_row(rows, "Pooler (Supavisor)",
+            lambda: check_pooler(guard.get_json(token, f"{project_ref}/config/database/pooler")))
+    run_row(rows, "Backups (report only)",
+            lambda: check_backups(guard.get_json(token, f"{project_ref}/database/backups")))
+    run_row(rows, "Auth (test OTP, provider, rate limits)",
+            lambda: check_auth(guard.get_json(token, f"{project_ref}/config/auth"), phase))
+    run_row(rows, "Data API exposes public",
+            lambda: check_postgrest(guard.get_json(token, f"{project_ref}/postgrest")))
+    run_row(rows, "Storage buckets",
+            lambda: check_storage(_list_or_empty(guard.get_json(token, f"{project_ref}/storage/buckets")), phase))
     rows += run_db_checks(guard.ManagementExecutor(token, project_ref), phase)
     return rows
+
+
+def _list_or_empty(value):
+    return value if isinstance(value, list) else []
 
 
 def main(argv):

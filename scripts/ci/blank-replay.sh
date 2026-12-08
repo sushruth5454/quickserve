@@ -12,6 +12,8 @@ work_dir="${RUNNER_TEMP:?RUNNER_TEMP is required; this replay runs on CI runners
 rm -rf "$work_dir"
 mkdir -p "$work_dir/supabase/migrations"
 cp "$repo_root/supabase/config.toml" "$work_dir/supabase/config.toml"
+# config.toml declares the edge functions, and the CLI reads their entrypoints on start.
+cp -R "$repo_root/supabase/functions" "$work_dir/supabase/functions"
 printf '\n[db.seed]\nenabled = false\n' >> "$work_dir/supabase/config.toml"
 
 redact_supabase_output() {
