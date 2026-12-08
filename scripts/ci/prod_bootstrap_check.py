@@ -37,6 +37,24 @@ join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind in ('r', 'p')
 """
 
+# Every oorva_* switch registered by 0097, 0157 and 0171; 0173 turns them all ON.
+REQUIRED_OORVA_FLAGS = (
+    "oorva_brand", "oorva_launch_animation", "oorva_external_brand", "oorva_home_ux", "oorva_auth_ux",
+    "oorva_catalogue_ux", "oorva_booking_ux", "oorva_recurring_ux", "oorva_shops_ux", "oorva_rfq_ux",
+    "oorva_sports_ux", "oorva_creators_ux", "oorva_account_ux", "oorva_comms_ux", "oorva_provider_ux",
+    "oorva_onboarding_ux", "oorva_merchant_shop_ux", "oorva_business_staff_ux", "oorva_venue_ops_ux",
+    "oorva_admin_ops_ux", "oorva_admin_config_ux", "oorva_admin_money_ux", "oorva_ai_ux",
+    "oorva_cx_foundations", "oorva_cx_auth", "oorva_cx_activity", "oorva_cx_provider", "oorva_cx_booking",
+    "oorva_cx_discovery", "oorva_cx_sports", "oorva_cx_merchant", "oorva_cx_creator", "oorva_cx_admin",
+    "oorva_catalogue_grid_ux",
+)
+
+EMPTY_DATA_SQL = """
+select (select count(*) from auth.users) as users,
+       (select count(*) from public.providers) as providers,
+       (select count(*) from public.bookings) as bookings
+"""
+
 
 def check_region(project):
     region = project.get("region")
@@ -57,7 +75,7 @@ def check_extensions(installed, phase):
     if not missing:
         return PASS, "pg_cron and pg_net installed"
     if phase == "pre":
-        return WARN, f"{len(missing)} extension(s) not installed yet; migrations create them"
+        return WARN, f"{len(missing)} extension(s) not installed yet; enable them in the dashboard before the first deploy"
     return FAIL, f"{len(missing)} required extension(s) missing after deploy"
 
 
@@ -129,6 +147,40 @@ def check_rls(without_rls, total, phase):
     return FAIL, f"{without_rls} of {total} public tables lack RLS"
 
 
+def check_categories(count):
+    if int(count) > 0:
+        return PASS, f"{count} categories seeded"
+    return FAIL, "no categories after the migration chain (0001, 0017 and 0056 seed them)"
+
+
+def check_oorva_flags(enabled_keys, required=REQUIRED_OORVA_FLAGS):
+    missing = sorted(set(required) - set(enabled_keys))
+    if not missing:
+        return PASS, f"all {len(required)} Oorva switches are ON"
+    return FAIL, f"{len(missing)} Oorva switch(es) not ON: {', '.join(missing)}"
+
+
+def check_app_config(row):
+    if row.get("demo_flag_off") is True and row.get("demo_payments_off") is True:
+        return PASS, "is_demo_project=false and demo_payments.enabled=false"
+    return FAIL, "app_config demo flags are not off"
+
+
+def check_empty_data(counts):
+    total = sum(int(counts[name]) for name in ("users", "providers", "bookings"))
+    if total == 0:
+        return PASS, "no auth users, providers or bookings"
+    return FAIL, f"demo data present: auth.users={counts['users']}, providers={counts['providers']}, bookings={counts['bookings']}"
+
+
+def check_cron_jobs(installed, jobs):
+    if not installed:
+        return INFO, "pg_cron not installed; cron job check skipped"
+    if int(jobs) > 0:
+        return PASS, f"{jobs} cron job(s) registered"
+    return FAIL, "pg_cron installed but no cron jobs registered by the migrations"
+
+
 def summarise(rows):
     """rows: list of (name, status, detail). Returns (table_text, exit_code)."""
     lines = ["| Check | Result | Detail |", "| --- | --- | --- |"]
@@ -138,34 +190,62 @@ def summarise(rows):
     return "\n".join(lines), exit_code
 
 
+def add_row(rows, name, fn, *args):
+    try:
+        status, detail = fn(*args)
+    except guard.GuardError as error:
+        status, detail = FAIL, str(error)
+    rows.append((name, status, detail))
+
+
+def run_db_checks(executor, phase):
+    """Database checks shared by the production Management API path and the blank-database replay."""
+    rows = []
+    extensions = [row["extname"] for row in executor.query(EXTENSIONS_SQL)]
+    add_row(rows, "Extensions pg_cron and pg_net", check_extensions, extensions, phase)
+    grantees = [row["grantee"] for row in executor.query(DEFAULT_ACL_SQL)]
+    add_row(rows, "Auto-grant default privileges", check_default_acl, grantees)
+    rls = executor.query(RLS_SQL)[0]
+    add_row(rows, "Auto-RLS (every public table)", check_rls, rls["without_rls"], rls["total"], phase)
+    return rows
+
+
+def run_replay_checks(executor):
+    """Expected state of a blank database after the full migration chain and reset-app-config."""
+    rows = []
+    categories = executor.query("select count(*) as n from public.categories")[0]["n"]
+    add_row(rows, "Categories seeded by migrations", check_categories, categories)
+    enabled = executor.query(
+        "select key from public.feature_flags where enabled and key in ("
+        + ", ".join(f"'{key}'" for key in REQUIRED_OORVA_FLAGS)
+        + ")"
+    )
+    add_row(rows, "Oorva switches default ON", check_oorva_flags, [row["key"] for row in enabled])
+    add_row(rows, "app_config demo flags off", check_app_config, executor.query(guard.APP_CONFIG_VERIFY_SQL)[0])
+    counts = executor.query(EMPTY_DATA_SQL)[0]
+    add_row(rows, "No demo data (auth.users, providers, bookings)", check_empty_data, counts)
+    has_cron = executor.query(
+        "select count(*) > 0 as installed from pg_extension where extname = 'pg_cron'"
+    )[0]["installed"]
+    jobs = executor.query("select count(*) as n from cron.job")[0]["n"] if has_cron else 0
+    add_row(rows, "Cron jobs registered", check_cron_jobs, has_cron, jobs)
+    return rows
+
+
 def run_checks(token, project_ref, phase):
     rows = []
-
-    def add(name, fn, *args):
-        try:
-            status, detail = fn(*args)
-        except guard.GuardError as error:
-            status, detail = FAIL, str(error)
-        rows.append((name, status, detail))
-
     project = guard.get_json(token, project_ref)
-    add("Region", check_region, project)
-    add("Postgres version", check_postgres_version, project)
-    add("Pooler (Supavisor)", check_pooler, guard.get_json(token, f"{project_ref}/config/database/pooler"))
-    add("Backups (report only)", check_backups, guard.get_json(token, f"{project_ref}/database/backups"))
+    add_row(rows, "Region", check_region, project)
+    add_row(rows, "Postgres version", check_postgres_version, project)
+    add_row(rows, "Pooler (Supavisor)", check_pooler, guard.get_json(token, f"{project_ref}/config/database/pooler"))
+    add_row(rows, "Backups (report only)", check_backups, guard.get_json(token, f"{project_ref}/database/backups"))
     auth = guard.get_json(token, f"{project_ref}/config/auth")
-    add("Auth (test OTP, provider, rate limits)", check_auth, auth, phase)
+    add_row(rows, "Auth (test OTP, provider, rate limits)", check_auth, auth, phase)
     postgrest = guard.get_json(token, f"{project_ref}/postgrest")
-    add("Data API exposes public", check_postgrest, postgrest)
+    add_row(rows, "Data API exposes public", check_postgrest, postgrest)
     buckets = guard.get_json(token, f"{project_ref}/storage/buckets")
-    add("Storage buckets", check_storage, buckets if isinstance(buckets, list) else [], phase)
-
-    extensions = [row["extname"] for row in guard.run_query(token, project_ref, EXTENSIONS_SQL)]
-    add("Extensions pg_cron and pg_net", check_extensions, extensions, phase)
-    grantees = [row["grantee"] for row in guard.run_query(token, project_ref, DEFAULT_ACL_SQL)]
-    add("Auto-grant default privileges", check_default_acl, grantees)
-    rls = guard.run_query(token, project_ref, RLS_SQL)[0]
-    add("Auto-RLS (every public table)", check_rls, rls["without_rls"], rls["total"], phase)
+    add_row(rows, "Storage buckets", check_storage, buckets if isinstance(buckets, list) else [], phase)
+    rows += run_db_checks(guard.ManagementExecutor(token, project_ref), phase)
     return rows
 
 

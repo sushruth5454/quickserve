@@ -74,5 +74,82 @@ class SummaryAndEntryTests(unittest.TestCase):
                 check.main(["prod_bootstrap_check.py", "--phase", "pre"])
 
 
+class ReplayFakeExecutor:
+    """Answers each query by a fragment of its SQL; unmatched queries return no rows."""
+
+    def __init__(self, answers):
+        self.answers = answers
+
+    def execute(self, sql):
+        raise AssertionError("bootstrap checks must be read-only")
+
+    def query(self, sql):
+        for fragment, value in self.answers.items():
+            if fragment in sql:
+                if isinstance(value, Exception):
+                    raise value
+                return value
+        return []
+
+
+GOOD_REPLAY = {
+    "from public.categories": [{"n": 12}],
+    "from public.feature_flags": [{"key": key} for key in check.REQUIRED_OORVA_FLAGS],
+    "demo_flag_off": [{"demo_flag_off": True, "demo_payments_off": True}],
+    "auth.users": [{"users": 0, "providers": 0, "bookings": 0}],
+    "as installed": [{"installed": True}],
+    "cron.job": [{"n": 3}],
+}
+
+
+def _replay_rows(answers):
+    return {name: (status, detail) for name, status, detail in check.run_replay_checks(ReplayFakeExecutor(answers))}
+
+
+class ReplayChecksTests(unittest.TestCase):
+    def test_clean_blank_replay_passes_every_check(self):
+        statuses = {status for status, _ in _replay_rows(GOOD_REPLAY).values()}
+        self.assertEqual(statuses, {check.PASS})
+
+    def test_missing_oorva_switch_fails_and_names_only_the_key(self):
+        answers = dict(GOOD_REPLAY, **{"from public.feature_flags": [{"key": "oorva_brand"}]})
+        status, detail = _replay_rows(answers)["Oorva switches default ON"]
+        self.assertEqual(status, check.FAIL)
+        self.assertIn("oorva_catalogue_grid_ux", detail)
+
+    def test_demo_rows_fail_the_empty_data_check(self):
+        answers = dict(GOOD_REPLAY, **{"auth.users": [{"users": 1, "providers": 0, "bookings": 0}]})
+        status, _ = _replay_rows(answers)["No demo data (auth.users, providers, bookings)"]
+        self.assertEqual(status, check.FAIL)
+
+    def test_query_error_becomes_a_failed_row_not_a_crash(self):
+        answers = dict(GOOD_REPLAY, **{"from public.categories": guard.GuardError("statement failed (SQLSTATE 42P01)")})
+        status, _ = _replay_rows(answers)["Categories seeded by migrations"]
+        self.assertEqual(status, check.FAIL)
+
+    def test_cron_check_is_informational_when_pg_cron_absent(self):
+        answers = dict(GOOD_REPLAY, **{"as installed": [{"installed": False}]})
+        status, _ = _replay_rows(answers)["Cron jobs registered"]
+        self.assertEqual(status, check.INFO)
+
+
+class DbChecksTests(unittest.TestCase):
+    def _answers(self, without_rls):
+        return {
+            "extname in": [{"extname": "pg_cron"}, {"extname": "pg_net"}],
+            "pg_default_acl": [{"grantee": role} for role in ALL_ROLES],
+            "pg_class": [{"without_rls": without_rls, "total": 40}],
+        }
+
+    def test_clean_database_passes_extensions_acl_and_rls(self):
+        rows = check.run_db_checks(ReplayFakeExecutor(self._answers(0)), "post")
+        self.assertEqual({status for _, status, _ in rows}, {check.PASS})
+
+    def test_public_table_without_rls_fails_after_deploy(self):
+        rows = check.run_db_checks(ReplayFakeExecutor(self._answers(1)), "post")
+        statuses = {name: status for name, status, _ in rows}
+        self.assertEqual(statuses["Auto-RLS (every public table)"], check.FAIL)
+
+
 if __name__ == "__main__":
     unittest.main()

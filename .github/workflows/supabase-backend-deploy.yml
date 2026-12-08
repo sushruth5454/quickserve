@@ -32,6 +32,10 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+      # Production only: test or live, must match the RAZORPAY_KEY_ID prefix (secrets-preflight).
+      PRODUCTION_PAYMENTS_MODE: ${{ vars.PRODUCTION_PAYMENTS_MODE }}
+      # Production only: 'true' lets secrets-preflight continue when DEMO digests cannot be read (docs/26 §6).
+      PRODUCTION_SECRETS_CONFIRMED: ${{ vars.PRODUCTION_SECRETS_CONFIRMED }}
       RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
       RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
       RAZORPAYX_ACCOUNT_NUMBER: ${{ secrets.RAZORPAYX_ACCOUNT_NUMBER }}
@@ -97,6 +101,12 @@ jobs:
       - name: Production preflight (Auth config has no test OTP)
         if: inputs.target == 'production'
         run: python3 scripts/ci/supabase_prod_guard.py preflight
+
+      # `secrets: inherit` plus the production environment would silently fall back to DEMO values for any
+      # secret missing on `production`. This refuses empty, mis-moded or DEMO-identical production secrets.
+      - name: Production secrets preflight (no DEMO fallback or collision)
+        if: inputs.target == 'production'
+        run: python3 scripts/ci/supabase_prod_guard.py secrets-preflight
 
       # Production applies the full migration chain by filename (skipping recorded versions). It never runs seeds
       # and never runs the DEMO-only per-version steps below.

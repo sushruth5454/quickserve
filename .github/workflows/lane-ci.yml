@@ -164,6 +164,20 @@ jobs:
           PRIVATE_TEST_STACK: 'true'
         run: node run.mjs
 
+  prod-blank-replay:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.1.0
+      # Empty database, no seeds: the same production applier and read-only checks run against an empty project.
+      - name: Blank-database migration replay and production checks
+        run: bash scripts/ci/blank-replay.sh
+
   app:
     needs: changes
     if: needs.changes.outputs.app == 'true'

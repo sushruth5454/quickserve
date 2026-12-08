@@ -9,7 +9,7 @@ Owner: Oorva backend. Related: [25 · Rate limiting and monitoring](25-Oorva-Rat
 |---|---|---|
 | Supabase project | Existing hosted project (ref in repo secret `SUPABASE_PROJECT_REF`) | Mumbai `ap-south-1`, ref in repo variable `PRODUCTION_PROJECT_REF` and environment secret `SUPABASE_PROJECT_REF` |
 | Deploy trigger | Push to `main` (`deploy-backend.yml`), plus manual dispatch | Manual only (`deploy-production.yml`), input `confirm` must equal the prod ref, GitHub Environment `production` with required reviewer |
-| Migrations | Explicit per-version list (0020–0179), `db push` for 0001–0019 path, `schema_migrations` checks | Full on-disk chain by filename, skipping versions already in `supabase_migrations.schema_migrations` |
+| Migrations | Explicit per-version list (0020–0187) in the reusable workflow, `db push` for 0001–0019 path, `schema_migrations` checks | Full on-disk chain by filename, skipping versions already in `supabase_migrations.schema_migrations` |
 | Seeds | `seed-all-services.sql`, `seed-sangareddy.sql` (re-applied by E2E) | **Never.** The guard rejects any seed file in the chain |
 | Demo flags | `deployment.is_demo_project=true`, `demo_payments.enabled=true` | Set to `false` by `reset-app-config` after migrations (idempotent) |
 | E2E | Hosted E2E runs here and resets state | E2E refuses to run when the target equals `PRODUCTION_PROJECT_REF` |
@@ -20,6 +20,8 @@ Shared workflow: `.github/workflows/supabase-backend-deploy.yml` (`workflow_call
 - `deploy-production.yml`: `target: production`, `github_environment: production`.
 
 The job binds the environment with `environment: ${{ inputs.github_environment }}`. Callers cannot set it, so only literal values are passed. An empty string means no environment, which keeps DEMO unchanged.
+
+**Adding a migration (future lanes):** DEMO applies migrations from the explicit version list inside `supabase-backend-deploy.yml`. Register every new migration there, in the DEMO step block, or DEMO will not run it. Production applies the on-disk chain by filename, so it picks new files up with no list edit. Do not add seed-named files.
 
 ## 2. DEMO is unchanged (evidence)
 
@@ -43,6 +45,9 @@ Tests: `scripts/ci/test_deploy_workflows.py` asserts the DEMO step order, that t
 | `apply-migrations` | Applies the chain in filename order. Rejects seed files and duplicate versions. Each migration runs in one transaction unless it has its own `begin;`. Records each version in `supabase_migrations.schema_migrations`. |
 | `reset-app-config` | Sets `app_config.deployment` to `{"is_demo_project": false}` and `demo_payments` to `{"enabled": false}`, then verifies both. Does not touch seed data. |
 | `refuse-production` | Used by `e2e-flags.py`, `e2e-demo-state.py`, `e2e-guest-otp.py` and the `e2e-web.yml` step. Refuses when `PRODUCTION_PROJECT_REF` is set and equals the target ref. |
+| `secrets-preflight` | Production only, runs before secrets and functions. Checks payments mode, `CRON_SECRET` length, required secrets non-empty and DEMO digest collisions (§6). Prints only secret names. |
+
+**Blank-database replay (lane CI, job `prod-blank-replay` in `lane-ci.yml`).** `scripts/ci/blank-replay.sh` starts a throwaway local Supabase stack with no seed files and no demo data. It applies the full chain through the same `apply_migrations` code path that production uses (`PsqlExecutor` instead of the Management API). It then runs `reset-app-config`, and `prod_bootstrap_check.py` runs its read-only checks: RLS on every `public` table, categories, Oorva flags, app_config demo flags off, zero `auth.users`, and cron jobs when pg_cron exists. Any failure fails lane CI.
 
 Unit tests: `test_supabase_prod_guard.py`, `test_prod_bootstrap_check.py`, `test_deploy_workflows.py`. They run in `lane-ci.yml` `tooling`.
 
@@ -94,6 +99,14 @@ Future hardening (optional, not done): the migrations rely on Supabase auto-gran
 | `SUPABASE_ACCESS_TOKEN` | secret | Account PAT, reused (repo-level). Can be set per environment |
 | `CHECKOUT_PAGE_URL` | variable | Production checkout URL |
 | `PRODUCTION_PROJECT_REF` | repo variable | Same ref, used by guards |
+| `PRODUCTION_PAYMENTS_MODE` | repo variable | `test` or `live`. Required. `test` needs `RAZORPAY_KEY_ID` starting `rzp_test_`, `live` needs `rzp_live_`. Unset or mismatched fails the preflight |
+| `PRODUCTION_SECRETS_CONFIRMED` | repo variable | Optional. `true` lets the preflight continue when DEMO digests cannot be read. Set it only after you confirm the production secrets differ from DEMO. Collisions are never overridden |
+
+**Secret fallback guard.** The job uses `secrets: inherit` and `environment: production`. A secret that is missing from `production` silently falls back to the repo-level DEMO value. Two rules block this:
+- **Digest check.** `secrets-preflight` reads DEMO's function secrets with `GET https://api.supabase.com/v1/projects/{DEMO ref}/secrets`. The `value` field is the SHA-256 hex of the plaintext (verified against four DEMO secrets with a probe run that printed only booleans). A production value that hashes to DEMO's digest for the same name is refused. For `CRON_SECRET`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` (required) and `RAZORPAYX_WEBHOOK_SECRET`, `MSG91_AUTH_KEY`, `SEND_SMS_HOOK_SECRET` (optional, checked when set), the output lists only colliding names.
+- **Shape checks.** `CRON_SECRET` must be at least 32 characters. The required secrets must be non-empty.
+
+Every secret above must exist on the `production` environment, not only on the repo. Do not rely on the fallback.
 
 Not wired yet: MSG91 and FCM placeholders. The reusable workflow does not read them. Add them when the owner decides.
 
@@ -106,13 +119,13 @@ Repo `sushruth5454/quickserve` is public. Required reviewers on environments dep
 ## 8. First deploy procedure
 
 1. Run `prod-bootstrap-check.yml` with `phase=pre`. Fix all FAILs.
-2. Set all §6 secrets and variables in `production`.
+2. Set all §6 secrets and variables in `production`. Set repo variable `PRODUCTION_PAYMENTS_MODE` (`test` or `live`) and match the `RAZORPAY_KEY_ID` prefix. Set `PRODUCTION_SECRETS_CONFIRMED` only if the digest check cannot run.
 3. Run `deploy-production.yml` with `confirm=wmeqpfcaeamweizhkkxq`. Approve the environment when prompted.
-4. The job runs: target guard → preflight → apply migrations → reset app config → secrets → functions → summary.
+4. The job runs: target guard → preflight → secrets-preflight → apply migrations → reset app config → secrets → functions → summary. The run stops before any migration if secrets-preflight fails.
 5. Run `prod-bootstrap-check.yml` with `phase=post`. All checks must pass.
 6. Smoke test with a real account only. Never use E2E against prod.
 
-Blank-DB full-chain replay (0001–0019 on an empty DB) is **not tested** in this lane. It is the main residual risk. Watch the first deploy closely.
+The blank-DB full-chain replay is tested in lane CI (`prod-blank-replay`, §3), so every lane runs it. The first real deploy still needs close watching. Two things CI cannot prove: the Mumbai project's extensions and the owner's real secret values.
 
 ## 9. Rollback
 
@@ -147,6 +160,6 @@ The anon key is public by design. Do not put the `service_role` key in any EAS v
 | Required reviewer enforcement on the public repo (§7) | Owner |
 | Plan choice and PITR decision (§5) | Owner |
 | Category image upload runs on production today (inherited step). Confirm | Owner |
-| Blank-DB full-chain replay (§8) | Engineering, first deploy |
+| Set repo variable `PRODUCTION_PAYMENTS_MODE` before the first deploy (§6) | Owner |
 | Explicit grants for auto-granted tables (§4) | Engineering, later |
 | MSG91 / FCM secrets (§6) | Owner |
