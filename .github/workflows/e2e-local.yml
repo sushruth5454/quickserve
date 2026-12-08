@@ -91,6 +91,10 @@ jobs:
         id: test_otp_expiry
         run: python3 scripts/ci/test-e2e-guest-otp.py
 
+      - name: Test E2E customer test OTP merge guards
+        id: test_e2e_test_otp
+        run: python3 scripts/ci/test-e2e-test-otp.py
+
       - name: Test E2E demo-state safety guards
         id: test_demo_state
         run: python3 scripts/ci/test-e2e-demo-state.py

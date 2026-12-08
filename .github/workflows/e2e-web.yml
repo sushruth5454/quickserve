@@ -183,6 +183,17 @@ jobs:
           E2E_FLAGS_STATE: flags-snapshot.json
         run: python3 scripts/ci/e2e-flags.py pin
 
+      - name: Ensure E2E customer test OTP on DEMO (DEMO-only, merge-only)
+        id: ensure_e2e_test_otp
+        if: ${{ steps.pin_flags.outcome == 'success' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          DEMO_PROJECT: ${{ vars.DEMO_PROJECT }}
+          PRODUCTION_PROJECT_REF: ${{ vars.PRODUCTION_PROJECT_REF }}
+          E2E_TEST_OTP_PHONE: '919000001001'
+        run: python3 scripts/ci/e2e-test-otp.py ensure
+
       - name: Prepare fresh guest OTP test account
         id: prepare_guest_otp
         if: ${{ steps.pin_flags.outcome == 'success' }}
