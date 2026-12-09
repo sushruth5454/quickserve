@@ -698,7 +698,7 @@ await step('login', async () => {
   if (phoneCollisions.length) {
     throw new Error(`OTP test roles must use separate phones: ${JSON.stringify({ phoneRoleCollisions: phoneCollisions })}`);
   }
-  await sendOtpFromUi(page, PHONE, 'existing customer');
+  await sendOtpFromUi(page, phoneKey(PHONE), 'existing customer');
 });
 await optional('ux-otp-paste', async () => {
   const code = page.getByLabel('6-digit verification code');
