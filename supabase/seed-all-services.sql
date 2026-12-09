@@ -795,6 +795,15 @@ from demo_e2e_owner
 on conflict (id) do update
 set line1 = excluded.line1, city = excluded.city, lat = excluded.lat, lng = excluded.lng, is_default = false;
 
+-- Mirrors the founder's default Home address (seed-full.sql) so the location picker and home screens
+-- resolve the same saved address for the E2E owner.
+insert into public.addresses (id, user_id, label, line1, city, lat, lng, is_default, created_at)
+select pg_temp.demo_sid('e2e:founder:legacy-home'), id, 'Home',
+       'Flat 302, Sri Sai Residency, Benz Circle', 'Vijayawada', 16.5000, 80.6510, true, now() - interval '90 days'
+from demo_e2e_owner
+on conflict (id) do update
+set line1 = excluded.line1, city = excluded.city, lat = excluded.lat, lng = excluded.lng, is_default = true;
+
 -- Phase 6 sports and Phase 7a tile marketplace fixtures. Owners are existing synthetic demo
 -- providers, so the established demo-user reset cascades these rows without touching real accounts.
 do $$
