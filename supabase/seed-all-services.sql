@@ -742,6 +742,27 @@ select id from auth.users
  where phone in ('919000001001', '+919000001001')
  order by created_at limit 1;
 
+-- GoTrue cannot scan NULL token columns on OTP lookup (POST /otp returns 500). Set them to ''
+-- on the seeded login rows only; skipped when the auth stub lacks these columns (PGlite test).
+do $$
+declare
+  token_assignments text;
+begin
+  select string_agg(format('%1$I = coalesce(%1$I, '''')', c.column_name), ', ')
+    into token_assignments
+    from information_schema.columns c
+   where c.table_schema = 'auth'
+     and c.table_name = 'users'
+     and c.column_name in ('confirmation_token', 'recovery_token', 'email_change', 'email_change_token_new',
+                           'email_change_token_current', 'phone_change', 'phone_change_token', 'reauthentication_token');
+  if token_assignments is not null then
+    execute format(
+      'update auth.users set %s where phone in (''919999999999'', ''+919999999999'', ''919000001001'', ''+919000001001'')',
+      token_assignments);
+  end if;
+end
+$$;
+
 create temp table demo_owner (owner_key text primary key, id uuid not null, key_prefix text not null, display_name text not null) on commit drop;
 insert into demo_owner (owner_key, id, key_prefix, display_name)
 select 'founder', id, '', 'QuickServe Founder' from demo_founder
